@@ -1220,7 +1220,6 @@
   function render() {
     document.documentElement.dataset.theme = state.theme;
     document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
-    document.getElementById('f-comm').textContent = t('fComm');
     const themeBtn = document.getElementById('theme-toggle');
     themeBtn.innerHTML = state.theme === 'dark' ? svg('sun') : svg('moon');
     themeBtn.title = state.theme === 'dark' ? `${t('themeLight')} (T)` : `${t('themeDark')} (T)`;
