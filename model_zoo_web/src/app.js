@@ -759,7 +759,7 @@
     return `<div class="detail-shell">
       <nav class="breadcrumb">
         <button type="button" data-nav="catalog">← ${t('backCatalog')}</button>
-        <span>/</span><span>${esc(state.lang === 'zh' ? fam.taskZh : fam.taskEn)}</span><span>/</span>
+        <span>/</span><button type="button" data-goto-task="${esc(fam.taskKey)}" data-goto-dom="${esc(fam.domain)}">${esc(state.lang === 'zh' ? fam.taskZh : fam.taskEn)}</button><span>/</span>
         <span class="current">${esc(fam.name)}</span>
       </nav>
 
@@ -1338,6 +1338,19 @@
     });
     document.querySelectorAll('[data-rtab]').forEach(b => b.onclick = () => { state.repTab = b.dataset.rtab; render(); });
     document.querySelectorAll('main [data-nav]').forEach(b => b.onclick = () => { state.view = b.dataset.nav; window.scrollTo(0, 0); render(); });
+    document.querySelectorAll('[data-goto-task]').forEach(b => b.onclick = () => {
+      const dom = b.dataset.gotoDom;
+      const tk = b.dataset.gotoTask;
+      const subTasks = getDomainTasks(dom);
+      state.q = '';
+      state.chips.clear();
+      state.onlyVerified = false;
+      state.domain = dom;
+      state.task = subTasks.length > 1 ? tk : null;
+      state.view = 'catalog';
+      window.scrollTo(0, 0);
+      render();
+    });
 
     document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
       try { await navigator.clipboard.writeText(b.dataset.copy); } catch {}
