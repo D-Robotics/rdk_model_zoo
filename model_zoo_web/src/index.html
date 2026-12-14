@@ -1,6 +1,56 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RDK Model Zoo</title><meta name="description" content="RDK 模型目录、部署资源与仓库性能记录。">
-<link rel="icon" href="assets/rdk-brand/logo.png"><link rel="prefetch" href="assets/icons/x.svg"><link rel="preload" as="image" href="assets/icons/chevron-down.svg" crossorigin><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="gallery.css"><link rel="stylesheet" href="reference.css"><link rel="stylesheet" href="detail.css"><link rel="stylesheet" href="product-ui.css"><link rel="stylesheet" href="refresh.css"></head>
-<body class="compare"><a class="skip" href="#main">跳转到模型</a><div id="app"></div>
-<script src="data.js"></script><script src="i18n.js"></script><script src="facets.js"></script><script src="model-properties.js"></script><script src="detail-view.js"></script><script src="app.js"></script></body></html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDK Model Zoo</title>
+  <meta name="description" content="RDK Model Zoo — precompiled BPU models, on-board benchmarks, and deployment guides for D-Robotics RDK boards.">
+  <link rel="icon" href="assets/rdk-brand/logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="compare">
+<header class="topbar">
+  <div class="topbar-inner">
+    <a href="#catalog" class="brand" id="brand-link">
+      <span class="brand-mark"><img src="assets/rdk-brand/logo.png" alt="D-Robotics"></span>
+      <span><span class="brand-accent">RDK</span> <span class="brand-sub">Model Zoo</span></span>
+    </a>
+    <div class="topbar-right">
+      <a class="ctrl-btn" href="https://github.com/D-Robotics/rdk_model_zoo" target="_blank" rel="noopener">
+        <span>GitHub</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+      </a>
+      <span class="topbar-sep" aria-hidden="true"></span>
+      <div class="seg-lang" role="group" aria-label="Language">
+        <button type="button" data-lang="zh" aria-pressed="true">中文</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="ctrl-btn is-icon" id="theme-toggle" aria-label="Toggle theme"></button>
+    </div>
+  </div>
+</header>
+
+<main class="page-main" id="app"></main>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>© 2026 D-Robotics · A Horizon Robotics Company</span>
+    <div class="footer-links">
+      <a href="https://developer.d-robotics.cc/" target="_blank" rel="noopener" id="f-comm"></a>
+      <a href="https://www.horizon.auto/" target="_blank" rel="noopener">Horizon Robotics</a>
+      <a href="https://github.com/D-Robotics/rdk_model_zoo" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<dialog class="store-dialog" id="download-dialog"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="i18n.js"></script>
+<script src="facets.js"></script>
+<script src="model-properties.js"></script>
+<script src="detail-view.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
