@@ -16,12 +16,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 39
-  download_script_count: 41
-  asset_count: 252
-  downloadable_asset_count: 251
+  sample_count: 40
+  download_script_count: 42
+  asset_count: 253
+  downloadable_asset_count: 252
   manual_asset_count: 1
-  sha256_recorded_count: 149
+  sha256_recorded_count: 150
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -1725,6 +1725,19 @@ models:
     source_revision: 915bbf294bb74c859f0b41f1c23bc395014ea679
     source_checkpoint_sha256: 4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3
     license: GPL-3.0
+- id: sddf
+  name: SDDF
+  tasks:
+  - open-vocabulary-object-detection
+  sample_path: samples/vision/sddf
+  download_scripts:
+  - samples/vision/sddf/model/download.sh
+  availability: download
+  assets:
+  - filename: sddf-rdkx5-release.zip
+    format: zip
+    url: https://github.com/Zh1fen/SDDF-RDKX5/releases/download/v0.3.0/sddf-rdkx5-release.zip
+    sha256: 4f3e012922e022b5c8c71652004e5395e042082e74b43d613238b190d4cd2cf5
 - id: yoloworld
   name: YOLOWorld
   tasks:

@@ -67,3 +67,4 @@ scope.
 | vision | yoloe |
 | vision | yolov5 |
 | vision | yoloworld |
+| vision | sddf |
