@@ -1,0 +1,83 @@
+dataset: OVCOD-D test
+images: 4354
+device: RDK X5
+runtime: DNN 1.24.5 / HBRT 3.15.55
+image: test_data/owl.jpg
+frames: 200
+warmup: 8
+benchmarks:
+  - id: sddf-s-mixed
+    variant: SDDF-S
+    input: NV12 640x640
+    bin: sddf-s-sf-glu-bpu.bin
+    sha256: 5317f8c6db68f4b405a0763d4942009991fbccd9601a754f6e7d117cf987dff9
+    predictions_sha256: 4153ba2a6eb62e37b551324f5159a2cfe250493e73011ac6dfc2be12b2e3392c
+    metrics:
+      - { metric: latency, value: 46.248905, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1, statistic: mean }
+      - { metric: throughput, value: 21.612082, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1 }
+      - { metric: preprocess-latency, value: 11.999657, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: postprocess-latency, value: 15.710625, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: end-to-end-latency, value: 75.673224, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: cpp-throughput, value: 13.213985, unit: "fps", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: latency, value: 86.432678, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2, statistic: mean }
+      - { metric: throughput, value: 23.074489, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2 }
+      - { metric: preprocess-latency, value: 12.429437, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: postprocess-latency, value: 16.831783, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: end-to-end-latency, value: 86.159265, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: cpp-throughput, value: 23.155082, unit: "fps", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: ov-map-50-95, value: 46.211039, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: ov-map-50, value: 68.852393, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: parameter-count, value: 15620645, unit: "parameters", scope: "INT8 + INT16 / ONNX initializers" }
+      - { metric: conv-gflops, value: 52.276608, unit: "GFLOPs", scope: "INT8 + INT16 / Conv MAC x 2" }
+  - id: sddf-m-mixed
+    variant: SDDF-M
+    input: NV12 640x640
+    bin: sddf-m-sf-glu-bpu.bin
+    sha256: fa664008e1620ab0ac8d7c5e5b0bc91402acfefae60891684e2eb88b83be914c
+    predictions_sha256: 53af54147a1ac73f6f92c2b0a595cfdfe249c4069bc50596abf296e30146040e
+    metrics:
+      - { metric: latency, value: 65.318542, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1, statistic: mean }
+      - { metric: throughput, value: 15.304781, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1 }
+      - { metric: preprocess-latency, value: 11.984907, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: postprocess-latency, value: 15.562102, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: end-to-end-latency, value: 94.573492, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: cpp-throughput, value: 10.573325, unit: "fps", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: latency, value: 124.594269, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2, statistic: mean }
+      - { metric: throughput, value: 16.008200, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2 }
+      - { metric: preprocess-latency, value: 12.565196, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: postprocess-latency, value: 16.383365, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: end-to-end-latency, value: 125.154687, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: cpp-throughput, value: 15.939827, unit: "fps", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: ov-map-50-95, value: 50.757344, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: ov-map-50, value: 69.405296, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: parameter-count, value: 30564709, unit: "parameters", scope: "INT8 + INT16 / ONNX initializers" }
+      - { metric: conv-gflops, value: 103.075462, unit: "GFLOPs", scope: "INT8 + INT16 / Conv MAC x 2" }
+  - id: sddf-l-mixed
+    variant: SDDF-L
+    input: NV12 640x640
+    bin: sddf-l-sf-glu-bpu.bin
+    sha256: f031ae729b9aa69da76e492d181acd6761ed0a0666b223cb4654a54bb0a57477
+    predictions_sha256: 0eae2242b96a69f8826e751f39027b4b23bd14f1b090f4029cff9872195d6ae0
+    metrics:
+      - { metric: latency, value: 94.536560, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1, statistic: mean }
+      - { metric: throughput, value: 10.575623, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 1 submission", concurrency: 1 }
+      - { metric: preprocess-latency, value: 13.461141, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: postprocess-latency, value: 15.777903, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: end-to-end-latency, value: 126.731675, unit: "ms", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1, statistic: mean }
+      - { metric: cpp-throughput, value: 7.814651, unit: "fps", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads", concurrency: 1 }
+      - { metric: latency, value: 182.692993, unit: "ms", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2, statistic: mean }
+      - { metric: throughput, value: 10.918028, unit: "fps", scope: "INT8 + INT16 / hrt_model_exec perf / 2 submissions", concurrency: 2 }
+      - { metric: preprocess-latency, value: 13.630655, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: postprocess-latency, value: 16.471042, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: end-to-end-latency, value: 182.318002, unit: "ms", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2, statistic: mean }
+      - { metric: cpp-throughput, value: 10.867384, unit: "fps", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: opencv-threads, value: 8, unit: "threads", scope: "INT8 + INT16 / C++ / 2 streams / 8 OpenCV threads", concurrency: 2 }
+      - { metric: ov-map-50-95, value: 56.252957, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: ov-map-50, value: 75.924764, unit: "percent", scope: "INT8 + INT16 / OVCOD-D test / 4354 images", model_stage: quantized }
+      - { metric: parameter-count, value: 48495653, unit: "parameters", scope: "INT8 + INT16 / ONNX initializers" }
+      - { metric: conv-gflops, value: 189.751868, unit: "GFLOPs", scope: "INT8 + INT16 / Conv MAC x 2" }

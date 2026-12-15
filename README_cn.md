@@ -163,6 +163,7 @@ python3 main.py \
 | 视觉多任务 | Ultralytics YOLO（`YOLOv5u–YOLO26`） | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
 | 免提示实例分割 | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | 开放词表目标检测 | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
+| 开放词汇伪装目标检测 | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf/README_cn.md) |
 | 点云分割 | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |
 | 图像抠图 | MODNet | X5 | [`samples/vision/modnet`](./samples/vision/modnet) |
 | OCR 检测与识别 | PaddleOCR | X5/S100/S600 | [`samples/vision/paddle_ocr`](./samples/vision/paddle_ocr) |
@@ -251,7 +252,8 @@ rdk_model_zoo/
 │       ├── yolo26_depth/        # 单目深度估计
 │       ├── yoloe/               # 免提示实例分割
 │       ├── yolov5/              # 目标检测
-│       └── yoloworld/           # 开放词表目标检测
+│       ├── yoloworld/           # 开放词表目标检测
+│       └── sddf/                # 开放词汇伪装目标检测
 ├── datasets/                    # 示例数据集与下载脚本
 ├── docs/                        # 工程规范、架构说明、版本制品清单与用户指南
 ├── skills/                      # RDK Model Zoo Agent Skills 技能包

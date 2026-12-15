@@ -1,0 +1,404 @@
+[
+  {
+    "size": "s",
+    "precision": "mixed",
+    "bin": "sddf-s-sf-glu-bpu.bin",
+    "sha256": "5317f8c6db68f4b405a0763d4942009991fbccd9601a754f6e7d117cf987dff9",
+    "bytes": 15936479,
+    "parameter_count": 15620645,
+    "gflops": 52.276607744,
+    "convolutions": 81,
+    "method": "ONNX initializer elements, Conv MAC x 2, batch 1, 640x640",
+    "onnx_sha256": "27f53c7b61027b87b88d90f4fd77c4ea2e49356709aedeaee40bed018a5dce9f",
+    "oe_html_sha256": "b9b7df7ececf96befbd13afbd3735d6cb4f86cf2f532039818346f62c5df6fff",
+    "oe_data_sha256": "76a0e438ea967a44822f690597c28ec60c2678d3a7912caa81e6a6a74bf2d3c4",
+    "dataset": "OVCOD-D test",
+    "images": 4354,
+    "annotations_sha256": "9f6bedd202c57f429d3ec22c0df85c6b3356aff45c8650c082cba3c97a89d555",
+    "predictions_sha256": "4153ba2a6eb62e37b551324f5159a2cfe250493e73011ac6dfc2be12b2e3392c",
+    "pytorch_predictions_sha256": "8a62764cc1290bfa17fd491c4098e6b1d9cfd550fd8192896c1003ed9311be83",
+    "ap_percent": {
+      "AP": 46.211038613702144,
+      "AP50": 68.8523926593928,
+      "AP75": 48.63326613517045
+    },
+    "pytorch_percent": {
+      "AP": 48.637894630043924,
+      "AP50": 71.23329662957475,
+      "AP75": 51.6569842665071
+    },
+    "smoke_detections": 87,
+    "performance": {
+      "runtime1": {
+        "threads": 1,
+        "frames": 200,
+        "fps": 21.612082,
+        "latency_ms": 46.248905,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "runtime2": {
+        "threads": 2,
+        "frames": 200,
+        "fps": 23.074489,
+        "latency_ms": 86.432678,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "cpp1": {
+        "pipeline_streams": 1,
+        "runtime_submission_threads": 1,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 15135.479748,
+        "fps": 13.2139848442,
+        "preprocess_ms": {
+          "mean": 11.99965738,
+          "p50": 11.966004,
+          "p95": 12.066462,
+          "min": 11.915962,
+          "max": 14.78537
+        },
+        "runtime_ms": {
+          "mean": 47.962941315,
+          "p50": 47.953183,
+          "p95": 48.044641,
+          "min": 47.797516,
+          "max": 49.300886
+        },
+        "postprocess_ms": {
+          "mean": 15.71062549,
+          "p50": 15.702784,
+          "p95": 15.770784,
+          "min": 15.59541,
+          "max": 16.353657
+        },
+        "end_to_end_ms": {
+          "mean": 75.673224185,
+          "p50": 75.627428,
+          "p95": 75.870511,
+          "min": 75.437596,
+          "max": 79.754707
+        }
+      },
+      "cpp2": {
+        "pipeline_streams": 2,
+        "runtime_submission_threads": 2,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 8637.412686,
+        "fps": 23.1550821144,
+        "preprocess_ms": {
+          "mean": 12.429436835,
+          "p50": 12.253836,
+          "p95": 12.385336,
+          "min": 12.051754,
+          "max": 44.428527
+        },
+        "runtime_ms": {
+          "mean": 56.89804524,
+          "p50": 56.920862,
+          "p95": 57.231403,
+          "min": 49.350719,
+          "max": 64.918212
+        },
+        "postprocess_ms": {
+          "mean": 16.831782575,
+          "p50": 16.828364,
+          "p95": 16.914905,
+          "min": 15.874492,
+          "max": 17.356654
+        },
+        "end_to_end_ms": {
+          "mean": 86.15926465,
+          "p50": 85.994729,
+          "p95": 86.246353,
+          "min": 81.722534,
+          "max": 126.261644
+        }
+      }
+    },
+    "equivalence": {
+      "python": 20159,
+      "cpp": 20159,
+      "matched": 20159
+    },
+    "subgraphs": 1
+  },
+  {
+    "size": "m",
+    "precision": "mixed",
+    "bin": "sddf-m-sf-glu-bpu.bin",
+    "sha256": "fa664008e1620ab0ac8d7c5e5b0bc91402acfefae60891684e2eb88b83be914c",
+    "bytes": 30878687,
+    "parameter_count": 30564709,
+    "gflops": 103.075461888,
+    "convolutions": 101,
+    "method": "ONNX initializer elements, Conv MAC x 2, batch 1, 640x640",
+    "onnx_sha256": "8bb440e813fc0aa5bbee162c794dbc528b42f0308625d6fbc95827a016722cb0",
+    "oe_html_sha256": "aa5c26e6b65ba964f95167eeb523ea172cd751976b99e161051e7654dc6d3a13",
+    "oe_data_sha256": "7a1cc6b6f10c44712a024daad7dc9a3218bb28bf60ea44a88edb71a6ff1c98f0",
+    "dataset": "OVCOD-D test",
+    "images": 4354,
+    "annotations_sha256": "9f6bedd202c57f429d3ec22c0df85c6b3356aff45c8650c082cba3c97a89d555",
+    "predictions_sha256": "53af54147a1ac73f6f92c2b0a595cfdfe249c4069bc50596abf296e30146040e",
+    "pytorch_predictions_sha256": "0fb93843f65a68320af246bd2e1536ed4f292b20962ea372c3f3497db140e9ea",
+    "ap_percent": {
+      "AP": 50.7573440266374,
+      "AP50": 69.40529571724286,
+      "AP75": 54.07496316646597
+    },
+    "pytorch_percent": {
+      "AP": 54.61000600623876,
+      "AP50": 74.6574368233639,
+      "AP75": 58.47415564285527
+    },
+    "smoke_detections": 87,
+    "performance": {
+      "runtime1": {
+        "threads": 1,
+        "frames": 200,
+        "fps": 15.304781,
+        "latency_ms": 65.318542,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "runtime2": {
+        "threads": 2,
+        "frames": 200,
+        "fps": 16.0082,
+        "latency_ms": 124.594269,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "cpp1": {
+        "pipeline_streams": 1,
+        "runtime_submission_threads": 1,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 18915.526414,
+        "fps": 10.5733245601,
+        "preprocess_ms": {
+          "mean": 11.98490698,
+          "p50": 11.955838,
+          "p95": 12.109545,
+          "min": 11.891296,
+          "max": 14.787953
+        },
+        "runtime_ms": {
+          "mean": 67.026482715,
+          "p50": 67.016913,
+          "p95": 67.13333,
+          "min": 66.779831,
+          "max": 68.391159
+        },
+        "postprocess_ms": {
+          "mean": 15.56210216,
+          "p50": 15.557035,
+          "p95": 15.60195,
+          "min": 15.315826,
+          "max": 16.120949
+        },
+        "end_to_end_ms": {
+          "mean": 94.573491855,
+          "p50": 94.540827,
+          "p95": 94.712576,
+          "min": 94.185994,
+          "max": 98.678105
+        }
+      },
+      "cpp2": {
+        "pipeline_streams": 2,
+        "runtime_submission_threads": 2,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 12547.187828,
+        "fps": 15.9398267358,
+        "preprocess_ms": {
+          "mean": 12.56519596,
+          "p50": 12.384503,
+          "p95": 12.585044,
+          "min": 12.221795,
+          "max": 44.348568
+        },
+        "runtime_ms": {
+          "mean": 96.206125435,
+          "p50": 96.506237,
+          "p95": 96.921361,
+          "min": 68.863407,
+          "max": 104.119797
+        },
+        "postprocess_ms": {
+          "mean": 16.383365365,
+          "p50": 16.142991,
+          "p95": 16.914697,
+          "min": 15.901241,
+          "max": 17.089071
+        },
+        "end_to_end_ms": {
+          "mean": 125.15468676,
+          "p50": 125.100188,
+          "p95": 125.387354,
+          "min": 99.994726,
+          "max": 164.553231
+        }
+      }
+    },
+    "equivalence": {
+      "python": 10285,
+      "cpp": 10285,
+      "matched": 10285
+    },
+    "subgraphs": 1
+  },
+  {
+    "size": "l",
+    "precision": "mixed",
+    "bin": "sddf-l-sf-glu-bpu.bin",
+    "sha256": "f031ae729b9aa69da76e492d181acd6761ed0a0666b223cb4654a54bb0a57477",
+    "bytes": 49032159,
+    "parameter_count": 48495653,
+    "gflops": 189.75186816,
+    "convolutions": 121,
+    "method": "ONNX initializer elements, Conv MAC x 2, batch 1, 640x640",
+    "onnx_sha256": "dc7f55a6994fe24c71806d217997ed8b067037294652cb1542f7fdfb45eb1b1d",
+    "oe_html_sha256": "af2586a25e5f839719316dbf93c0c23b0cdc2c49be9b6030704a8fc59cff3e40",
+    "oe_data_sha256": "92af187386d8705b13018238b3a583f825609ed3c7532894795c7347a956a543",
+    "dataset": "OVCOD-D test",
+    "images": 4354,
+    "annotations_sha256": "9f6bedd202c57f429d3ec22c0df85c6b3356aff45c8650c082cba3c97a89d555",
+    "predictions_sha256": "0eae2242b96a69f8826e751f39027b4b23bd14f1b090f4029cff9872195d6ae0",
+    "pytorch_predictions_sha256": "2847f8399ec8fc45e57026f6848eb0e550216975325fbfd9f5cab3f4c2cdf135",
+    "ap_percent": {
+      "AP": 56.252956785729765,
+      "AP50": 75.92476410897562,
+      "AP75": 59.891594147542136
+    },
+    "pytorch_percent": {
+      "AP": 57.32696468767331,
+      "AP50": 77.44420955750103,
+      "AP75": 61.11888278808777
+    },
+    "smoke_detections": 96,
+    "performance": {
+      "runtime1": {
+        "threads": 1,
+        "frames": 200,
+        "fps": 10.575623,
+        "latency_ms": 94.53656,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "runtime2": {
+        "threads": 2,
+        "frames": 200,
+        "fps": 10.918028,
+        "latency_ms": 182.692993,
+        "preprocess": "not_measured",
+        "postprocess": "not_measured",
+        "end_to_end": "not_measured",
+        "runtime_version": "1.24.5_(3.15.55"
+      },
+      "cpp1": {
+        "pipeline_streams": 1,
+        "runtime_submission_threads": 1,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 25592.953021,
+        "fps": 7.81465115948,
+        "preprocess_ms": {
+          "mean": 13.46114106,
+          "p50": 13.425749,
+          "p95": 13.631249,
+          "min": 13.316708,
+          "max": 14.789662
+        },
+        "runtime_ms": {
+          "mean": 97.49263111,
+          "p50": 97.4824,
+          "p95": 97.6509,
+          "min": 97.097318,
+          "max": 97.776107
+        },
+        "postprocess_ms": {
+          "mean": 15.77790306,
+          "p50": 15.697242,
+          "p95": 16.329281,
+          "min": 14.940994,
+          "max": 16.566448
+        },
+        "end_to_end_ms": {
+          "mean": 126.73167523,
+          "p50": 126.613517,
+          "p95": 127.349431,
+          "min": 125.934352,
+          "max": 128.196262
+        }
+      },
+      "cpp2": {
+        "pipeline_streams": 2,
+        "runtime_submission_threads": 2,
+        "frames": 200,
+        "opencv_threads": 8,
+        "opencv_version": "4.5.4",
+        "runtime_version": "1.24.5_(3.15.55 HBRT)",
+        "wall_ms": 18403.693331,
+        "fps": 10.8673838671,
+        "preprocess_ms": {
+          "mean": 13.630654665,
+          "p50": 13.565207,
+          "p95": 13.872498,
+          "min": 12.982667,
+          "max": 44.430318
+        },
+        "runtime_ms": {
+          "mean": 152.216305095,
+          "p50": 152.428977,
+          "p95": 153.058683,
+          "min": 98.298231,
+          "max": 169.237049
+        },
+        "postprocess_ms": {
+          "mean": 16.47104228,
+          "p50": 16.452573,
+          "p95": 16.834697,
+          "min": 16.058782,
+          "max": 17.036237
+        },
+        "end_to_end_ms": {
+          "mean": 182.31800204,
+          "p50": 182.308924,
+          "p95": 182.833172,
+          "min": 136.630443,
+          "max": 229.932357
+        }
+      }
+    },
+    "equivalence": {
+      "python": 11435,
+      "cpp": 11435,
+      "matched": 11435
+    },
+    "subgraphs": 1
+  }
+]
