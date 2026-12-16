@@ -7,7 +7,7 @@ English | [简体中文](README_cn.md)
 
 SDDF-S, M and L each use one INT8 + INT16 mixed-precision BIN with a single BPU subgraph. The default is S.
 
-The downloader uses HTTP byte ranges to read only the selected models from the [v0.3.0 archive](https://github.com/Zh1fen/SDDF-RDKX5/releases/tag/v0.3.0). It verifies the SHA-256 of each extracted BIN.
+The downloader fetches the selected BIN directly from the URLs pinned in the [X5 manifest](../../../../docs/release/x5/models.yaml) and verifies its byte length and SHA-256 digest. Offline installation from a local [v0.3.0 archive](https://github.com/Zh1fen/SDDF-RDKX5/releases/tag/v0.3.0) ZIP is also supported via `--archive`.
 
 <a id="directory"></a>
 ## Directory
@@ -37,4 +37,4 @@ The default is `samples/vision/sddf/model/sddf-s-sf-glu-bpu.bin`. Use `--output-
 <a id="formats-checksums"></a>
 ## Integrity
 
-The [X5 manifest](../../../../docs/release/x5/models.yaml) pins the archive digest. Each extracted BIN is checked separately. A mismatched local file stops installation.
+The [X5 manifest](../../../../docs/release/x5/models.yaml) pins each BIN's URL and SHA-256 digest. Every downloaded or extracted BIN is verified before installation; a mismatched local file stops installation.

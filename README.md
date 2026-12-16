@@ -110,7 +110,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 
 | Domain | Count | Representative Models | Entry |
 | :--- | :---: | :--- | :--- |
-| **Vision** | 49 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
+| **Vision** | 50 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
 | **LLM / VLM** | 4 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
 | **Speech** | 3 | ASR (Wav2Vec2 / XLSR53), Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
@@ -163,7 +163,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Multi-Task Vision | Ultralytics YOLO (`YOLOv5u–YOLO26`) | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
 | Prompt-Free Segmentation | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | Open-Vocabulary Detection | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
-| Open-Vocabulary Camouflaged Object Detection | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf/README.md) |
+| Open-Vocabulary Camouflaged Object Detection | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | Point Cloud Segmentation | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |
 | Image Matting | MODNet | X5 | [`samples/vision/modnet`](./samples/vision/modnet) |
 | OCR Detection & Recognition | PaddleOCR | X5/S100/S600 | [`samples/vision/paddle_ocr`](./samples/vision/paddle_ocr) |
@@ -206,7 +206,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # Keyword spotting
 │   │   └── paraformer/          # Paraformer speech recognition
 │   ├── vla/                     # Upstream VLA integrations (ACT / Pi0, pinned submodules)
-│   └── vision/                  # 49 computer vision & multimodal samples
+│   └── vision/                  # 50 computer vision & multimodal samples
 │       ├── 3dresnet/            # Video action classification
 │       ├── bytetrack/           # Multi-object tracking
 │       ├── clip/                # Image-text multimodal matching
@@ -243,6 +243,7 @@ rdk_model_zoo/
 │       ├── repvit/              # Image classification
 │       ├── resnet/              # Image classification
 │       ├── resnext/             # Image classification
+│       ├── sddf/                # Open-vocabulary camouflaged object detection
 │       ├── siglip/              # Vision-language encoder
 │       ├── ultralytics_yolo/    # Detect / Seg / Pose / Cls / OBB (YOLOv5u–YOLO26)
 │       ├── unet/                # Semantic segmentation
@@ -252,8 +253,7 @@ rdk_model_zoo/
 │       ├── yolo26_depth/        # Monocular depth estimation
 │       ├── yoloe/               # Prompt-free instance segmentation
 │       ├── yolov5/              # Object detection
-│       ├── yoloworld/           # Open-vocabulary object detection
-│       └── sddf/                # Open-Vocabulary Camouflaged Object Detection
+│       └── yoloworld/           # Open-vocabulary object detection
 ├── datasets/                    # Sample datasets & download scripts
 ├── docs/                        # Standards, architecture, release manifests & user guides
 ├── skills/                      # RDK Model Zoo Agent Skills pack

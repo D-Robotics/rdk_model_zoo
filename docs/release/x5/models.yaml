@@ -18,10 +18,10 @@ release:
 summary:
   sample_count: 40
   download_script_count: 42
-  asset_count: 253
-  downloadable_asset_count: 252
+  asset_count: 255
+  downloadable_asset_count: 254
   manual_asset_count: 1
-  sha256_recorded_count: 150
+  sha256_recorded_count: 152
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -1734,10 +1734,24 @@ models:
   - samples/vision/sddf/model/download.sh
   availability: download
   assets:
-  - filename: sddf-rdkx5-release.zip
-    format: zip
-    url: https://github.com/Zh1fen/SDDF-RDKX5/releases/download/v0.3.0/sddf-rdkx5-release.zip
-    sha256: 4f3e012922e022b5c8c71652004e5395e042082e74b43d613238b190d4cd2cf5
+  - filename: sddf-s-sf-glu-bpu.bin
+    format: bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-s-sf-glu-bpu.bin
+    sha256: 5317f8c6db68f4b405a0763d4942009991fbccd9601a754f6e7d117cf987dff9
+    size_bytes: 15936479
+    license: GPL-3.0
+  - filename: sddf-m-sf-glu-bpu.bin
+    format: bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-m-sf-glu-bpu.bin
+    sha256: fa664008e1620ab0ac8d7c5e5b0bc91402acfefae60891684e2eb88b83be914c
+    size_bytes: 30878687
+    license: GPL-3.0
+  - filename: sddf-l-sf-glu-bpu.bin
+    format: bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-l-sf-glu-bpu.bin
+    sha256: f031ae729b9aa69da76e492d181acd6761ed0a0666b223cb4654a54bb0a57477
+    size_bytes: 49032159
+    license: GPL-3.0
 - id: yoloworld
   name: YOLOWorld
   tasks:
