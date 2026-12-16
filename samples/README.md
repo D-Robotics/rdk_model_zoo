@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Choose a sample by task
 
 
-Find models, conversion instructions and evaluation programs by task. There are 55 samples: 46 vision, four speech, one robotics policy and four language-model examples.
+Find models, conversion instructions and evaluation programs by task. This index lists 56 samples covering 46 vision models, five speech models, one robotics policy and four language models.
 
 ## Image classification
 
@@ -79,6 +79,7 @@ Find models, conversion instructions and evaluation programs by task. There are 
 | [kws](speech/kws/README.md) | [conversion](speech/kws/conversion/README.md) | [evaluator](speech/kws/evaluator/README.md) |
 | [paraformer](speech/paraformer/README.md) | [conversion](speech/paraformer/conversion/README.md) | [evaluator](speech/paraformer/evaluator/README.md) |
 | [wav2vec2](speech/wav2vec2/README.md) | [conversion](speech/wav2vec2/conversion/README.md) | [evaluator](speech/wav2vec2/evaluator/README.md) |
+| [whisper](speech/whisper/README.md) | [conversion](speech/whisper/conversion/README.md) | [evaluator](speech/whisper/evaluator/README.md) |
 
 ## Robotics policy
 

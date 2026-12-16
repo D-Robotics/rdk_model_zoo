@@ -19,6 +19,7 @@ scope.
 | speech | kws |
 | speech | paraformer |
 | speech | wav2vec2 |
+| speech | whisper |
 | vision | 3dresnet |
 | vision | bytetrack |
 | vision | clip |

@@ -3,7 +3,7 @@
 # 按任务选择 Sample
 
 
-按任务查找模型、转换方法和评估程序。共 55 个 Sample：46 个视觉、4 个语音、1 个机器人策略和 4 个大模型示例。
+按任务查找模型、转换方法和评估程序。本索引收录 56 个示例，其中包括 46 个视觉、5 个语音、1 个机器人策略和 4 个大模型示例。
 
 ## 图像分类
 
@@ -79,6 +79,7 @@
 | [kws](speech/kws/README_cn.md) | [conversion](speech/kws/conversion/README_cn.md) | [evaluator](speech/kws/evaluator/README_cn.md) |
 | [paraformer](speech/paraformer/README_cn.md) | [conversion](speech/paraformer/conversion/README_cn.md) | [evaluator](speech/paraformer/evaluator/README_cn.md) |
 | [wav2vec2](speech/wav2vec2/README_cn.md) | [conversion](speech/wav2vec2/conversion/README_cn.md) | [evaluator](speech/wav2vec2/evaluator/README_cn.md) |
+| [whisper](speech/whisper/README_cn.md) | [conversion](speech/whisper/conversion/README_cn.md) | [evaluator](speech/whisper/evaluator/README_cn.md) |
 
 ## 机器人策略
 
