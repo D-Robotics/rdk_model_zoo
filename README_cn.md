@@ -110,7 +110,7 @@ python3 main.py \
 
 | 领域 | 数量 | 代表模型 | 索引入口 |
 | :--- | :---: | :--- | :--- |
-| **计算机视觉** | 49 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
+| **计算机视觉** | 50 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
 | **大语言模型** | 4 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
 | **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
@@ -163,7 +163,7 @@ python3 main.py \
 | 视觉多任务 | Ultralytics YOLO（`YOLOv5u–YOLO26`） | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
 | 免提示实例分割 | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | 开放词表目标检测 | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
-| 开放词汇伪装目标检测 | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf/README_cn.md) |
+| 开放词汇伪装目标检测 | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | 点云分割 | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |
 | 图像抠图 | MODNet | X5 | [`samples/vision/modnet`](./samples/vision/modnet) |
 | OCR 检测与识别 | PaddleOCR | X5/S100/S600 | [`samples/vision/paddle_ocr`](./samples/vision/paddle_ocr) |
@@ -206,7 +206,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # 关键词检测
 │   │   └── paraformer/          # Paraformer 语音识别
 │   ├── vla/                     # 上游 VLA 集成（ACT / Pi0，固定 Git 子模块）
-│   └── vision/                  # 49 个计算机视觉与多模态示例
+│   └── vision/                  # 50 个计算机视觉与多模态示例
 │       ├── 3dresnet/            # 视频动作分类
 │       ├── bytetrack/           # 多目标跟踪
 │       ├── clip/                # 图文多模态匹配
@@ -243,6 +243,7 @@ rdk_model_zoo/
 │       ├── repvit/              # 图像分类
 │       ├── resnet/              # 图像分类
 │       ├── resnext/             # 图像分类
+│       ├── sddf/                # 开放词汇伪装目标检测
 │       ├── siglip/              # 视觉-语言编码
 │       ├── ultralytics_yolo/    # 检测 / 分割 / 姿态 / 分类 / 旋转框（YOLOv5u–YOLO26）
 │       ├── unet/                # 语义分割
@@ -252,8 +253,7 @@ rdk_model_zoo/
 │       ├── yolo26_depth/        # 单目深度估计
 │       ├── yoloe/               # 免提示实例分割
 │       ├── yolov5/              # 目标检测
-│       ├── yoloworld/           # 开放词表目标检测
-│       └── sddf/                # 开放词汇伪装目标检测
+│       └── yoloworld/           # 开放词表目标检测
 ├── datasets/                    # 示例数据集与下载脚本
 ├── docs/                        # 工程规范、架构说明、版本制品清单与用户指南
 ├── skills/                      # RDK Model Zoo Agent Skills 技能包

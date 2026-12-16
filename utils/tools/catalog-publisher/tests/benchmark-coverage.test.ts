@@ -20,7 +20,10 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // On 2026-11-02 OSNet x1.0 joined with one X5 asset and no X5 benchmark rows: the audited
 // sample-directory count gains one, and that directory stays unpublished. Record and metric
 // totals are unchanged.
-const EXPECTED_MODEL_COUNT = 37;
+// On 2026-12-16 SDDF joined with three X5 mixed-precision BIN assets on OSS and no X5 rows in
+// docs/release/x5/benchmarks.yaml: the audited sample-directory count gains one (38) and stays
+// without published X5 benchmark rows.
+const EXPECTED_MODEL_COUNT = 38;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -58,6 +61,7 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["repvit", "samples/vision/repvit"],
   ["resnet", "samples/vision/resnet"],
   ["resnext", "samples/vision/resnext"],
+  ["sddf", "samples/vision/sddf"],
   ["ultralytics_yolo", "samples/vision/ultralytics_yolo"],
   ["unet", "samples/vision/unet"],
   ["vargconvnet", "samples/vision/vargconvnet"],
@@ -70,6 +74,7 @@ const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "clip",
   "fasterrcnn",
   "osnet",
+  "sddf",
   "vargconvnet",
   "yoloworld"
 ]);

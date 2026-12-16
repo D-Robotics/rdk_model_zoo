@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Choose a sample by task
 
 
-Find models, conversion instructions and evaluation programs by task. There are 54 samples: 46 vision, three speech, one robotics policy and four language-model examples.
+Find models, conversion instructions and evaluation programs by task. There are 55 samples: 47 vision, three speech, one robotics policy and four language-model examples.
 
 ## Image classification
 
@@ -43,6 +43,7 @@ Find models, conversion instructions and evaluation programs by task. There are 
 | [yolov5](vision/yolov5/README.md) | [conversion](vision/yolov5/conversion/README.md) | [evaluator](vision/yolov5/evaluator/README.md) |
 | [fcos](vision/fcos/README.md) | [conversion](vision/fcos/conversion/README.md) | [evaluator](vision/fcos/evaluator/README.md) |
 | [yoloworld](vision/yoloworld/README.md) | [conversion](vision/yoloworld/conversion/README.md) | [evaluator](vision/yoloworld/evaluator/README.md) |
+| [sddf](vision/sddf/README.md) | [conversion](vision/sddf/conversion/README.md) | [evaluator](vision/sddf/evaluator/README.md) |
 | [lprnet](vision/lprnet/README.md) | [conversion](vision/lprnet/conversion/README.md) | [evaluator](vision/lprnet/evaluator/README.md) |
 | [modnet](vision/modnet/README.md) | [conversion](vision/modnet/conversion/README.md) | [evaluator](vision/modnet/evaluator/README.md) |
 | [pp_liteseg](vision/pp_liteseg/README.md) | [conversion](vision/pp_liteseg/conversion/README.md) | [evaluator](vision/pp_liteseg/evaluator/README.md) |

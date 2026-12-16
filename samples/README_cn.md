@@ -3,7 +3,7 @@
 # 按任务选择 Sample
 
 
-按任务查找模型、转换方法和评估程序。共 54 个 Sample：46 个视觉、3 个语音、1 个机器人策略和 4 个大模型示例。
+按任务查找模型、转换方法和评估程序。共 55 个 Sample：47 个视觉、3 个语音、1 个机器人策略和 4 个大模型示例。
 
 ## 图像分类
 
@@ -43,6 +43,7 @@
 | [yolov5](vision/yolov5/README_cn.md) | [conversion](vision/yolov5/conversion/README_cn.md) | [evaluator](vision/yolov5/evaluator/README_cn.md) |
 | [fcos](vision/fcos/README_cn.md) | [conversion](vision/fcos/conversion/README_cn.md) | [evaluator](vision/fcos/evaluator/README_cn.md) |
 | [yoloworld](vision/yoloworld/README_cn.md) | [conversion](vision/yoloworld/conversion/README_cn.md) | [evaluator](vision/yoloworld/evaluator/README_cn.md) |
+| [sddf](vision/sddf/README_cn.md) | [conversion](vision/sddf/conversion/README_cn.md) | [evaluator](vision/sddf/evaluator/README_cn.md) |
 | [lprnet](vision/lprnet/README_cn.md) | [conversion](vision/lprnet/conversion/README_cn.md) | [evaluator](vision/lprnet/evaluator/README_cn.md) |
 | [modnet](vision/modnet/README_cn.md) | [conversion](vision/modnet/conversion/README_cn.md) | [evaluator](vision/modnet/evaluator/README_cn.md) |
 | [pp_liteseg](vision/pp_liteseg/README_cn.md) | [conversion](vision/pp_liteseg/conversion/README_cn.md) | [evaluator](vision/pp_liteseg/evaluator/README_cn.md) |

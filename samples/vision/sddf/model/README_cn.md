@@ -7,7 +7,7 @@
 
 SDDF-S、M、L 各提供一个 INT8 + INT16 混合精度 BIN，每个模型只有一个 BPU 子图。默认下载 S。
 
-脚本通过 HTTP Range 从 [v0.3.0 发布包](https://github.com/Zh1fen/SDDF-RDKX5/releases/tag/v0.3.0) 中只读取所选模型的压缩数据，解压后校验 SHA-256。
+脚本按 [X5 清单](../../../../docs/release/x5/models.yaml) 中固定的地址直接下载所选 BIN，并校验字节长度与 SHA-256；如需离线安装，也可通过 `--archive` 从本地 [v0.3.0 发布包](https://github.com/Zh1fen/SDDF-RDKX5/releases/tag/v0.3.0) ZIP 提取。
 
 <a id="directory"></a>
 ## 目录结构
@@ -37,4 +37,4 @@ bash samples/vision/sddf/model/download.sh --target x5 --variant all --archive s
 <a id="formats-checksums"></a>
 ## 完整性检查
 
-[X5 清单](../../../../docs/release/x5/models.yaml) 固定 ZIP 摘要。解包后逐个校验 BIN，已有文件不匹配时停止。
+[X5 清单](../../../../docs/release/x5/models.yaml) 固定每个 BIN 的下载地址与 SHA-256 摘要。下载或解包后逐个校验，已有文件不匹配时停止。

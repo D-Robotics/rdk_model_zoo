@@ -1,6 +1,7 @@
 #include "detect.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <stdexcept>
 #include <dnn/hb_dnn.h>
@@ -70,7 +71,8 @@ struct SDDFDetector::Impl {
         const auto &ip = input.properties;
         require(std::string(name) == "images" && ip.tensorType == HB_DNN_IMG_TYPE_NV12 &&
                 ip.tensorLayout == HB_DNN_LAYOUT_NCHW && shape(ip, {1, 3, size, size}) &&
-                ip.alignedByteSize == bytes && ip.quantiType == NONE, "Expected 640x640 NV12");
+                static_cast<int64_t>(ip.alignedByteSize) == bytes && ip.quantiType == NONE,
+                "Expected 640x640 NV12");
         check(hbSysAllocCachedMem(input.sysMem, bytes), "allocate input");
         check(hbDNNGetOutputCount(&count, model), "output count");
         require(count == 6, "Expected six SDDF heads");
@@ -94,13 +96,13 @@ struct SDDFDetector::Impl {
             require(shape(p, dims) && p.tensorType == HB_DNN_TENSOR_TYPE_F32 &&
                     (p.tensorLayout == HB_DNN_LAYOUT_NCHW || (!cls && p.tensorLayout == HB_DNN_LAYOUT_NHWC)) &&
                     p.quantiType == NONE, "Unexpected head shape, type or layout");
-            int capacity = sizeof(float);
+            int64_t capacity = sizeof(float);
             for (int d = 3; d >= 0; --d) {
-                require(p.stride[d] == capacity, "Non-contiguous SDDF head");
+                require(static_cast<int64_t>(p.stride[d]) == capacity, "Non-contiguous SDDF head");
                 capacity *= dims[d];
             }
-            require(p.alignedByteSize == capacity, "Invalid SDDF head size");
-            check(hbSysAllocCachedMem(out[i].sysMem, capacity), "allocate output");
+            require(static_cast<int64_t>(p.alignedByteSize) == capacity, "Invalid SDDF head size");
+            check(hbSysAllocCachedMem(out[i].sysMem, static_cast<int>(capacity)), "allocate output");
         }
     }
 };
@@ -137,7 +139,7 @@ PreparedInput SDDFDetector::preprocess(const cv::Mat &image) {
 }
 
 RawOutputs SDDFDetector::infer(const PreparedInput &input) {
-    require(input.nv12.size() == bytes, "Invalid NV12 length");
+    require(input.nv12.size() == static_cast<size_t>(bytes), "Invalid NV12 length");
     auto &m = *impl_;
     std::memcpy(m.input.sysMem->virAddr, input.nv12.data(), bytes);
     check(hbSysFlushMem(m.input.sysMem, HB_SYS_MEM_CACHE_CLEAN), "upload");

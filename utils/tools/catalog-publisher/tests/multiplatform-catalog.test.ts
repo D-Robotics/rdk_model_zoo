@@ -151,9 +151,9 @@ describe("multi-platform variant catalog", () => {
     // lanenet, vit) added fifteen more download-only variants: 61 families,
     // 901 variants, 760 benchmark rows.
     // Explicit retirement/retention checks below guard more than these totals.
-    // SDDF selects three mixed-precision BINs from one upstream archive.
+    // SDDF publishes three mixed-precision X5 BINs (S, M, L) directly on OSS.
     expect(catalog.models).toHaveLength(62);
-    expect(variants).toHaveLength(903);
+    expect(variants).toHaveLength(906);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
@@ -263,8 +263,10 @@ describe("multi-platform variant catalog", () => {
     // on 2026-11-02. 251 after the later converted X5 batch added 52 bins;
     // 252 after the 2026-11-05 ResNet archive build.
     expect(new Set(x5Entries).size).toBe(x5Entries.length);
-    expect(x5Entries).toHaveLength(253);
-    expect(x5Entries).toContain("sddf:sddf-rdkx5-release.zip");
+    expect(x5Entries).toHaveLength(255);
+    expect(x5Entries).toContain("sddf:sddf-s-sf-glu-bpu.bin");
+    expect(x5Entries).toContain("sddf:sddf-m-sf-glu-bpu.bin");
+    expect(x5Entries).toContain("sddf:sddf-l-sf-glu-bpu.bin");
     expect(x5Models.summary.asset_count).toBe(x5Entries.length);
   });
 
