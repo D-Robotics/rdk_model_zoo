@@ -87,3 +87,13 @@ archive/
 /skills/evals/codex-evidence-2026-09-17.sha256
 
 .venv/
+
+# Generated speech inputs, conversion outputs and inference reports.
+/samples/speech/*/cal_data/
+/samples/speech/*/conversion/*_x5/
+/samples/speech/*/model/*.tiktoken
+/samples/speech/*/test_data/result.txt
+/samples/speech/*/test_data/*.npz
+/samples/speech/*/test_data/*_report.json
+/samples/speech/*/evaluator/*_asr_results.json
+/samples/speech/*/evaluator/**/utterances.tsv

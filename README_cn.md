@@ -112,7 +112,7 @@ python3 main.py \
 | :--- | :---: | :--- | :--- |
 | **计算机视觉** | 49 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
 | **大语言模型** | 4 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
-| **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
+| **语音处理** | 4 个 | ASR（Wav2Vec2 / XLSR53）、Wav2Vec2 Base 960h、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 | **机器人运控** | 1 个 | HIMLoco 足式机器人运动控制策略（Unitree Go2） | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
@@ -175,6 +175,7 @@ python3 main.py \
 | 语音识别 | ASR（Wav2Vec2 / XLSR53） | S100/S600 | [`samples/speech/asr`](./samples/speech/asr) |
 | 关键词检测 | KWS | S100 | [`samples/speech/kws`](./samples/speech/kws) |
 | 语音识别 | Paraformer | S100 | [`samples/speech/paraformer`](./samples/speech/paraformer) |
+| 语音识别 | Wav2Vec2 Base 960h | X5 | [`samples/speech/wav2vec2`](./samples/speech/wav2vec2) |
 | 端到端规划驾驶 | DiffusionDrive | S100P/S600 | [`samples/vision/diffusiondrive`](./samples/vision/diffusiondrive) |
 | 足式机器人运控 | HIMLoco（Unitree Go2） | X5 | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 | 多模态大模型套件 | 官方 OELLM 套件（SDK 2.0.0） | S600 | [`samples/llm/oellm`](./samples/llm/oellm) |
@@ -204,7 +205,8 @@ rdk_model_zoo/
 │   ├── speech/
 │   │   ├── asr/                 # 语音识别（Wav2Vec2 / XLSR53）
 │   │   ├── kws/                 # 关键词检测
-│   │   └── paraformer/          # Paraformer 语音识别
+│   │   ├── paraformer/          # Paraformer 语音识别
+│   │   └── wav2vec2/            # Wav2Vec2 Base 960h (X5) 语音识别
 │   ├── vla/                     # 上游 VLA 集成（ACT / Pi0，固定 Git 子模块）
 │   └── vision/                  # 49 个计算机视觉与多模态示例
 │       ├── 3dresnet/            # 视频动作分类

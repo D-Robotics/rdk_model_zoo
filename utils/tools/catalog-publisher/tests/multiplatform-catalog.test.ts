@@ -152,7 +152,9 @@ describe("multi-platform variant catalog", () => {
     // 901 variants, 760 benchmark rows.
     // Explicit retirement/retention checks below guard more than these totals.
     // SDDF selects three mixed-precision BINs from one upstream archive.
-    expect(catalog.models).toHaveLength(62);
+    // The manual X5 wav2vec2 recipe adds a family without a hosted asset.
+    expect(catalog.models).toHaveLength(63);
+    expect(catalog.models.find(model => model.id === "wav2vec2")?.assets).toEqual([]);
     expect(variants).toHaveLength(903);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
