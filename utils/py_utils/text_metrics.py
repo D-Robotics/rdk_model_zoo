@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Deterministic character edit counts; no silent language normalization."""
+"""Deterministic character and word edit counts without normalization."""
 
 
 def edit_counts(reference, hypothesis):
@@ -11,6 +11,33 @@ def edit_counts(reference, hypothesis):
     """
     if not isinstance(reference, str) or not isinstance(hypothesis, str):
         raise ValueError("Reference and hypothesis must be strings")
+    return sequence_edit_counts(reference, hypothesis)
+
+
+def word_errors(reference: str, hypothesis: str) -> int:
+    """Count word substitutions, deletions and insertions.
+
+    Args:
+        reference: Reference transcript with whitespace-delimited words.
+        hypothesis: Recognized text using the same tokenization.
+
+    Returns:
+        Minimum number of word edits, with case and punctuation preserved.
+    """
+    edits = sequence_edit_counts(reference.split(), hypothesis.split())
+    return edits["distance"]
+
+
+def sequence_edit_counts(reference, hypothesis):
+    """Find the edit counts between two ordered sequences of symbols.
+
+    Args:
+        reference: Sequence of reference characters, words or token IDs.
+        hypothesis: Sequence of predicted symbols of the same kind.
+
+    Returns:
+        Counts of substitutions, deletions, insertions and total distance.
+    """
     # Tuples carry (distance, substitutions, deletions, insertions).
     previous = [(i, 0, 0, i) for i in range(len(hypothesis) + 1)]
     for i, left in enumerate(reference, 1):

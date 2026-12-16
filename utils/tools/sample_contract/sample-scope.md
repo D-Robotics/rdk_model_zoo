@@ -18,6 +18,7 @@ scope.
 | speech | asr |
 | speech | kws |
 | speech | paraformer |
+| speech | whisper |
 | vision | 3dresnet |
 | vision | bytetrack |
 | vision | clip |
