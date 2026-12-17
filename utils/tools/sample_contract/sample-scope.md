@@ -14,6 +14,7 @@ scope.
 | llm | gemma4-e2b |
 | llm | minicpm5-2b |
 | llm | oellm |
+| llm | qwen3_5-0_8b |
 | robotics | himloco |
 | speech | asr |
 | speech | kws |
