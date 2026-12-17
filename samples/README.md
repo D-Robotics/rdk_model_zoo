@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Choose a sample by task
 
 
-Find models, conversion instructions and evaluation programs by task. This index lists 56 samples covering 46 vision models, five speech models, one robotics policy and four language models.
+Find models, conversion instructions and evaluation programs by task. This index lists 58 samples covering 47 vision models, five speech models, one robotics policy and five language models.
 
 ## Image classification
 
@@ -43,6 +43,7 @@ Find models, conversion instructions and evaluation programs by task. This index
 | [yolov5](vision/yolov5/README.md) | [conversion](vision/yolov5/conversion/README.md) | [evaluator](vision/yolov5/evaluator/README.md) |
 | [fcos](vision/fcos/README.md) | [conversion](vision/fcos/conversion/README.md) | [evaluator](vision/fcos/evaluator/README.md) |
 | [yoloworld](vision/yoloworld/README.md) | [conversion](vision/yoloworld/conversion/README.md) | [evaluator](vision/yoloworld/evaluator/README.md) |
+| [sddf](vision/sddf/README.md) | [conversion](vision/sddf/conversion/README.md) | [evaluator](vision/sddf/evaluator/README.md) |
 | [lprnet](vision/lprnet/README.md) | [conversion](vision/lprnet/conversion/README.md) | [evaluator](vision/lprnet/evaluator/README.md) |
 | [modnet](vision/modnet/README.md) | [conversion](vision/modnet/conversion/README.md) | [evaluator](vision/modnet/evaluator/README.md) |
 | [pp_liteseg](vision/pp_liteseg/README.md) | [conversion](vision/pp_liteseg/conversion/README.md) | [evaluator](vision/pp_liteseg/evaluator/README.md) |
@@ -97,8 +98,9 @@ HIMLoco reads prepared six-frame observations and saves the predicted actions.
 | [gemma4](llm/gemma4/README.md) | [conversion](llm/gemma4/conversion/README.md) | [evaluator](llm/gemma4/evaluator/README.md) |
 | [gemma4-e2b](llm/gemma4-e2b/README.md) | [conversion](llm/gemma4-e2b/conversion/README.md) | [evaluator](llm/gemma4-e2b/evaluator/README.md) |
 | [minicpm5-2b](llm/minicpm5-2b/README.md) | [conversion](llm/minicpm5-2b/conversion/README.md) | [evaluator](llm/minicpm5-2b/evaluator/README.md) |
+| [qwen3_5-0_8b](llm/qwen3_5-0_8b/README.md) | [conversion](llm/qwen3_5-0_8b/conversion/README.md) | [evaluator](llm/qwen3_5-0_8b/evaluator/README.md) |
 
-Gemma4 uses the official SDK 2.0.0 Runtime for S600 E2B/E4B W4/W8 text generation; gemma4-e2b retains the native C++ implementation. The gemma4-e2b sample supports chat, HTTP serving and single-shot inference. MiniCPM5-2B provides separate S100/S100P (OELLM 1.0.0) and S600 (OELLM 2.0 beta) programs. See each sample for supported boards, model preparation and build commands.
+Gemma4 uses the official SDK 2.0.0 Runtime for S600 E2B/E4B W4/W8 text generation; gemma4-e2b retains the native C++ implementation. The gemma4-e2b sample supports chat, HTTP serving and single-shot inference. MiniCPM5-2B provides separate S100/S100P (OELLM 1.0.0) and S600 (OELLM 2.0 beta) programs. Qwen3.5-0.8B runs on the RDK X5: text on the CPU with llama.cpp, pictures on the BPU. See each sample for supported boards, model preparation and build commands.
 
 ## ACT and Pi0
 

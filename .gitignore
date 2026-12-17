@@ -47,6 +47,11 @@ GEMINI.md
 # broad *build* rule above. Generated dependencies/output remain ignored.
 !utils/tools/catalog-publisher/**
 
+# qwen3_5-0_8b build scripts (their build/ output stays ignored).
+!samples/llm/qwen3_5-0_8b/runtime/cpp/build.sh
+!samples/llm/qwen3_5-0_8b/conversion/build_llama.sh
+!samples/llm/qwen3_5-0_8b/conversion/build_vit.sh
+
 # Catalog publisher dependencies and build output. The data package is
 # published as a CI artifact, never committed.
 utils/tools/catalog-publisher/node_modules/

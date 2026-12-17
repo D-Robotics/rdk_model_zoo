@@ -41,6 +41,25 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def parse_runtime_log(raw_text, frames, threads, source="raw.log"):
+    """Parse hrt_model_exec perf output including parenthesized version strings."""
+    text = " ".join(raw_text.split())
+    def field(key):
+        match = re.search(re.escape(key) + r" is: ([\d.]+)", text)
+        if not match:
+            raise RuntimeError(f"Missing {key} in {source}")
+        return float(match.group(1))
+    if field("Frame count") != frames or field("Thread number") != threads:
+        raise RuntimeError("Incomplete Runtime log")
+    version = re.search(r"Runtime version = ([^\r\n]+)", raw_text)
+    if not version:
+        raise RuntimeError(f"Missing Runtime version in {source}")
+    return dict(threads=threads, frames=frames, fps=field("Frame rate"),
+                latency_ms=field("Average latency"), preprocess="not_measured",
+                postprocess="not_measured", end_to_end="not_measured",
+                runtime_version=version.group(1).strip())
+
+
 def measure(args, threads, output, nv12):
     """Keep raw tool logs alongside their typed results."""
     if args.cpp:
@@ -63,18 +82,8 @@ def measure(args, threads, output, nv12):
         if data["pipeline_streams"] != threads or data["frames"] != args.frames:
             raise RuntimeError("Wrong C++ stream or frame count")
     else:
-        text = " ".join((output / "raw.log").read_text().split())
-        def field(key):
-            match = re.search(re.escape(key) + r" is: ([\d.]+)", text)
-            if not match:
-                raise RuntimeError(f"Missing {key} in {output}/raw.log")
-            return float(match.group(1))
-        if field("Frame count") != args.frames or field("Thread number") != threads:
-            raise RuntimeError("Incomplete Runtime log")
-        data = dict(threads=threads, frames=args.frames, fps=field("Frame rate"),
-                    latency_ms=field("Average latency"), preprocess="not_measured",
-                    postprocess="not_measured", end_to_end="not_measured",
-                    runtime_version=re.search(r"Runtime version = (\S+)", text).group(1))
+        data = parse_runtime_log((output / "raw.log").read_text(), args.frames, threads,
+                                 source=f"{output}/raw.log")
     result = dict(model=args.model.name, sha256=sha(args.model), image_sha256=sha(args.image),
                   input_sha256=sha(nv12), command=cmd, warmup=args.warmup, before=before,
                   after=after, result=data, log_sha256=sha(output / "raw.log"))

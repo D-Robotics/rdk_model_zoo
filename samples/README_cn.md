@@ -3,7 +3,7 @@
 # 按任务选择 Sample
 
 
-按任务查找模型、转换方法和评估程序。本索引收录 56 个示例，其中包括 46 个视觉、5 个语音、1 个机器人策略和 4 个大模型示例。
+按任务查找模型、转换方法和评估程序。本索引收录 58 个示例，其中包括 47 个视觉、5 个语音、1 个机器人策略和 5 个大模型示例。
 
 ## 图像分类
 
@@ -43,6 +43,7 @@
 | [yolov5](vision/yolov5/README_cn.md) | [conversion](vision/yolov5/conversion/README_cn.md) | [evaluator](vision/yolov5/evaluator/README_cn.md) |
 | [fcos](vision/fcos/README_cn.md) | [conversion](vision/fcos/conversion/README_cn.md) | [evaluator](vision/fcos/evaluator/README_cn.md) |
 | [yoloworld](vision/yoloworld/README_cn.md) | [conversion](vision/yoloworld/conversion/README_cn.md) | [evaluator](vision/yoloworld/evaluator/README_cn.md) |
+| [sddf](vision/sddf/README_cn.md) | [conversion](vision/sddf/conversion/README_cn.md) | [evaluator](vision/sddf/evaluator/README_cn.md) |
 | [lprnet](vision/lprnet/README_cn.md) | [conversion](vision/lprnet/conversion/README_cn.md) | [evaluator](vision/lprnet/evaluator/README_cn.md) |
 | [modnet](vision/modnet/README_cn.md) | [conversion](vision/modnet/conversion/README_cn.md) | [evaluator](vision/modnet/evaluator/README_cn.md) |
 | [pp_liteseg](vision/pp_liteseg/README_cn.md) | [conversion](vision/pp_liteseg/conversion/README_cn.md) | [evaluator](vision/pp_liteseg/evaluator/README_cn.md) |
@@ -97,8 +98,9 @@ HIMLoco 读取准备好的六帧观测数据，保存预测的动作。
 | [gemma4](llm/gemma4/README_cn.md) | [conversion](llm/gemma4/conversion/README_cn.md) | [evaluator](llm/gemma4/evaluator/README_cn.md) |
 | [gemma4-e2b](llm/gemma4-e2b/README_cn.md) | [conversion](llm/gemma4-e2b/conversion/README_cn.md) | [evaluator](llm/gemma4-e2b/evaluator/README_cn.md) |
 | [minicpm5-2b](llm/minicpm5-2b/README_cn.md) | [conversion](llm/minicpm5-2b/conversion/README_cn.md) | [evaluator](llm/minicpm5-2b/evaluator/README_cn.md) |
+| [qwen3_5-0_8b](llm/qwen3_5-0_8b/README_cn.md) | [conversion](llm/qwen3_5-0_8b/conversion/README_cn.md) | [evaluator](llm/qwen3_5-0_8b/evaluator/README_cn.md) |
 
-Gemma4 使用 SDK 2.0.0 官方 Runtime，提供 S600 E2B/E4B W4/W8 文本生成；gemma4-e2b 保留原生 C++ 实现。gemma4-e2b 提供对话、HTTP 服务和单次推理程序。MiniCPM5-2B 提供 S100/S100P（OELLM 1.0.0）与 S600（OELLM 2.0 beta）两套程序。支持的板卡、模型准备和构建命令见各 Sample 说明。
+Gemma4 使用 SDK 2.0.0 官方 Runtime，提供 S600 E2B/E4B W4/W8 文本生成；gemma4-e2b 保留原生 C++ 实现。gemma4-e2b 提供对话、HTTP 服务和单次推理程序。MiniCPM5-2B 提供 S100/S100P（OELLM 1.0.0）与 S600（OELLM 2.0 beta）两套程序。Qwen3.5-0.8B 运行在 RDK X5 上：文本用 llama.cpp 在 CPU 上生成，图片在 BPU 上编码。支持的板卡、模型准备和构建命令见各 Sample 说明。
 
 ## ACT 与 Pi0
 

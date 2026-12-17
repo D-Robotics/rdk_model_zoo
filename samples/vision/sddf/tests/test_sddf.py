@@ -9,13 +9,13 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
-import zlib
 
 import numpy as np
 
 SAMPLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SAMPLE.parents[2]))
 from samples.vision.sddf.evaluator.evaluate import read_boxes
+from samples.vision.sddf.evaluator.perf import parse_runtime_log
 from samples.vision.sddf.model.download import install
 from samples.vision.sddf.runtime.python.cli import build_parser, save
 from samples.vision.sddf.runtime.python.detect import SDDFDetector
@@ -25,11 +25,15 @@ from utils.py_utils.assets import list_assets
 
 class TestSDDF(unittest.TestCase):
     def test_release_and_cli(self):
-        asset, = list_assets("x5", "sddf")
-        self.assertEqual(len(asset.sha256), 64)
+        assets = {a.filename: a for a in list_assets("x5", "sddf")}
+        self.assertEqual(len(assets), 3)
         records = json.loads((SAMPLE / "model/variants.json").read_text())
         self.assertEqual(len({(r["size"], r["precision"]) for r in records}), 3)
         self.assertEqual(len({r["sha256"] for r in records}), 3)
+        for record in records:
+            asset = assets[record["bin"]]
+            self.assertEqual(asset.format, "bin")
+            self.assertEqual(asset.sha256, record["sha256"])
         stdout = StringIO()
         with redirect_stdout(stdout):
             self.assertEqual(main(["--list-models"]), 0)
@@ -53,37 +57,37 @@ class TestSDDF(unittest.TestCase):
                 data = json.loads((path / "detections.json").read_text())
                 self.assertEqual([d["score"] for d in data], [d["score"] for d in rows])
 
+    @patch("samples.vision.sddf.model.download.list_assets")
     @patch("samples.vision.sddf.model.download.urlopen")
-    def test_range_download(self, request):
+    def test_direct_download(self, request, mock_assets):
         data = b"sample BIN"
-        compressed = zlib.compress(data)[2:-4]
-        record = dict(bin="test.bin", bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
-                      data_offset=1, compressed_bytes=len(compressed))
+        digest = hashlib.sha256(data).hexdigest()
+        record = dict(bin="test.bin", bytes=len(data), sha256=digest)
+        mock_assets.return_value = (Mock(filename="test.bin", url="https://example.invalid/test.bin", sha256=digest),)
         def response(status, content):
             stream = BytesIO(content)
             stream.status = status
-            stream.headers = {"Content-Range": f"bytes 1-{len(compressed)}/100"}
             return stream
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             path = Path(folder)
-            for status, payload in [(200, compressed), (206, compressed[:-1])]:
+            for status, payload in [(404, data), (200, data[:-1]), (200, data + b"x")]:
                 request.return_value = response(status, payload)
                 with self.assertRaises(ValueError):
                     install(None, path, [record])
                 self.assertFalse((path / "test.bin").exists())
-            request.return_value = response(206, compressed)
+            request.return_value = response(200, data)
             install(None, path, [record])
-            self.assertEqual(request.call_args.args[0].get_header("Range"), f"bytes=1-{len(compressed)}")
+            self.assertEqual(request.call_args.args[0].full_url, "https://example.invalid/test.bin")
             self.assertEqual((path / "test.bin").read_bytes(), data)
             install(None, path, [record])
-            self.assertEqual(request.call_count, 3)
+            self.assertEqual(request.call_count, 4)
 
     def test_bad_archive(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             archive = folder / "bad.zip"
             archive.write_bytes(b"not a model")
-            with self.assertRaisesRegex(ValueError, "SHA-256"):
+            with self.assertRaisesRegex(ValueError, "Invalid ZIP"):
                 install(archive, folder / "models", [])
             self.assertFalse((folder / "models").exists())
 
@@ -130,3 +134,17 @@ class TestSDDF(unittest.TestCase):
             self.assertEqual(read_boxes(path, {1}), [])
             with self.assertRaisesRegex(ValueError, "Missing"):
                 read_boxes(path, {1, 2})
+
+    def test_parse_runtime_log(self):
+        sample = (
+            "[DNN] Runtime version = 1.24.5_(3.15.55 HBRT)\n"
+            "Frame count is: 200\n"
+            "Thread number is: 1\n"
+            "Frame rate is: 21.612082\n"
+            "Average latency is: 46.248905\n"
+        )
+        parsed = parse_runtime_log(sample, frames=200, threads=1)
+        self.assertEqual(parsed["runtime_version"], "1.24.5_(3.15.55 HBRT)")
+        self.assertAlmostEqual(parsed["fps"], 21.612082)
+        with self.assertRaisesRegex(RuntimeError, "Runtime version"):
+            parse_runtime_log(sample.replace("Runtime version", "Other"), frames=200, threads=1)
