@@ -249,7 +249,7 @@
     if (asset.releaseStatus === 'official') {
       let s = asset.variantName || asset.modelSize || '';
       if (famName && s.toLowerCase().startsWith(famName.toLowerCase())) {
-        s = s.slice(famName.length).trim();
+        s = s.slice(famName.length).replace(/^[-\s]+/, '').trim();
       }
       return s || asset.modelSize || asset.variantName;
     }
@@ -407,6 +407,7 @@
         sortMs,
         quantSummary,
         recScore,
+        cardCover: sample.coverImage ? REMOTE_BASE + sample.coverImage : null,
         coverImage: hasRealCover ? REMOTE_BASE + sample.coverImage : null,
         coverLabel: sample.coverLabel || '',
       };
@@ -561,25 +562,30 @@
 
           ${list.length ? `<div class="data-grid">
             ${list.map(f => {
-              const shownVars = f.variants.slice(0, 5);
+              const maxPills = f.variants.some(v => v.shortLabel.length > 5) ? 2 : 5;
+              const shownVars = f.variants.slice(0, maxPills);
               const extra = f.variants.length - shownVars.length;
               return `<article class="data-card" data-open="${esc(f.id)}" tabindex="0">
-                <div class="dc-top">
-                  <span class="dc-org"><i class="dc-dot" style="--dot-color:${f.dotColor}"></i>${esc(f.org)}</span>
-                  ${f.headline
-                    ? `<span class="dc-latency">${svg('bolt')}${esc(f.headline)} <span>· ${f.headlineChip}</span></span>`
-                    : `<span class="dc-latency is-pending">${t('pendingText')}</span>`}
+                <div class="dc-media">
+                  ${f.cardCover ? `<img src="${esc(f.cardCover)}" alt="${esc(f.name)}" loading="lazy" onerror="this.onerror=null;this.src='assets/pending-cover.svg'">` : ''}
                 </div>
-                <h3 class="dc-title">${esc(f.name)}</h3>
-                <p class="dc-desc">${esc(state.lang === 'zh' ? f.descZh : f.descEn)}</p>
-                <div class="dc-pills">
-                  <span class="pill-task">${esc(state.lang === 'zh' ? f.taskZh : f.taskEn)}</span>
-                  ${shownVars.map(v => `<span class="pill-size">${esc(v.shortLabel)}</span>`).join('')}
-                  ${extra > 0 ? `<span class="pill-more">+${extra}</span>` : ''}
-                </div>
-                <div class="dc-foot">
-                  <div class="chip-row">${f.platforms.map(p => `<span class="hw-chip">${p}</span>`).join('')}</div>
-                  <span>${esc(f.quantSummary)}</span>
+                <div class="dc-body">
+                  <div class="dc-top">
+                    <h3 class="dc-title" title="${esc(f.name)}">${esc(f.name)}</h3>
+                    ${f.headline
+                      ? `<span class="dc-latency">${svg('bolt')}${esc(f.headline)} <span>· ${f.headlineChip}</span></span>`
+                      : `<span class="dc-latency is-pending">${state.lang === 'zh' ? '待实测' : 'Pending'}</span>`}
+                  </div>
+                  <p class="dc-desc">${esc(state.lang === 'zh' ? f.descZh : f.descEn)}</p>
+                  <div class="dc-pills">
+                    <span class="pill-task">${esc(state.lang === 'zh' ? f.taskZh : f.taskEn)}</span>
+                    ${shownVars.map(v => `<span class="pill-size">${esc(v.shortLabel)}</span>`).join('')}
+                    ${extra > 0 ? `<span class="pill-more">+${extra}</span>` : ''}
+                  </div>
+                  <div class="dc-foot">
+                    <div class="chip-row">${f.platforms.map(p => `<span class="hw-chip">${p}</span>`).join('')}</div>
+                    <span>${esc(f.quantSummary)}</span>
+                  </div>
                 </div>
               </article>`;
             }).join('')}
