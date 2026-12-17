@@ -111,7 +111,7 @@ python3 main.py \
 | 领域 | 数量 | 代表模型 | 索引入口 |
 | :--- | :---: | :--- | :--- |
 | **计算机视觉** | 50 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
-| **大语言模型** | 4 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
+| **大语言模型** | 5 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B、Qwen3.5-0.8B（X5） | [`samples/llm/`](./samples/llm) |
 | **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 | **机器人运控** | 1 个 | HIMLoco 足式机器人运动控制策略（Unitree Go2） | [`samples/robotics/himloco`](./samples/robotics/himloco) |
@@ -181,6 +181,7 @@ python3 main.py \
 | 文本生成 | Gemma4 E2B/E4B（SDK 2.0） | S600 | [`samples/llm/gemma4`](./samples/llm/gemma4) |
 | 视觉-语言模型 | Gemma4-E2B（原生 C++） | S100/S100P/S600 | [`samples/llm/gemma4-e2b`](./samples/llm/gemma4-e2b) |
 | 文本生成 | MiniCPM5-2B（原生 C++） | S100/S100P/S600 | [`samples/llm/minicpm5-2b`](./samples/llm/minicpm5-2b) |
+| 视觉-语言模型 | Qwen3.5-0.8B（llama.cpp + BPU 视觉编码器） | X5 | [`samples/llm/qwen3_5-0_8b`](./samples/llm/qwen3_5-0_8b) |
 
 部分 Sample 为归档或参考实现，或需要本地检测模型、C++ 运行时或自行提供模型文件；具体要求见各 Sample 的支持表。
 
@@ -198,6 +199,7 @@ rdk_model_zoo/
 │   │   ├── gemma4/              # Gemma4 E2B / E4B 文本生成（OELLM SDK 2.0.0）
 │   │   ├── gemma4-e2b/          # Gemma4-E2B 视觉语言对话与 HTTP 服务（原生 C++）
 │   │   ├── minicpm5-2b/         # MiniCPM5-2B 文本生成（原生 C++）
+│   │   ├── qwen3_5-0_8b/        # Qwen3.5-0.8B 视觉语言模型，X5（llama.cpp CPU 文本 + BPU 视觉编码）
 │   │   └── oellm/               # 官方 OELLM SDK 2.0.0 S600 模型套件
 │   ├── robotics/
 │   │   └── himloco/             # Unitree Go2 足式机器人运动控制策略
