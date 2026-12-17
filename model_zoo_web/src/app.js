@@ -268,13 +268,20 @@
   }
 
   function getPrecisionLabel(asset) {
-    if (asset.precisionPolicy) return asset.precisionPolicy.toUpperCase();
-    const p = asset.benchmark?.precision || asset.benchmark?.precisionPolicy;
-    if (p) return String(p).toUpperCase();
-    const fn = asset.assets?.[0]?.filename || '';
-    if (/int16/i.test(fn)) return 'INT16';
-    if (/int8/i.test(fn)) return 'INT8';
-    return 'BPU';
+    const raw = String(
+      asset.precisionPolicy || asset.benchmark?.precision || asset.benchmark?.precisionPolicy || ''
+    ).toLowerCase();
+    const fn = String(asset.assets?.[0]?.filename || '').toLowerCase();
+    if (/\bw4\b/.test(raw)) return 'W4';
+    if (/\bw8\b/.test(raw)) return 'W8';
+    if (raw.includes('fp16')) return 'FP16';
+    if (raw.includes('int8') && raw.includes('int16')) return 'INT8/16';
+    if (raw.includes('int16')) return 'INT16';
+    if (raw.includes('int8')) return 'INT8';
+    if (raw.includes('automatic') || raw.includes('mixed')) return 'INT8/16';
+    if (fn.includes('int16')) return 'INT16';
+    if (fn.includes('int8')) return 'INT8';
+    return 'INT8';
   }
 
   function buildCatalog(data) {
@@ -364,7 +371,9 @@
 
       // Precision summary
       const precs = [...new Set(items.map(getPrecisionLabel))];
-      const quantSummary = precs.slice(0, 2).join(' / ');
+      const quantSummary = (precs.includes('INT8/16') && precs.every(p => p.startsWith('INT')))
+        ? 'INT8/16'
+        : precs.slice(0, 2).join(' / ');
 
       // Real visual cover only if NOT synthetic '任务示意图'
       const hasRealCover = Boolean(sample.coverImage && sample.coverLabel && sample.coverLabel !== '任务示意图');
@@ -709,7 +718,7 @@
         <div class="inst-kpi">
           <div class="inst-kpi-lbl">${t('kpiArtifact')}</div>
           <strong>${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong>
-          <small>${esc(getPrecisionLabel(asset))} · .${esc(primaryFile?.format || 'hbm')}</small>
+          <small>${esc(getPrecisionLabel(asset))}</small>
         </div>
       </div>`;
 
