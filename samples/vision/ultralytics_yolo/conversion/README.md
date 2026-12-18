@@ -776,3 +776,17 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLOv8 and YOLO11 DOTA OBB
+
+With Ultralytics 8.4.153, export each local 15-class checkpoint at 1024.
+The graph computes DFL distances and converts angle logits to radians.
+The nine NHWC outputs (class logits, distances, angle for each stride)
+use the existing LTRBOBBContract. Do not apply a second DFL or angle sigmoid.
+Before saving, the exporter checks all anchors against the original PyTorch
+pre-NMS predictions on a seeded tensor. This check does not measure DOTA AP.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
+  --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
+```
