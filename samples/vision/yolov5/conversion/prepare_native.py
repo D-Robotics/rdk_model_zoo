@@ -128,11 +128,13 @@ def export(args):
             for actual, target in zip(model(torch.from_numpy(x)), expected):
                 np.testing.assert_allclose(actual.numpy(), target, rtol=0, atol=0)
         torch.onnx.export(model, torch.from_numpy(cases[0][1]), str(graph), input_names=["images"],
-                          output_names=names, opset_version=11, dynamo=False, do_constant_folding=True)
+                          output_names=names, opset_version=11, dynamo=False, do_constant_folding=not args.no_fold)
     onnx.checker.check_model(str(graph))
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
+    if args.no_ort_optimizations:
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
     session = ort.InferenceSession(str(graph), sess_options=options, providers=["CPUExecutionProvider"])
     assert session.get_inputs()[0].shape == [1,3,side,side]
     assert [o.shape for o in session.get_outputs()] == [[1, side // stride, side // stride, 255] for stride in strides]
@@ -159,6 +161,8 @@ def export(args):
               "checkpoint_size":checkpoint.stat().st_size,"torch":torch.__version__,"onnxruntime":ort.__version__,
               "raw_head_patch_bit_exact":True,"reference":"official eval decoded+raw outputs; raw heads permuted to NHWC before export-only patch",
               "checks":checks,"passed":True,"atol":1e-4,"rtol":1e-3,"output_names":names,"prefix":prefix}
+    report["ort_optimizations"] = not args.no_ort_optimizations
+    report["constant_folding"] = not args.no_fold
     report["mkldnn_enabled"] = torch.backends.mkldnn.enabled
     (out / "export-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
@@ -172,6 +176,9 @@ def main():
     cal.add_argument("--images", type=Path, required=True)
     cal.add_argument("--output", type=Path, required=True)
     exp = commands.add_parser("export")
+    exp.add_argument("--no-fold", action="store_true", help="Preserve batch normalization during export")
+    exp.add_argument("--no-ort-optimizations", action="store_true",
+                     help="Validate the unoptimized ONNX graph with the same numerical tolerances")
     exp.add_argument("--disable-mkldnn", action="store_true",
                      help="Use PyTorch native CPU kernels for the reference and export checks")
     exp.add_argument("--source", type=Path, required=True)

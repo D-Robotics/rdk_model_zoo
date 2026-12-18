@@ -69,3 +69,22 @@ class V7Preparation(unittest.TestCase):
         del heads["20"]
         with self.assertRaises(ValueError):
             postprocess(heads, (320, 1280), .2, .7, p6=True)
+
+    def test_p6_s_calibration_rejects_p5(self):
+        from json import dumps
+        recipes = Path(__file__).resolve().parents[1] / "conversion/recipes"
+        template, = recipes.glob("n_v7*.yaml")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            graph = root / "input.onnx"
+            graph.write_bytes(b"fixture")
+            manifest = root / "calibration-manifest.json"
+            args = SimpleNamespace(template=template, onnx=graph, calibration=root, working=root,
+                                   output=root / "s.yaml", target="s100", variant="m6-v7.0")
+            manifest.write_text(dumps({"images": [{"shape": [1, 3, 640, 640]}]}))
+            with self.assertRaises(ValueError):
+                configure(args)
+            manifest.write_text(dumps({"images": [{"shape": [1, 3, 1280, 1280]}]}))
+            configure(args)
+            config = yaml.safe_load(args.output.read_text())
+            self.assertEqual(config["input_parameters"]["input_shape"], "1x3x1280x1280")
