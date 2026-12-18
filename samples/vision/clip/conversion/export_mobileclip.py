@@ -24,6 +24,38 @@ def specification(name):
     return profile, role, PROFILES[profile][1]
 
 
+def text_attention(g, query, key, value, embed, heads, in_w, in_b, out_w, out_b,
+                   mask, need_weights, average_weights, mask_type):
+    """Lower the pinned MobileCLIP2 S4/L14 text encoders' unmasked self-attention."""
+    import torch
+    from torch.onnx import symbolic_helper as helper
+
+    width = helper._get_const(embed, "i", "embed")
+    count = helper._get_const(heads, "i", "heads")
+    if (query != key or query != value or (width, count) != (768, 12)
+            or not helper._is_none(mask) or not helper._is_none(mask_type)
+            or helper._get_const(need_weights, "b", "need_weights")):
+        raise ValueError("Expected unmasked 12-head MobileCLIP2 self-attention")
+
+    def constant(x):
+        return g.op("Constant", value_t=torch.tensor(x))
+
+    def linear(x, w, b):
+        return g.op("Add", g.op("MatMul", x, g.op("Transpose", w, perm_i=[1, 0])), b)
+
+    dim = width // count
+    packed = linear(query, in_w, in_b)
+    packed = g.op("Reshape", packed, constant([1, -1, 3, count, dim]))
+    q, k, v = [g.op("Gather", packed, constant(i), axis_i=2) for i in range(3)]
+    q = g.op("Mul", g.op("Transpose", q, perm_i=[0, 2, 1, 3]), constant(dim ** -.5))
+    logits = g.op("MatMul", q, g.op("Transpose", k, perm_i=[0, 2, 3, 1]))
+    weights = g.op("Softmax", logits, axis_i=-1)
+    context = g.op("MatMul", weights, g.op("Transpose", v, perm_i=[0, 2, 1, 3]))
+    joined = g.op("Reshape", g.op("Transpose", context, perm_i=[0, 2, 1, 3]),
+                  constant([1, -1, width]))
+    return linear(joined, out_w, out_b), None
+
+
 def export_graph(model, sample, path, role, opset, packed_qkv):
     """Keep the rank of the pinned text encoder's packed attention projection."""
     import torch
@@ -38,12 +70,18 @@ def export_graph(model, sample, path, role, opset, packed_qkv):
         shape = g.op("Constant", value_t=torch.tensor([0, 0, 3, -1], dtype=torch.long))
         return g.op("Reshape", value, shape)
 
+    native = role == "text" and any(
+        node.kind() == "aten::_native_multi_head_attention" for node in model.inlined_graph.nodes())
+    if native:
+        torch.onnx.register_custom_op_symbolic("aten::_native_multi_head_attention", text_attention, opset)
     if packed_qkv:
         torch.onnx.register_custom_op_symbolic("aten::unflatten", unflatten, opset)
     try:
         torch.onnx.export(model, sample, str(path), input_names=[role],
                           output_names=["features"], opset_version=opset, dynamo=False)
     finally:
+        if native:
+            torch.onnx.unregister_custom_op_symbolic("aten::_native_multi_head_attention", opset)
         if packed_qkv:
             torch.onnx.unregister_custom_op_symbolic("aten::unflatten", opset)
 
