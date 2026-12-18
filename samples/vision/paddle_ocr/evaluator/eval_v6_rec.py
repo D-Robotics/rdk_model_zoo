@@ -46,6 +46,16 @@ VOCABULARIES = {
 }
 
 
+def recognition_scores(output, classes, backend):
+    scores = np.asarray(output)
+    # Bayes-E stores this rank-three graph output with a trailing unit axis.
+    if backend == "x5" and scores.shape == (1, 40, classes, 1):
+        scores = scores[..., 0]
+    if scores.shape != (1, 40, classes):
+        raise ValueError(f"Unexpected output shape {scores.shape}")
+    return scores
+
+
 def evaluate(model, data, dictionary, output, backend, variant="v6-medium"):
     dictionary_sha, classes = VOCABULARIES[variant]
     if digest(data / "test.json") != TEST_SHA or digest(dictionary) != dictionary_sha:
@@ -65,9 +75,7 @@ def evaluate(model, data, dictionary, output, backend, variant="v6-medium"):
                 raise ValueError(f"Corrupt test image {name}")
             tensor = prepare(cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR), "rec")
             inputs.update(tensor.tobytes())
-            scores = np.asarray(predict(tensor))
-            if scores.shape != (1, 40, classes):
-                raise ValueError(f"Unexpected output shape {scores.shape}")
+            scores = recognition_scores(predict(tensor), classes, backend)
             text = ctc_greedy_decode(scores, tokens)
             exact += text == expected
             folded += text.casefold() == expected.casefold()

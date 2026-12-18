@@ -24,3 +24,17 @@ class MediumRecognitionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pinned"):
                 freeze(self.dictionary, self.dictionary, self.dictionary, target)
             self.assertFalse(target.exists())
+
+
+class RecognitionShapeTest(unittest.TestCase):
+    def test_bayes_unit_axis_only(self):
+        import numpy as np
+        from samples.vision.paddle_ocr.evaluator.eval_v6_rec import recognition_scores
+
+        source = np.arange(40 * 18710, dtype=np.float32).reshape(1, 40, 18710)
+        physical = source[..., None]
+        np.testing.assert_array_equal(recognition_scores(physical, 18710, "x5"), source)
+        for layout, backend in ((physical, "s100"), (physical, "onnx"),
+                                (source[:, None], "x5"), (source.transpose(0, 2, 1), "x5")):
+            with self.assertRaises(ValueError):
+                recognition_scores(layout, 18710, backend)
