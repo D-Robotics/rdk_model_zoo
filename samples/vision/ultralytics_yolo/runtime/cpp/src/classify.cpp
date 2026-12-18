@@ -40,6 +40,18 @@ namespace {
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
                          int resize_type, ImageTransform* transform) {
   cv::Mat result;
+  if (resize_type == 2) {
+    const int side = std::min(image.rows, image.cols);
+    const int x = (image.cols - side) / 2;
+    const int y = (image.rows - side) / 2;
+    cv::resize(image(cv::Rect(x, y, side, side)), result,
+               cv::Size(input_w, input_h), 0, 0, cv::INTER_LINEAR);
+    transform->scale_x = 1.0f * input_w / side;
+    transform->scale_y = 1.0f * input_h / side;
+    transform->shift_x = -x * transform->scale_x;
+    transform->shift_y = -y * transform->scale_y;
+    return result;
+  }
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h));
     transform->scale_x = 1.0f * input_w / image.cols;

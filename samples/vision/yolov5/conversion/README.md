@@ -554,3 +554,20 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+## YOLOv5 v7.0 ImageNet classification
+
+Run from the repository root with a clean upstream v7.0 checkout and original
+n/s/m/l/x classification checkpoints. Export checks both opsets against PyTorch.
+Use opset 11 on X5 and 17 on S100/S100P/S600. The graph accepts RGB divided
+by 255 and includes ImageNet normalization. Center-crop the largest square
+before linear resize to 224 for calibration and use stretch on those crops.
+Use C++ `--task classify --resize-type 2` for original images.
+The evaluator checks every JPEG against the MatchedFrequency test manifest
+(`manifest.json` alongside `images/<class>/<file>.jpeg`). For board evaluation
+replace onnx with the platform and supply its compiled model and a new output.
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```
