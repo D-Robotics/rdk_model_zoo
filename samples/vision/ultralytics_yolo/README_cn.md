@@ -197,3 +197,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+
+### YOLO26 Objects365v1 检测
+
+从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_detect \
+  --weights yolo26n-objv1-150.pt --opset 11 --image test.jpg --output objv1-detect-n-x5
+```
