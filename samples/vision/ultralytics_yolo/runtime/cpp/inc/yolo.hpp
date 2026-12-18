@@ -406,6 +406,19 @@ struct TaskHeadPlan {
   int prototype = -1;
   bool direct_ltrb = false;
 };
+inline TaskHeadPlan bind_v7_segmentation(const std::vector<OutputShape>& shapes) {
+  if (shapes.size() != 4) throw std::invalid_argument("Expected four YOLOv5 segmentation outputs");
+  TaskHeadPlan heads{};
+  for (int i = 0; i < 3; ++i) {
+    const int grid = 80 >> i;
+    heads.cls[i] = find_output_by_shape(shapes, grid, grid, 351);
+    if (heads.cls[i] < 0) throw std::invalid_argument("Invalid YOLOv5 segmentation head");
+  }
+  heads.prototype = find_output_by_shape(shapes, 160, 160, 32);
+  if (heads.prototype < 0) throw std::invalid_argument("Invalid YOLOv5 prototype");
+  return heads;
+}
+
 inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
                                     int h, int w, bool segment) {
   if (h <= 0 || h != w || h % 32 || shapes.size() != (segment ? 10u : 9u))

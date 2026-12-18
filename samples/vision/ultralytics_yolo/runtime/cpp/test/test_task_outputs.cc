@@ -19,6 +19,15 @@ void rejects(F fn) {
   expect(bad);
 }
 int main() {
+  {
+    std::vector<yolo::OutputShape> shapes{{40,40,351}, {160,160,32}, {20,20,351}, {80,80,351}};
+    auto plan = yolo::bind_v7_segmentation(shapes);
+    expect(plan.cls[0] == 3 && plan.cls[1] == 0 && plan.cls[2] == 2 && plan.prototype == 1);
+    shapes[2].c = 255;
+    rejects([&] { yolo::bind_v7_segmentation(shapes); });
+    shapes[2] = shapes[0];
+    rejects([&] { yolo::bind_v7_segmentation(shapes); });
+  }
   for (bool segment : {false, true})
     for (int box_channels : {4, 64}) {
       std::vector<yolo::OutputShape> shapes;

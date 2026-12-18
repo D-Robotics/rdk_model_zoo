@@ -554,3 +554,14 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+### YOLOv5 v7.0 实例分割
+
+准备干净的 YOLOv5 v7.0 源码和官方 yolov5{n,s,m,l,x}-seg.pt 权重。在安装上游依赖、PyTorch、ONNX 和 ONNX Runtime 的独立进程中从 Model Zoo 根目录执行。脚本核对权重摘要，使用实图与固定种子的随机输入逐路比对原始预测头，并写入 model.onnx 和 manifest.json。
+
+```bash
+python3 samples/vision/yolov5/conversion/export_v7_seg.py --source ../yolov5 --weights yolov5n-seg.pt --image test.jpg --output seg-n
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx --manifest seg-n/manifest.json --backend onnx --root coco --output fp-n
+```
+
+使用 opset 11、640 方形输入、等比居中填充 114、RGB 除以 255、NV12 板端输入及浮点 NHWC 输出。三个尺度各有三个 117 通道锚框，第四路是 160×160×32 掩码原型。板端使用编译产物和原清单，将 --backend 改为 x5、s100、s100p 或 s600，加 --capture-only。将结果目录复制到主机后运行 `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`。Ultralytics C++ 使用 --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1。v7 按类别执行 NMS，每张最多保留 300 个实例。

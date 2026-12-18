@@ -554,3 +554,14 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+### YOLOv5 v7.0 instance segmentation
+
+Use a clean v7.0 checkout and the matching upstream yolov5{n,s,m,l,x}-seg.pt release. Run from the Model Zoo root in a dedicated Python process with the upstream dependencies, PyTorch, ONNX and ONNX Runtime. The exporter verifies the checkpoint digest, compares all four tensors with the original head on a real image and a seeded input, and writes model.onnx and manifest.json.
+
+```bash
+python3 samples/vision/yolov5/conversion/export_v7_seg.py --source ../yolov5 --weights yolov5n-seg.pt --image test.jpg --output seg-n
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx --manifest seg-n/manifest.json --backend onnx --root coco --output fp-n
+```
+
+Use opset 11, 640-square RGB divided by 255, centred letterboxing with padding 114, NV12 input and float NHWC output. Each of the three stride levels packs three 117-channel anchors. The fourth output is a 160×160×32 prototype. For board capture use the compiled model, the same manifest and --backend x5, s100, s100p or s600 with --capture-only. Copy the result directory to the host and run `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`. Use the Ultralytics C++ runner with --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1. The v7 path uses class-wise NMS and up to 300 instances per image.
