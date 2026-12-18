@@ -9,3 +9,5 @@
 3. 安装 pycocotools 后[评测框提示分割](evaluator/README_cn.md)。
 
 未附权重及发布指标。使用或分发前请核实[上游权重条款](https://github.com/ultralytics/assets/releases/tag/v8.4.0)和 [Ultralytics 许可](https://www.ultralytics.com/license)。命令均在仓库根目录运行。
+
+[C++ 单框推理与测速](runtime/cpp/README_cn.md)
