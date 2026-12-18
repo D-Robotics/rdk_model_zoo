@@ -159,7 +159,7 @@ void draw_detections(cv::Mat* image,
 }
 
 // Segment render: box plus label chip, drawn per detection.
-void draw_segment_detection(cv::Mat& img, int class_id, float score, float x1,
+void draw_segment_detection(cv::Mat& img, int class_id, const std::string& name, float score, float x1,
                             float y1, float x2, float y2) {
   const int left = static_cast<int>(x1);
   const int top = static_cast<int>(y1);
@@ -170,7 +170,7 @@ void draw_segment_detection(cv::Mat& img, int class_id, float score, float x1,
   cv::rectangle(img, cv::Point(left, top), cv::Point(right, bottom), color, 2);
 
   const std::string label =
-      kCocoNames[class_id] + ": " + std::to_string(score).substr(0, 4);
+      name + ": " + std::to_string(score).substr(0, 4);
 
   int baseline;
   const cv::Size label_size =
@@ -274,7 +274,7 @@ void print_usage(const char* program) {
       << "  --score-thres VALUE  Score threshold (default: 0.25)\n"
       << "  --nms-thres VALUE    NMS IoU threshold (default: 0.7 detect,\n"
       << "                       0.45 segment/pose, 0.2 obb)\n"
-      << "  --classes N          OBB class channels (default: 15)\n"
+      << "  --classes N          OBB classes (15) or segment classes (80 or 365)\n"
       << "  --angle-sign VALUE   OBB angle convention (default: 1)\n"
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
@@ -495,11 +495,13 @@ void report_segment(const Options& options,
   cv::Mat mask_overlay = cv::Mat::zeros(input_h, input_w, CV_8UC3);
 
   for (const YoloSegment::Detection& det : run.result.detections) {
-    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
+    const std::string name = options.classes == 365
+        ? "Objects365 #" + std::to_string(det.class_id) : kCocoNames.at(det.class_id);
+    std::cout << "[INFO] Detection: " << name
               << ", score=" << std::fixed << std::setprecision(3) << det.score
               << std::endl;
 
-    draw_segment_detection(img_display, det.class_id, det.score, det.x1,
+    draw_segment_detection(img_display, det.class_id, name, det.score, det.x1,
                            det.y1, det.x2, det.y2);
 
     // Degenerate mask crops were skipped in postprocess together with their
@@ -760,11 +762,13 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
                           const YoloSegment::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.classes == 365 ? "native_cpp_objv1_seg_one2one" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_seg_ltrb"
                                 : "native_cpp_yolo_seg_dfl",
       "instance_masks", "in_memory_bgr_to_instance_masks",
       [](const Options& parsed) {
         YoloSegment::Config config;
+        config.classes = parsed.classes ? parsed.classes : 80;
         config.model_path = parsed.model_path;
         config.score_threshold = parsed.score_threshold;
         config.nms_threshold = parsed.nms_threshold;

@@ -193,6 +193,7 @@ class YoloSeg:
             context,
             self.cfg.score_thres if score_thres is None else score_thres,
             self.cfg.nms_thres if nms_thres is None else nms_thres,
+            objects365=getattr(self.cfg, "objects365", False),
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
@@ -254,6 +255,7 @@ class YOLO26SegConfig:
     input_shape: Optional[tuple] = None
     contract: Optional[LTRBSegmentationContract] = None
     anchor_sizes: Optional[list] = None
+    objects365: bool = False
 
 
 class YOLO26Seg(YoloSeg):
@@ -281,7 +283,7 @@ class YOLO26Seg(YoloSeg):
 # Numeric decode: DFL/direct-LTRB instance masks; no model loading, SDK calls or rendering.
 # ====================================================================
 
-def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
+def decode_segmentation(outputs, contract, transform, score_thres, nms_thres, *, objects365=False):
     """Decode validated NHWC floating semantic heads and stride-4 prototypes.
 
     Returns owned float32 boxes/scores, int64 IDs and bool ROI masks. Boxes use DFL or
@@ -319,6 +321,17 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
             raise ValueError(
                 f"Semantic output {name!r} must be finite floating NHWC {shape}."
             )
+    if objects365:
+        from .objects365 import select_objects365
+        if not direct or contract.classes != 365 or (height, width) != (640, 640):
+            raise ValueError("Expected 640x640 direct Objects365 segmentation")
+        boxes, scores, ids, coefficients = select_objects365(outputs, score_thres, segment=True)
+        xyxy = inverse_boxes(boxes, transform)
+        valid = (xyxy[:, 2:] > xyxy[:, :2]).all(axis=1)
+        masks = _probability_roi_masks(
+            outputs["protos"][0], coefficients[valid], boxes[valid], xyxy[valid], transform
+        )
+        return xyxy[valid], scores[valid], ids[valid], masks
     boxes, scores, ids, coefficients = [], [], [], []
     weights = (
         None

@@ -33,6 +33,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "objects365.hpp"
 #include "yolo.hpp"
 
 namespace yolo {
@@ -109,6 +110,8 @@ struct YoloSegment::Impl {
     if (hbDNNGetOutputCount(&count, model_handle) != 0)
       throw std::runtime_error("Failed to query segmentation outputs");
     v7 = count == 4;
+    if (cfg.classes == 365 && (v7 || plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1))
+      throw std::invalid_argument("Objects365 requires a 640-square letterbox");
     if (v7) {
       if (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1)
         throw std::invalid_argument("YOLOv5 v7 segmentation requires 640-square letterbox");
@@ -116,7 +119,9 @@ struct YoloSegment::Impl {
         output_set.heads = bind_v7_segmentation(shapes);
       });
     } else {
-      output_set.bind(model_handle, plan.input_h, plan.input_w, true);
+      output_set.bind(model_handle, plan.input_h, plan.input_w, true, cfg.classes);
+      if (cfg.classes == 365 && !output_set.heads.direct_ltrb)
+        throw std::invalid_argument("Objects365 requires direct LTRB");
     }
 
     if (!input.allocate(model_handle, plan))
@@ -239,7 +244,27 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   const int proto_w = input_w / 4;
   const bool direct_ltrb = raw.heads.direct_ltrb;
 
-  for (int scale = 0; scale < 3; ++scale) {
+  const bool objects365 = impl_->cfg.classes == 365;
+  if (objects365) {
+    Objects365TopK top;
+    for (int scale = 0; scale < 3; ++scale)
+      top.add(raw.outputs[raw.heads.cls[scale]], scale, conf_thres_raw);
+    for (const auto& item : top.take()) {
+      const int stride = kStrides[item.scale];
+      const int grid = 640 / stride;
+      const int cell = item.index / 365;
+      const float* b = raw.outputs[raw.heads.box[item.scale]].data() + 4 * cell;
+      const float* mask = raw.outputs[raw.heads.extra[item.scale]].data() + kMces * cell;
+      const float x = cell % grid + .5f, y = cell / grid + .5f;
+      Working det{(x - b[0]) * stride, (y - b[1]) * stride,
+                  (x + b[2]) * stride, (y + b[3]) * stride,
+                  1.f / (1.f + std::exp(-item.logit)), item.index % 365, {}};
+      det.mask_coeffs.assign(mask, mask + kMces);
+      detections.push_back(std::move(det));
+    }
+  }
+
+  for (int scale = 0; !objects365 && scale < 3; ++scale) {
     const int cls_idx = raw.heads.cls[scale];
     const int box_idx = raw.heads.box[scale];
     const int mce_idx = raw.heads.extra[scale];
@@ -356,6 +381,8 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     std::stable_sort(nms_indices.begin(), nms_indices.end(),
                      [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
     if (nms_indices.size() > 300) nms_indices.resize(300);
+  } else if (objects365) {
+    for (size_t i = 0; i < detections.size(); ++i) nms_indices.push_back(static_cast<int>(i));
   } else if (!nms_boxes.empty()) {
     cv::dnn::NMSBoxes(nms_boxes, nms_scores, impl_->cfg.score_threshold,
                       impl_->cfg.nms_threshold, nms_indices);

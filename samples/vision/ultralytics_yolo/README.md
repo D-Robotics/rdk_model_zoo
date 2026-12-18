@@ -169,3 +169,5 @@ Run from the repository root with n/s/m/l/x pretrained weights. Use opset 11 for
 python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_seg \
   --weights yolo26n-objv1-seg.pt --opset 11 --image test.jpg --output objv1-seg-n-x5
 ```
+
+On boards use `--task segment --classes 365` in C++ or `YOLO26SegConfig(model_path=path, classes_num=365, objects365=True)` in Python. Use a 640 × 640 letterboxed input. Decoding keeps up to 300 cell/class pairs across scales without NMS. Look up class names in the exported manifest’s `labels` array.

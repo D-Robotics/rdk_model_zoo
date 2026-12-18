@@ -301,9 +301,9 @@ class TaskOutputs {
     for (size_t i = 0; i < tensors_.size(); ++i)
       if (allocated_[i]) YOLO_SYS_FREE(YOLO_SYS_MEM(tensors_[i]));
   }
-  void bind(hbDNNHandle_t model, int h, int w, bool segment) {
+  void bind(hbDNNHandle_t model, int h, int w, bool segment, int classes = 80) {
     bind(model, segment ? 10 : 9, [&](const std::vector<OutputShape>& shapes) {
-      heads = bind_task_heads(shapes, h, w, segment);
+      heads = bind_task_heads(shapes, h, w, segment, classes);
     });
   }
   // Task-specific semantic validation precedes every allocation; physical

@@ -420,7 +420,9 @@ inline TaskHeadPlan bind_v7_segmentation(const std::vector<OutputShape>& shapes)
 }
 
 inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
-                                    int h, int w, bool segment) {
+                                    int h, int w, bool segment, int classes = 80) {
+  if (segment && classes != 80 && classes != 365)
+    throw std::invalid_argument("Expected COCO or Objects365 segmentation classes");
   if (h <= 0 || h != w || h % 32 || shapes.size() != (segment ? 10u : 9u))
     throw std::invalid_argument(
         "Pose/segment require square stride-32 geometry and exactly 9/10 "
@@ -429,7 +431,7 @@ inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
   int box_channels = 0;
   for (int i = 0; i < 3; ++i) {
     const int grid = h / (8 << i);
-    plan.cls[i] = find_output_by_shape(shapes, grid, grid, segment ? 80 : 1);
+    plan.cls[i] = find_output_by_shape(shapes, grid, grid, segment ? classes : 1);
     plan.extra[i] = find_output_by_shape(shapes, grid, grid, segment ? 32 : 51);
     int direct = find_output_by_shape(shapes, grid, grid, 4);
     int dfl = find_output_by_shape(shapes, grid, grid, 64);
@@ -627,6 +629,7 @@ class YoloSegment {
     float score_threshold = 0.25f;
     float nms_threshold = 0.45f;
     float mask_threshold = 0.5f;
+    int classes = 80;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
   };
   struct Input {

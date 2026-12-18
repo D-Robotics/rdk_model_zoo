@@ -50,3 +50,36 @@ class Objects365Contract(unittest.TestCase):
         self.outputs['boxes_16'][0, 0, 0, 1] = np.nan
         with self.assertRaises(ValueError):
             verify(TASK, self.outputs, self.ref)
+
+    def test_keep_global_pairs_and_last_category(self):
+        from samples.vision.ultralytics_yolo.runtime.python.objects365 import select_objects365
+        out = {}
+        for stride in (8, 16, 32):
+            grid = 640 // stride
+            out[f'cls_{stride}'] = np.full((1, grid, grid, 365), -50, np.float32)
+            out[f'box_{stride}'] = np.ones((1, grid, grid, 4), np.float32)
+            out[f'mces_{stride}'] = np.ones((1, grid, grid, 32), np.float32)
+        out['cls_32'][0, 5, 5, 364] = 4
+        out['cls_32'][0, 5, 5, 0] = 3
+        out['protos'] = np.ones((1, 160, 160, 32), np.float32)
+        from types import SimpleNamespace
+        runner = SimpleNamespace(input_size=(640, 640))
+
+        from samples.vision.ultralytics_yolo.runtime.python.segment import YOLO26Seg, YOLO26SegConfig
+        cfg = YOLO26SegConfig("unused", classes_num=365, objects365=True)
+        model = YOLO26Seg(cfg, runner=runner)
+        boxes, scores, labels, masks = model.postprocess(out, 640, 640)
+        self.assertEqual(len(masks), 2)
+        np.testing.assert_array_equal(masks[0], masks[1])
+        self.assertTrue(masks[0].any())
+
+        self.assertEqual(labels.tolist(), [364, 0])
+        np.testing.assert_array_equal(boxes, [[144, 144, 208, 208]] * 2)
+        self.assertGreater(scores[0], scores[1])
+        out['cls_8'][0, 1, 1, :] = 1
+        _, scores, labels, _ = select_objects365(out, .25)
+        self.assertEqual(len(scores), 300)
+        self.assertEqual(labels[:4].tolist(), [364, 0, 0, 1])
+        out['cls_8'][0, 1, 1, 0] = np.nan
+        with self.assertRaises(ValueError):
+            select_objects365(out, .25)
