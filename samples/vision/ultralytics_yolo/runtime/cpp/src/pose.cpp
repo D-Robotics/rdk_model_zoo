@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-// YoloPose: human pose over the nine-output YOLO11/YOLO26 contract (three
-// scales of 1-class + box + 51-channel keypoint maps), class-agnostic NMS,
+// YoloPose: human pose with three scales or four for YOLOv8x-Pose-P6 (DFL
+// or direct box + 1-class + 51-channel keypoint maps), class-agnostic NMS,
 // COCO 17-keypoint skeletons. Keypoint scores stay raw logits and the
 // renderer thresholds them in logit space. Board resources live on the
 // shared backend; this file owns the task lifecycle and decode.
@@ -39,7 +39,7 @@ namespace yolo {
 namespace {
 
 const int kClasses = 1;    // pose models detect person only
-const int kStrides[3] = {8, 16, 32};
+const int kStrides[4] = {8, 16, 32, 64};
 const int kKptNum = 17;    // COCO keypoints
 const int kKptEncode = 3;  // x, y, confidence
 
@@ -103,7 +103,12 @@ struct YoloPose::Impl {
     if (plan.protocol == InputProtocol::kUnknown)
       throw std::runtime_error("Unsupported model input: " + protocol_error);
 
-    output_set.bind(model_handle, plan.input_h, plan.input_w, false);
+    int32_t count = 0;
+    if (hbDNNGetOutputCount(&count, model_handle) || (count != 9 && count != 12))
+      throw std::invalid_argument("Expected 9 pose outputs or 12 Pose-P6 outputs");
+    output_set.bind(model_handle, count, [&](const std::vector<OutputShape>& shapes) {
+      output_set.heads = bind_task_heads(shapes, plan.input_h, plan.input_w, false);
+    });
 
     if (!input.allocate(model_handle, plan))
       throw std::runtime_error("Failed to allocate model input tensors");
@@ -215,7 +220,7 @@ YoloPose::Result YoloPose::postprocess(const RawResult& raw) const {
 
   const bool direct_ltrb = raw.heads.direct_ltrb;
 
-  for (int scale = 0; scale < 3; ++scale) {
+  for (int scale = 0; scale < raw.heads.scales; ++scale) {
     const int cls_idx = raw.heads.cls[scale];
     const int box_idx = raw.heads.box[scale];
     const int kpt_idx = raw.heads.extra[scale];
@@ -254,8 +259,9 @@ YoloPose::Result YoloPose::postprocess(const RawResult& raw) const {
         const float x2 = cx + ltrb[2] * stride;
         const float y2 = cy + ltrb[3] * stride;
 
-        if (x1 >= 0 && y1 >= 0 && x2 > x1 && y2 > y1 && x2 <= input_w &&
-            y2 <= input_h) {
+        // P6 matches the Python decoder, retaining boxes across image edges.
+        const bool inside = x1 >= 0 && y1 >= 0 && x2 <= input_w && y2 <= input_h;
+        if (x2 > x1 && y2 > y1 && (inside || raw.heads.scales == 4)) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
