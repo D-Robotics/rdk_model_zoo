@@ -776,3 +776,14 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### Split export for RT-DETR-L and RT-DETR-X
+
+Run from the repository root. Replace `l` with `x` in the weight and output names for RT-DETR-X. Use encoder opset 11 for X5 and 17 for the S series. The CPU decoder runs in ONNX Runtime with opset 17.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_rtdetr --weights rtdetr-l.pt --encoder-opset 11 --output rt11-l
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /data/coco --model rt11-l/encoder.onnx --rtdetr-decoder rt11-l/decoder.onnx --output-dir rt11-l-fp32
+```
+
+Quantize only the encoder with linear stretch resizing to 640×640. Export checks P3, P4, P5 and complete queries. Keep both graphs and sha256.json together. Include CPU decoding in end-to-end benchmarks. Board compilation and inference need separate validation.
