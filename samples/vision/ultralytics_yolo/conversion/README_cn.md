@@ -150,8 +150,10 @@ opset=...)`。Ultralytics 通常把 ONNX 写在权重旁边；启动 Mapper 前�
 实际路径，Mapper 不会猜测或替换相似文件。
 
 YOLO26 检测器使用单独的图导出器，因为它输出三个 NHWC 分类张量和三个
-四通道直接 LTRB 张量。默认值为 X5 `opset=11, simplify=1`，S 系列
+四通道直接 LTRB 张量。默认值为 X5 `opset=11, simplify=0`，S 系列
 `opset=19, simplify=0`。
+
+X5 默认关闭 ONNX 简化。onnxslim 0.1.100 可能合并 Split/Concat，导致编译器为未使用的 Split 输出增加 CPU 反量化任务。使用原版 OE 镜像时，请保留默认值，导出后也不要再次简化模型。
 
 ```bash
 python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \

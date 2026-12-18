@@ -155,16 +155,12 @@ def s_toolchain(march: str = "nash-e") -> ToolchainProfile:
 def export_defaults(platform: str, family: str = "yolo11") -> Tuple[int, bool]:
     """Return the reviewed ONNX export defaults for a target and family.
 
-    The ONNX graph export is shared, but the supported toolchains use
-    different opset defaults.  YOLO26's detector also uses simplification on
-    X5; the generic Ultralytics exporter historically leaves simplification
-    disabled for both families.  Callers can still pass explicit overrides.
+    Keep simplification off for all families. Folding Split into Concat
+    can leave dead outputs that X5 compilers dequantize on the CPU.
     """
 
     if platform not in {"x5", "s100", "s100p", "s600"}:
         raise ValueError(f"unsupported export platform: {platform!r}")
-    if family == "yolo26":
-        return (11 if platform == "x5" else 19, platform == "x5")
     return (11 if platform == "x5" else 19, False)
 
 

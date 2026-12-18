@@ -77,7 +77,7 @@ class Yolo26Contracts(unittest.TestCase):
             if task=='obb':model.model.model=[head.OBB26()]
             modules={'torch':torch,'torch.nn':nn,'ultralytics':ul,'ultralytics.nn.modules':head}
             if task=='cls':module.convert_linear_to_conv=lambda _:False
-            for platform,opset,simplify in [('x5',11,True),('s600',19,False)]:
+            for platform,opset,simplify in [('x5',11,False),('s600',19,False)]:
                 with self.subTest(task=task,platform=platform),patch.dict(sys.modules,modules),patch.object(sys,'argv',['export','--weights','mock.pt','--output','output.onnx','--platform',platform]),patch.object(module,'adapt_calibration_batch8') as adapt:
                     module.main()
                     self.assertEqual(model.export.call_args.kwargs['opset'],opset)

@@ -163,7 +163,9 @@ mapper does not guess a similar file.
 
 YOLO26 detection has a separate graph exporter because its head emits three
 NHWC classification tensors and three direct four-channel LTRB tensors. The
-platform defaults are X5 `opset=11, simplify=1` and S `opset=19, simplify=0`.
+platform defaults are X5 `opset=11, simplify=0` and S `opset=19, simplify=0`.
+
+X5 exports disable ONNX simplification by default. Folding Split/Concat with onnxslim 0.1.100 can cause the compiler to add CPU dequantization tasks for unused Split outputs. Keep the default and avoid simplifying the exported model again when using the original OE image.
 
 ```bash
 python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
