@@ -54,6 +54,9 @@ namespace yolo {
 
 struct Options {
   std::string task = "detect";  // detect | segment | pose | classify | obb
+#ifdef YOLO_RTDETR
+  std::string decoder_path;
+#endif
   std::string model_path;
   std::string image_path;
   std::string output_path;
@@ -127,6 +130,9 @@ void report_obb(const Options& options, const YoloObb::Prediction& run,
 // the expected outputs per frame, so each process holds exactly
 // options.pipeline_streams runtime contexts and performs exactly one
 // validation predict. Returns a process exit code. Definitions in src/cli.cpp.
+#ifdef YOLO_RTDETR
+int run_rtdetr(const Options&, const SourceImage&);
+#endif
 int run_detect_benchmark(const Options& options, const SourceImage& source,
                          YoloDetect* main_model,
                          const YoloDetect::Prediction& validation);

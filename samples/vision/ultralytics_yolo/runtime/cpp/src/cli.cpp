@@ -43,6 +43,9 @@
 #include <opencv2/opencv.hpp>
 
 #include "cli.hpp"
+#ifdef YOLO_RTDETR
+#include "rtdetr.hpp"
+#endif
 #include "imagenet_labels.hpp"
 
 namespace yolo {
@@ -267,6 +270,9 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
+#ifdef YOLO_RTDETR
+      << "  --rtdetr-decoder FILE  detect with 640x640 stretch and CPU decoder\n"
+#endif
       << "  --head auto|dfl|ltrb\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
@@ -329,6 +335,11 @@ Options parse_options(int argc, char** argv) {
       options.json_path = next_value(arg);
       if (options.json_path.empty())
         throw std::runtime_error("--json path cannot be empty");
+#ifdef YOLO_RTDETR
+    } else if (arg == "--rtdetr-decoder") {
+      options.decoder_path = next_value(arg);
+      if (options.decoder_path.empty()) throw std::invalid_argument("Missing RT-DETR decoder");
+#endif
     } else if (arg == "--head") {
       options.head = next_value(arg);
     } else if (arg == "--score-thres") {
@@ -735,6 +746,28 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
 }
 
 }  // namespace
+
+#ifdef YOLO_RTDETR
+int run_rtdetr(const Options& options, const SourceImage& source) {
+  if (options.task != "detect" || options.resize_type != 0 || options.head != "auto" ||
+      options.save_result)
+    throw std::invalid_argument("Use --task detect --resize-type 0 without head or rendering overrides");
+  RTDetr model(options);
+  RTDetr::Input image;
+  image.bgr = source.bgr();
+  image.source_rows = source.rows();
+  image.source_cols = source.cols();
+  RTDetr::Result result;
+  run_pipeline(&model, image, &result, nullptr);
+  for (const auto& d : result.detections)
+    std::cout << std::setprecision(9) << "RTDETR " << d.class_id << ' ' << d.score
+              << ' ' << d.x1 << ' ' << d.y1 << ' ' << d.x2 << ' ' << d.y2 << '\n';
+  if (!options.benchmark) return 0;
+  return run_task_benchmark(options, source, &model, result.detections.size(),
+                            "native_cpp_rtdetr_ort", "detections", "in_memory_bgr_to_detections",
+                            [](const Options& parsed) { return parsed; });
+}
+#endif
 
 int run_detect_benchmark(const Options& options, const SourceImage& source,
                          YoloDetect* main_model,

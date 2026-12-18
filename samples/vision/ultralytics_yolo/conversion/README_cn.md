@@ -732,3 +732,14 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### RT-DETR-L 和 RT-DETR-X 分段导出
+
+在仓库根目录运行。将权重文件名和输出目录中的 `l` 换成 `x` 即可导出大模型。X5 编码器使用 opset 11，S 系列使用 17。CPU 解码器固定为 opset 17，需要 ONNX Runtime。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_rtdetr --weights rtdetr-l.pt --encoder-opset 11 --output rt11-l
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --root /data/coco --model rt11-l/encoder.onnx --rtdetr-decoder rt11-l/decoder.onnx --output-dir rt11-l-fp32
+```
+
+仅量化编码器，使用 640×640 直接缩放与线性插值。导出时校验 P3、P4、P5 和完整查询，保留同次导出的两个文件及 sha256.json。端到端测速应包含 CPU 解码。导出校验不代表板端编译或推理通过。

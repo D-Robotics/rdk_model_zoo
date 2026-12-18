@@ -322,3 +322,20 @@ its target, task, layout, dtype and output head against the selected program.
 The shared `OutputTensorOwner` retains an acquired buffer for cleanup when an
 SDK allocation returns an error with a non-null address, and rejects success
 with a null address.
+
+### Split RT-DETR-L/X inference
+
+Pair the BPU encoder and CPU decoder from the same export. The encoder takes 640×640 NV12 and produces three NHWC float tensors. The decoder consumes NCHW p3, p4 and p5. Provide ARM64 ONNX Runtime headers and a matching shared library accessible to the loader.
+
+```bash
+cmake -S . -B build-rt -DYOLO_RTDETR=ON -DCMAKE_BUILD_TYPE=Release \
+  -DORT_INCLUDE_DIR="$ORT_ROOT/include" -DORT_LIBRARY="$ORT_ROOT/lib/libonnxruntime.so"
+cmake --build build-rt -j1
+build-rt/ultralytics_yolo_cpp --task detect --resize-type 0 --no-save \
+  --rtdetr-decoder decoder.onnx --score-thres 0.001 encoder.hbm image.jpg \
+  --benchmark --warmup 20 --runs 200 --rounds 3 --pipeline-streams 1 --opencv-threads all --json rt-1.json
+```
+
+Pass the corresponding .bin on X5. Repeat with two streams and a different JSON path. Each stream owns an encoder and a decoder with two intra-op threads. End-to-end timing includes BGR resize, NV12 conversion, encoding, feature copies and transpose, CPU decoding, global top-300 query/class selection and coordinate restoration. There is no NMS. The model tool measures the encoder alone. Record both SHA-256 digests and the ONNX Runtime version.
+
+On memory-constrained boards append `--capture-only` to the COCO evaluation command. Copy the complete output directory to the host and run `python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco score capture --root coco` from the repository root. Scoring checks image, annotation and prediction digests.
