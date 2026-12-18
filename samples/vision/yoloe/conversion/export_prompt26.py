@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Freeze ordered text or visual YOLOE-26 prompts into a direct-LTRB segmenter."""
+"""Freeze ordered text or visual YOLOE v8/11/26 prompts into a direct-LTRB segmenter."""
 import argparse
 import hashlib
 import json
@@ -13,7 +13,7 @@ import numpy as np
 import onnxruntime as ort
 import torch
 from ultralytics import YOLOE
-from ultralytics.nn.modules.head import YOLOESegment26
+from ultralytics.nn.modules.head import YOLOESegment, YOLOESegment26
 
 
 def digest(path):
@@ -39,8 +39,12 @@ def forward(head, features):
     levels = features[:3]
     outputs = []
     for i, x in enumerate(levels):
-        outputs.extend(t.permute(0, 2, 3, 1) for t in (head.cv3[i](x), head.cv2[i](x), head.cv5[i](x)))
-    return (*outputs, head.proto(levels, return_semantic=False).permute(0, 2, 3, 1))
+        boxes = head.cv2[i](x)
+        if head.reg_max == 16:
+            boxes = head.dfl(boxes.flatten(2)).reshape(x.shape[0], 4, *x.shape[2:])
+        outputs.extend(t.permute(0, 2, 3, 1) for t in (head.cv3[i](x), boxes, head.cv5[i](x)))
+    proto = head.proto(levels[0]) if head.reg_max == 16 else head.proto(levels, return_semantic=False)
+    return (*outputs, proto.permute(0, 2, 3, 1))
 
 
 @torch.no_grad()
@@ -60,23 +64,28 @@ def _export(args):
         raise ValueError("Use local weights and a new output directory")
     model = YOLOE(str(args.weights)).model.float().eval()
     head = model.model[-1]
-    if (type(head) is not YOLOESegment26 or hasattr(head, "lrpc") or head.is_fused
-            or head.reg_max != 1 or head.nm != 32 or head.end2end):
-        raise ValueError("Expected a YOLOE-26 prompt checkpoint with dense inference")
+    bins = {YOLOESegment: 16, YOLOESegment26: 1}.get(type(head))
+    if (bins is None or hasattr(head, "lrpc") or head.is_fused
+            or head.reg_max != bins or head.nm != 32 or head.end2end):
+        raise ValueError("Expected a YOLOE prompt checkpoint with dense inference")
     if args.visual:
         embedding = visual_prompt(model, args.visual, len(labels))
         source = args.visual
     else:
-        source = Path("mobileclip2_b.ts")
-        if model.text_model != "mobileclip2:b" or not source.is_file():
-            raise ValueError("Place the matching mobileclip2_b.ts in the working directory")
+        encoder = getattr(model, "text_model", "mobileclip:blt")
+        files = {"mobileclip:blt": "mobileclip_blt.ts", "mobileclip2:b": "mobileclip2_b.ts"}
+        if encoder not in files or not Path(files[encoder]).is_file():
+            raise ValueError(f"Missing local encoder for {encoder}")
+        source = Path(files[encoder])
         embedding = model.get_text_pe(labels, cache_clip_model=False)
     if embedding.shape != (1, len(labels), 512) or not torch.isfinite(embedding).all():
         raise ValueError("Invalid prompt embeddings")
     model.set_classes(labels, embedding)
     image = torch.rand(1, 3, 640, 640, generator=torch.Generator().manual_seed(26))
     (_, proto), raw = model(image)
-    ref = raw["one2many"]
+    ref = raw.get("one2many", raw)
+    if bins == 16:
+        ref["boxes"] = head.dfl(ref["boxes"])
     head.fuse(embedding)
     head.forward = MethodType(forward, head)
     names = [f"{kind}_{s}" for s in (8, 16, 32) for kind in ("cls", "box", "mces")] + ["protos"]
@@ -95,7 +104,7 @@ def _export(args):
             expected = proto if i == 3 else ref[field]
             torch.testing.assert_close(actual, expected, atol=2e-4, rtol=1e-4)
             errors[field] = float((actual - expected).abs().max())
-        meta = dict(labels=labels, mode="visual" if args.visual else "text", weights_sha256=digest(args.weights),
+        meta = dict(reg_max=bins, labels=labels, mode="visual" if args.visual else "text", weights_sha256=digest(args.weights),
                     prompt_source_sha256=digest(source), onnx_sha256=digest(path), opset=args.opset,
                     torch_mkldnn_enabled=torch.backends.mkldnn.enabled, torch_version=str(torch.__version__),
                     ort_version=ort.__version__, max_absolute_errors=errors)

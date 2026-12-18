@@ -233,16 +233,16 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 
 <!-- END CPU S CONVERSIONS 20261104 -->
 
-## YOLOE-26 with fixed text or visual prompts
+## YOLOE v8, 11 and 26 with fixed text or visual prompts
 
-Use `export_prompt26.py` with a local YOLOE-26 segmentation checkpoint and an ordered JSON list of class names. The script embeds one prompt set at export time. Re-export and recalibrate to change prompts. It produces a ten-output direct-LTRB graph for the Ultralytics YOLO segmentation runtime, separate from the 4585-class PF recipes above.
+Use `export_prompt26.py` with a local YOLOE v8, 11 or 26 segmentation checkpoint and an ordered JSON list of class names. The script embeds one prompt set at export time. Re-export and recalibrate to change prompts. It produces a ten-output direct-LTRB graph for the Ultralytics YOLO segmentation runtime, separate from the 4585-class PF recipes above.
 
 ```bash
 python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
 python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
 ```
 
-Text encoding requires local `mobileclip2_b.ts` in the working directory plus Ultralytics CLIP. A visual prompt NPZ must contain a uint8 RGB image (640, 640, 3) named `rgb` and aligned binary `masks` (N, 640, 640), ordered as in the label list. Use reference images disjoint from the evaluation split. The manifest records prompt provenance and differences against the original unfused network. Both paths use the dense one-to-many head.
+The v8 and 11 heads decode their 16-bin DFL distributions inside the graph. Text encoding requires local `mobileclip_blt.ts` for v8 and 11 or `mobileclip2_b.ts` for 26 in the working directory plus Ultralytics CLIP. A visual prompt NPZ must contain a uint8 RGB image (640, 640, 3) named `rgb` and aligned binary `masks` (N, 640, 640), ordered as in the label list. Use reference images disjoint from the evaluation split. The manifest records prompt provenance and differences against the original unfused network. Both paths use the dense one-to-many head.
 
 For CPU parity checks affected by oneDNN rounding, add `--native-cpu` to run the PyTorch reference and export without oneDNN. The same error tolerances apply. The manifest records the backend setting and library versions.
 

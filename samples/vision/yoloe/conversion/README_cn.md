@@ -230,16 +230,16 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 
 <!-- END CPU S CONVERSIONS 20261104 -->
 
-## YOLOE-26 固定文本或视觉提示
+## YOLOE v8、11 和 26 固定文本或视觉提示
 
-使用本地 YOLOE-26 分割权重和按类别顺序排列的 JSON 字符串列表。脚本在导出时固定提示，更换提示后需要重新导出和校准。生成的十路直接回归模型走 Ultralytics YOLO 分割推理流程。上文的 4585 类 PF 配方仅用于免提示权重。
+使用本地 YOLOE v8、11 或 26 分割权重和按类别顺序排列的 JSON 字符串列表。脚本在导出时固定提示，更换提示后需要重新导出和校准。生成的十路直接回归模型走 Ultralytics YOLO 分割推理流程。上文的 4585 类 PF 配方仅用于免提示权重。
 
 ```bash
 python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
 python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
 ```
 
-文本编码需要在当前目录放置 `mobileclip2_b.ts` 并安装 Ultralytics CLIP。视觉提示 NPZ 包含名为 `rgb` 的 uint8 RGB 图像 (640, 640, 3)，以及名为 `masks` 的二值掩码 (N, 640, 640)。掩码按类别列表排序，参考图像与验证集分开。清单记录提示来源和相对原始未融合网络的输出误差。两条路径都使用一对多预测头。
+v8 和 11 在图内解码 16 档 DFL 分布。文本编码需要安装 Ultralytics CLIP，并将对应编码器放在当前目录。v8 和 11 使用 `mobileclip_blt.ts`，26 使用 `mobileclip2_b.ts`。视觉提示 NPZ 包含名为 `rgb` 的 uint8 RGB 图像 (640, 640, 3)，以及名为 `masks` 的二值掩码 (N, 640, 640)。掩码按类别列表排序，参考图像与验证集分开。清单记录提示来源和相对原始未融合网络的输出误差。两条路径都使用一对多预测头。
 
 如果 oneDNN 的舍入差异影响 CPU 一致性检查，可加 `--native-cpu`，在 PyTorch 参考推理和导出期间禁用 oneDNN。误差阈值保持不变，清单记录后端设置和库版本。
 
