@@ -304,3 +304,14 @@ el、en、eslav、korean、latin、ta、te、th。按原始顺序保留重复字
 ### X5 浮点输入校准
 
 先用 [X5 转换命令](README.md#float-feature-calibration-on-x5) 将 NCHW 数组写成无文件头的 float32 数据。X5 校准目录只挂载输出的二进制文件，摘要清单放在目录外。S100、S100P、S600 继续使用原始 NumPy 文件。
+
+### PP-OCRv6 Medium 贪心 CTC 实验导出
+
+安装 ONNX 和 ONNX Runtime 后，在仓库根目录运行以下命令。
+
+```bash
+python -m samples.vision.paddle_ocr.conversion.ctc_logits --source model.onnx --calibration calibration --output logits
+```
+
+沿用原图归一化后的 float32 NCHW 校准张量。脚本逐样本比对 40 个时间步的类别和还原后的概率，全部通过后才将模型与 SHA-256 清单写入新目录。
+logits 仅供贪心解码，计算置信度前须恢复 Softmax。新制品需重新测量全量板端精度与性能。

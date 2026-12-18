@@ -336,3 +336,17 @@ python3 -m utils.py_utils.x5_calibration npy_dir raw_dir --shape 1 3 48 320 --co
 Mount only raw_dir at the recipe calibration path on X5. S100, S100P and S600
 use the original NumPy directory. Keep the digest manifest outside both directories.
 The OCR example uses recognition crops. For PP-LCNet orientation use `--shape 1 3 80 160 --count 100`.
+
+### Experimental PP-OCRv6 Medium greedy CTC export
+
+Run from the repository root with ONNX and ONNX Runtime installed.
+
+```bash
+python -m samples.vision.paddle_ocr.conversion.ctc_logits --source model.onnx --calibration calibration --output logits
+```
+
+Use the same normalized float32 NCHW calibration tensors as the original graph.
+For each tensor the exporter checks all 40 class decisions and the reconstructed
+probabilities before writing the graph and SHA-256 manifest to a new directory.
+Use logits only for greedy decoding. Apply Softmax before interpreting confidence.
+Repeat full board accuracy and performance measurements for the new artifact.
