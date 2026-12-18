@@ -16,6 +16,25 @@
 
 这些是计划选择规则，不是自动要求每个 PR 跑所有测试。先绑定用户指定的目标 ref 和实际 SoC（X5、S100/S100P/S600、X3 或 legacy）；Pack 维护分支不能替代目标。用户交付明确要求的检查必须列 required；环境缺失用 not-run。随机张量 perf 与数据集 accuracy 必须是两行。目标 ref 冲突时保留约束并停止依赖该身份的执行，不切换分支。
 
+## X5 板端性能预检
+
+在目标 X5 的每轮计时命令前执行以下只读检查，将输出与该轮日志一起保存。切换模型、线程数或板卡后重新检查。历史记录、启动配置和瞬时频率都不能代替当前策略。
+
+```sh
+check_x5_cpu_governor() {
+    ready=0
+    for path in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+        governor=$(cat "$path") || return 1
+        printf '%s=%s\n' "$path" "$governor"
+        [ "$governor" = performance ] || ready=1
+    done
+    return "$ready"
+}
+check_x5_cpu_governor || exit 1
+```
+
+在板端测试脚本中执行，检查失败时停止该轮，记录读到的策略或读取错误。未经授权不改系统设置。调整后需复查。显式指定的其他调频模式实验也要读取并核对实际策略，按模式分别汇总。尽量同时记录 CPU、BPU 频率，不把 governor 当作固定频率的证明。仅做功能、精度验证或查询历史指标时无需此检查。
+
 ## 统一集成线的仓库门禁划分
 
 统一集成线（`develop`）把静态契约、主机验证和目录数据分成三个 CI workflow，计划验证范围时按此对齐，具体以目标 ref 当前 `.github/workflows/` 与 `utils/tools/host_validation/` 为准：
