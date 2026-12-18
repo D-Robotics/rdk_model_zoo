@@ -7,32 +7,53 @@
 #include <numeric>
 #include <stdexcept>
 #include <vector>
+#include <string>
 
 namespace retrieval {
-inline std::vector<float> prepare(const cv::Mat& image) {
+struct Profile {
+  int size;
+  int width;
+  bool normalize;
+  int interpolation;
+};
+
+inline Profile profile(const std::string& name) {
+  if (name == "datacomp_b32") return {224, 512, false, cv::INTER_CUBIC};
+  if (name == "mobileclip2_s4") return {256, 768, true, cv::INTER_LINEAR};
+  if (name == "mobileclip2_l14") return {224, 768, true, cv::INTER_CUBIC};
+  throw std::invalid_argument("Unknown CLIP profile");
+}
+
+inline std::vector<float> prepare(const cv::Mat& image,
+                                  Profile config = profile("datacomp_b32")) {
+  const int n = config.size;
+  constexpr float mean[] = {0.48145466f, 0.4578275f, 0.40821073f};
+  constexpr float stddev[] = {0.26862954f, 0.26130258f, 0.27577711f};
   if (image.empty() || image.type() != CV_8UC3)
     throw std::invalid_argument("Expected an 8-bit BGR image");
   const int side = std::min(image.cols, image.rows);
-  const int w = cvRound(image.cols * 224.0 / side);
-  const int h = cvRound(image.rows * 224.0 / side);
+  const int w = cvRound(image.cols * double(n) / side);
+  const int h = cvRound(image.rows * double(n) / side);
   cv::Mat resized;
-  cv::resize(image, resized, {w, h}, 0, 0, cv::INTER_CUBIC);
-  const cv::Mat crop = resized(cv::Rect((w - 224) / 2, (h - 224) / 2, 224, 224));
-  std::vector<float> result(3 * 224 * 224);
+  cv::resize(image, resized, {w, h}, 0, 0, config.interpolation);
+  const cv::Mat crop = resized(cv::Rect((w - n) / 2, (h - n) / 2, n, n));
+  std::vector<float> result(3 * n * n);
   for (int c = 0; c < 3; ++c)
-    for (int y = 0; y < 224; ++y)
-      for (int x = 0; x < 224; ++x)
-        result[(c * 224 + y) * 224 + x] = crop.at<cv::Vec3b>(y, x)[2 - c] / 255.f;
+    for (int y = 0; y < n; ++y)
+      for (int x = 0; x < n; ++x) {
+        const float value = crop.at<cv::Vec3b>(y, x)[2 - c] / 255.f;
+        result[(c * n + y) * n + x] = config.normalize ? (value - mean[c]) / stddev[c] : value;
+      }
   return result;
 }
 
-inline std::vector<int> rank(const float* embedding, const cv::Mat& gallery) {
-  if (!embedding || gallery.cols != 512 || gallery.rows < 10 || gallery.type() != CV_32F)
+inline std::vector<int> rank(const float* embedding, const cv::Mat& gallery, int width = 512) {
+  if (!embedding || (width != 512 && width != 768) || gallery.cols != width || gallery.rows < 10 || gallery.type() != CV_32F)
     throw std::invalid_argument("Invalid retrieval inputs");
-  cv::Mat query(512, 1, CV_32F);
-  const double length = std::sqrt(std::inner_product(embedding, embedding + 512, embedding, 0.0));
+  cv::Mat query(width, 1, CV_32F);
+  const double length = std::sqrt(std::inner_product(embedding, embedding + width, embedding, 0.0));
   if (!std::isfinite(length) || length < 1e-10) throw std::runtime_error("Invalid query norm");
-  for (int k = 0; k < 512; ++k) query.at<float>(k) = embedding[k] / length;
+  for (int k = 0; k < width; ++k) query.at<float>(k) = embedding[k] / length;
   cv::Mat similarities = gallery * query;
   if (!cv::checkRange(similarities)) throw std::runtime_error("Nonfinite cosine scores");
   std::vector<int> order(gallery.rows);

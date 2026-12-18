@@ -9,14 +9,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from samples.vision.clip.runtime.python.matching import prepare_inputs
+from samples.vision.clip.runtime.python.retrieval_images import PROFILES, image_tensor
 
 
 ANNOTATIONS = "afe3b30e403dd7f228e2373023abbd60042a6e10ec6874d3652df034d289ebb9"
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for data in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(data)
+    return digest.hexdigest()
 
 
 def recalls(query, gallery, query_ids, gallery_ids):
@@ -32,13 +36,13 @@ def recalls(query, gallery, query_ids, gallery_ids):
     return {f"recall_{k}": float(n / len(query)) for k, n in zip((1, 5, 10), hits)}
 
 
-def features(predict, tensors, count):
-    rows = np.empty((count, 512), np.float32)
+def features(predict, tensors, count, width=512):
+    rows = np.empty((count, width), np.float32)
     seen = 0
     for index, tensor in enumerate(tensors):
         raw = np.asarray(predict(tensor))
         length = np.linalg.norm(raw)
-        if raw.shape != (1, 512) or not np.isfinite(length) or length < 1e-10:
+        if raw.shape != (1, width) or not np.isfinite(length) or length < 1e-10:
             raise ValueError(f"Invalid embedding at index {index}")
         rows[index] = raw[0] / length
         seen += 1
@@ -71,18 +75,18 @@ def predictor(path, backend):
     return infer
 
 
-def image_inputs(records, root, checksum):
+def image_inputs(records, root, checksum, profile="datacomp_b32"):
     # Text is encoded once for the entire gallery, separately from the image run.
-    placeholder = np.zeros((1, 77), np.int32)
     for record in records:
         path = root / record["file_name"]
         data = path.read_bytes()
         checksum.update(hashlib.sha256(data).digest())
         frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        yield prepare_inputs(frame, ["image"], lambda _: placeholder).tensors["image"]
+        yield image_tensor(frame, profile)
 
 
-def evaluate(annotation, images, image_model, text_model, output, backend, cache):
+def evaluate(annotation, images, image_model, text_model, output, backend, cache, profile="datacomp_b32"):
+    _, width = PROFILES[profile]
     if digest(annotation) != ANNOTATIONS:
         raise ValueError("Expected the official captions_val2017.json")
     dataset = json.loads(annotation.read_text())
@@ -98,7 +102,7 @@ def evaluate(annotation, images, image_model, text_model, output, backend, cache
         from samples.vision.clip.runtime.python.simple_tokenizer import PromptTokenizer
         tokenizer = PromptTokenizer()
         inputs = (tokenizer([c["caption"]], truncate=True) for c in captions)
-        texts = features(predictor(text_model, "onnx"), inputs, len(captions))
+        texts = features(predictor(text_model, "onnx"), inputs, len(captions), width)
         np.save(output / "texts.npy", texts, allow_pickle=False)
         cache = output
         receipt = dict(annotations=ANNOTATIONS, text_sha256=text_hash, features=digest(cache / "texts.npy"))
@@ -108,16 +112,19 @@ def evaluate(annotation, images, image_model, text_model, output, backend, cache
         if receipt != dict(annotations=ANNOTATIONS, text_sha256=text_hash, features=digest(cache / "texts.npy")):
             raise ValueError("Caption cache does not match the annotation and text model")
         texts = np.load(cache / "texts.npy", allow_pickle=False)
-        if texts.shape != (25014, 512) or not np.isfinite(texts).all():
+        if texts.shape != (25014, width) or not np.isfinite(texts).all():
             raise ValueError("Invalid caption embeddings")
     checksum = hashlib.sha256()
-    visual = features(predictor(image_model, backend), image_inputs(pictures, images, checksum), len(pictures))
+    visual = features(predictor(image_model, backend), image_inputs(pictures, images, checksum, profile),
+                      len(pictures), width)
     np.save(output / "images.npy", visual, allow_pickle=False)
     result = dict(dataset="COCO captions val2017", images=len(pictures), captions=len(captions),
                   dataset_sha256=checksum.hexdigest(), annotation_sha256=ANNOTATIONS,
                   model_sha256=digest(image_model), text_sha256=text_hash, backend=backend,
                   text_features_sha256=receipt["features"], image_to_text=recalls(visual, texts, image_ids, text_ids),
                   text_to_image=recalls(texts, visual, text_ids, image_ids))
+    if profile != "datacomp_b32":
+        result.update(profile=profile, embedding_width=width)
     (output / "metrics.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
 
 
@@ -126,5 +133,6 @@ if __name__ == "__main__":
     for arg in ("annotation", "images", "image-model", "text-model", "output"):
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
+    parser.add_argument("--profile", choices=tuple(PROFILES), default="datacomp_b32")
     parser.add_argument("--cache", type=Path, help="Reuse the verified CPU text gallery from an earlier run")
     evaluate(**vars(parser.parse_args()))

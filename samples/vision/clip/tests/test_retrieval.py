@@ -29,3 +29,19 @@ class RetrievalTests(unittest.TestCase):
                 features(lambda x: x, [bad], 1)
         with self.assertRaises(ValueError):
             features(lambda x: x, [row], 2)
+
+    def test_mobile_profiles(self):
+        from samples.vision.clip.conversion.export_mobileclip import specification
+        from samples.vision.clip.runtime.python.retrieval_images import image_tensor
+        for name, side in (("mobileclip2_s4", 256), ("mobileclip2_l14", 224)):
+            for role in ("image", "text"):
+                self.assertEqual(specification(f"{name}_{role}.ts"), (name, role, 768))
+            frame = np.full((125, 300, 3), [255, 0, 128], np.uint8)
+            x = image_tensor(frame, name)
+            self.assertEqual(x.shape, (1, 3, side, side))
+            self.assertEqual(x.dtype, np.float32)
+            self.assertAlmostEqual(float(x[0, 0, 0, 0]), (128 / 255 - 0.48145466) / 0.26862954, places=6)
+        for name in ("mobileclip2_b.ts", "mobileclip_blt.ts"):
+            self.assertEqual(specification(name)[1:], ("text", 512))
+        with self.assertRaises(ValueError):
+            features(lambda x: x, [np.ones((1, 512))], 1, 768)

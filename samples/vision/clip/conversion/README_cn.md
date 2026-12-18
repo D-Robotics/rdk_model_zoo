@@ -127,3 +127,19 @@ X5 的图像编码器使用 opset 11。图像图已包含源模型的 RGB 归一
 ### X5 浮点输入校准
 
 先用 [X5 转换命令](README.md#float-feature-calibration-on-x5) 将 NCHW 数组写成无文件头的 float32 数据。X5 校准目录只挂载输出的二进制文件，摘要清单放在目录外。S100、S100P、S600 继续使用原始 NumPy 文件。
+
+### MobileCLIP 编码器
+
+使用 `mobileclip_sources.json` 固定的 Ultralytics TorchScript 权重。配对模型包括 `mobileclip2_s4`（256 像素、双线性）和 `mobileclip2_l14`（224 像素、双三次）。两者均按短边缩放、中心裁剪，使用 OpenAI RGB 归一化和 768 维特征。参考 [OpenCLIP 预训练模型配置](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py)。`mobileclip_blt.ts` 和 `mobileclip2_b.ts` 的 forward 接收文本，输出 512 维特征，不能使用 S4 或 L14 的文本库。
+
+在仓库根目录运行。X5 图像编码器导出使用 opset 11，S 系列使用 17，CPU 文本编码器使用 17。校准、评测和 C++ 检索必须使用同一配置。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_image.ts --image test.jpg --output s4-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_text.ts --output s4-text
+python3 -m samples.vision.clip.conversion.calibrate_datacomp --training train --validation val2017 --output calibration/image --profile mobileclip2_s4
+python3 -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json --images val2017 --image-model s4-image/image.onnx --text-model s4-text/text.onnx --profile mobileclip2_s4 --output s4-eval
+clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
+```
+
+使用 recipes 中对应的配置文件。文本库按描述 ID 排序，包含 25,014 个单位向量，采用小端 float32。C++ 计时包括图像编码和预计算文本库的前十名检索，不含文本编码。

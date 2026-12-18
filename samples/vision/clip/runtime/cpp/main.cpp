@@ -47,9 +47,11 @@ struct Pipeline {
   yolo::OutputTensorOwner input, output;
   std::vector<size_t> src, dst;
 
-  static constexpr int height = 224, width = 224;
+  const retrieval::Profile profile;
+  const int height, width;
 
-  explicit Pipeline(const char* file) {
+  Pipeline(const char* file, retrieval::Profile config)
+      : profile(config), height(config.size), width(config.size) {
     const char** names = nullptr;
     int count = 0;
     hbDNNTensorProperties in{}, out{};
@@ -62,14 +64,14 @@ struct Pipeline {
         hbDNNGetOutputTensorProperties(&out, model, 0))
       throw std::runtime_error("Expected a single image encoder");
     src = layout(in, {1, 3, height, width});
-    dst = layout(out, {1, 512});
+    dst = layout(out, {1, profile.width});
     if (input.allocate(in) || output.allocate(out)) throw std::runtime_error("Allocation failed");
   }
 
   std::vector<int> run(const cv::Mat& image, const cv::Mat& gallery,
                   yolo::StageTiming& time) {
     const auto start = Clock::now();
-    const auto chw = retrieval::prepare(image);
+    const auto chw = retrieval::prepare(image, profile);
     const auto ready = Clock::now();
     auto* data = static_cast<float*>(YOLO_SYS_MEM(input.tensor)->virAddr);
     std::memset(data, 0, input.tensor.properties.alignedByteSize);
@@ -83,7 +85,7 @@ struct Pipeline {
       throw std::runtime_error("Image inference failed");
     const auto done = Clock::now();
     const auto* scores = static_cast<float*>(YOLO_SYS_MEM(output.tensor)->virAddr);
-    auto indices = retrieval::rank(scores, gallery);
+    auto indices = retrieval::rank(scores, gallery, profile.width);
     const auto end = Clock::now();
     time.preprocess_ms = Ms(ready - start).count();
     time.runtime_ms = Ms(done - ready).count();
@@ -96,21 +98,28 @@ struct Pipeline {
 
 int main(int argc, char** argv) {
   try {
+    std::string name = "datacomp_b32";
+    if (argc > 2 && std::string(argv[1]) == "--profile") {
+      name = argv[2];
+      argc -= 2;
+      argv += 2;
+    }
+    const auto profile = retrieval::profile(name);
     if (argc != 4 && argc != 8)
-      throw std::invalid_argument("clip_rank MODEL IMAGE GALLERY_F32 [STREAMS JSON SOURCE_SHA EXE_SHA]");
+      throw std::invalid_argument("clip_rank [--profile NAME] MODEL IMAGE GALLERY_F32 [STREAMS JSON SOURCE_SHA EXE_SHA]");
     cv::setNumThreads(cv::getNumberOfCPUs());
     const auto image = cv::imread(argv[2]);
-    cv::Mat gallery(25014, 512, CV_32F);
+    cv::Mat gallery(25014, profile.width, CV_32F);
     std::ifstream file(argv[3], std::ios::binary);
     if (!file.read(reinterpret_cast<char*>(gallery.data), gallery.total() * sizeof(float)) ||
         file.peek() != std::char_traits<char>::eof())
-      throw std::invalid_argument("Expected exactly 25014 x 512 little-endian float32 values");
+      throw std::invalid_argument("Caption gallery size does not match the selected profile");
     for (int i = 0; i < gallery.rows; ++i) {
       const double norm = cv::norm(gallery.row(i));
       if (!std::isfinite(norm) || std::abs(norm - 1) > 1e-4)
         throw std::invalid_argument("Gallery vectors must have unit norm");
     }
-    auto first = std::make_shared<Pipeline>(argv[1]);
+    auto first = std::make_shared<Pipeline>(argv[1], profile);
     yolo::StageTiming initial;
     const auto reference = first->run(image, gallery, initial);
     std::cout << "Caption rows";
@@ -129,14 +138,14 @@ int main(int argc, char** argv) {
     yolo::BenchmarkMeta meta;
     meta.model_path = argv[1];
     meta.image_path = argv[2];
-    meta.implementation = "datacomp_b32_cpp";
+    meta.implementation = name + "_cpp";
     meta.output_kind = "caption_top10";
     meta.timing_scope = "in_memory_bgr_to_top10_of_25014_precomputed_captions";
     meta.online_cpu_threads = cv::getNumberOfCPUs();
     meta.opencv_threads = cv::getNumThreads();
     std::vector<yolo::BenchmarkPipeline> streams;
     for (int i = 0; i < options.pipeline_streams; ++i) {
-      auto pipe = i ? std::make_shared<Pipeline>(argv[1]) : first;
+      auto pipe = i ? std::make_shared<Pipeline>(argv[1], profile) : first;
       streams.emplace_back([&, pipe](yolo::StageTiming* time, size_t* count, std::string* error) {
         try {
           if (pipe->run(image, gallery, *time) != reference)

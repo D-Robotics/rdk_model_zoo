@@ -142,3 +142,19 @@ python3 -m utils.py_utils.x5_calibration npy_dir raw_dir --shape 1 3 224 224 --c
 
 Mount only raw_dir at the recipe calibration path on X5. S100, S100P and S600
 use the original NumPy directory. Keep the digest manifest outside both directories.
+
+### MobileCLIP entry points
+
+Use the verified Ultralytics TorchScript files in `mobileclip_sources.json`. The two paired profiles are `mobileclip2_s4` (256 pixels, bilinear) and `mobileclip2_l14` (224 pixels, bicubic). Both use the short side, a center crop, OpenAI RGB normalization and a 768-dimensional embedding. See the [OpenCLIP pretrained configuration](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py). The forward methods in `mobileclip_blt.ts` and `mobileclip2_b.ts` take text tokens and return 512-dimensional vectors. Keep those two files separate from the S4 and L14 galleries.
+
+Run these commands from the repository root. Use opset 11 for the X5 image export and 17 for S-series images. The text encoder runs on CPU with opset 17. Select the same profile in calibration, evaluation and the C++ ranking command.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_image.ts --image test.jpg --output s4-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_text.ts --output s4-text
+python3 -m samples.vision.clip.conversion.calibrate_datacomp --training train --validation val2017 --output calibration/image --profile mobileclip2_s4
+python3 -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json --images val2017 --image-model s4-image/image.onnx --text-model s4-text/text.onnx --profile mobileclip2_s4 --output s4-eval
+clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
+```
+
+Use the matching recipe in `recipes`. The gallery contains 25,014 unit vectors in caption-ID order as little-endian float32. The C++ timing includes image encoding and top-10 ranking against precomputed captions. It excludes text encoding.

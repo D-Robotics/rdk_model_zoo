@@ -6,6 +6,13 @@ int main() {
   image(cv::Rect(112, 0, 224, 224)).setTo(cv::Scalar(255, 0, 128));
   auto data = retrieval::prepare(image);
   if (data.size() != 150528 || data[0] != 128.f / 255 || data.back() != 1) return 1;
+  auto s4 = retrieval::prepare(image, retrieval::profile("mobileclip2_s4"));
+  if (s4.size() != 3 * 256 * 256 ||
+      std::abs(s4[128 * 256 + 128] - (128.f / 255 - 0.48145466f) / 0.26862954f) > 1e-6) return 4;
+  cv::Mat wide = cv::Mat::eye(12, 768, CV_32F);
+  std::vector<float> v(768);
+  v[7] = 1;
+  if (retrieval::rank(v.data(), wide, 768).front() != 7) return 5;
   cv::Mat gallery = cv::Mat::eye(12, 512, CV_32F);
   std::vector<float> query(512);
   query[11] = 2;

@@ -9,10 +9,10 @@ import cv2
 import numpy as np
 
 from samples.vision.clip.evaluator.retrieval import digest
-from samples.vision.clip.runtime.python.matching import prepare_inputs
+from samples.vision.clip.runtime.python.retrieval_images import PROFILES, image_tensor
 
 
-def calibrate(training, validation, output):
+def calibrate(training, validation, output, profile="datacomp_b32"):
     excluded = {digest(path) for path in validation.glob("*.jpg")}
     if len(list(validation.glob("*.jpg"))) != 5000:
         raise ValueError("Expected COCO val2017 for the exclusion check")
@@ -27,9 +27,9 @@ def calibrate(training, validation, output):
         if source_sha in excluded:
             continue
         excluded.add(source_sha)
-        prepared = prepare_inputs(cv2.imread(str(path)), ["image"], lambda _: np.zeros((1, 77), np.int32))
+        prepared = image_tensor(cv2.imread(str(path)), profile)
         target = output / f"{len(records):04d}.npy"
-        np.save(target, prepared.tensors["image"], allow_pickle=False)
+        np.save(target, prepared, allow_pickle=False)
         records.append([path.name, source_sha, target.name, digest(target)])
         if len(records) == 200:
             break
@@ -43,4 +43,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("training", "validation", "output"):
         parser.add_argument("--" + key, required=True, type=Path)
+    parser.add_argument("--profile", choices=tuple(PROFILES), default="datacomp_b32")
     calibrate(**vars(parser.parse_args()))
