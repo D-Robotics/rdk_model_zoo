@@ -1938,3 +1938,21 @@ mapping cls, box and angle at strides 8, 16, 32 (e.g. cls_8) to verified
 tensor names. Transfer records.jsonl and capture.json to the scoring host.
 Compare dataset SHA256 and policy before reporting results. Captures contain
 ground truth. Keep them with the licensed dataset, outside the catalog.
+
+### Supplemental scene-text word-box Hmean
+
+Run the following command on the scoring host for each complete capture.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
+```
+
+This local diagnostic uses the minimum-area rectangles saved by the capture
+step. Within each image it processes predictions with confidence at least
+0.50 in descending score order. Each prediction can match one unused label
+with the highest rotated polygon IoU, provided that IoU is at least 0.50.
+The combined Hmean is twice the number of matches divided by the sum of
+prediction and annotation counts over all images. The output also reports
+COCO-Text and HierText separately. Retain the standard ProbIoU AP metrics
+for the catalog. Do not compare these rectangle scores with official
+polygon or transcription benchmarks.

@@ -1,0 +1,98 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+"""Supplemental word-box Hmean on a complete scene-text capture."""
+import argparse
+import json
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .eval_rotated_split import CONF, NMS, SPLITS, file_digest
+
+
+def polygon(box):
+    x, y, w, h, angle = box
+    if not all(map(math.isfinite, box)) or min(w, h) <= 0:
+        raise ValueError("Invalid rotated rectangle")
+    return cv2.boxPoints(((x, y), (w, h), math.degrees(angle)))
+
+
+def counts(truth, predictions):
+    """Return matched, predicted, and annotated word counts for one image."""
+    if any(len(row) != 6 or row[0] != 0 for row in truth):
+        raise ValueError("Expected single-class ground truth")
+    boxes = [polygon(row[1:]) for row in truth]
+    if boxes:
+        points = np.asarray(boxes)
+        low, high = points.min(axis=1), points.max(axis=1)
+        areas = [cv2.contourArea(box) for box in boxes]
+    available = np.ones(len(boxes), dtype=bool)
+    matched = kept = 0
+    for row in sorted(predictions, key=lambda r: -r[1]):
+        if len(row) != 7 or row[0] != 0 or not 0 <= row[1] <= 1:
+            raise ValueError("Invalid scene-text prediction")
+        if row[1] < 0.5:
+            continue
+        pred = polygon(row[2:])
+        kept += 1
+        if not boxes:
+            continue
+        overlap = (high > pred.min(axis=0)) & (low < pred.max(axis=0))
+        candidates = np.flatnonzero(available & overlap.all(axis=1))
+        best, index = 0.0, None
+        area = cv2.contourArea(pred)
+        for i in candidates:
+            intersection, _ = cv2.intersectConvexConvex(pred, boxes[i])
+            if intersection <= 0:
+                continue
+            iou = intersection / (area + areas[i] - intersection)
+            if iou > best:
+                best, index = iou, i
+        if best >= 0.5:
+            matched += 1
+            available[index] = False
+    return matched, kept, len(boxes)
+
+
+def summary(matched, kept, labels):
+    return dict(matched=matched, predictions=kept, annotations=labels,
+                precision=matched / kept if kept else 0.0,
+                recall=matched / labels if labels else 0.0,
+                hmean=2 * matched / (kept + labels) if kept + labels else 0.0)
+
+
+def evaluate(directory):
+    meta = json.loads((directory / "capture.json").read_text())
+    records = directory / "records.jsonl"
+    size, _, splits = SPLITS["scene-text"]
+    expected = {folder: n for folder, _, n in splits}
+    if (meta["dataset"] != "scene-text" or meta["images"] != sum(expected.values())
+            or meta["size"] != size or meta["conf"] != CONF or meta["nms"] != NMS
+            or meta["max_det"] != 300 or meta["records_sha256"] != file_digest(records)):
+        raise ValueError("Unexpected scene-text capture protocol or digest")
+    totals = {folder: [0, 0, 0] for folder in expected}
+    seen = set()
+    with records.open() as stream:
+        for line in stream:
+            item = json.loads(line)
+            name = item["image"]
+            folder = str(Path(name).parent)
+            if folder not in expected or name in seen or len(item["predictions"]) > 300:
+                raise ValueError("Unexpected image, duplicate, or too many predictions")
+            seen.add(name)
+            expected[folder] -= 1
+            for i, value in enumerate(counts(item["truth"], item["predictions"])):
+                totals[folder][i] += value
+    if any(expected.values()):
+        raise ValueError("Incomplete scene-text split")
+    return dict(meta, metric="word-box Hmean", confidence_threshold=0.5, polygon_iou_threshold=0.5,
+                combined=summary(*map(sum, zip(*totals.values()))),
+                subsets={key: summary(*values) for key, values in totals.items()})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture", type=Path)
+    print(json.dumps(evaluate(parser.parse_args().capture), indent=2, allow_nan=False))
