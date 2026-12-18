@@ -19,7 +19,9 @@
 | `sam_runner.py`、`sam_stages.py`、`sam_tensor_io.py`、`sam_evaluator.py` | SAM 编码器/解码器运行与评估 |
 | `yoloe26_decode.py`、`yoloe26_geometry.py` | YOLOE26 无提示分割解码与坐标还原 |
 | `visualize.py`、`inspect.py` | 结果绘制与张量信息查看 |
-| `text_metrics.py` | 文本编辑距离与字符错误率 |
+| `audio_utils.py` | 读取单声道音频、重采样并按固定窗口补零或截取 |
+| `speech_runtime.py` | 为单输入、单输出的浮点语音模型绑定张量并校验板卡 |
+| `text_metrics.py`、`asr_evaluation.py` | 计算字符或词编辑距离，评测带参考文本的语音目录 |
 | `tests/` | 单元测试 |
 
 ## 使用方式

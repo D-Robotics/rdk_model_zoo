@@ -152,7 +152,11 @@ describe("multi-platform variant catalog", () => {
     // 901 variants, 760 benchmark rows.
     // Explicit retirement/retention checks below guard more than these totals.
     // SDDF publishes three mixed-precision X5 BINs (S, M, L) directly on OSS.
-    expect(catalog.models).toHaveLength(62);
+    // Both X5 speech recipes are prepared manually until their assets are hosted.
+    expect(catalog.models).toHaveLength(64);
+    for (const id of ["wav2vec2", "whisper"]) {
+      expect(catalog.models.find(model => model.id === id)?.assets).toEqual([]);
+    }
     expect(variants).toHaveLength(906);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))

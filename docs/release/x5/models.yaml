@@ -16,7 +16,7 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 40
+  sample_count: 42
   download_script_count: 42
   asset_count: 255
   downloadable_asset_count: 254
@@ -1627,6 +1627,24 @@ models:
     format: bin
     url: https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_x5/vargconvnet_224x224_nv12.bin
     sha256: null
+- id: wav2vec2
+  name: Wav2Vec2 Base 960h
+  tasks:
+  - automatic-speech-recognition
+  sample_path: samples/speech/wav2vec2
+  download_scripts: []
+  availability: manual
+  assets: []
+  notes: Compile the X5 model following samples/speech/wav2vec2/conversion/README.md.
+- id: whisper
+  name: Whisper Tiny
+  tasks:
+  - automatic-speech-recognition
+  sample_path: samples/speech/whisper
+  download_scripts: []
+  availability: manual
+  assets: []
+  notes: Compile the X5 model following samples/speech/whisper/conversion/README.md.
 - id: yolo26_depth
   name: YOLO26 Depth
   tasks:

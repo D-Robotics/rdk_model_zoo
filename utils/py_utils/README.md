@@ -19,7 +19,9 @@ Model Zoo samples share these functions for board SDK execution, image and tenso
 | `sam_runner.py`, `sam_stages.py`, `sam_tensor_io.py`, `sam_evaluator.py` | SAM encoder/decoder execution and evaluation |
 | `yoloe26_decode.py`, `yoloe26_geometry.py` | YOLOE26 prompt-free decoding and coordinate restoration |
 | `visualize.py`, `inspect.py` | Render results and inspect tensors |
-| `text_metrics.py` | Compute transcript edit counts and character error rate |
+| `audio_utils.py` | Decode, resample and pad or trim mono audio |
+| `speech_runtime.py` | Bind single-input, single-output float speech models to the board runtime |
+| `text_metrics.py`, `asr_evaluation.py` | Count character or word edits and score a directory of labelled audio |
 | `tests/` | Unit tests |
 
 ## Usage

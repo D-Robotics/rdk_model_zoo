@@ -112,7 +112,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | :--- | :---: | :--- | :--- |
 | **Vision** | 50 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
 | **LLM / VLM** | 5 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B, Qwen3.5-0.8B (X5) | [`samples/llm/`](./samples/llm) |
-| **Speech** | 3 | ASR (Wav2Vec2 / XLSR53), Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
+| **Speech** | 5 | ASR (Wav2Vec2 / XLSR53), Wav2Vec2 Base 960h, Whisper Tiny, Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
 | **Robotics** | 1 | HIMLoco legged locomotion policy (Unitree Go2) | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
@@ -175,6 +175,8 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Speech Recognition | ASR (Wav2Vec2 / XLSR53) | S100/S600 | [`samples/speech/asr`](./samples/speech/asr) |
 | Keyword Spotting | KWS | S100 | [`samples/speech/kws`](./samples/speech/kws) |
 | Speech Recognition | Paraformer | S100 | [`samples/speech/paraformer`](./samples/speech/paraformer) |
+| Speech Recognition | Wav2Vec2 Base 960h | X5 | [`samples/speech/wav2vec2`](./samples/speech/wav2vec2) |
+| Speech Recognition | Whisper Tiny | X5 | [`samples/speech/whisper`](./samples/speech/whisper) |
 | End-to-End Driving | DiffusionDrive | S100P/S600 | [`samples/vision/diffusiondrive`](./samples/vision/diffusiondrive) |
 | Legged Locomotion | HIMLoco (Unitree Go2) | X5 | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 | LLM / VLM Suite | Official OELLM Suite (SDK 2.0.0) | S600 | [`samples/llm/oellm`](./samples/llm/oellm) |
@@ -206,7 +208,9 @@ rdk_model_zoo/
 │   ├── speech/
 │   │   ├── asr/                 # Speech recognition (Wav2Vec2 / XLSR53)
 │   │   ├── kws/                 # Keyword spotting
-│   │   └── paraformer/          # Paraformer speech recognition
+│   │   ├── paraformer/          # Paraformer speech recognition
+│   │   ├── wav2vec2/            # Wav2Vec2 Base 960h (X5) speech recognition
+│   │   └── whisper/             # Whisper Tiny (X5) speech recognition
 │   ├── vla/                     # Upstream VLA integrations (ACT / Pi0, pinned submodules)
 │   └── vision/                  # 50 computer vision & multimodal samples
 │       ├── 3dresnet/            # Video action classification
