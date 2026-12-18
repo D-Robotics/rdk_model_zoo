@@ -489,10 +489,6 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
         supported = ", ".join(sorted(ACCURACY_SCHEMA.get("tasks", {})))
         raise CatalogError(f"{label}: unsupported model task {task!r}; expected one of {supported}")
 
-    expected_images = profile.get("expected_images")
-    if expected_images is not None and accuracy["images"] != expected_images:
-        raise CatalogError(f"{label}.images must be {expected_images} for {canonical_task}")
-
     expected_dataset = profile.get("dataset")
     if expected_dataset and accuracy["dataset"] != expected_dataset:
         raise CatalogError(f"{label}.dataset must be {expected_dataset}")

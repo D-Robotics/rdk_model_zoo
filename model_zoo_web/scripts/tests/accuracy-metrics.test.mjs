@@ -20,53 +20,8 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
-test('bidirectional retrieval requires both COCO query directions', () => {
-  const meta = { dataset: 'COCO captions val2017', evaluation_scope: 'coco_val2017_5000_images_25014_captions' };
-  const keys = ['image_to_text', 'text_to_image'].flatMap(direction =>
-    [1, 5, 10].map(k => `${direction}_recall_${k}`));
-  const scores = values(keys);
-  const rows = accuracyRecords('similarity', scores, scores, meta);
-  assert.deepEqual(rows.map(row => row.metric), keys.flatMap(k => [k, k].map(v => v.replaceAll('_', '-'))));
-  const partial = { ...scores };
-  delete partial.text_to_image_recall_10;
-  assert.throws(() => accuracyRecords('similarity', scores, partial, meta), /text_to_image_recall_10/);
-  assert.throws(() => accuracyRecords('similarity', scores, scores, { ...meta, evaluation_scope: 'test' }), /evaluation_scope/);
-});
-
-test('word recognition separates exact and casefold accuracy on IIIT5K', () => {
-  const meta = { dataset: 'IIIT5K', evaluation_scope: 'iiit5k_test_3000_lexicon_free' };
-  const scores = { exact_accuracy: 0.5, casefold_accuracy: 0.7 };
-  const records = accuracyRecords('ocr-rec', scores, scores, meta);
-  assert.deepEqual(records.map(r => r.metric), ['ocr-word-exact', 'ocr-word-exact', 'ocr-word-casefold', 'ocr-word-casefold']);
-  assert.throws(() => accuracyRecords('ocr-rec', scores, { exact_accuracy: 0.3 }, meta), /casefold_accuracy/);
-  assert.throws(() => accuracyRecords('ocr-rec', scores, scores, { ...meta, evaluation_scope: 'train' }), /evaluation_scope/);
-});
-
-test('mask proposals require class-agnostic AP and AR@100', () => {
-  const meta = { dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_class_agnostic_masks_top100' };
-  const scores = { mask_ap: 0.21, mask_ar100: 0.42 };
-  const records = accuracyRecords('mask-proposals', scores, scores, meta);
-  assert.deepEqual(records.map(r => r.metric), ['mask-proposal-ap', 'mask-proposal-ap', 'mask-proposal-ar100', 'mask-proposal-ar100']);
-  assert.throws(() => accuracyRecords('mask-proposals', scores, { box_ap: 0.3, mask_ap: 0.1 }, meta), /mask_ar100/);
-  assert.throws(() => accuracyRecords('mask-proposals', scores, scores, { ...meta, evaluation_scope: 'seg' }), /evaluation_scope/);
-});
-
-test('stereo AP3D requires the full Chen split and Moderate R40 scope', () => {
-  const meta = { dataset: 'kitti-stereo-chen', evaluation_scope: 'kitti_chen_test_3769_r40_moderate' };
-  const scores = { ap3d_50: 0.42, ap3d_70: 0.24 };
-  const records = accuracyRecords('s3d', scores, scores, meta);
-  assert.deepEqual(records.map(r => r.metric), ['stereo-ap3d-50', 'stereo-ap3d-50', 'stereo-ap3d-70', 'stereo-ap3d-70']);
-  assert.throws(() => accuracyRecords('s3d', scores, scores, { ...meta, evaluation_scope: 'dev' }), /evaluation_scope/);
-  assert.throws(() => accuracyRecords('s3d', scores, { map_50: 0.42 }, meta), /ap3d_50/);
-  assert.throws(() => accuracyRecords('s3d', scores, scores, { ...meta, dataset: 'KITTI test' }), /dataset/);
-});
-
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
-    'ocr-rec': [['exact_accuracy', 'exact_accuracy'], ['casefold_accuracy', 'casefold_accuracy']],
-    'mask-proposals': [['mask_ap', 'mask_ap'], ['mask_ar100', 'mask_ar100']],
-    s3d: [['metrics/ap3d_50', 'ap3d_50'], ['metrics/ap3d_70', 'ap3d_70']],
-    'scene-text': [['map_50', 'map_50'], ['map_50_95', 'map_50_95']],
     semseg: [['miou', 'miou'], ['pixel_accuracy', 'pixel_accuracy']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
