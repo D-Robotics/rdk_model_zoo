@@ -147,3 +147,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+
+### S600 的 YOLOv9c/e 实例分割
+
+运行 `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg`，
+指定 `--weights`、`--annotation`（instances_val2017.json）、`--test-image` 和新的
+`--output` 目录。YOLOv9e-seg 使用 `--disable-mkldnn`。运行
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg` 时，使用
+`--manifest` 传入导出的 manifest.json，指定 `--root`、`--model` 和独立的
+`--output` 目录。分别用 `--backend onnx` 和 `--backend s600` 对比 5000 张图像上的框和掩码 AP。

@@ -151,3 +151,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+
+### YOLOv9c/e segmentation on S600
+
+Run `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg` with
+`--weights`, `--annotation` (instances_val2017.json), `--test-image` and a fresh
+`--output`. Use `--disable-mkldnn` for YOLOv9e-seg. Pass the resulting
+manifest.json to `python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg`
+with `--manifest`, `--model`, `--root`, `--backend onnx` or `--backend s600`
+and a new `--output` for each run. Compare box and mask AP on all 5000 images.
