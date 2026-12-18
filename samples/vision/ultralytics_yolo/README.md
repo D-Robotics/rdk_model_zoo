@@ -17,8 +17,10 @@ Run from the repository root. Use opset 11 for X5 and 17 for S targets. Add `--d
 | Model | Input | Strides | Python `--ltrb-pyramid` | C++ `--head` |
 |---|---|---|---|---|
 | yolov3-tinyu | 640 | 16, 32 | tiny | ltrb-tiny |
-| yolov3u, yolov3-sppu, yolov9t | 640 | 8, 16, 32 | p5 | ltrb |
+| yolov3u, yolov3-sppu, yolov9t, yolov8{n,s,m,l,x}-v8loader | 640 | 8, 16, 32 | p5 | ltrb |
 | yolov5{n,s,m,l,x}6u, yolov8x6, yolov8x6-500 | 1280 | 8, 16, 32, 64 | p6 | ltrb-p6 |
+
+For v8loader use the original [v8.2.0 assets](https://github.com/ultralytics/assets/releases/tag/v8.2.0), for example `yolov8n-v8loader.pt`. The exporter checks the file digest and all 80 COCO class names. Keep the full checkpoint name when recording accuracy and performance. Use the commands below with the v8loader file, a fresh output directory and `--ltrb-pyramid p5`.
 
 ```bash
 python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5n6u.pt --opset 11 --annotation coco/annotations/instances_val2017.json --test-image coco/val2017/000000000139.jpg --output n6u

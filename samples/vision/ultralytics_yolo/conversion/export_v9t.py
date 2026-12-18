@@ -20,6 +20,11 @@ from samples.vision.ultralytics_yolo.conversion.verify_ltrb import verify
 
 WEIGHTS = {
     "yolo11s-oiv7": "61d3a736e3522417f854df672cd5e3dfca701c21d82f854cca3bfc19c6a3282a",
+    "yolov8l-v8loader": "f4cea307e93eb0e886ab2dcaedb97e6c475cdded310072467c4b36912af94767",
+    "yolov8m-v8loader": "2c5734f507a5346749a968bf9c795d1a44e80be0af47b9e5af4d7bf8e90903b1",
+    "yolov8n-v8loader": "32d524d1ac8186ad2082e3346ca773ff707807e800576d104399d8c638716c94",
+    "yolov8s-v8loader": "3ad735015a826c28a312ce810a6e073cc7dfa9d968536780d189b5cd1f90aef4",
+    "yolov8x-v8loader": "887308a668a96a5fac8b6a248d1f3a603620914d6f466cb406cbca3ccc7079ed",
     "yolov8l-oiv7": "7cb0716bb760110d75c04586760084d616555c452c9ace7ed4b44980e8762236",
     "yolov8m-oiv7": "21ffa3718c577ac23e708e4c0544c49a20682efa03914d5f816166b54e8fd3fe",
     "yolov8n-oiv7": "3851dfbf39ed2a076b1f39215cc22dba64eb5646f282bf964703785b0bed6a41",

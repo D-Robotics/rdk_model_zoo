@@ -17,8 +17,10 @@ Python 按目标绑定输入、按模型系列选择任务协议，下载、绘�
 | Model | Input | Strides | Python `--ltrb-pyramid` | C++ `--head` |
 |---|---|---|---|---|
 | yolov3-tinyu | 640 | 16, 32 | tiny | ltrb-tiny |
-| yolov3u, yolov3-sppu, yolov9t | 640 | 8, 16, 32 | p5 | ltrb |
+| yolov3u, yolov3-sppu, yolov9t, yolov8{n,s,m,l,x}-v8loader | 640 | 8, 16, 32 | p5 | ltrb |
 | yolov5{n,s,m,l,x}6u, yolov8x6, yolov8x6-500 | 1280 | 8, 16, 32, 64 | p6 | ltrb-p6 |
+
+v8loader 使用 [v8.2.0 发布的原始权重](https://github.com/ultralytics/assets/releases/tag/v8.2.0)，例如 `yolov8n-v8loader.pt`。导出时检查文件摘要和全部 80 个 COCO 类别名称。记录精度和性能时保留完整权重名。使用下方命令时替换权重和输出目录，评测参数改用 `--ltrb-pyramid p5`。
 
 ```bash
 python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5n6u.pt --opset 11 --annotation coco/annotations/instances_val2017.json --test-image coco/val2017/000000000139.jpg --output n6u
