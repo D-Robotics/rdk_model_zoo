@@ -48,6 +48,18 @@ The exporter recognizes the `-oiv7.pt` checkpoints for YOLOv8n/s/m/l/x, YOLOv8x6
 python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov8n-oiv7.pt --annotation class-descriptions-boxable.csv --test-image coco/val2017/000000000139.jpg --opset 17 --output oiv7-n
 ```
 
+Select C++ detection head `--head oiv7` or `--head oiv7-p6` for 1280 inputs. Place the three CSVs below in oiv7/ and all 41,620 JPEGs in its validation/ directory. On boards replace onnx with x5, s100, s100p or s600 and provide the corresponding compiled model and export manifest. Use `--start` and `--count` for chunks and separate directories per model and backend. Score the collected files on the host with ultralytics 8.4.153. Flat AP counts group boxes as regular boxes, retains negatives and skips ancestor expansion. It is not comparable to Google Challenge AP.
+
+- `class-descriptions-boxable.csv`
+- `validation-images-with-rotation.csv`
+- `validation-annotations-bbox.csv`
+
+```bash
+module=samples.vision.ultralytics_yolo.evaluator.eval_open_images
+python -m "$module" capture --root oiv7 --manifest oiv7-n/manifest.json --directory predictions --model oiv7-n/model.onnx --backend onnx
+python -m "$module" score --root oiv7 --manifest oiv7-n/manifest.json --directory predictions
+```
+
 <a id="directory"></a>
 ## Directory structure
 

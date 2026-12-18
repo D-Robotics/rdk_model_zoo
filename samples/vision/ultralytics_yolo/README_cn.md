@@ -48,6 +48,18 @@ python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model tin
 python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov8n-oiv7.pt --annotation class-descriptions-boxable.csv --test-image coco/val2017/000000000139.jpg --opset 17 --output oiv7-n
 ```
 
+C++ 检测使用 `--head oiv7`，1280 输入使用 `--head oiv7-p6`。在 oiv7/ 下放置下列三个 CSV 和 validation/ 下的全部 41,620 张 JPEG。板端采集时把 onnx 换成 x5、s100、s100p 或 s600，并指定相应的板端模型和导出清单。可用 `--start` 和 `--count` 分批采集，各模型、各后端使用独立目录。回传后在主机上用 ultralytics 8.4.153 计分。采用扁平类别 AP，群组框按普通框计算，不扩展父类，保留无框图片。结果与 Google Challenge 指标不可直接比较。
+
+- `class-descriptions-boxable.csv`
+- `validation-images-with-rotation.csv`
+- `validation-annotations-bbox.csv`
+
+```bash
+module=samples.vision.ultralytics_yolo.evaluator.eval_open_images
+python -m "$module" capture --root oiv7 --manifest oiv7-n/manifest.json --directory predictions --model oiv7-n/model.onnx --backend onnx
+python -m "$module" score --root oiv7 --manifest oiv7-n/manifest.json --directory predictions
+```
+
 <a id="directory"></a>
 ## 目录结构
 

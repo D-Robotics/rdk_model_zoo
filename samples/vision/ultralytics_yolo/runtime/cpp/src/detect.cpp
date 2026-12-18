@@ -129,11 +129,14 @@ struct YoloDetect::Impl {
     std::cout << "]" << std::endl;
   }
 
+  bool open_images() const { return cfg.head == "oiv7" || cfg.head == "oiv7-p6"; }
+  int classes() const { return open_images() ? 601 : kClasses; }
   bool tiny_v3() const { return cfg.head == "v3-tiny"; }
   bool v3() const { return tiny_v3() || cfg.head == "v3"; }
   bool v7() const { return cfg.head == "v5-v7" || v3(); }
 
   int levels() const {
+    if (cfg.head == "oiv7-p6") return 4;
     if (tiny_v3()) return 2;
     if (v7()) return plan.input_h == 1280 ? 4 : 3;
     return cfg.head == "ltrb-tiny" ? 2 : cfg.head == "ltrb-p6" ? 4 : 3;
@@ -159,14 +162,14 @@ struct YoloDetect::Impl {
       }
       return;
     }
-    if (levels() != 3) {
-      const int side = levels() == 2 ? 640 : 1280;
+    if (levels() != 3 || open_images()) {
+      const int side = levels() == 4 ? 1280 : 640;
       if (plan.input_h != side || plan.input_w != side)
         throw std::invalid_argument("Unexpected LTRB pyramid input size");
     }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
-    if (cfg.head == "ltrb" || levels() != 3) {
+    if (open_images() || cfg.head == "ltrb" || levels() != 3) {
       candidates.push_back(BoxDecode::kDirectLtrb);
     } else if (cfg.head == "dfl") {
       candidates.push_back(BoxDecode::kDfl);
@@ -181,7 +184,7 @@ struct YoloDetect::Impl {
       for (int scale = 0; scale < levels() && complete; ++scale) {
         const int h = plan.input_h / stride(scale);
         const int w = plan.input_w / stride(scale);
-        const int cls_index = find_output_by_shape(shapes, h, w, kClasses);
+        const int cls_index = find_output_by_shape(shapes, h, w, classes());
         const int box_index =
             find_output_by_shape(shapes, h, w, box_channel_count);
         if (cls_index < 0 || box_index < 0) {
@@ -289,7 +292,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
     const int grid = impl_->plan.input_h / impl_->stride(scale);
     const int channels =
         impl_->output_order[i] < 0 ? 0
-        : i % 2 == 0              ? kClasses
+        : i % 2 == 0              ? impl_->classes()
                                    : box_channel_count;
     shapes.push_back(OutputShape(grid, grid, channels));
   }
@@ -311,8 +314,9 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
     return decode_v7(raw, impl_->cfg.score_threshold, impl_->cfg.nms_threshold,
                      impl_->cfg.max_det, impl_->tiny_v3());
   const float raw_threshold = raw_logit_threshold(impl_->cfg.score_threshold);
-  std::vector<std::vector<cv::Rect2d> > boxes(kClasses);
-  std::vector<std::vector<float> > scores(kClasses);
+  const int classes = impl_->classes();
+  std::vector<std::vector<cv::Rect2d> > boxes(classes);
+  std::vector<std::vector<float> > scores(classes);
 
   for (int scale = 0; scale < impl_->levels(); ++scale) {
     const int stride = impl_->stride(scale);
@@ -328,9 +332,9 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
     for (int h = 0; h < grid; ++h) {
       for (int w = 0; w < grid; ++w) {
         const int offset = h * grid + w;
-        const float* logits = cls_raw + offset * kClasses;
+        const float* logits = cls_raw + offset * classes;
         int class_id = 0;
-        for (int c = 1; c < kClasses; ++c) {
+        for (int c = 1; c < classes; ++c) {
           if (logits[c] > logits[class_id]) class_id = c;
         }
         if (logits[class_id] < raw_threshold) continue;
@@ -346,7 +350,7 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
         float x1, y1, x2, y2;
         box_from_distances(w + 0.5f, h + 0.5f, ltrb,
                            static_cast<float>(stride), &x1, &y1, &x2, &y2);
-        if (!map_to_source(&x1, &y1, &x2, &y2, raw.transform,
+        if (!impl_->open_images() && !map_to_source(&x1, &y1, &x2, &y2, raw.transform,
                            raw.source_cols, raw.source_rows)) {
           continue;
         }
@@ -358,7 +362,7 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
   }
 
   Result result;
-  for (int class_id = 0; class_id < kClasses; ++class_id) {
+  for (int class_id = 0; class_id < classes; ++class_id) {
     if (boxes[class_id].empty()) continue;
     std::vector<int> keep;
     cv::dnn::NMSBoxes(boxes[class_id], scores[class_id],
@@ -374,6 +378,10 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
       detection.y1 = static_cast<float>(box.y);
       detection.x2 = static_cast<float>(box.x + box.width);
       detection.y2 = static_cast<float>(box.y + box.height);
+      // Open Images suppresses overlapping boxes on the padded input canvas.
+      if (impl_->open_images() &&
+          !map_to_source(&detection.x1, &detection.y1, &detection.x2, &detection.y2,
+                         raw.transform, raw.source_cols, raw.source_rows)) continue;
       result.detections.push_back(detection);
     }
   }

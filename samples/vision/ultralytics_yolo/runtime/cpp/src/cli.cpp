@@ -134,7 +134,7 @@ bool is_sha256(const std::string& value) {
 
 // Detect render: axis-aligned boxes with a class-name/score label chip.
 void draw_detections(cv::Mat* image,
-                     const std::vector<YoloDetect::Detection>& detections) {
+                     const std::vector<YoloDetect::Detection>& detections, bool open_images) {
   for (size_t i = 0; i < detections.size(); ++i) {
     const YoloDetect::Detection& detection = detections[i];
     const cv::Scalar color = kColors[detection.class_id % kColors.size()];
@@ -143,7 +143,8 @@ void draw_detections(cv::Mat* image,
                           detection.y2 - detection.y1);
     cv::rectangle(*image, bbox, color, 2);
     const std::string label =
-        kCocoNames[detection.class_id] + " " +
+        (open_images ? "OIV7 #" + std::to_string(detection.class_id)
+                     : kCocoNames.at(detection.class_id)) + " " +
         std::to_string(static_cast<int>(detection.score * 100.0f)) + "%";
     int baseline = 0;
     const cv::Size text_size =
@@ -267,7 +268,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny\n"
+      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -435,8 +436,12 @@ Options parse_options(int argc, char** argv) {
 
   if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
       options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7" &&
-      options.head != "v3" && options.head != "v3-tiny")
-    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3 or v3-tiny");
+      options.head != "v3" && options.head != "v3-tiny" &&
+      options.head != "oiv7" && options.head != "oiv7-p6")
+    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7 or oiv7-p6");
+  if ((options.head == "oiv7" || options.head == "oiv7-p6") &&
+      (options.task != "detect" || options.resize_type != 1))
+    throw std::invalid_argument("Open Images requires --task detect --resize-type 1");
   if ((options.head == "ltrb-tiny" || options.head == "ltrb-p6") && options.task != "detect")
     throw std::invalid_argument("LTRB pyramid requires --task detect");
   if ((options.head == "v3" || options.head == "v3-tiny") &&
@@ -494,7 +499,8 @@ void report_detect(const Options& options, const YoloDetect::Prediction& run,
     // Render on a copy: the benchmark that may follow reuses the source pixels.
     cv::Mat rendered = cv::Mat(source.rows(), source.cols(), CV_8UC3,
                                const_cast<uint8_t*>(source.bgr().data())).clone();
-    draw_detections(&rendered, run.result.detections);
+    draw_detections(&rendered, run.result.detections,
+                    options.head == "oiv7" || options.head == "oiv7-p6");
     if (!cv::imwrite(options.output_path, rendered))
       throw std::runtime_error("Cannot write result: " + options.output_path);
     std::cout << "[INFO] Result saved: " << options.output_path << std::endl;
@@ -757,6 +763,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      (options.head == "oiv7" || options.head == "oiv7-p6") ? "native_cpp_oiv7_ltrb" :
       (options.head == "v3" || options.head == "v3-tiny") ? "native_cpp_yolov3_v7" :
       options.head == "v5-v7" ? "native_cpp_yolov5_v7" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"

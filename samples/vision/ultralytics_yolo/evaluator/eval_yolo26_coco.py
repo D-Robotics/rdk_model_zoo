@@ -26,18 +26,18 @@ NMS = 0.70
 PYRAMIDS = {"tiny": (16, 32), "p5": (8, 16, 32), "p6": (8, 16, 32, 64)}
 
 
-def float_predictor(model, size=SIZE, strides=PYRAMIDS["p5"]):
+def float_predictor(model, size=SIZE, strides=PYRAMIDS["p5"], *, classes=80):
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
     session = ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
     image, = session.get_inputs()
-    contract = LTRBDetectionContract(strides=strides)
+    contract = LTRBDetectionContract(strides=strides, classes=classes)
     roles = {}
     for tensor in session.get_outputs():
         for stride in strides:
-            for role, channels in (("cls", 80), ("box", 4)):
+            for role, channels in (("cls", classes), ("box", 4)):
                 if tensor.shape == [1, size[0] // stride, size[1] // stride, channels]:
                     roles[f"{role}_{stride}"] = tensor.name
     if len(roles) != 2 * len(strides) or len(session.get_outputs()) != len(roles):
