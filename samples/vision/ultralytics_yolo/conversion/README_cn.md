@@ -746,3 +746,4 @@ X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征
 
 
 对 l-worldv2 和 x-world 复核时使用 `--disable-mkldnn`，误差门限保持不变。
+对 `yolov8x-worldv2.pt` 同时使用 `--disable-mkldnn --skip-fuse`。PyTorch 参考模型保持评估模式并保留原始卷积和批归一化层。ONNX 导出仍可折叠常量，分类分数与检测框坐标的误差门限保持不变。

@@ -91,14 +91,16 @@ def verify(raw, reference, strides, *, strict=False):
 
 
 @torch.no_grad()
-def convert(weights, output, opset, annotation, sha256, test_image):
+def convert(weights, output, opset, annotation, sha256, test_image, *, skip_fuse=False):
     if output.exists() or not weights.is_file() or weights.suffix != ".pt":
         raise ValueError("Provide local .pt weights and a new output path")
     if hashlib.sha256(weights.read_bytes()).hexdigest() != sha256:
         raise ValueError("Checkpoint digest mismatch")
     categories = json.loads(annotation.read_text())["categories"]
     labels = [c["name"] for c in sorted(categories, key=lambda c: c["id"])]
-    model = YOLO(str(weights)).model.float().eval().fuse()
+    model = YOLO(str(weights)).model.float().eval()
+    if not skip_fuse:
+        model = model.fuse()
     head = model.model[-1]
     if (type(head) is not WorldDetect or head.nc != 80 or head.reg_max != 16
             or head.stride.tolist() != [8, 16, 32] or model.txt_feats.shape != (1, 80, 512)
@@ -147,7 +149,10 @@ if __name__ == "__main__":
     parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
     parser.add_argument("--test-image", required=True, type=Path)
     parser.add_argument("--disable-mkldnn", action="store_true")
+    parser.add_argument("--skip-fuse", action="store_true",
+                        help="Keep the original PyTorch Conv/BN layers for YOLOv8x-WorldV2 parity")
     args = parser.parse_args()
     if args.disable_mkldnn:
         torch.backends.mkldnn.enabled = False
-    convert(args.weights, args.output, args.opset, args.annotation, args.sha256, args.test_image)
+    convert(args.weights, args.output, args.opset, args.annotation, args.sha256, args.test_image,
+            skip_fuse=args.skip_fuse)

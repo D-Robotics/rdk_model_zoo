@@ -790,3 +790,4 @@ Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized e
 
 
 Use `--disable-mkldnn` for l-worldv2 and x-world to reproduce the CPU comparison with unchanged tolerances.
+For `yolov8x-worldv2.pt`, pass `--disable-mkldnn --skip-fuse` together. This keeps the PyTorch reference in evaluation mode with its original convolution and batch normalization layers. ONNX export may still fold constants. Use the same score and coordinate tolerances.
