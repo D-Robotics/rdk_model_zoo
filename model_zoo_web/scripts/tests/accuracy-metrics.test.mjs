@@ -20,6 +20,15 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
+test('mask proposals require class-agnostic AP and AR@100', () => {
+  const meta = { dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_class_agnostic_masks_top100' };
+  const scores = { mask_ap: 0.21, mask_ar100: 0.42 };
+  const records = accuracyRecords('mask-proposals', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), ['mask-proposal-ap', 'mask-proposal-ap', 'mask-proposal-ar100', 'mask-proposal-ar100']);
+  assert.throws(() => accuracyRecords('mask-proposals', scores, { box_ap: 0.3, mask_ap: 0.1 }, meta), /mask_ar100/);
+  assert.throws(() => accuracyRecords('mask-proposals', scores, scores, { ...meta, evaluation_scope: 'seg' }), /evaluation_scope/);
+});
+
 test('stereo AP3D requires the full Chen split and Moderate R40 scope', () => {
   const meta = { dataset: 'kitti-stereo-chen', evaluation_scope: 'kitti_chen_test_3769_r40_moderate' };
   const scores = { ap3d_50: 0.42, ap3d_70: 0.24 };
@@ -32,6 +41,7 @@ test('stereo AP3D requires the full Chen split and Moderate R40 scope', () => {
 
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    'mask-proposals': [['mask_ap', 'mask_ap'], ['mask_ar100', 'mask_ar100']],
     s3d: [['metrics/ap3d_50', 'ap3d_50'], ['metrics/ap3d_70', 'ap3d_70']],
     'scene-text': [['map_50', 'map_50'], ['map_50_95', 'map_50_95']],
     semseg: [['miou', 'miou'], ['pixel_accuracy', 'pixel_accuracy']],

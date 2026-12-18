@@ -309,10 +309,12 @@ variants:
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
   | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
+  | FastSAM | `mask_ap`、`mask_ar100` | `mask_ap`、`mask_ar100` |
   | S3D | `metrics/ap3d_50`、`metrics/ap3d_70` | `ap3d_50`、`ap3d_70` |
   | Scene Text | `map_50`、`map_50_95` | `map_50`、`map_50_95` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `mask-proposals` 记录 FastSAM 无提示模式的类别无关掩码评测。使用 `COCO val2017` 全部 5,000 张图像，`evaluation_scope` 为 `coco_val2017_class_agnostic_masks_top100`。浮点与板端均使用 `useCats=0`、置信度阈值 0.25、NMS IoU 0.7，每张图最多保留 100 个掩码。记录掩码 AP 和 AR@100，均为 0 到 1 的比值。
 - `s3d` 使用 `kitti-stereo-chen` 的本地 Chen test 划分（3,769 对图像，`images` 按图像对填写 3769），`evaluation_scope` 为 `kitti_chen_test_3769_r40_moderate`。记录 Moderate 难度、R40、三维旋转框 IoU 为 0.50 和 0.70 的跨类别平均 AP。浮点与板端须使用一致的左右图、标定、深度采样值和评测配置。不得用单类结果、加权 AP、二维框或 BEV 指标替代，也不得标为 KITTI 官方测试榜成绩。
 - `scene-text` 使用 `COCO-Text + HierText val`，包含 4,927 张 COCO-Text 和 1,724 张 HierText 图像，`images` 填写 6651。`evaluation_scope` 为 `scene_text_val_6651_probiou`。仅记录单类旋转文字框的 ProbIoU AP，文字识别准确率和 Hmean 需单独评测。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
