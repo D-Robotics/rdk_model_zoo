@@ -400,7 +400,7 @@ class TaskOutputs {
   std::vector<FloatOutputPlan> plans_;
 };
 
-inline ClassificationPlan bind_classification(const hbDNNTensorProperties& p) {
+inline ClassificationPlan bind_classification(const hbDNNTensorProperties& p, int elements=1000) {
   const int rank=p.validShape.numDimensions;
   if (rank<1 || rank>4 || p.alignedByteSize<=0)
     throw std::invalid_argument("Classification requires static shape and physical allocation size.");
@@ -425,7 +425,7 @@ inline ClassificationPlan bind_classification(const hbDNNTensorProperties& p) {
   }
 #endif
   return classification_plan(shape,strides,static_cast<size_t>(p.alignedByteSize),
-      p.tensorType==HB_DNN_TENSOR_TYPE_F32,p.quantiType==NONE);
+      p.tensorType==HB_DNN_TENSOR_TYPE_F32,p.quantiType==NONE,elements);
 }
 
 } // namespace yolo

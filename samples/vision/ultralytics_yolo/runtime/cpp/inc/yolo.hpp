@@ -480,21 +480,40 @@ struct ClassificationScore {
 // One 1000-class vector, optionally surrounded by singleton dimensions.
 // Physical padding is permitted; the class stride must be supplied by metadata.
 inline ClassificationPlan classification_plan(const std::vector<int>& shape,
-    const std::vector<size_t>& strides, size_t bytes, bool float32, bool unquantized) {
+    const std::vector<size_t>& strides, size_t bytes, bool float32, bool unquantized, int elements=1000) {
+  if (elements != 512 && elements != 1000) throw std::invalid_argument("Unsupported vector length");
   if (!float32 || !unquantized || shape.empty() || shape.size()>4 || strides.size()!=shape.size())
     throw std::invalid_argument("Classification requires one unquantized FLOAT32 vector.");
   int axis=-1;
   for (size_t i=0;i<shape.size();++i) {
     if (shape[i]!=1) {
-      if (shape[i]!=1000 || axis!=-1 || (shape.size()>1 && i==0))
-        throw std::invalid_argument("Classification requires a single 1000-class axis and batch one.");
+      if (shape[i]!=elements || axis!=-1 || (shape.size()>1 && i==0))
+        throw std::invalid_argument("Expected one vector of the requested length with batch one.");
       axis=static_cast<int>(i);
     }
   }
   if (axis<0 || strides[axis]<sizeof(float) || strides[axis]%sizeof(float)!=0 ||
-      bytes<sizeof(float) || strides[axis]>(bytes-sizeof(float))/999)
+      bytes<sizeof(float) || strides[axis]>(bytes-sizeof(float))/static_cast<size_t>(elements - 1))
     throw std::invalid_argument("Classification class stride exceeds the output buffer or is invalid.");
-  return {strides[axis],999*strides[axis]+sizeof(float)};
+  return {strides[axis],static_cast<size_t>(elements - 1)*strides[axis]+sizeof(float)};
+}
+
+inline std::vector<float> normalized_embedding(const std::vector<uint8_t>& bytes,
+                                               const ClassificationPlan& plan) {
+  if (plan.class_stride < sizeof(float) || bytes.size() < sizeof(float) ||
+      plan.class_stride > (bytes.size() - sizeof(float)) / 511)
+    throw std::invalid_argument("Invalid ReID feature stride or buffer");
+  std::vector<float> values(512);
+  double norm = 0;
+  for (size_t i = 0; i < values.size(); ++i) {
+    std::memcpy(&values[i], bytes.data() + i * plan.class_stride, sizeof(float));
+    norm += static_cast<double>(values[i]) * values[i];
+  }
+  if (!std::isfinite(norm) || norm <= 0)
+    throw std::invalid_argument("Nonfinite or zero ReID feature vector");
+  norm = std::sqrt(norm);
+  for (float& value : values) value = static_cast<float>(value / norm);
+  return values;
 }
 
 inline std::vector<ClassificationScore> classification_topk(const void* data,
@@ -769,6 +788,7 @@ class YoloClassify {
     std::string model_path;
     int topk = 5;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    bool reid = false;
   };
   struct Input {
     std::vector<uint8_t> bgr;
@@ -793,6 +813,7 @@ class YoloClassify {
     int source_cols = 0;
   };
   struct Result {
+    std::vector<float> embedding;
     std::vector<ClassificationScore> topk;
   };
   struct Prediction {

@@ -8,7 +8,7 @@
 ## C++ 推理
 
 在匹配的开发板上运行受支持的 Ultralytics 检测、分割、姿态、分类或旋转框
-模型。单个可执行程序覆盖五个任务（`--task detect|segment|pose|classify|obb`）；
+模型。单个可执行程序覆盖六个任务（`--task detect|segment|pose|classify|obb|reid`）；
 原生后端栈和 packed/split NV12 输入协议均由模型元数据自动选择。
 
 <a id="directory"></a>
@@ -47,6 +47,7 @@ S100/S100P/S600 使用 split Y/UV `.hbm` 输入。每个板端目标构建一次
 | pose | DFL/LTRB 框及对应关键点编码 | 功能参考 |
 | segment | DFL/LTRB 框及掩码系数/原型 | 功能参考 |
 | classify | 单个未量化 FLOAT32 1000 logits 向量 | 按步长取 Top-5，无结果图 |
+| reid | 448 × 448 NV12，单个未量化 FLOAT32 512 维特征 | L2 归一化向量 |
 | obb | YOLO26 直接 LTRB 框加逐单元角度，九个输出 | 方形 stride-32 输入，DOTA 类别（默认 15） |
 
 按板卡区分的发布制品兼容性：
@@ -121,6 +122,7 @@ bash runtime/cpp/run.sh --task detect \
 
 ```bash
 runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
+runtime/cpp/run.sh --task reid /models/reid.bin /data/person-crop.jpg
 runtime/cpp/run.sh --task pose /models/pose.bin test_data/bus.jpg /tmp/cpp-pose.jpg
 runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tmp/cpp-segment.jpg
 runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
@@ -129,13 +131,13 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 <a id="parameters"></a>
 ## 参数
 
-所有任务都接受位置参数 `model`、`image` 和（classify 除外）`result` 路径，
+所有任务都接受位置参数 `model`、`image` 和（classify 和 reid 除外）`result` 路径，
 以及下表中的 kebab-case 选项，拼写与 Python CLI 一致。detect/pose/segment
 绘制结果图；classify 仅打印 Top-K。
 
 | 参数 | 默认值 | 含义 |
 |---|---|---|
-| `--task` | `detect` | 任务运行时：detect、segment、pose、classify 或 obb |
+| `--task` | `detect` | 任务运行时：detect、segment、pose、classify、reid 或 obb |
 | `--head` | `auto` | auto/dfl/ltrb，仅 detect |
 | `--score-thres` | `0.25` | 分数阈值（内部按原始 logit 比较） |
 | `--nms-thres` | detect `0.7`，segment/pose `0.45`，obb `0.2` | NMS IoU 阈值 |
@@ -254,6 +256,11 @@ S 系列执行不区分类别的旋转 NMS，保留未裁剪几何。letterbox �
 
 框、掩码和关键点绘制进结果图；分类打印类别和概率。检查进程返回码并查看
 输出图。分类 ID 索引模型内置类别顺序。数据集评分见 evaluator 指南。
+
+ReID 需要显式传入编译文件和单人裁剪图。输入固定拉伸到 448 × 448。
+端到端计时从已解码的 BGR 裁剪图开始，到 512 维 L2 归一化向量结束，
+不包含行人检测或图库检索。单路、双路分别设置 `--pipeline-streams 1` 和
+`--pipeline-streams 2`，并使用不同的 JSON 文件。
 
 有限轮次 benchmark，所有任务可用：
 

@@ -8,8 +8,8 @@ English | [简体中文](README_cn.md)
 ## C++ inference
 
 Run the supported Ultralytics detection, segmentation, pose, classification or
-oriented-box model on its matching board. One executable covers all five tasks
-(`--task detect|segment|pose|classify|obb`); the native backend stack and the
+oriented-box model on its matching board. One executable covers six tasks
+(`--task detect|segment|pose|classify|obb|reid`); the native backend stack and the
 packed/split NV12 input protocol are selected from model metadata.
 
 <a id="directory"></a>
@@ -48,6 +48,7 @@ target; the same source compiles against both stacks.
 | pose | DFL/LTRB boxes and corresponding keypoint encoding | Functional reference |
 | segment | DFL/LTRB boxes and mask coefficients/prototypes | Functional reference |
 | classify | One unquantized FLOAT32 vector of 1000 logits | Stride-aware Top-5, no result image |
+| reid | 448 × 448 NV12, one unquantized FLOAT32 vector of length 512 | L2-normalized embedding |
 | obb | YOLO26 direct-LTRB boxes plus a per-cell angle, nine outputs | Square stride-32 input, DOTA classes (default 15) |
 
 Published-artifact compatibility by board:
@@ -129,6 +130,7 @@ On X5, use the Python entry for the published segment/pose/obb artifacts
 
 ```bash
 runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
+runtime/cpp/run.sh --task reid /models/reid.bin /data/person-crop.jpg
 runtime/cpp/run.sh --task pose /models/pose.bin test_data/bus.jpg /tmp/cpp-pose.jpg
 runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tmp/cpp-segment.jpg
 runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
@@ -137,13 +139,13 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 <a id="parameters"></a>
 ## Parameters
 
-All tasks accept positional `model`, `image` and (except classify) `result`
+All tasks accept positional `model`, `image` and (except classify and reid) `result`
 paths plus the kebab-case options below, matching the Python CLI spelling.
 Detect/pose/segment draw a result image; classify prints Top-K only.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--task` | `detect` | Task runtime: detect, segment, pose, classify or obb |
+| `--task` | `detect` | Task runtime: detect, segment, pose, classify, reid or obb |
 | `--head` | `auto` | auto/dfl/ltrb; detect only |
 | `--score-thres` | `0.25` | Score cutoff (raw-logit comparison internally) |
 | `--nms-thres` | `0.7` detect, `0.45` segment/pose, `0.2` obb | NMS IoU threshold |
@@ -274,6 +276,11 @@ Boxes, masks and keypoints are drawn into result images; classification prints
 classes and probabilities. Check the process return code and inspect the
 output image. Classification IDs index the model's built-in class order.
 Dataset scoring is described in the evaluator guide.
+
+ReID requires explicit model and person-crop paths. The input is stretched to
+448 × 448. End-to-end timing starts with a decoded BGR crop and ends with a
+512-element L2-normalized vector. Detection and gallery matching are excluded.
+Run with `--pipeline-streams 1` and `--pipeline-streams 2` using separate JSON files.
 
 Bounded benchmark, available for every task:
 

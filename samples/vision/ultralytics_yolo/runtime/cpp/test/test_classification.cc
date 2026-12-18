@@ -17,6 +17,19 @@ template<class F> void rejects(F fn) {
   assert(rejected);
 }
 int main() {
+  {
+    const auto plan = yolo::classification_plan({1,512},{4096,8},4096,true,true,512);
+    std::vector<uint8_t> bytes(4096);
+    rejects([&]{yolo::normalized_embedding(bytes, plan);});
+    const float a = 3, b = 4;
+    std::memcpy(bytes.data(), &a, sizeof(float));
+    std::memcpy(bytes.data() + 511 * 8, &b, sizeof(float));
+    auto values = yolo::normalized_embedding(bytes, plan);
+    assert(values.size() == 512 && values.front() == 0.6f && values.back() == 0.8f);
+    bytes.resize(4090);
+    rejects([&]{yolo::normalized_embedding(bytes, plan);});
+    rejects([&]{yolo::classification_plan({1,512},{4096,8},4096,true,true);});
+  }
   using yolo::classification_plan;
   for (const auto& shape : std::vector<std::vector<int>>{{1000},{1,1000},{1,1000,1,1},{1,1,1,1000}}) {
     std::vector<size_t> strides(shape.size(),4);
