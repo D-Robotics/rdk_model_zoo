@@ -20,6 +20,15 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
+test('word recognition separates exact and casefold accuracy on IIIT5K', () => {
+  const meta = { dataset: 'IIIT5K', evaluation_scope: 'iiit5k_test_3000_lexicon_free' };
+  const scores = { exact_accuracy: 0.5, casefold_accuracy: 0.7 };
+  const records = accuracyRecords('ocr-rec', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), ['ocr-word-exact', 'ocr-word-exact', 'ocr-word-casefold', 'ocr-word-casefold']);
+  assert.throws(() => accuracyRecords('ocr-rec', scores, { exact_accuracy: 0.3 }, meta), /casefold_accuracy/);
+  assert.throws(() => accuracyRecords('ocr-rec', scores, scores, { ...meta, evaluation_scope: 'train' }), /evaluation_scope/);
+});
+
 test('mask proposals require class-agnostic AP and AR@100', () => {
   const meta = { dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_class_agnostic_masks_top100' };
   const scores = { mask_ap: 0.21, mask_ar100: 0.42 };
@@ -41,6 +50,7 @@ test('stereo AP3D requires the full Chen split and Moderate R40 scope', () => {
 
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    'ocr-rec': [['exact_accuracy', 'exact_accuracy'], ['casefold_accuracy', 'casefold_accuracy']],
     'mask-proposals': [['mask_ap', 'mask_ap'], ['mask_ar100', 'mask_ar100']],
     s3d: [['metrics/ap3d_50', 'ap3d_50'], ['metrics/ap3d_70', 'ap3d_70']],
     'scene-text': [['map_50', 'map_50'], ['map_50_95', 'map_50_95']],
