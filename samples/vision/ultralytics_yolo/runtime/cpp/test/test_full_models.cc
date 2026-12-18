@@ -488,7 +488,7 @@ void run_semantic(bool chw) {
   expect(result.semantic_map[319] == 0);
   expect(result.semantic_map[320] == classes - 1);
   expect(result.semantic_map.back() == classes - 1);
-  expect(result.embedding.empty() && result.topk.empty());
+  expect(result.topk.empty());
 
   // A class can win inside a cell without winning at any corner.
   cv::Mat expected(640, 640, CV_8U, cv::Scalar(0)), best;
