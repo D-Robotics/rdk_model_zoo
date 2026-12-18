@@ -24,6 +24,30 @@ def specification(name):
     return profile, role, PROFILES[profile][1]
 
 
+def export_graph(model, sample, path, role, opset, packed_qkv):
+    """Keep the rank of the pinned text encoder's packed attention projection."""
+    import torch
+
+    def unflatten(g, value, dim, sizes):
+        from torch.onnx import symbolic_helper as helper
+        axis = helper._get_const(dim, "i", "dim")
+        parts = helper._unpack_list(sizes)
+        if axis != -1 or len(parts) != 2 or helper._get_const(parts[0], "i", "parts") != 3:
+            raise ValueError("Unexpected packed QKV projection")
+        # ONNX zeros preserve the first two axes. Infer the per-projection width.
+        shape = g.op("Constant", value_t=torch.tensor([0, 0, 3, -1], dtype=torch.long))
+        return g.op("Reshape", value, shape)
+
+    if packed_qkv:
+        torch.onnx.register_custom_op_symbolic("aten::unflatten", unflatten, opset)
+    try:
+        torch.onnx.export(model, sample, str(path), input_names=[role],
+                          output_names=["features"], opset_version=opset, dynamo=False)
+    finally:
+        if packed_qkv:
+            torch.onnx.unregister_custom_op_symbolic("aten::unflatten", opset)
+
+
 def export(source, output, image=None, opset=17):
     import onnxruntime as ort
     import torch
@@ -47,8 +71,8 @@ def export(source, output, image=None, opset=17):
     with TemporaryDirectory(dir=output.parent) as temp, torch.no_grad():
         path = Path(temp) / (role + ".onnx")
         expected = [model(torch.from_numpy(x)).numpy() for x in inputs]
-        torch.onnx.export(model, torch.from_numpy(inputs[0]), str(path), input_names=[role],
-                          output_names=["features"], opset_version=opset, dynamo=False)
+        export_graph(model, torch.from_numpy(inputs[0]), path, role, opset,
+                     source.name == "mobileclip2_b.ts")
         del model
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 1
