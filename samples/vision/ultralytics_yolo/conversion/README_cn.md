@@ -732,3 +732,17 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### 固定 COCO 词表的 YOLO-World
+
+使用官方 YOLOv8-World 或 Worldv2 权重内置的 COCO 80 类文本特征，导出仅输入图像的固定词表模型。独立 YOLOWorld 示例的离线词表接口仍单独保留。先从[官方发布页](https://github.com/ultralytics/assets/releases/tag/v8.4.0)核对可信权重 SHA-256。验证环境使用 Ultralytics 8.4.153。
+
+```bash
+python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
+  --annotation "$COCO/annotations/instances_val2017.json" --test-image bus.jpg --opset 11 --output worldv2-s.onnx
+```
+
+X5 使用 opset 11，S 系列使用 17。导出检查类别顺序、文本特征归一化和六路 NHWC 输出，并用固定随机输入和真实图片对照 PyTorch 的框坐标和分类分数。改写后的 PyTorch 严格检查全部框。ONNX 严格检查任一侧达到 0.001 的框及所有分数，其余背景框最大偏移须在半像素内。请保留日志里的文本特征摘要。全量精度复用 `evaluator/eval_yolo26_coco.py` 的六路输出协议，按 640 方形等比补边、分类别 NMS 评测 COCO 完整验证集。导出对照结果不能作为全量精度或板端性能。
+
+
+对 l-worldv2 和 x-world 复核时使用 `--disable-mkldnn`，误差门限保持不变。
