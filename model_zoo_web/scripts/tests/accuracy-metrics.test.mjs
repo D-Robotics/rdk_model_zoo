@@ -22,6 +22,7 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
 
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    semseg: [['miou', 'miou'], ['pixel_accuracy', 'pixel_accuracy']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
     pose: [['keypoints/AP', 'keypoints_ap']],

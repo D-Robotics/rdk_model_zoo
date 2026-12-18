@@ -308,6 +308,7 @@ variants:
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
+  | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
