@@ -27,7 +27,6 @@ def ordered_categories(truth, manifest):
 
 def evaluate(args):
     from pycocotools.coco import COCO
-    from pycocotools.cocoeval import COCOeval
 
     annotation = args.root / "annotations/instances_val2017.json"
     truth = COCO(str(annotation))
@@ -64,6 +63,43 @@ def evaluate(args):
     scores = dict(dataset="COCO val2017", images=len(ids), dataset_sha256=digest.hexdigest(),
                   backend=args.backend, model_sha256=model_sha, prompt_mode=manifest["mode"],
                   prompt_sha256=manifest["prompt_source_sha256"], score_threshold=CONF, nms_threshold=NMS)
+    scores["records_sha256"] = file_digest(records)
+    (args.output / "capture.json").write_text(json.dumps(scores, indent=2))
+    if not args.capture_only:
+        score_records(truth, records, scores)
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def score_capture(directory, root):
+    from pycocotools.coco import COCO
+
+    scores = json.loads((directory / "capture.json").read_text())
+    annotation = root / "annotations/instances_val2017.json"
+    truth = COCO(str(annotation))
+    ids = sorted(truth.getImgIds())
+    if len(ids) != 5000 or scores["images"] != len(ids) or scores["dataset"] != "COCO val2017":
+        raise ValueError("Expected a full COCO val2017 capture")
+    digest = hashlib.sha256(annotation.read_bytes())
+    for image_id in ids:
+        path = root / "val2017" / truth.imgs[image_id]["file_name"]
+        digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
+    if digest.hexdigest() != scores["dataset_sha256"]:
+        raise ValueError("COCO images or annotations differ from capture")
+    score_records(truth, directory / "records.jsonl", scores)
+
+
+def score_records(truth, records, scores):
+    if file_digest(records) != scores["records_sha256"]:
+        raise ValueError("Prediction digest mismatch")
+    from pycocotools.cocoeval import COCOeval
+
     for kind, metric in (("bbox", "box_ap"), ("segm", "mask_ap")):
         rows = []
         with records.open() as stream:
@@ -83,12 +119,19 @@ def evaluate(args):
         validator.summarize()
         scores[metric] = float(validator.stats[0])
         del rows, validator
-    (args.output / "metrics.json").write_text(json.dumps(scores, indent=2, allow_nan=False))
+    (records.parent / "metrics.json").write_text(json.dumps(scores, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
+    if sys.argv[1:2] == ["score"]:
+        parser.add_argument("command", choices=["score"])
+        parser.add_argument("capture", type=Path)
+        args = parser.parse_args()
+        score_capture(args.capture, args.root)
+        sys.exit(0)
+    parser.add_argument("--capture-only", action="store_true", help="Save predictions for host scoring")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)

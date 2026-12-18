@@ -198,3 +198,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Fixed YOLOE-26 text prompts
+
+Use the export manifest for the 80 COCO categories. Run the first command on the board with your model, manifest and validation paths. Copy the entire output directory to the host and run the second command on the same COCO val2017 split. Scoring verifies digests for all 5,000 images, annotations and predictions.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt --backend s100 --model model.hbm --manifest manifest.json --root coco --output capture --capture-only
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt score capture --root coco
+```
+
+For end-to-end benchmarks with the generic C++ runtime, use `--task segment --score-thres 0.001 --nms-thres 0.7 --max-det 300`. Prompt-free models use their separate vocabulary mapping.

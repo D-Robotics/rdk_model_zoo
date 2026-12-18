@@ -198,3 +198,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### YOLOE-26 固定文本提示
+
+使用固定 COCO 80 类的导出清单。板端执行以下命令，替换模型、清单和验证集路径。将输出目录完整复制到主机后，在相同的 COCO val2017 上执行第二条命令。评分前会核对全部 5,000 张图像、标注和预测文件的摘要。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt --backend s100 --model model.hbm --manifest manifest.json --root coco --output capture --capture-only
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt score capture --root coco
+```
+
+使用通用 C++ 运行时测端到端性能时，指定 `--task segment --score-thres 0.001 --nms-thres 0.7 --max-det 300`。免提示模型沿用独立的词表映射流程。

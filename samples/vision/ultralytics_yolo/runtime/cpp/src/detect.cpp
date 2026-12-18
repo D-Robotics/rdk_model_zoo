@@ -333,6 +333,7 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
       result.detections.push_back(detection);
     }
   }
+  limit_detections(result.detections, impl_->cfg.max_det);
   return result;
 }
 

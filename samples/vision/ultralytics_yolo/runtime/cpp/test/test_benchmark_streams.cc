@@ -455,10 +455,17 @@ void run_wrapper_scenario(const std::string& task, const std::string& image_path
 // (warmup 0 allowed, streams capped at 2, SHA256 provenance validated) and
 // invalid input is rejected with the CLI contract's error strings.
 void check_option_surface() {
+  struct Item { int id; float score; };
+  std::vector<Item> items{{1, 0.1f}, {2, 0.9f}, {3, 0.9f}, {4, 0.8f}};
+  yolo::limit_detections(items, 0);
+  expect(items.size() == 4 && items.front().id == 1);
+  yolo::limit_detections(items, 2);
+  expect(items.size() == 2 && items[0].id == 2 && items[1].id == 3);
   const std::string source_sha(64, 'a');
   const std::string executable_sha(64, 'b');
   std::vector<std::string> arguments = {
       "ultralytics_yolo_cpp", "--benchmark", "--warmup", "0",
+      "--task", "detect", "--max-det", "100",
       "--runs",               "3",           "--rounds", "1",
       "--pipeline-streams",   "2",           "--opencv-threads", "all",
       "--no-save",            "--runtime-source-sha256", source_sha,
@@ -472,6 +479,7 @@ void check_option_surface() {
   expect(options.benchmark);
   expect(options.pipeline_streams == 2);
   expect(options.warmup == 0);
+  expect(options.max_det == 100);
   expect(options.runs == 3);
   expect(options.rounds == 1);
   expect(options.opencv_threads == 0);
