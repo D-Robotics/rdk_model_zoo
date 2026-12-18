@@ -322,6 +322,8 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
   Result result;
   for (int idx : nms_indices) {
+    if (impl_->cfg.max_det > 0 && result.detections.size() >=
+        static_cast<size_t>(impl_->cfg.max_det)) break;
     const Working& det = detections[idx];
     Detection out;
     out.class_id = det.class_id;

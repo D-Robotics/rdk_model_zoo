@@ -1896,3 +1896,11 @@ FastSAM-s 使用 640×640 输入，每条边 16 档。FastSAM-x 使用 1024×102
 python samples/vision/ultralytics_yolo/conversion/export_fastsam.py --weights FastSAM-s.pt --opset 17 --output FastSAM-s.bpu.onnx
 python -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam --model FastSAM-s.bpu.onnx --backend onnx --size 640 --root "$COCO" --output runs/fastsam-s-float
 ```
+
+### FastSAM 板端采集与主机评分
+
+在内存受限的板卡上，给上面的完整评测命令增加 `--capture-only`，使用目标板的后端和已编译模型。不要指定子集。将输出目录的 `capture.json` 和 `masks.jsonl` 传到评分主机。以下命令会核对全部 5,000 张图像、标注与预测摘要，并生成 `metrics.json`。原始预测应与数据集一同保留在本地。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam score runs/fastsam-s-board --root "$COCO"
+```

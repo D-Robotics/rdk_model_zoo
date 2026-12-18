@@ -17,6 +17,27 @@ CPP_OBB = (CPP / 'src/obb.cpp').read_text()
 
 
 class CppContractTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('c++'), 'requires a C++17 compiler')
+    def test_sdk_doubles_with_host_headers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host = Path(tmp)
+            (host / 'dnn').mkdir()
+            (host / 'dnn/hb_dnn.h').touch()
+            for name in ('dnn/hb_sys.h', 'hb_ucp_sys.h'):
+                (host / name).write_text('#error "unexpected host SDK header"\n')
+            args = ['c++', '-std=c++17', '-x', 'c++', '-I', str(CPP / 'inc')]
+            source = '#include "backend.hpp"\n'
+            for stack in ('x5', 'ucp'):
+                with self.subTest(stack=stack):
+                    mock = CPP / 'test/fake_dnn_io' / stack
+                    check = f'#ifndef YOLO_DNN_STACK_{stack.upper()}\n#error wrong stack\n#endif\n'
+                    subprocess.run([*args, '-I', str(mock), '-I', tmp, '-fsyntax-only', '-'],
+                                   input=source + check, text=True, check=True)
+            result = subprocess.run([*args, '-I', tmp, '-E', '-'], input=source,
+                                    text=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('both hbSys and UCP layers are visible', result.stderr)
+
     def test_detect_constants_match_python_contract(self):
         from samples.vision.ultralytics_yolo.runtime.python.detect import YOLO26DetectConfig
         from samples.vision.ultralytics_yolo.runtime.python.detect import YoloDetectConfig

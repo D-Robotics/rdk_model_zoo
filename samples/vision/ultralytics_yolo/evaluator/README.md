@@ -1905,3 +1905,11 @@ The full evaluation uses all 5,000 COCO val2017 images. It measures class-agnost
 python samples/vision/ultralytics_yolo/conversion/export_fastsam.py --weights FastSAM-s.pt --opset 17 --output FastSAM-s.bpu.onnx
 python -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam --model FastSAM-s.bpu.onnx --backend onnx --size 640 --root "$COCO" --output runs/fastsam-s-float
 ```
+
+### FastSAM board capture and host scoring
+
+For memory-constrained boards, append `--capture-only` to the full evaluation command above with the compiled model and board backend. Leave the image limit unset. Transfer `capture.json` and `masks.jsonl` together to the scoring host. This command verifies the digests of all 5,000 images, annotations and predictions before producing `metrics.json`. Keep raw predictions local with the dataset.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam score runs/fastsam-s-board --root "$COCO"
+```

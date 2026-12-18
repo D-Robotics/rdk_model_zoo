@@ -65,6 +65,7 @@ int main(int argc, char** argv) {
       config.model_path = options.model_path;
       config.head = options.head;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.resize_type = options.resize_type;
       yolo::YoloDetect model(config);
@@ -85,6 +86,7 @@ int main(int argc, char** argv) {
       yolo::YoloSegment::Config config;
       config.model_path = options.model_path;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.mask_threshold = 0.5f;
       config.classes = options.classes ? options.classes : 80;
@@ -129,6 +131,7 @@ int main(int argc, char** argv) {
       config.model_path = options.model_path;
       config.classes = options.classes > 0 ? options.classes : 15;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.angle_sign = options.angle_sign;
       config.angle_offset_degrees = options.angle_offset_degrees;

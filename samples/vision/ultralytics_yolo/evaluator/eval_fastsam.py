@@ -64,7 +64,6 @@ def proposals(image, frame, output):
 
 def evaluate(args):
     from pycocotools.coco import COCO
-    from pycocotools.cocoeval import COCOeval
 
     annotation = args.root / "annotations/instances_val2017.json"
     dataset = COCO(str(annotation))
@@ -88,8 +87,45 @@ def evaluate(args):
                 stream.write(json.dumps(row, allow_nan=False) + "\n")
             if i % 100 == 0:
                 print(f"{i}/{len(ids)}", flush=True)
+    meta = dict(dataset="COCO val2017", images=len(ids), full_split=len(ids) == 5000,
+                dataset_sha256=digest.hexdigest(), model_sha256=file_digest(args.model),
+                records_sha256=file_digest(records), backend=args.backend, size=args.size,
+                conf=CONF, nms=NMS, useCats=0)
+    with (args.output / "capture.json").open("x") as stream:
+        json.dump(meta, stream, allow_nan=False, indent=2)
+    if not args.capture_only:
+        score_masks(dataset, ids, records, meta)
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for data in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(data)
+    return digest.hexdigest()
+
+
+def read_masks(records, ids, images):
+    counts = dict.fromkeys(ids, 0)
     with records.open() as stream:
-        detections = [json.loads(line) for line in stream]
+        for line in stream:
+            row = json.loads(line)
+            image = row["image_id"]
+            if image not in counts or row["category_id"] != 1 or not 0 <= row["score"] <= 1:
+                raise ValueError("Invalid FastSAM detection")
+            counts[image] += 1
+            expected = [images[image]["height"], images[image]["width"]]
+            if counts[image] > 100 or row["segmentation"]["size"] != expected:
+                raise ValueError("Invalid proposal count or mask dimensions")
+            yield row
+
+
+def score_masks(dataset, ids, records, meta):
+    if file_digest(records) != meta["records_sha256"]:
+        raise ValueError("FastSAM prediction digest mismatch")
+    from pycocotools.cocoeval import COCOeval
+
+    detections = list(read_masks(records, ids, dataset.imgs))
     if not detections:
         raise ValueError("No FastSAM proposals")
     evaluator = COCOeval(dataset, dataset.loadRes(detections), "segm")
@@ -98,21 +134,48 @@ def evaluate(args):
     evaluator.evaluate()
     evaluator.accumulate()
     evaluator.summarize()
-    result = dict(dataset="COCO val2017", images=len(ids), full_split=len(ids) == 5000,
-                  dataset_sha256=digest.hexdigest(), model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest(),
-                  backend=args.backend, size=args.size, conf=CONF, nms=NMS, useCats=0,
-                  mask_ap=float(evaluator.stats[0]), mask_ar100=float(evaluator.stats[8]))
-    with (args.output / "metrics.json").open("x") as stream:
+    result = dict(meta, mask_ap=float(evaluator.stats[0]), mask_ar100=float(evaluator.stats[8]))
+    with records.with_name("metrics.json").open("x") as stream:
         json.dump(result, stream, allow_nan=False, indent=2)
+
+
+def score_capture(directory, root):
+    from pycocotools.coco import COCO
+
+    meta = json.loads((directory / "capture.json").read_text())
+    annotation = root / "annotations/instances_val2017.json"
+    dataset = COCO(str(annotation))
+    ids = sorted(dataset.getImgIds())
+    if (len(ids) != 5000 or meta["images"] != 5000 or meta["full_split"] is not True
+            or meta["dataset"] != "COCO val2017" or meta["size"] not in (640, 1024)
+            or (meta["conf"], meta["nms"], meta["useCats"]) != (CONF, NMS, 0)):
+        raise ValueError("Expected a full FastSAM COCO val2017 capture")
+    digest = hashlib.sha256(annotation.read_bytes())
+    for image in ids:
+        path = root / "val2017" / dataset.imgs[image]["file_name"]
+        digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
+    if digest.hexdigest() != meta["dataset_sha256"]:
+        raise ValueError("COCO images or annotations differ from capture")
+    score_masks(dataset, ids, directory / "masks.jsonl", meta)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    if sys.argv[1:2] == ["score"]:
+        parser.add_argument("command", choices=["score"])
+        parser.add_argument("capture", type=Path)
+        args = parser.parse_args()
+        score_capture(args.capture, args.root)
+        sys.exit(0)
+    parser.add_argument("--capture-only", action="store_true", help="Save predictions for host scoring")
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--size", required=True, type=int, choices=(640, 1024))
     parser.add_argument("--backend", required=True, choices=("onnx", "x5", "s100", "s100p", "s600"))
     parser.add_argument("--roles", type=Path)
-    parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--limit", type=int, default=0)
-    evaluate(parser.parse_args())
+    args = parser.parse_args()
+    if args.capture_only and args.limit:
+        parser.error("--capture-only requires the full validation split")
+    evaluate(args)
