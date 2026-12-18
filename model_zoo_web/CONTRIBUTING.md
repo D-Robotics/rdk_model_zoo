@@ -308,8 +308,10 @@ variants:
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
+  | FastSAM | `mask_ap`、`mask_ar100` | `mask_ap`、`mask_ar100` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `mask-proposals` 记录 FastSAM 无提示模式的类别无关掩码评测。使用 `COCO val2017` 全部 5,000 张图像，`evaluation_scope` 为 `coco_val2017_class_agnostic_masks_top100`。浮点与板端均使用 `useCats=0`、置信度阈值 0.25、NMS IoU 0.7，每张图最多保留 100 个掩码。记录掩码 AP 和 AR@100，均为 0 到 1 的比值。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；

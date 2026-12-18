@@ -5,6 +5,32 @@
     "segment": "seg"
   },
   "tasks": {
+    "mask-proposals": {
+      "expected_images": 5000,
+      "required": ["mask_ap", "mask_ar100"],
+      "dataset": "COCO val2017",
+      "evaluation_scope": {
+        "value": "coco_val2017_class_agnostic_masks_top100",
+        "labels": {
+          "zh": "COCO val2017 · 合并类别 · 每张最多 100 个掩码",
+          "en": "COCO val2017 · Class-agnostic · Up to 100 masks per image"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "mask_ap",
+          "field": "mask_ap",
+          "metric": "mask-proposal-ap",
+          "labels": {"zh": "类别无关掩码 AP", "en": "Class-agnostic mask AP"}
+        },
+        {
+          "receipt_field": "mask_ar100",
+          "field": "mask_ar100",
+          "metric": "mask-proposal-ar100",
+          "labels": {"zh": "类别无关掩码 AR@100", "en": "Class-agnostic mask AR@100"}
+        }
+      ]
+    },
     "reid": {
       "required": [
         "rank1",

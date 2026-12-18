@@ -20,8 +20,18 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
+test('mask proposals require class-agnostic AP and AR@100', () => {
+  const meta = { dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_class_agnostic_masks_top100' };
+  const scores = { mask_ap: 0.21, mask_ar100: 0.42 };
+  const records = accuracyRecords('mask-proposals', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), ['mask-proposal-ap', 'mask-proposal-ap', 'mask-proposal-ar100', 'mask-proposal-ar100']);
+  assert.throws(() => accuracyRecords('mask-proposals', scores, { box_ap: 0.3, mask_ap: 0.1 }, meta), /mask_ar100/);
+  assert.throws(() => accuracyRecords('mask-proposals', scores, scores, { ...meta, evaluation_scope: 'seg' }), /evaluation_scope/);
+});
+
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    'mask-proposals': [['mask_ap', 'mask_ap'], ['mask_ar100', 'mask_ar100']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
     pose: [['keypoints/AP', 'keypoints_ap']],
