@@ -214,3 +214,27 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 | YOLOv5n_v7.0 | 640×640 | 80 | 1.9 M | 28.0 | - | 85.4 ms / 11.7 FPS(1 thread) <br/> 88.9 ms / 22.4 FPS(2 threads) <br/> 121.9 ms / 32.7 FPS(4 threads) <br/> 213.0 ms / 37.2 FPS(8 threads) | 3 ms |
 | YOLOv5s_v7.0 | 640×640 | 80 | 7.2 M | 37.4 | - | 175.4 ms / 5.7 FPS(1 thread) <br/> 182.3 ms / 11.0 FPS(2 threads) <br/> 217.9 ms / 18.2 FPS(4 threads) <br/> 378.0 ms / 20.9 FPS(8 threads) | 3 ms |
 | YOLOv5x_v7.0 | 640×640 | 80 | 86.7 M | 50.7 | - | 1021.5 ms / 1.0 FPS(1 thread) <br/> 1024.3 ms / 2.0 FPS(2 threads) <br/> 1238.0 ms / 3.1 FPS(4 threads)<br/> 2070.0 ms / 3.6 FPS(8 threads) | 3 ms |
+
+## YOLOv5 v7.0 图像分类
+
+在仓库根目录运行，使用干净的上游 v7.0 源码及 n/s/m/l/x 官方分类权重。
+导出时对照 PyTorch，X5 使用 opset 11，S100/S100P/S600 使用 17。
+输入为 RGB 除以 255，图内执行 ImageNet 标准化。校准图先居中裁最大正方形，
+线性缩放至 224，再使用 stretch。C++ 原图测速使用 `--task classify --resize-type 2`。
+评测目录包含 manifest.json 和 images/类别/文件名.jpeg，逐张校验 MatchedFrequency
+测试集摘要。板端评测时将 onnx 改为平台名，指定编译后的模型和新输出文件。
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```
+
+### 板端 Python 和 C++ 一致性
+
+使用与测速相同的模型和可执行程序。按原始清单取第 0、100、…、9900 张图像。
+100 张图的 Top-1 必须全部一致，Top-5 类别集合至少 98 张一致。
+数值核对未通过时保留逐图报告并返回非零退出码。该抽检与 10,000 张的全量精度评测分别执行。
+
+```bash
+python -m samples.vision.yolov5.evaluator.compare_v7_cls --root /data/imagenetv2 --backend x5 --model "$MODEL" --exe "$CLI" --output parity.json
+```

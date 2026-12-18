@@ -485,7 +485,12 @@ void run_classify() {
 
   yolo::YoloClassify::Config config;
   config.model_path = "classify-fixture.bin";
+  config.resize_type = 2;
   yolo::YoloClassify model(config);
+  const auto wide = model.preprocess({constant_bgr(224, 229), 224, 229});
+  expect(wide.transform.shift_x == -2 && wide.transform.shift_y == 0);
+  const auto tall = model.preprocess({constant_bgr(229, 224), 229, 224});
+  expect(tall.transform.shift_x == 0 && tall.transform.shift_y == -2);
   expect(model.input_h() == 224 && model.input_w() == 224);
 
   // Softmax over one 10 and 999 entries of -10: the winner is

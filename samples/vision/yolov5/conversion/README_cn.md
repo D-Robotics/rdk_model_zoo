@@ -554,3 +554,17 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+## YOLOv5 v7.0 图像分类
+
+在仓库根目录运行，使用干净的上游 v7.0 源码及 n/s/m/l/x 官方分类权重。
+导出时对照 PyTorch，X5 使用 opset 11，S100/S100P/S600 使用 17。
+输入为 RGB 除以 255，图内执行 ImageNet 标准化。校准图先居中裁最大正方形，
+线性缩放至 224，再使用 stretch。C++ 原图测速使用 `--task classify --resize-type 2`。
+评测目录包含 manifest.json 和 images/类别/文件名.jpeg，逐张校验 MatchedFrequency
+测试集摘要。板端评测时将 onnx 改为平台名，指定编译后的模型和新输出文件。
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```

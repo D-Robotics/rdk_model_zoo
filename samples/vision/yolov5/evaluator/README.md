@@ -251,3 +251,32 @@ This source reports 3 ms postprocessing for all five rows; the English source ta
 | YOLOv5n_v7.0 | 640×640 | 80 | 1.9 M | 28.0 | - | 85.4 ms / 11.7 FPS(1 thread) <br/> 88.9 ms / 22.4 FPS(2 threads) <br/> 121.9 ms / 32.7 FPS(4 threads) <br/> 213.0 ms / 37.2 FPS(8 threads) | 3 ms |
 | YOLOv5s_v7.0 | 640×640 | 80 | 7.2 M | 37.4 | - | 175.4 ms / 5.7 FPS(1 thread) <br/> 182.3 ms / 11.0 FPS(2 threads) <br/> 217.9 ms / 18.2 FPS(4 threads) <br/> 378.0 ms / 20.9 FPS(8 threads) | 3 ms |
 | YOLOv5x_v7.0 | 640×640 | 80 | 86.7 M | 50.7 | - | 1021.5 ms / 1.0 FPS(1 thread) <br/> 1024.3 ms / 2.0 FPS(2 threads) <br/> 1238.0 ms / 3.1 FPS(4 threads)<br/> 2070.0 ms / 3.6 FPS(8 threads) | 3 ms |
+
+## YOLOv5 v7.0 ImageNet classification
+
+Run from the repository root with a clean upstream v7.0 checkout and original
+n/s/m/l/x classification checkpoints. Export checks both opsets against PyTorch.
+Use opset 11 on X5 and 17 on S100/S100P/S600. The graph accepts RGB divided
+by 255 and includes ImageNet normalization. Center-crop the largest square
+before linear resize to 224 for calibration and use stretch on those crops.
+Use C++ `--task classify --resize-type 2` for original images.
+The evaluator checks every JPEG against the MatchedFrequency test manifest
+(`manifest.json` alongside `images/<class>/<file>.jpeg`). For board evaluation
+replace onnx with the platform and supply its compiled model and a new output.
+
+```bash
+python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
+python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
+```
+
+### Python and C++ parity on the board
+
+Use the exact benchmark model and executable. Sample indices 0, 100, …, 9900
+in the original manifest order. Require identical Top-1 IDs on all 100 images
+and identical Top-5 sets on at least 98. A threshold failure preserves the
+per-image report and returns a nonzero exit code. Run the full 10,000-image
+accuracy evaluation separately.
+
+```bash
+python -m samples.vision.yolov5.evaluator.compare_v7_cls --root /data/imagenetv2 --backend x5 --model "$MODEL" --exe "$CLI" --output parity.json
+```
