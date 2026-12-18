@@ -147,6 +147,7 @@ Detect/pose/segment draw a result image; classify prints Top-K only.
 | `--head` | `auto` | auto/dfl/ltrb; detect only |
 | `--score-thres` | `0.25` | Score cutoff (raw-logit comparison internally) |
 | `--nms-thres` | `0.7` detect, `0.45` segment/pose, `0.2` obb | NMS IoU threshold |
+| `--max-det` | unlimited | Global post-NMS output limit for detect, obb and segment. Use 100 for Web benchmarks. The JSON records an explicit limit as max_det. |
 | `--kpt-conf-thres` | `0.5` | Pose keypoint confidence |
 | `--topk` | `5` | Classification Top-K |
 | `--classes` | `15` | OBB class channels |
@@ -322,3 +323,20 @@ its target, task, layout, dtype and output head against the selected program.
 The shared `OutputTensorOwner` retains an acquired buffer for cleanup when an
 SDK allocation returns an error with a non-null address, and rejects success
 with a null address.
+
+### FastSAM mask proposals
+
+For the locally exported ten-head FastSAM-s (640) and FastSAM-x (1024) graphs,
+use `--task segment --classes 1`. The three single-channel score maps must
+match the direct LTRB and coefficient grids. The decoder removes letterbox
+padding and restores mask probabilities to the source frame before thresholding.
+The standard 80-class route retains model-frame coordinates.
+
+```bash
+./build/ultralytics_yolo_cpp --task segment --classes 1 --score-thres 0.25 --nms-thres 0.7 "$MODEL" "$IMAGE" proposals.jpg
+```
+
+This measures proposal generation without prompt filtering. Use the same
+thresholds and class count for both pipeline stream settings. The
+[FastSAM evaluator](../../evaluator/README.md#fastsam) scores up to 100
+proposals per image with COCO categories pooled.

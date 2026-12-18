@@ -49,6 +49,18 @@
 
 namespace yolo {
 
+// Apply a global score cap after class-wise suppression. Preserve ties.
+template <class Detection>
+inline void limit_detections(std::vector<Detection>& items, int cap) {
+  if (cap <= 0 || items.size() <= static_cast<size_t>(cap)) return;
+  std::stable_sort(items.begin(), items.end(),
+                   [](const Detection& a, const Detection& b) {
+                     return a.score > b.score;
+                   });
+  items.resize(static_cast<size_t>(cap));
+}
+
+
 // ---------------------------------------------------------------------------
 // Tensor views and shared head contracts (pure, host-testable).
 // ---------------------------------------------------------------------------
@@ -407,7 +419,9 @@ struct TaskHeadPlan {
   bool direct_ltrb = false;
 };
 inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
-                                    int h, int w, bool segment) {
+                                    int h, int w, bool segment, int classes = 80) {
+  if (segment && classes != 1 && classes != 80)
+    throw std::invalid_argument("Segment requires one proposal class or 80 COCO classes");
   if (h <= 0 || h != w || h % 32 || shapes.size() != (segment ? 10u : 9u))
     throw std::invalid_argument(
         "Pose/segment require square stride-32 geometry and exactly 9/10 "
@@ -416,7 +430,7 @@ inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
   int box_channels = 0;
   for (int i = 0; i < 3; ++i) {
     const int grid = h / (8 << i);
-    plan.cls[i] = find_output_by_shape(shapes, grid, grid, segment ? 80 : 1);
+    plan.cls[i] = find_output_by_shape(shapes, grid, grid, segment ? classes : 1);
     plan.extra[i] = find_output_by_shape(shapes, grid, grid, segment ? 32 : 51);
     int direct = find_output_by_shape(shapes, grid, grid, 4);
     int dfl = find_output_by_shape(shapes, grid, grid, 64);
@@ -539,6 +553,7 @@ class YoloDetect {
     float score_threshold = 0.25f;
     float nms_threshold = 0.7f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   // Caller-owned BGR pixels plus source geometry; the CLI loads the image.
   struct Input {
@@ -615,6 +630,8 @@ class YoloSegment {
     float nms_threshold = 0.45f;
     float mask_threshold = 0.5f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int classes = 80;
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   struct Input {
     std::vector<uint8_t> bgr;
@@ -640,7 +657,7 @@ class YoloSegment {
     int source_cols = 0;
   };
   // Binary instance mask (values 0 or 255) cropped to the detection box in
-  // model-input space, exactly the region the fixed source composited. The
+  // model-input space for COCO or source space for single-class proposals. The
   // origin is the clamped box corner the crop was taken from.
   struct MaskPlane {
     int x = 0;
@@ -652,7 +669,7 @@ class YoloSegment {
   struct Detection {
     int class_id = 0;
     float score = 0.0f;
-    float x1 = 0.0f;  // model-input coordinates
+    float x1 = 0.0f;  // same coordinate frame as the instance mask
     float y1 = 0.0f;
     float x2 = 0.0f;
     float y2 = 0.0f;
@@ -836,6 +853,7 @@ class YoloObb {
     float angle_offset_degrees = 0.0f;
     bool regularize_obb = true;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   struct Input {
     std::vector<uint8_t> bgr;

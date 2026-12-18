@@ -159,7 +159,7 @@ void draw_detections(cv::Mat* image,
 }
 
 // Segment render: box plus label chip, drawn per detection.
-void draw_segment_detection(cv::Mat& img, int class_id, float score, float x1,
+void draw_segment_detection(cv::Mat& img, int class_id, const std::string& name, float score, float x1,
                             float y1, float x2, float y2) {
   const int left = static_cast<int>(x1);
   const int top = static_cast<int>(y1);
@@ -170,7 +170,7 @@ void draw_segment_detection(cv::Mat& img, int class_id, float score, float x1,
   cv::rectangle(img, cv::Point(left, top), cv::Point(right, bottom), color, 2);
 
   const std::string label =
-      kCocoNames[class_id] + ": " + std::to_string(score).substr(0, 4);
+      name + ": " + std::to_string(score).substr(0, 4);
 
   int baseline;
   const cv::Size label_size =
@@ -274,11 +274,12 @@ void print_usage(const char* program) {
       << "  --score-thres VALUE  Score threshold (default: 0.25)\n"
       << "  --nms-thres VALUE    NMS IoU threshold (default: 0.7 detect,\n"
       << "                       0.45 segment/pose, 0.2 obb)\n"
-      << "  --classes N          OBB class channels (default: 15)\n"
+      << "  --classes N          OBB classes (15) or segment classes (80, FastSAM: 1)\n"
       << "  --angle-sign VALUE   OBB angle convention (default: 1)\n"
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
       << "  --resize-type 0|1    0=resize, 1=letterbox (default: 1)\n"
+      << "  --max-det N          Post-NMS limit for detect, segment and obb (default: unlimited)\n"
       << "  --topk N             Classification Top-K (default: 5)\n"
       << "  --kpt-conf-thres VALUE\n"
       << "                       Pose keypoint confidence (default: 0.5)\n"
@@ -338,6 +339,8 @@ Options parse_options(int argc, char** argv) {
       options.nms_given = true;
     } else if (arg == "--kpt-conf-thres") {
       options.kpt_conf_threshold = std::stof(next_value(arg));
+    } else if (arg == "--max-det") {
+      options.max_det = parse_positive(next_value(arg), arg);
     } else if (arg == "--topk") {
       options.topk = parse_positive(next_value(arg), arg);
     } else if (arg == "--classes") {
@@ -398,6 +401,7 @@ Options parse_options(int argc, char** argv) {
         "source/reference_bin_models/seg/yolo11n_seg_bayese_640x640_nv12.bin";
     options.image_path = "test_data/bus.jpg";
     options.output_path = "segment_result.jpg";
+    if (options.classes == 1 && !options.nms_given) options.nms_threshold = 0.7f;
   } else if (options.task == "pose") {
     options.model_path =
         "source/reference_bin_models/pose/yolo11n_pose_bayese_640x640_nv12.bin";
@@ -434,6 +438,9 @@ Options parse_options(int argc, char** argv) {
     throw std::runtime_error("--head must be auto, dfl or ltrb");
   if (options.resize_type != 0 && options.resize_type != 1)
     throw std::runtime_error("--resize-type must be 0 or 1");
+  if (options.max_det && options.task != "detect" && options.task != "segment" &&
+      options.task != "obb")
+    throw std::invalid_argument("--max-det requires detect, segment or obb");
   if (options.score_threshold < 0.0f || options.score_threshold > 1.0f)
     throw std::runtime_error("--score-thres must be in [0, 1]");
   if (options.nms_threshold < 0.0f || options.nms_threshold > 1.0f)
@@ -495,11 +502,12 @@ void report_segment(const Options& options,
   cv::Mat mask_overlay = cv::Mat::zeros(input_h, input_w, CV_8UC3);
 
   for (const YoloSegment::Detection& det : run.result.detections) {
-    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
+    const std::string name = options.classes == 1 ? "object" : kCocoNames[det.class_id];
+    std::cout << "[INFO] Detection: " << name
               << ", score=" << std::fixed << std::setprecision(3) << det.score
               << std::endl;
 
-    draw_segment_detection(img_display, det.class_id, det.score, det.x1,
+    draw_segment_detection(img_display, det.class_id, name, det.score, det.x1,
                            det.y1, det.x2, det.y2);
 
     // Degenerate mask crops were skipped in postprocess together with their
@@ -713,6 +721,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   benchmark.opencv_threads = options.opencv_threads;
   benchmark.resize_type = options.resize_type;
   benchmark.score_threshold = options.score_threshold;
+  benchmark.max_det = options.max_det;
   benchmark.nms_threshold = options.nms_threshold;
   benchmark.angle_sign = options.angle_sign;
   benchmark.angle_offset_degrees = options.angle_offset_degrees;
@@ -749,6 +758,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.head = parsed.head;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.resize_type = parsed.resize_type;
         return config;
@@ -760,6 +770,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
                           const YoloSegment::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.classes == 1 ? "native_cpp_fastsam_ltrb" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_seg_ltrb"
                                 : "native_cpp_yolo_seg_dfl",
       "instance_masks", "in_memory_bgr_to_instance_masks",
@@ -767,8 +778,10 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
         YoloSegment::Config config;
         config.model_path = parsed.model_path;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.mask_threshold = 0.5f;
+        config.classes = parsed.classes ? parsed.classes : 80;
         config.resize_type = parsed.resize_type;
         return config;
       });
@@ -821,6 +834,7 @@ int run_obb_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.classes = parsed.classes > 0 ? parsed.classes : 15;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.angle_sign = parsed.angle_sign;
         config.angle_offset_degrees = parsed.angle_offset_degrees;
