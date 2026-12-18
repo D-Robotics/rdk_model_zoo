@@ -59,6 +59,11 @@ class QueryDecodeTest(unittest.TestCase):
             with patch.object(coco, "score") as score:
                 coco.score_capture(root, out)
                 score.assert_called_once()
+            with patch.object(coco, "score") as direct_score:
+                coco.evaluate(model, root, "onnx", root / "direct")
+                direct_score.assert_called_once()
+                self.assertEqual(direct_score.call_args[0][2]["images"], 5000)
+                self.assertEqual((root / "direct/predictions.json").read_bytes(), path.read_bytes())
             path.write_text("[]")
             with self.assertRaisesRegex(ValueError, "Prediction digest"):
                 coco.score_capture(root, out)

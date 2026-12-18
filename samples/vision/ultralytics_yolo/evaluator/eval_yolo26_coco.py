@@ -83,13 +83,13 @@ def evaluate(model, root, backend, out, decoder=None, *, capture_only=False):
             if frame is None:
                 raise ValueError(name)
             boxes, scores, labels = predict(frame)
-            for box, score, label in zip(boxes, scores, labels):
+            for box, confidence, label in zip(boxes, scores, labels):
                 x, y, right, bottom = map(float, box)
                 if count:
                     stream.write(", ")
                 count += 1
                 json.dump(dict(image_id=key, category_id=categories[int(label)],
-                               bbox=[x, y, right - x, bottom - y], score=float(score)), stream, allow_nan=False)
+                               bbox=[x, y, right - x, bottom - y], score=float(confidence)), stream, allow_nan=False)
             if index % 100 == 0:
                 print(f"{index}/5000", flush=True)
         stream.write("]")
