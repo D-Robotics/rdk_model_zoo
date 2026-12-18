@@ -8,6 +8,8 @@ struct CliOptions {
   SdkModel model;
   Config config;
   std::string model_sha256, image_path, label_path, output;
+  int streams = 0;
+  std::string source_sha256;
   bool help = false, contours = true;
   std::vector<std::string> argv;
 };

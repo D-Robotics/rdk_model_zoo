@@ -108,6 +108,8 @@ def native_command(args, selection, binary, result_dir, digest):
     for name in ("no_morph", "no_contour", "multi_label"):
         if getattr(args, name):
             command.append("--" + name.replace("_", "-"))
+    if selection.local_float:
+        command.append("--local-float")
     return command
 
 
@@ -274,9 +276,9 @@ def main(argv=None):
             "schema": "rdk-model-zoo/yoloe-native-launch/v1",
             "target": selection.target,
             "variant": selection.variant,
-            "source_asset_id": selection.asset.reference,
+            "source_asset_id": selection.source_asset_id,
             "model_kind": "local-float" if selection.local_float else "published",
-            "publisher_sha256": selection.asset.sha256,
+            "publisher_sha256": selection.asset.sha256 if selection.asset else None,
             "publisher_checksum_verified": False,
             "local_float_sha256": selection.local_float_sha256,
             "config": asdict(config),

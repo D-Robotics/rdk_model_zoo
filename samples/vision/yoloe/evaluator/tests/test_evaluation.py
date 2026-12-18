@@ -233,6 +233,34 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_dataset(self.ann, self.root, limit=0)
 
+    def test_coco80_vocabulary_binding(self):
+        path = Path(__file__).parents[1] / "mapping.coco80.json"
+        rows = json.loads(path.read_text())["mapping"]
+        categories = {r["category_id"]: r["category_name"] for r in rows}
+        excluded = {12, 26, 29, 30, 45, 66, 68, 69, 71, 83}
+        self.assertEqual(set(categories), set(range(1, 91)) - excluded)
+        mapping = load_category_map(path, categories, NAMES)
+        self.assertEqual(len(mapping.ids), 80)
+        self.assertEqual(mapping.ids[2163], 1)
+        self.assertEqual(mapping.ids[821], 62)
+        self.assertEqual(sum(r["pf_name"] != r["category_name"] for r in rows), 11)
+
+    def test_visible_s11_masks(self):
+        from pycocotools import mask as mask_utils
+        from samples.vision.yoloe.evaluator.backends import visible_s11_masks
+
+        boxes = np.array([[2, 8, 5, 8], [1.1, 2, 1.7, 4], [0, 0, 2, 1]], np.float32)
+        raw = [np.ones((1, 3), np.uint8), np.ones((2, 1), np.uint8), np.array([[0, 2]], np.uint8)]
+        visible = visible_s11_masks(boxes, raw)
+        result = Result(boxes, np.full(3, .8), np.full(3, 2163), visible, "roi")
+        b, masks, dropped = serialize_predictions(result, 7, (8, 10), {2163: 1})
+        self.assertEqual((len(b), dropped), (3, 0))
+        self.assertEqual([mask_utils.area(m["segmentation"]) for m in masks], [0, 0, 1])
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes, raw[:2] + [np.ones((2, 2), np.uint8)])
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes, raw[:2] + [np.array([[0, 255]], np.uint8)])
+
     def test_full_and_roi_masks_encode_identical_pixels_without_resizing(self):
         from pycocotools import mask as mask_utils
 

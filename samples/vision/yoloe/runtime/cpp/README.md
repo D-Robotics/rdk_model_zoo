@@ -275,3 +275,13 @@ Build the native entry against the selected board SDK and OpenCV, prepare a floa
 Each run records its run outputs: `result/report.json` (schema `rdk-model-zoo/yoloe-native-run/v1`) lists the aligned instances — zero-based class IDs, fixed labels, scores, original-image `[x1,y1,x2,y2]` boxes and ROI mask paths — while `launch-report.json` retains the selected publication, expected/observed digests, exact argv/cwd and exit codes. `annotated.png` is a presentation overlay; use the stored masks and report fields for downstream processing.
 
 All native masks use ROI layout on every target, including X5; Python X5 uses full-image probability masks, so adapt the protocol before mixing evaluation inputs. Stored PNG masks use 0/255 and in-memory masks 0/1. Dataset-level accuracy comes from the [evaluator](../../evaluator/README.md) workflows.
+
+### Private conversions
+
+Use the Python entry point with `--target`, `--variant`, `--model-path` and `--local-float-sha256` for 11s/m/l or 26n/s/m/l/x PF verification on the four boards. Ten float heads are required. Direct C++ invocations use `--local-float` with `--model-sha256`. Unlisted combinations have no publication ID. Execution still checks board identity, file digest and tensors.
+
+### On-board throughput
+
+Run the native Linux binary directly with the same verified inputs and a new output directory per condition. Add `--pipeline-streams 1 --runtime-source-sha256 HEX64`, then repeat with 2 streams. Supply the lowercase SHA-256 of the source manifest for the build. The executable hashes itself via `/proc/self/exe`.
+
+Benchmark mode writes `benchmark.json` instead of rendering. Each stream owns its SDK context and performs 20 warmups and 200 timed frames per round for three rounds. Throughput uses shared wall time. Frame latency includes BGR preprocessing, synchronous inference and ROI mask restoration. File I/O and visualization are excluded. The E26 NMS threshold sentinel is -1 because its decoder skips NMS.

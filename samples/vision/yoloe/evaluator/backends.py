@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Explicit CPU ONNX and board backends with shared task postprocessing."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 import re
 import numpy as np
@@ -16,6 +16,29 @@ from samples.vision.yoloe.runtime.python.yoloe import decode_result, runtime_sel
 from samples.vision.yoloe.runtime.python.yoloe import YOLOE
 
 NAMES = Path(__file__).resolve().parents[1] / "test_data/classes.names"
+
+
+def visible_s11_masks(boxes, masks):
+    """Normalize the S11 Lanczos scratch buffers to visible binary ROI pixels."""
+    visible = []
+    for box, mask in zip(boxes, masks, strict=True):
+        x1, y1, x2, y2 = map(int, box)
+        h, w = y2 - y1, x2 - x1
+        # resize_masks_to_boxes allocates at least one pixel even for padding-only
+        # detections. Preserve the detection while excluding invisible pixels.
+        if h < 0 or w < 0 or mask.shape != (max(h, 1), max(w, 1)):
+            raise ValueError("Unexpected S11 prototype crop geometry")
+        if mask.dtype != np.uint8 or (mask > 2).any():
+            raise ValueError("Unexpected S11 Lanczos mask values")
+        # Lanczos can overshoot to 2. The native overlay treats nonzero as foreground.
+        visible.append((mask[:h, :w] != 0).astype(np.uint8))
+    return visible
+
+
+def evaluation_result(result, selection):
+    if selection.target != "x5" and selection.variant.startswith("11"):
+        return replace(result, masks=visible_s11_masks(result.boxes, result.masks))
+    return result
 
 
 @dataclass(frozen=True)
@@ -53,7 +76,7 @@ class OnnxPredictor:
             "model_sha256": digest,
             "target_protocol": selection.target,
             "variant": selection.variant,
-            "source_asset_id": selection.asset.reference,
+            "source_asset_id": selection.source_asset_id,
             "input": "RGB float32 NCHW 0..1; no NV12 roundtrip",
             "onnxruntime": ort.__version__,
             "graph_optimization": "ORT_DISABLE_ALL",
@@ -94,11 +117,12 @@ class OnnxPredictor:
 
     def predict(self, image):
         prepared = self.pre_process(image)
-        return self.post_process(self.forward(prepared), prepared.context)
+        return evaluation_result(self.post_process(self.forward(prepared), prepared.context), self.selection)
 
 
 class BoardPredictor:
     def __init__(self, selection, cfg):
+        self.selection = selection
         self.task = YOLOE(selection, cfg)
         self.identity = {
             "backend": "board",
@@ -106,13 +130,13 @@ class BoardPredictor:
             "model_sha256": selection.local_float_sha256,
             "target": selection.target,
             "variant": selection.variant,
-            "source_asset_id": selection.asset.reference,
+            "source_asset_id": selection.source_asset_id,
             "input": "NV12 through installed board SDK",
             "config": asdict(cfg),
         }
 
     def predict(self, image):
-        return self.task.predict(image)
+        return evaluation_result(self.task.predict(image), self.selection)
 
 
 def create_predictor(
@@ -129,8 +153,8 @@ def create_predictor(
     digest = model_sha256.lower()
     if sha256_file(path) != digest:
         raise ValueError("Model SHA-256 mismatch.")
-    selection = resolve_selection(target, variant=variant)
     if backend == "onnx":
+        selection = resolve_selection(target, variant=variant, model_path=path, local_float_sha256=digest)
         return OnnxPredictor(selection, cfg, path, digest, threads)
     if backend == "board":
         if threads != 2:

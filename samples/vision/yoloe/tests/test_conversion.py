@@ -186,6 +186,30 @@ class ConversionTests(unittest.TestCase):
             )
         )
 
+    def test_local_pf_graph_has_no_published_asset_and_preserves_calibration_range(self):
+        import yaml
+        for board, march in (("x5", "bayes-e"), ("s100", "nash-e"), ("s100p", "nash-m"), ("s600", "nash-p")):
+            with self.subTest(board=board):
+                dest = self.root / board
+                report = self.prepare(target=board, local_graph=True, output_dir=dest)
+                self.assertIsNone(report["source_asset_id"])
+                self.assertEqual(report["status"], "config_only")
+                config = yaml.safe_load((dest / "config.yaml").read_text())
+                self.assertEqual(config["model_parameters"]["march"], march)
+                rows = json.loads((dest / "calibration.json").read_text())
+                path = dest / "calibration" / rows[0]["tensor"]
+                image = cv2.imread(str(self.images / "a.png"))
+                if board == "x5":
+                    actual = np.fromfile(path, np.float32).reshape(1, 3, 640, 640)
+                    self.assertEqual(float(actual.max()), 114)
+                    actual /= 255
+                else:
+                    actual = np.load(path, allow_pickle=False)
+                np.testing.assert_array_equal(actual, prepare_rgb(image))
+        for opts in (dict(target="other"), dict(variant="26z")):
+            with self.assertRaises(ValueError):
+                self.prepare(local_graph=True, **opts)
+
     def test_invalid_graph_vocab_target_rejected_without_output(self):
         for kwargs in [
             dict(target="s600"),

@@ -154,6 +154,21 @@ class RuntimeTests(unittest.TestCase):
                 for check in ['board_smoke','accuracy','runtime_1','runtime_2','cpp_1','cpp_2']:
                     self.assertEqual(profile['validation'][check],'not-run')
 
+    def test_unpublished_local_pf(self):
+        from samples.vision.yoloe.runtime.python.yoloe import runtime_selection
+        for target, variant in (("x5", "26n"), ("s100p", "11m"), ("s600", "26x"), ("s600", "11s")):
+            kwargs = dict(variant=variant, model_path="local.bin" if target == "x5" else "local.hbm")
+            with self.assertRaises(ValueError):
+                resolve_selection(target, **kwargs)
+            local = resolve_selection(target, **kwargs, local_float_sha256="F" * 64)
+            self.assertFalse(local.published_float)
+            self.assertIsNone(local.source_asset_id)
+            self.assertEqual(runtime_selection(local).target, target)
+            with self.assertRaises(ValueError):
+                resolve_selection(target, **kwargs, local_float_sha256="a" * 64, asset_id="fake")
+        with self.assertRaises(ValueError):
+            resolve_selection("s600", variant="11x", model_path="local.hbm", local_float_sha256="a"*64)
+
     def test_exact_asset_and_custom_float_identity(self):
         s = resolve_selection("x5", variant="11m")
         self.assertEqual(
@@ -202,6 +217,15 @@ class RuntimeTests(unittest.TestCase):
                         HB_HBMRuntime=lambda p: runtime
                     ),
                 )
+
+    def test_pf26_inverted_candidate_keeps_other_detections(self):
+        selection = resolve_selection("s100p", variant="26n")
+        runtime, data = fake_runtime(selection)
+        data["box_8"][0, 30, 30, 0] = -2
+        runner = build_runner(selection, runtime_loader=lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime))
+        result = YOLOE(selection, runner=runner).predict(np.zeros((320, 640, 3), np.uint8))
+        self.assertEqual(result.class_ids.tolist(), [9])
+        self.assertEqual(len(result.masks), 1)
 
     def test_three_stages_match_predict_and_own_results(self):
         for target, variant in [("x5", "11s"), ("s100", "11s"), ("s100p", "26n")]:

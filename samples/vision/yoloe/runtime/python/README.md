@@ -148,3 +148,7 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Private conversions
+
+Use the Python entry point with `--target`, `--variant`, `--model-path` and `--local-float-sha256` for 11s/m/l or 26n/s/m/l/x PF verification on the four boards. Ten float heads are required. Direct C++ invocations use `--local-float` with `--model-sha256`. Unlisted combinations have no publication ID. Execution still checks board identity, file digest and tensors.

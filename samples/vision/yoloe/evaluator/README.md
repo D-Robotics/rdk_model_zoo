@@ -9,6 +9,10 @@ Evaluate a local floating-output model with the same postprocessing used by [the
 ## Dataset and category mapping
 
 Use a held-out COCO-format instance dataset, with `images`, `categories` and `annotations`. Each image needs integer `id`, relative `file_name`, `width` and `height`; each category needs integer `id` and `name`. Box/mask scoring needs valid instance ground truth, including bounding boxes, segmentation, area and crowd flags. Predictions-only mode accepts an image/category manifest with an empty annotations list. Dataset acquisition is described in the unified [COCO](../../../../datasets/coco/README.md) guide, prepare the validation split and annotation JSON before running.
+The [COCO-80 map](mapping.coco80.json) binds one PF class per category. It uses 69 exact names and 11 explicit aliases, including suitcase → luggage, cell phone → smartphone and dining table → dinning table. This is a repository-specific comparison protocol. For paired full runs use the same map and `--score-thres 0.001` on both sides and omit `--limit`.
+
+For S-series YOLOE-11, scoring treats nonzero Lanczos mask values as foreground and removes the one-pixel scratch extent on a zero-sized integer axis. The original boxes and scores are preserved. Other shape mismatches still fail.
+
 
 PF class IDs are **not COCO category IDs**. Supply a reviewed mapping that binds the fixed [4585-class vocabulary](../test_data/classes.names), checking both source and destination names. [mapping.example.json](mapping.example.json) demonstrates person (PF 2163 → COCO 1) and chair (PF 821 → COCO 62). It covers two categories only and is **not a complete COCO-80 mapping**. Replace/extend it for your annotation categories:
 
@@ -93,7 +97,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--backend` | required | `onnx` CPU or `board`; never inferred |
-| `--target`, `--variant` | required | X5 11s/m/l; S100 11s or 26n/s/m/l/x; S100P 26n/s/m/l/x |
+| `--target`, `--variant` | required | X5 / S100 / S100P / S600 · 11s/m/l, 26n/s/m/l/x |
 | `--model-path`, `--model-sha256` | required | Local model and its exact 64-digit SHA-256 |
 | `--image-dir`, `--annotation`, `--category-map` | required | Images, COCO JSON and reviewed PF mapping |
 | `--output-dir` | required | A new directory; existing content is never overwritten |

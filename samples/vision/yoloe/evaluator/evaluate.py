@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--backend", required=True, choices=("onnx", "board"))
-    p.add_argument("--target", required=True, choices=("x5", "s100", "s100p"))
+    p.add_argument("--target", required=True, choices=("x5", "s100", "s100p", "s600"))
     p.add_argument("--variant", required=True)
     p.add_argument("--model-path", required=True, type=Path)
     p.add_argument("--model-sha256", required=True)
@@ -53,7 +53,8 @@ def main(argv=None):
         from samples.vision.yoloe.runtime.python.cli import resolve_selection
         from samples.vision.yoloe.runtime.python.cli import validate_config
 
-        selection = resolve_selection(args.target, variant=args.variant)
+        selection = resolve_selection(args.target, variant=args.variant, model_path=args.model_path,
+                                      local_float_sha256=args.model_sha256)
         cfg = Config(
             args.score_thres,
             args.nms_thres,
