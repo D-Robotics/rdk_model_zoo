@@ -160,3 +160,12 @@ Run `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg` with
 manifest.json to `python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg`
 with `--manifest`, `--model`, `--root`, `--backend onnx` or `--backend s600`
 and a new `--output` for each run. Compare box and mask AP on all 5000 images.
+
+### YOLO26 Objects365v1 instance segmentation
+
+Run from the repository root with n/s/m/l/x pretrained weights. Use opset 11 for X5 or 17 for S100, S100P and S600. Use a fresh output directory. The exporter selects the one-to-one branch explicitly and checks class scores and box distances at every scale using the checkpoint’s 365-class order. It also checks 32 mask coefficients per location and the prototype map. The example image checks export parity only. Use the corresponding Objects365v1 annotations for accuracy evaluation.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_seg \
+  --weights yolo26n-objv1-seg.pt --opset 11 --image test.jpg --output objv1-seg-n-x5
+```
