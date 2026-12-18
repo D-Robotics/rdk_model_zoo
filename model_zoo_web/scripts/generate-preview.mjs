@@ -373,6 +373,7 @@ const pendingIds = new Set((fullCatalog.models || [])
   .map(record => record.id));
 
 const taskMetadata = {
+  'scene-text': { id: taskRegistry.tasks['scene-text'].facet_id, label: taskRegistry.tasks['scene-text'].label_zh, description: '图像中的旋转文字框检测' },
   semseg: { id: 'semantic-segmentation', label: '语义分割', description: '为图像中的每个像素预测语义类别' },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
