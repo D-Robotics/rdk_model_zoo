@@ -1,0 +1,31 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+import unittest
+
+import numpy as np
+
+from samples.vision.clip.evaluator.retrieval import features, recalls
+
+
+class RetrievalTests(unittest.TestCase):
+    def test_multiple_captions_and_stable_ties(self):
+        gallery = np.eye(2, dtype=np.float32)
+        text = np.array([[1, 0], [0, 1], [1, 1]], dtype=np.float32)
+        images = np.array([3, 5])
+        owners = np.array([3, 5, 5])
+        forward = recalls(gallery, text, images, owners)
+        reverse = recalls(text, gallery, owners, images)
+        self.assertEqual(forward["recall_1"], 1)
+        self.assertAlmostEqual(reverse["recall_1"], 2 / 3)
+        self.assertEqual(reverse["recall_5"], 1)
+        self.assertEqual(reverse["recall_10"], 1)
+
+    def test_normalization_and_incomplete_inputs(self):
+        row = np.ones((1, 512), np.float32)
+        result = features(lambda x: x, [row], 1)
+        self.assertAlmostEqual(float(np.linalg.norm(result)), 1, places=5)
+        for bad in (np.zeros_like(row), row * np.nan, row[:, :1]):
+            with self.assertRaises(ValueError):
+                features(lambda x: x, [bad], 1)
+        with self.assertRaises(ValueError):
+            features(lambda x: x, [row], 2)

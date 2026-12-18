@@ -1,0 +1,23 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.16)
+project(clip_rank LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(OpenCV REQUIRED)
+add_executable(clip_contract_test test.cpp)
+target_include_directories(clip_contract_test PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(clip_contract_test PRIVATE ${OpenCV_LIBS})
+enable_testing()
+add_test(NAME retrieval_contract COMMAND clip_contract_test)
+option(CLIP_HOST_ONLY "Build the CPU contract test without the RDK SDK" OFF)
+if(NOT CLIP_HOST_ONLY)
+  # Use the same native SDK selection, memory owners and timing harness as YOLO.
+  set(NATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../../../ultralytics_yolo/runtime/cpp")
+  add_subdirectory("${NATIVE}" native EXCLUDE_FROM_ALL)
+  add_executable(clip_rank main.cpp "${NATIVE}/src/backend.cpp")
+  target_include_directories(clip_rank PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,INCLUDE_DIRECTORIES>)
+  target_link_directories(clip_rank PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,LINK_DIRECTORIES>)
+  target_link_libraries(clip_rank PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,LINK_LIBRARIES>)
+  target_compile_options(clip_rank PRIVATE -Wall -Wextra)
+endif()

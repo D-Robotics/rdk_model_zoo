@@ -79,3 +79,15 @@ python3 samples/vision/clip/runtime/python/main.py \
 ## 许可
 
 评估文档遵循仓库 [LICENSE](../../../../LICENSE) 的 Apache-2.0。
+
+### COCO 图文检索
+
+使用 [COCO 2017 验证图像和图像描述](https://cocodataset.org/#download)，在仓库根目录执行以下命令。模型需先通过 DataComp 导出校验。
+
+```bash
+python -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json \
+  --images val2017 --image-model datacomp-s/image.onnx --text-model datacomp-s/text.onnx \
+  --output retrieval-float
+```
+
+5,000 张图像和 25,014 条描述分别按 ID 排序，同分时保持候选库原始顺序。计算双向 Recall@1、5、10。以图搜文命中该图任意描述即可，以文搜图需命中所属图片。分词长度限制为 77，截断时保留结束词元。板端选择对应后端和编译后的图像模型。仅在检索评测时，可用 `--cache retrieval-float` 复用同一描述文件和文本模型生成的 CPU 特征。

@@ -117,3 +117,28 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s600 / vit-b32-native-int16-o1-20261103 / text`: [clip_vitb32_text_runtime_20261103.json](recipes/clip_vitb32_text_runtime_20261103.json)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+### DataComp B/32
+
+Use the [Ultralytics DataComp archive](https://github.com/ultralytics/assets/releases/download/v8.4.0/clip_b32_datacomp.ts) and a new export directory. From the repository root with PyTorch, ONNX, ONNX Runtime, NumPy, OpenCV and the tokenizer requirements installed, run
+
+```bash
+python -m samples.vision.clip.conversion.export_datacomp \
+  --source clip_b32_datacomp.ts --test-image samples/vision/clip/test_data/dog.jpg \
+  --opset 17 --output datacomp-s
+```
+
+Select image opset 11 for X5. The image module includes the source RGB normalization. Feed RGB NCHW in [0,1], then L2-normalize its 512-element output on the CPU. Text stays at opset 17 on CPU, one 77-token int32 row per call. The check compares the TorchScript model promoted to float32 with ONNX on a real image, a seeded image and four prompts. Keep verification.json with the pair. The original OpenAI checkpoint and its published model selection remain separate.
+
+Use `python -m samples.vision.clip.conversion.calibrate_datacomp --training ADEChallengeData2016/images/training --validation val2017 --output calibration/image` for a seed-42 selection of 200 distinct training photos excluding validation bytes. The experimental `recipes/datacomp_b32_*.yaml` profiles expect `export/image.onnx` and `calibration/image` under the compiler working directory. A recipe is not a board validation result.
+
+### Float feature calibration on X5
+
+The X5 hb_mapper reader expects headerless float32 input. Run from the repository root.
+
+```bash
+python3 -m utils.py_utils.x5_calibration npy_dir raw_dir --shape 1 3 224 224 --count 200 > raw-manifest.json
+```
+
+Mount only raw_dir at the recipe calibration path on X5. S100, S100P and S600
+use the original NumPy directory. Keep the digest manifest outside both directories.

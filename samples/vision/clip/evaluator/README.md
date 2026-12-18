@@ -79,3 +79,15 @@ CLIP validation is qualitative; for `dog.jpg`, the score for `a dog` should exce
 ## License
 
 Evaluator documentation follows the repository [LICENSE](../../../../LICENSE), Apache-2.0.
+
+### COCO captions retrieval
+
+Use the [COCO validation images and captions](https://cocodataset.org/#download) from 2017. Run at the repository root with a verified DataComp export.
+
+```bash
+python -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json \
+  --images val2017 --image-model datacomp-s/image.onnx --text-model datacomp-s/text.onnx \
+  --output retrieval-float
+```
+
+All 5,000 images and 25,014 caption records are ordered by ID. Ties preserve gallery order. Recall at 1, 5 and 10 counts any matching caption for an image and the owning image for a caption. Tokenization truncates to context length 77 with the end token retained. Reuse the CPU text features via `--cache retrieval-float` with the same caption file and text model. Select the target backend and image binary for board execution. This cache applies to retrieval scoring only.
