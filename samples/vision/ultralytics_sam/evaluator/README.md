@@ -7,3 +7,9 @@ script=samples/vision/ultralytics_sam/evaluator/evaluate.py
 python "$script" evaluate --model export --root "$COCO" --output results
 python "$script" score --model export --root "$COCO" --output results
 ```
+
+Pair the full CPU and board scores against the export and compiled encoder. Verify compiler provenance separately. This writes the accuracy section only.
+
+```bash
+python samples/vision/ultralytics_sam/evaluator/compare.py --reference results/metrics.json --board board-results/metrics.json --model export --compiled "$HBM" --target s100 --output accuracy.json
+```

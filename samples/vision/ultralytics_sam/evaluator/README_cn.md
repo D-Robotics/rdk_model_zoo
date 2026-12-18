@@ -7,3 +7,9 @@ script=samples/vision/ultralytics_sam/evaluator/evaluate.py
 python "$script" evaluate --model export --root "$COCO" --output results
 python "$script" score --model export --root "$COCO" --output results
 ```
+
+用导出清单及编译后的编码器核对主机与板端全量评测。该命令仅生成精度字段，提交前还需校验编译来源。
+
+```bash
+python samples/vision/ultralytics_sam/evaluator/compare.py --reference results/metrics.json --board board-results/metrics.json --model export --compiled "$HBM" --target s100 --output accuracy.json
+```

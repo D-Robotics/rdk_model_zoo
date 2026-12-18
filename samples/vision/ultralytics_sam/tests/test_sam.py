@@ -65,3 +65,28 @@ class TestSam(unittest.TestCase):
                 self.assertIn("march: " + march, recipe.render(meta, board))
                 with self.assertRaises(ValueError):
                     recipe.render(dict(meta, opset=12), board)
+
+
+class TestAccuracyPair(unittest.TestCase):
+    def test_full_box_protocol(self):
+        from samples.vision.ultralytics_sam.evaluator.compare import ANNOTATION, pair
+
+        pins = json.loads(Path(recipe.__file__).with_name("checkpoints.json").read_text())
+        meta = dict(variant="sam2.1_t", opset=17, checkpoint_sha256=pins["sam2.1_t.pt"],
+                    encoder_sha256="a" * 64, decoder_sha256="b" * 64)
+        ref = dict(variant="sam2.1_t", backend="onnx", encoder_sha256="a" * 64, decoder_sha256="b" * 64,
+                   dataset="COCO val2017", annotation_sha256=ANNOTATION, dataset_sha256="c" * 64,
+                   images=5000, instances=36335, protocol="single-ground-truth-box", mean_iou=0.7, iou_at_50=0.8)
+        board = dict(ref, backend="s100", encoder_sha256="d" * 64, mean_iou=0.67)
+        result = pair(ref, board, meta, "s100", "d" * 64)
+        self.assertEqual(result["runtime"]["mean_iou"], 0.67)
+        self.assertEqual(result["float_onnx"]["mean_iou"], 0.7)
+        self.assertEqual(result["evaluation_scope"], "coco_val2017_single_gt_box_noncrowd")
+        for key, value in (("backend", "s100p"), ("images", 4952), ("instances", 36334),
+                           ("decoder_sha256", "e" * 64), ("encoder_sha256", "a" * 64),
+                           ("protocol", "points"), ("dataset_sha256", "f" * 64),
+                           ("mean_iou", float("nan")), ("iou_at_50", 80), ("mean_iou", True)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                pair(ref, dict(board, **{key: value}), meta, "s100", "d" * 64)
+        with self.assertRaises(ValueError):
+            pair(ref, board, dict(meta, opset=11), "s100", "d" * 64)
