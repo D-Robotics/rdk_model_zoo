@@ -4,11 +4,15 @@
 import argparse
 import hashlib
 import json
+import sys
 import zipfile
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco import NMS, SCORE, float_predictor
 from samples.vision.ultralytics_yolo.runtime.python.detect import YOLO26Detect, YOLO26DetectConfig
