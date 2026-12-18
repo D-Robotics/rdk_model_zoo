@@ -787,3 +787,5 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx
 ```
 
 Use 1280×1280 letterboxing with padding 127 for calibration and evaluation. Provide val2017 and annotations/person_keypoints_val2017.json. On the board change the backend, model path and output directory. Use `--task pose --score-thres 0.001 --nms-thres 0.7` for C++. The fourth scale uses stride 64. COCO keypoint evaluation keeps the 20 highest-scoring people per image.
+
+If oneDNN rounding affects the parity check, use `--native-cpu` with a fresh output directory. The reference and export both run without oneDNN. The tolerances stay unchanged and the manifest records the backend setting.

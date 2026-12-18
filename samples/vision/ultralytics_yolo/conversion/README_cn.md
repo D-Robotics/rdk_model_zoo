@@ -743,3 +743,5 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx
 ```
 
 校准与评测使用 1280×1280 等比缩放，填充值 127。验证集需要 val2017 和 annotations/person_keypoints_val2017.json。板端替换 backend、模型路径和输出目录。C++ 使用 `--task pose --score-thres 0.001 --nms-thres 0.7`，第 4 个尺度步长为 64。每张图按 COCO 关键点评测规则保留得分最高的 20 人。
+
+若 oneDNN 的舍入误差影响一致性检查，可使用新目录并传入 `--native-cpu`，在参考推理和导出时关闭 oneDNN。校验容差保持不变，清单会记录后端设置。

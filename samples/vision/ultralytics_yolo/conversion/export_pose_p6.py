@@ -42,6 +42,14 @@ def decode_raw(outputs):
 
 def export(args):
     import torch
+    if getattr(args, "native_cpu", False):
+        with torch.backends.mkldnn.flags(enabled=False):
+            return _export(args)
+    return _export(args)
+
+
+def _export(args):
+    import torch
     import onnxruntime as ort
     from ultralytics import YOLO
 
@@ -72,7 +80,8 @@ def export(args):
     outputs = session.run(NAMES, {"images": data.numpy()})
     for a, b in zip(raw, outputs):
         np.testing.assert_allclose(a.numpy(), b, rtol=1e-4, atol=1e-4)
-    result = dict(opset=args.opset, weights_sha256=WEIGHTS, onnx_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+    result = dict(torch_mkldnn_enabled=torch.backends.mkldnn.enabled,
+                  opset=args.opset, weights_sha256=WEIGHTS, onnx_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                   image_sha256=hashlib.sha256(args.image.read_bytes()).hexdigest(), output_names=NAMES,
                   decode_max_abs=float((original - decoded).abs().max()),
                   export_max_abs=max(float(np.max(np.abs(a.numpy() - b))) for a, b in zip(raw, outputs)))
@@ -85,4 +94,5 @@ if __name__ == "__main__":
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--opset", type=int, choices=(11, 17), required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--native-cpu", action="store_true", help="Disable oneDNN for the reference and export")
     export(parser.parse_args())
