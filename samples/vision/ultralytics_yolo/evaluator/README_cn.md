@@ -1885,3 +1885,14 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+## FastSAM
+
+FastSAM-s 使用 640×640 输入，每条边 16 档。FastSAM-x 使用 1024×1024 输入，每条边 26 档。导出器把 DFL 放进计算图，保存前与 PyTorch 对照检测框、置信度、掩码系数和原型。X5 选择 opset 11，S 系列选择 17。
+
+全量评测使用 COCO val2017 全部 5,000 张图，按类别无关的掩码提议计算 AP 和 AR100，设置 useCats=0、置信度 0.25、NMS IoU 0.70。评测范围截止到提示筛选之前。输出目录必须为新路径。板端改用编译产物，backend 选择 x5、s100、s100p 或 s600。若张量被重命名，使用 --roles 提供对应关系。
+
+```bash
+python samples/vision/ultralytics_yolo/conversion/export_fastsam.py --weights FastSAM-s.pt --opset 17 --output FastSAM-s.bpu.onnx
+python -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam --model FastSAM-s.bpu.onnx --backend onnx --size 640 --root "$COCO" --output runs/fastsam-s-float
+```

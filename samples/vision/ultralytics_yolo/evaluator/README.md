@@ -1894,3 +1894,14 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+## FastSAM
+
+FastSAM-s uses 640×640 inputs and 16 bins per side. FastSAM-x uses 1024×1024 and 26 bins. The exporter includes DFL in the graph and verifies the decoded boxes, scores, mask coefficients and prototypes against PyTorch before saving. Set opset 11 for X5 and 17 for S-series conversion.
+
+The full evaluation uses all 5,000 COCO val2017 images. It measures class-agnostic mask AP and AR100 with useCats=0, confidence 0.25 and NMS IoU 0.70. This covers mask proposals before prompt selection. Use a fresh output path. For board evaluation pass the compiled artifact, set backend to x5, s100, s100p or s600, and supply --roles if tensor names changed.
+
+```bash
+python samples/vision/ultralytics_yolo/conversion/export_fastsam.py --weights FastSAM-s.pt --opset 17 --output FastSAM-s.bpu.onnx
+python -m samples.vision.ultralytics_yolo.evaluator.eval_fastsam --model FastSAM-s.bpu.onnx --backend onnx --size 640 --root "$COCO" --output runs/fastsam-s-float
+```

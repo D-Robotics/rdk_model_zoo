@@ -15,7 +15,7 @@
  */
 
 // YoloSegment: instance segmentation over the ten-output YOLO11/YOLO26
-// contract (three scales of 80-class + box + 32-coefficient maps plus a
+// contract (three scales of 1/80-class + box + 32-coefficient maps plus a
 // stride-4 prototype), with class-agnostic NMS and prototype mask
 // generation. Board resources live on the shared backend; this file owns
 // the task lifecycle, decode and mask math.
@@ -33,19 +33,19 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "proposal_mask.hpp"
 #include "yolo.hpp"
 
 namespace yolo {
 namespace {
 
-const int kClasses = 80;   // CLASSES_NUM
 const int kStrides[3] = {8, 16, 32};
 const int kMces = 32;      // mask coefficients
 
 // Letterbox (resize_type 1) or plain resize (0), tracking the source
 // mapping. Arithmetic identical to the released segment sample.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, ImageTransform* transform) {
+                         int resize_type, bool proposals, ImageTransform* transform) {
   cv::Mat result;
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h));
@@ -61,8 +61,15 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
   transform->scale_y = transform->scale_x;
   if (transform->scale_x <= 0 || transform->scale_y <= 0)
     throw std::runtime_error("Invalid scale factor");
-  const int new_w = static_cast<int>(image.cols * transform->scale_x);
-  const int new_h = static_cast<int>(image.rows * transform->scale_y);
+  int new_w = static_cast<int>(image.cols * transform->scale_x);
+  int new_h = static_cast<int>(image.rows * transform->scale_y);
+  if (proposals) {
+    const double scale = std::min(double(input_h) / image.rows, double(input_w) / image.cols);
+    new_w = std::clamp(int(image.cols * scale), 1, input_w);
+    new_h = std::clamp(int(image.rows * scale), 1, input_h);
+    transform->scale_x = float(new_w) / image.cols;
+    transform->scale_y = float(new_h) / image.rows;
+  }
   transform->shift_x = (input_w - new_w) / 2;
   transform->shift_y = (input_h - new_h) / 2;
   const int x_other = input_w - new_w - transform->shift_x;
@@ -102,7 +109,9 @@ struct YoloSegment::Impl {
     if (plan.protocol == InputProtocol::kUnknown)
       throw std::runtime_error("Unsupported model input: " + protocol_error);
 
-    output_set.bind(model_handle, plan.input_h, plan.input_w, true);
+    output_set.bind(model_handle, plan.input_h, plan.input_w, true, cfg.classes);
+    if (cfg.classes == 1 && !output_set.heads.direct_ltrb)
+      throw std::invalid_argument("FastSAM requires direct LTRB heads");
 
     if (!input.allocate(model_handle, plan))
       throw std::runtime_error("Failed to allocate model input tensors");
@@ -144,7 +153,7 @@ YoloSegment::Prepared YoloSegment::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat preprocessed =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, &prepared.transform);
+                       impl_->cfg.resize_type, impl_->cfg.classes == 1, &prepared.transform);
   // The segment renderer composites on the model-input frame, so the frame
   // is owned per call and carried through the stages.
   prepared.model_frame_bgr.assign(
@@ -206,6 +215,7 @@ YoloSegment::RawResult YoloSegment::infer(const Prepared& prepared) {
 YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   const int input_h = raw.model_rows ? raw.model_rows : impl_->plan.input_h;
   const int input_w = raw.model_cols ? raw.model_cols : impl_->plan.input_w;
+  const bool proposals = impl_->cfg.classes == 1;
   const float conf_thres_raw =
       -std::log(1.0f / impl_->cfg.score_threshold - 1.0f);
 
@@ -239,13 +249,13 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
       for (int w = 0; w < grid; ++w) {
         const int offset = h * grid + w;
 
-        const float* cur_cls = cls_raw + offset * kClasses;
+        const float* cur_cls = cls_raw + offset * impl_->cfg.classes;
         const float* cur_box = box_raw + offset * (direct_ltrb ? 4 : 4 * 16);
         const float* cur_mce = mce_raw + offset * kMces;
 
         // Find max class score, then threshold before sigmoid.
         int cls_id = 0;
-        for (int i = 1; i < kClasses; i++) {
+        for (int i = 1; i < impl_->cfg.classes; i++) {
           if (cur_cls[i] > cur_cls[cls_id]) {
             cls_id = i;
           }
@@ -268,8 +278,8 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
         const float x2 = cx + ltrb[2] * stride;
         const float y2 = cy + ltrb[3] * stride;
 
-        if (x1 >= 0 && y1 >= 0 && x2 > x1 && y2 > y1 && x2 <= input_w &&
-            y2 <= input_h) {
+        if (x2 > x1 && y2 > y1 &&
+            (proposals || (x1 >= 0 && y1 >= 0 && x2 <= input_w && y2 <= input_h))) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
@@ -323,28 +333,48 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
-    cv::Mat mask_flat = proto_mat * mce_mat;
-    cv::Mat mask_low_res = mask_flat.reshape(1, proto_h);
-
-    cv::Mat sigmoid_mask;
-    cv::exp(-mask_low_res, sigmoid_mask);
-    sigmoid_mask = 1.0 / (1.0 + sigmoid_mask);
-
     cv::Mat resized_mask;
-    cv::resize(sigmoid_mask, resized_mask, cv::Size(input_w, input_h), 0, 0,
-               cv::INTER_LINEAR);
+    if (!proposals) {
+      cv::Mat mask_flat = proto_mat * mce_mat;
+      cv::Mat sigmoid_mask;
+      cv::exp(-mask_flat.reshape(1, proto_h), sigmoid_mask);
+      sigmoid_mask = 1.0 / (1.0 + sigmoid_mask);
+      cv::resize(sigmoid_mask, resized_mask, cv::Size(input_w, input_h), 0, 0,
+                 cv::INTER_LINEAR);
+    }
 
-    cv::Mat binary_mask;
-    cv::threshold(resized_mask, binary_mask, impl_->cfg.mask_threshold, 1.0,
-                  cv::THRESH_BINARY);
-    binary_mask.convertTo(binary_mask, CV_8U, 255);
-
-    const int x1 = std::max(0.0, static_cast<double>(det.x1));
-    const int y1 = std::max(0.0, static_cast<double>(det.y1));
-    const int x2 = std::min(static_cast<double>(input_w),
-                            static_cast<double>(det.x2));
-    const int y2 = std::min(static_cast<double>(input_h),
-                            static_cast<double>(det.y2));
+    int frame_w = input_w, frame_h = input_h;
+    if (proposals) {
+      // Mask probabilities outside the continuous box before removing padding.
+      const auto& t = raw.transform;
+      const int rw = std::lround(t.scale_x * raw.source_cols);
+      const int rh = std::lround(t.scale_y * raw.source_rows);
+      if (rw <= 0 || rh <= 0 || t.shift_x < 0 || t.shift_y < 0 ||
+          t.shift_x + rw > input_w || t.shift_y + rh > input_h)
+        throw std::invalid_argument("Invalid FastSAM resize geometry");
+      const int left = int(std::ceil(std::clamp(det.x1, 0.f, float(input_w))));
+      const int right = int(std::ceil(std::clamp(det.x2, 0.f, float(input_w))));
+      const int top = int(std::ceil(std::clamp(det.y1, 0.f, float(input_h))));
+      const int bottom = int(std::ceil(std::clamp(det.y2, 0.f, float(input_h))));
+      resized_mask = proposal_mask(proto_mat, mce_mat, cv::Size(input_w, input_h),
+                                   cv::Rect(left, top, right - left, bottom - top));
+      frame_w = raw.source_cols;
+      frame_h = raw.source_rows;
+      const cv::Mat content = resized_mask(cv::Rect(t.shift_x, t.shift_y, rw, rh));
+      cv::Mat restored;
+      cv::resize(content, restored, cv::Size(frame_w, frame_h), 0, 0, cv::INTER_LINEAR);
+      resized_mask = restored;
+      out.x1 = std::clamp((det.x1 - t.shift_x) / t.scale_x, 0.f, float(frame_w));
+      out.y1 = std::clamp((det.y1 - t.shift_y) / t.scale_y, 0.f, float(frame_h));
+      out.x2 = std::clamp((det.x2 - t.shift_x) / t.scale_x, 0.f, float(frame_w));
+      out.y2 = std::clamp((det.y2 - t.shift_y) / t.scale_y, 0.f, float(frame_h));
+    }
+    const int x1 = std::max(0.0, static_cast<double>(out.x1));
+    const int y1 = std::max(0.0, static_cast<double>(out.y1));
+    const int x2 = std::min(static_cast<double>(frame_w),
+                            static_cast<double>(out.x2));
+    const int y2 = std::min(static_cast<double>(frame_h),
+                            static_cast<double>(out.y2));
     const int mask_w = x2 - x1;
     const int mask_h = y2 - y1;
     // A degenerate crop skips the whole detection (box included), exactly
@@ -352,13 +382,13 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     if (mask_w <= 0 || mask_h <= 0) continue;
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
-    cv::Mat roi_mask = binary_mask(roi);
+    cv::Mat roi_mask;
+    cv::compare(resized_mask(roi), impl_->cfg.mask_threshold, roi_mask, cv::CMP_GT);
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;
     out.mask.cols = mask_w;
-    // The crop is a view into the full-frame mask: its rows are spaced by
-    // the frame width, so copy row by row into the owned plane.
+    // Keep only the thresholded crop in the owned result.
     out.mask.bytes.resize(static_cast<size_t>(mask_h) * mask_w);
     for (int row = 0; row < mask_h; ++row) {
       std::memcpy(&out.mask.bytes[static_cast<size_t>(row) * mask_w],
@@ -378,6 +408,11 @@ YoloSegment::Prediction YoloSegment::predict(const Input& input) {
   prediction.model_frame_bgr = std::move(raw.model_frame_bgr);
   prediction.model_rows = impl_->plan.input_h;
   prediction.model_cols = impl_->plan.input_w;
+  if (impl_->cfg.classes == 1) {
+    prediction.model_frame_bgr = input.bgr;
+    prediction.model_rows = input.source_rows;
+    prediction.model_cols = input.source_cols;
+  }
   prediction.transform = raw.transform;
   return prediction;
 }

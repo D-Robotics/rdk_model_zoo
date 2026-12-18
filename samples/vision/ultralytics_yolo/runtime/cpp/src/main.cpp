@@ -87,6 +87,7 @@ int main(int argc, char** argv) {
       config.score_threshold = options.score_threshold;
       config.nms_threshold = options.nms_threshold;
       config.mask_threshold = 0.5f;
+      config.classes = options.classes ? options.classes : 80;
       config.resize_type = options.resize_type;
       yolo::YoloSegment model(config);
 

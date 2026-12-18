@@ -66,7 +66,7 @@ struct Options {
   int runs = 200;
   int rounds = 3;
   int topk = 5;
-  int classes = 0;  // obb class channels; 0 keeps the task default (15)
+  int classes = 0;  // 0 selects task defaults: 15 for OBB, 80 for segmentation
   float score_threshold = 0.25f;
   float nms_threshold = 0.45f;
   float kpt_conf_threshold = 0.5f;

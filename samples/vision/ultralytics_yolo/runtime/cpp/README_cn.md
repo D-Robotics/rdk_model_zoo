@@ -294,3 +294,17 @@ DNN/UCP SDK 头文件和库构建。如果模型绑定拒绝了某个制品，�
 
 共享的 `OutputTensorOwner` 在 SDK 分配返回错误但地址非空时保留该缓冲区
 以便清理，并在返回成功但地址为空时判定失败。
+
+### FastSAM 掩码提议
+
+本地转换的 FastSAM-s（640）和 FastSAM-x（1024）使用十个输出头。设置
+`--task segment --classes 1` 后，三个单通道分数图分别与对应尺度的直接
+LTRB 和掩码系数匹配。解码时先移除填充，再将掩码概率还原到原图尺寸并二值化。
+原有 80 类路径保持模型输入坐标。
+
+```bash
+./build/ultralytics_yolo_cpp --task segment --classes 1 --score-thres 0.25 --nms-thres 0.7 "$MODEL" "$IMAGE" proposals.jpg
+```
+
+测速范围为无提示的掩码生成，不含提示筛选。单路和双路使用相同的类别数和阈值。
+[FastSAM 评测](../../evaluator/README_cn.md#fastsam)合并 COCO 类别，每张图最多评估 100 个候选。
