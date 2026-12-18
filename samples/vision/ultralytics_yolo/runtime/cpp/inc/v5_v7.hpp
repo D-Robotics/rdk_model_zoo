@@ -11,20 +11,22 @@ namespace yolo {
 // P5/P6 v7.0 COCO contract. Suppress in network coordinates before
 // stretching back and clipping, matching yolov5/evaluator/v7_predictor.py.
 inline YoloDetect::Result decode_v7(const YoloDetect::RawResult& raw,
-                                    float threshold, float nms, int cap) {
+                                    float threshold, float nms, int cap, bool tiny = false) {
   using Box = YoloDetect::Detection;
   constexpr int p5_anchors[3][6] = {{10,13,16,30,33,23}, {30,61,62,45,59,119},
                                  {116,90,156,198,373,326}};
   constexpr int p6_anchors[4][6] = {{19,27,44,40,38,94}, {96,68,86,152,180,137},
       {140,301,303,264,238,542}, {436,615,739,380,925,792}};
+  constexpr int tiny_anchors[2][6] = {{10,14,23,27,37,58}, {81,82,135,169,344,319}};
   const bool p6 = raw.outputs.size() == 4;
-  const auto* anchors = p6 ? p6_anchors : p5_anchors;
+  const auto* anchors = tiny ? tiny_anchors : p6 ? p6_anchors : p5_anchors;
   const int input_side = p6 ? 1280 : 640;
   std::vector<std::vector<Box>> groups(80);
-  if ((!p6 && raw.outputs.size() != 3) || raw.source_rows <= 0 || raw.source_cols <= 0)
+  const int levels = tiny ? 2 : p6 ? 4 : 3;
+  if (raw.outputs.size() != static_cast<size_t>(levels) || raw.source_rows <= 0 || raw.source_cols <= 0)
     throw std::invalid_argument("Invalid v7 frame");
-  for (int i = 0; i < (p6 ? 4 : 3); ++i) {
-    const int stride = 8 << i;
+  for (int i = 0; i < levels; ++i) {
+    const int stride = (tiny ? 16 : 8) << i;
     const int grid = input_side / stride;
     const auto& data = raw.outputs.at(raw.output_order[i]);
     if (data.size() != static_cast<size_t>(grid * grid * 255) ||

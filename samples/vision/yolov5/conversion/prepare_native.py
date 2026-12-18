@@ -1,4 +1,4 @@
-"""Prepare official YOLOv5 v2.0/v7.0 raw-head ONNX and X5 calibration.
+"""Prepare official YOLOv3 and YOLOv5 v2.0/v7.0 raw-head ONNX and X5 calibration.
 
 Calibration and export are separate processes so upstream's `utils` package
 cannot shadow this repository's runtime helpers. Source/checkpoint acquisition
@@ -14,6 +14,9 @@ import sys
 import types
 
 PROFILES = {
+    "yolov3-spp-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "c79836b6b21e39bca1fa83b090ac36776878d7cc51d2c68904b817db67164de8"),
+    "yolov3-tiny-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "01342ff2a552509c9c8f1cf52b2f78ab40b9de9ae606478cdb993385ba525ad4"),
+    "yolov3-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "ba6568ba6a771d99e71546595079f93de7c69701ba483853dbefef4fc2750160"),
     "n6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "496c05a2b991da15acc6c4408c63da287f2513a46c6756618776d4dd71170781"),
     "s6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "95bda9019ada63f37338308d0c81a66047a6fbaba061abaff271ba9334cf2a6f"),
     "m6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "7afe7fa0f29a8351467200a2a5a33c7996d1155ed6636c7edd8ca70b14951c64"),
@@ -93,13 +96,15 @@ def export(args):
             layer.recompute_scale_factor = None
     head = model.model[-1]
     head.export = False
+    tiny = args.variant == "yolov3-tiny-v7.0"
     p6 = args.variant.endswith("6-v7.0")
     side = 1280 if p6 else 640
-    strides = [8, 16, 32, 64] if p6 else [8, 16, 32]
+    strides = [16, 32] if tiny else [8, 16, 32, 64] if p6 else [8, 16, 32]
     np.testing.assert_array_equal(head.stride.numpy(), strides)
     assert head.nc == 80 and head.nl == len(strides) and head.na == 3
     anchors = (head.anchors * head.stride.view(-1, 1, 1)).detach().numpy()
     np.testing.assert_allclose(anchors.reshape(-1),
+        [10,14,23,27,37,58,81,82,135,169,344,319] if tiny else
         [19,27,44,40,38,94,96,68,86,152,180,137,140,301,303,264,238,542,436,615,739,380,925,792]
         if p6 else [10,13,16,30,33,23,30,61,62,45,59,119,116,90,156,198,373,326])
     cal = json.loads((args.calibration.resolve() / "calibration-manifest.json").read_text())
@@ -121,7 +126,7 @@ def export(args):
         return tuple(self.m[i](features[i]).permute(0,2,3,1).contiguous() for i in range(self.nl))
 
     head.forward = types.MethodType(raw_heads, head)
-    names = ["small", "medium", "big"] + (["p6"] if p6 else [])
+    names = ["medium", "big"] if tiny else ["small", "medium", "big"] + (["p6"] if p6 else [])
     graph = out / "model.onnx"
     with torch.no_grad():
         for (_, x), expected in zip(cases, references):
@@ -137,18 +142,40 @@ def export(args):
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
     session = ort.InferenceSession(str(graph), sess_options=options, providers=["CPUExecutionProvider"])
     assert session.get_inputs()[0].shape == [1,3,side,side]
-    assert [o.shape for o in session.get_outputs()] == [[1, side // stride, side // stride, 255] for stride in strides]
+    expected_shapes = [[1, side // stride, side // stride, 255] for stride in strides]
+    if not tiny:
+        assert [o.shape for o in session.get_outputs()] == expected_shapes
     checks = []
     for (name, x), expected in zip(cases, references):
         actual = session.run(None, {"images": x})
+        assert [list(a.shape) for a in actual] == expected_shapes
         errors = []
         for a, b in zip(actual, expected):
             assert np.isfinite(a).all() and np.isfinite(b).all()
             np.testing.assert_allclose(a, b, rtol=1e-3, atol=1e-4)
             errors.append(float(np.max(np.abs(a-b))))
         checks.append({"input": name, "finite": True, "head_max_abs_error": errors})
+    if tiny:
+        # The asymmetric pool pad can leave symbolic output dimensions in
+        # opset 11. Concretize only after all four unmodified ORT runs agree.
+        proto = onnx.load(str(graph))
+        assert [o.name for o in proto.graph.output] == names
+        for output, shape in zip(proto.graph.output, expected_shapes):
+            dims = output.type.tensor_type.shape.dim
+            assert len(dims) == len(shape)
+            for dim, value in zip(dims, shape):
+                assert not dim.HasField("dim_value") or dim.dim_value == value
+                dim.dim_value = value
+        onnx.checker.check_model(proto)
+        onnx.save(proto, str(graph))
+        session = ort.InferenceSession(str(graph), sess_options=options, providers=["CPUExecutionProvider"])
+        assert [o.shape for o in session.get_outputs()] == expected_shapes
+        for (_, x), expected in zip(cases, references):
+            for a, b in zip(session.run(names, {"images": x}), expected):
+                np.testing.assert_allclose(a, b, rtol=1e-3, atol=1e-4)
     size, tag = args.variant.split("-v")
-    prefix = f"yolov5{size}_tag_v{tag}_native_{side}x{side}_bayese_nv12_20261102"
+    family = size if size.startswith("yolov3") else f"yolov5{size}"
+    prefix = f"{family}_tag_v{tag}_native_{side}x{side}_bayese_nv12_20261102"
     config = {"model_parameters": {"onnx_model": str(graph), "march": "bayes-e", "layer_out_dump": False,
                "working_dir": str(out / "compiled"), "output_model_file_prefix": prefix},
               "input_parameters": {"input_name": "images", "input_type_rt": "nv12", "input_space_and_range": "bt601_video",
@@ -161,6 +188,7 @@ def export(args):
               "checkpoint_size":checkpoint.stat().st_size,"torch":torch.__version__,"onnxruntime":ort.__version__,
               "raw_head_patch_bit_exact":True,"reference":"official eval decoded+raw outputs; raw heads permuted to NHWC before export-only patch",
               "checks":checks,"passed":True,"atol":1e-4,"rtol":1e-3,"output_names":names,"prefix":prefix}
+    report.update(strides=strides, anchors=anchors.tolist(), input_side=side)
     report["ort_optimizations"] = not args.no_ort_optimizations
     report["constant_folding"] = not args.no_fold
     report["mkldnn_enabled"] = torch.backends.mkldnn.enabled

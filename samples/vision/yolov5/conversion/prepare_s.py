@@ -52,7 +52,8 @@ def configure(args):
     manifest = json.loads((args.calibration / 'calibration-manifest.json').read_text())
     if any(row['shape'] != [1, 3, side, side] for row in manifest.get('images', [])):
         raise ValueError('Calibration shape does not match variant')
-    prefix = f'yolov5{size}_tag_v{tag}_native_{side}x{side}_{march.replace("-", "")}_nv12_20261102'
+    family = size if size.startswith('yolov3') else f'yolov5{size}'
+    prefix = f'{family}_tag_v{tag}_native_{side}x{side}_{march.replace("-", "")}_nv12_20261102'
     config['model_parameters'].update(onnx_model=str(args.onnx.resolve()), march=march,
         working_dir=str(args.working.resolve()), output_model_file_prefix=prefix,
         remove_node_name='', remove_node_type='')
@@ -80,7 +81,8 @@ def main():
     for name in ('template', 'onnx', 'calibration', 'working', 'output'):
         cfg.add_argument('--' + name, type=Path, required=True)
     cfg.add_argument('--target', choices=('s100', 's100p', 's600'), required=True)
-    cfg.add_argument('--variant', choices=('s-v2.0', 'n-v7.0', 's-v7.0', 'm-v7.0', 'l-v7.0', 'x-v7.0',
+    cfg.add_argument('--variant', choices=('yolov3-v7.0', 'yolov3-tiny-v7.0', 'yolov3-spp-v7.0',
+        's-v2.0', 'n-v7.0', 's-v7.0', 'm-v7.0', 'l-v7.0', 'x-v7.0',
         'n6-v7.0', 's6-v7.0', 'm6-v7.0', 'l6-v7.0', 'x6-v7.0'), required=True)
     args = parser.parse_args()
     calibrate(args) if args.command == 'calibrate' else configure(args)

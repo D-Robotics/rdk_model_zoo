@@ -54,7 +54,7 @@ def float_predictor(model, size=SIZE, strides=PYRAMIDS["p5"]):
     return predict
 
 
-def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False, ltrb_pyramid="p5"):
+def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False, v3=None, ltrb_pyramid="p5"):
     strides = PYRAMIDS[ltrb_pyramid]
     size = (1280, 1280) if ltrb_pyramid == "p6" else SIZE
     from pycocotools.coco import COCO
@@ -66,9 +66,9 @@ def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False, ltrb_pyramid
     images = sorted(truth.getImgIds())
     if len(images) != 5000 or len(categories) != 80:
         raise ValueError("Expected all 5000 COCO val2017 images and 80 classes")
-    if v5_s or v5_p6:
+    if v5_s or v5_p6 or v3:
         from samples.vision.yolov5.evaluator.v7_predictor import predictor
-        predict = predictor(model, backend, SCORE, NMS, p6=v5_p6)
+        predict = predictor(model, backend, SCORE, NMS, p6=v5_p6, v3=v3)
     elif backend == "onnx":
         predict = float_predictor(model, size, strides)
     else:
@@ -106,8 +106,11 @@ def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False, ltrb_pyramid
                    model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(), backend=backend,
                    score_threshold=SCORE, nms_threshold=NMS, box_ap=float(evaluator.stats[0]),
                    ap50=float(evaluator.stats[1]), ap75=float(evaluator.stats[2]))
-    if v5_s or v5_p6:
+    if v5_s or v5_p6 or v3:
         receipt.update(head="yolov5-v7-raw-f32", resize="stretch-nearest", max_det=100, classwise=True)
+    if v3:
+        receipt.update(head="yolov3-v7-raw-f32", variant=v3, input_side=640,
+                       strides=[16, 32] if v3 == "tiny" else [8, 16, 32])
     if ltrb_pyramid != "p5":
         receipt.update(input_side=size[0], strides=list(strides), head="ltrb-" + ltrb_pyramid)
     if v5_p6:
@@ -122,9 +125,10 @@ if __name__ == "__main__":
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     parser.add_argument("--output-dir", required=True, type=Path)
     heads = parser.add_mutually_exclusive_group()
+    heads.add_argument("--v3", choices=("base", "spp", "tiny"), help="YOLOv3 v7 raw heads")
     heads.add_argument("--ltrb-pyramid", choices=PYRAMIDS, default="p5")
     heads.add_argument("--v5-p6", action="store_true", help="YOLOv5 v7 P6 raw F32 at 1280")
     heads.add_argument("--v5-s", action="store_true", help="YOLOv5 v7 S-series raw-F32 class-wise NMS")
     args = parser.parse_args()
     evaluate(args.model, args.root, args.backend, args.output_dir, v5_s=args.v5_s, v5_p6=args.v5_p6,
-             ltrb_pyramid=args.ltrb_pyramid)
+             v3=args.v3, ltrb_pyramid=args.ltrb_pyramid)

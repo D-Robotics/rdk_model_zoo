@@ -267,7 +267,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7\n"
+      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -434,10 +434,14 @@ Options parse_options(int argc, char** argv) {
   }
 
   if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
-      options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7")
-    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6 or v5-v7");
+      options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7" &&
+      options.head != "v3" && options.head != "v3-tiny")
+    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3 or v3-tiny");
   if ((options.head == "ltrb-tiny" || options.head == "ltrb-p6") && options.task != "detect")
     throw std::invalid_argument("LTRB pyramid requires --task detect");
+  if ((options.head == "v3" || options.head == "v3-tiny") &&
+      (options.task != "detect" || options.resize_type != 0))
+    throw std::invalid_argument("YOLOv3 requires --task detect --resize-type 0");
   if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
     throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
   if (options.resize_type != 0 && options.resize_type != 1)
@@ -753,6 +757,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      (options.head == "v3" || options.head == "v3-tiny") ? "native_cpp_yolov3_v7" :
       options.head == "v5-v7" ? "native_cpp_yolov5_v7" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"
                                 : "native_cpp_yolo_dfl",

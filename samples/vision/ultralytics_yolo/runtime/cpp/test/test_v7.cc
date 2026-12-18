@@ -5,6 +5,20 @@ int main() {
   yolo::YoloDetect::RawResult raw;
   raw.source_rows = 320;
   raw.source_cols = 1280;
+  raw.outputs.resize(2);
+  raw.outputs[0].assign(20 * 20 * 255, -40.f);
+  raw.outputs[1].assign(40 * 40 * 255, -40.f);
+  raw.output_order[0] = 1;
+  raw.output_order[1] = 0;
+  std::fill_n(raw.outputs[0].begin() + (10 * 20 + 10) * 255, 6, 0.f);
+  auto tiny = yolo::decode_v7(raw, .2f, .7f, 100, true);
+  if (tiny.detections.size() != 1) return 7;
+  const auto& t = tiny.detections.front();
+  if (t.x1 != 591 || t.y1 != 147.5f || t.x2 != 753 || t.y2 != 188.5f) return 8;
+  try {
+    yolo::decode_v7(raw, .2f, .7f, 100);
+    return 9;
+  } catch (const std::invalid_argument&) {}
   raw.outputs.resize(3);
   for (int i = 0; i < 3; ++i) {
     raw.output_order[i] = 2 - i;

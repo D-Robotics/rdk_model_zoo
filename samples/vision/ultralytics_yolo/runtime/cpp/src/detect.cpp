@@ -120,7 +120,7 @@ struct YoloDetect::Impl {
                       : "split Y/UV NV12 ")
               << plan.input_w << "x" << plan.input_h << std::endl;
     std::cout << "[INFO] Head: "
-              << (v7() ? "v5-v7" : direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
+              << (v7() ? cfg.head : direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
     std::cout << "[INFO] Output order: [";
     for (int i = 0; i < output_count(); ++i) {
       if (i) std::cout << ", ";
@@ -129,23 +129,31 @@ struct YoloDetect::Impl {
     std::cout << "]" << std::endl;
   }
 
-  bool v7() const { return cfg.head == "v5-v7"; }
+  bool tiny_v3() const { return cfg.head == "v3-tiny"; }
+  bool v3() const { return tiny_v3() || cfg.head == "v3"; }
+  bool v7() const { return cfg.head == "v5-v7" || v3(); }
 
   int levels() const {
+    if (tiny_v3()) return 2;
     if (v7()) return plan.input_h == 1280 ? 4 : 3;
     return cfg.head == "ltrb-tiny" ? 2 : cfg.head == "ltrb-p6" ? 4 : 3;
   }
   int output_count() const { return levels() * (v7() ? 1 : 2); }
-  int stride(int scale) const { return (cfg.head == "ltrb-tiny" ? 16 : 8) << scale; }
+  int stride(int scale) const {
+    if (tiny_v3()) return 16 << scale;
+    return (cfg.head == "ltrb-tiny" ? 16 : 8) << scale;
+  }
 
   void bind_outputs(const std::vector<OutputShape>& shapes) {
     if (v7()) {
       const bool p6 = plan.input_h == 1280;
-      if (cfg.resize_type != 0 || plan.input_h != plan.input_w ||
-          (!p6 && (plan.input_h != 640 || plan.protocol != InputProtocol::kSplitNv12)))
+      if (v3() && (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 0))
+        throw std::invalid_argument("YOLOv3 requires 640 NV12 and --resize-type 0");
+      if (!v3() && (cfg.resize_type != 0 || plan.input_h != plan.input_w ||
+          (!p6 && (plan.input_h != 640 || plan.protocol != InputProtocol::kSplitNv12))))
         throw std::invalid_argument("v5-v7 requires 640 split or 1280 NV12 and --resize-type 0");
-      for (int i = 0; i < (p6 ? 4 : 3); ++i) {
-        const int grid = plan.input_h / (8 << i);
+      for (int i = 0; i < levels(); ++i) {
+        const int grid = plan.input_h / stride(i);
         output_order[i] = find_output_by_shape(shapes, grid, grid, 255);
         if (output_order[i] < 0) throw std::runtime_error("Missing v7 NHWC head");
       }
@@ -273,7 +281,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
   for (int i = 0; i < impl_->output_count(); ++i) {
     if (impl_->v7()) {
       if (i >= static_cast<int>(values.size())) break;
-      const int side = impl_->plan.input_h / (8 << i);
+      const int side = impl_->plan.input_h / impl_->stride(i);
       shapes.emplace_back(side, side, 255);
       continue;
     }
@@ -301,7 +309,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
 YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
   if (impl_->v7())
     return decode_v7(raw, impl_->cfg.score_threshold, impl_->cfg.nms_threshold,
-                     impl_->cfg.max_det);
+                     impl_->cfg.max_det, impl_->tiny_v3());
   const float raw_threshold = raw_logit_threshold(impl_->cfg.score_threshold);
   std::vector<std::vector<cv::Rect2d> > boxes(kClasses);
   std::vector<std::vector<float> > scores(kClasses);

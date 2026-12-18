@@ -25,6 +25,21 @@ python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5
 python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
 ```
 
+### Anchor-based YOLOv3
+
+Use the three checkpoints from the Ultralytics YOLOv5 v7.0 release. Source revision and checkpoint hashes are pinned in `samples/vision/yolov5/conversion/prepare_native.py`. Follow the YOLOv5 calibration procedure for 640 inputs, nearest-neighbor stretch and class-wise NMS. Tiny uses two anchor levels and the other models use three. The u variants use the LTRB workflow above. For board evaluation select the corresponding compiled model and add `--backend x5|s100|s100p|s600`.
+
+| Checkpoint | Export `--variant` | Python `--v3` | C++ `--head` |
+|---|---|---|---|
+| yolov3.pt | yolov3-v7.0 | base | v3 |
+| yolov3-spp.pt | yolov3-spp-v7.0 | spp | v3 |
+| yolov3-tiny.pt | yolov3-tiny-v7.0 | tiny | v3-tiny |
+
+```bash
+python samples/vision/yolov5/conversion/prepare_native.py export --source v5-v7-source --checkpoint yolov3-tiny.pt --variant yolov3-tiny-v7.0 --calibration v7-cal --output tiny --disable-mkldnn --no-fold --no-ort-optimizations
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model tiny/model.onnx --root coco --v3 tiny --output-dir tiny-fp32
+```
+
 <a id="directory"></a>
 ## Directory structure
 

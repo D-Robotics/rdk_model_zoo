@@ -28,15 +28,32 @@ class V7Preparation(unittest.TestCase):
             graph.write_bytes(b"fixture")
             (root / "calibration-manifest.json").write_text("{}")
             for target, march in zip(("s100", "s100p", "s600"), ("nash-e", "nash-m", "nash-p")):
-                for size in "nsmlx":
+                for size in (*"nsmlx", "yolov3", "yolov3-tiny", "yolov3-spp"):
+                    family = size if size.startswith("yolov3") else f"yolov5{size}"
+                    self.assertIn(f"{size}-v7.0", PROFILES)
                     output = root / f"{target}-{size}.yaml"
                     configure(SimpleNamespace(template=template, onnx=graph, calibration=root, working=root,
                                               output=output, target=target, variant=f"{size}-v7.0"))
                     cfg = yaml.safe_load(output.read_text())
                     self.assertEqual(cfg["model_parameters"]["march"], march)
                     self.assertTrue(cfg["model_parameters"]["output_model_file_prefix"].startswith(
-                        f"yolov5{size}_tag_v7.0_native_640x640_"))
+                        f"{family}_tag_v7.0_native_640x640_"))
                     self.assertEqual(cfg["input_parameters"]["input_type_rt"], "nv12")
+
+    def test_yolov3_tiny_anchor_order(self):
+        import numpy as np
+        from samples.vision.yolov5.evaluator.v7_predictor import postprocess
+        heads = {str(n): np.full((1, n, n, 255), -40., np.float32) for n in (20, 40)}
+        heads["20"][0, 10, 10, :6] = 0
+        boxes, scores, ids = postprocess(heads, (640, 640), .2, .7, v3="tiny")
+        np.testing.assert_allclose(boxes, [[295.5, 295, 376.5, 377]])
+        np.testing.assert_allclose(scores, [.25])
+        self.assertEqual(ids.tolist(), [0])
+        for v in ("base", "spp"):
+            with self.assertRaises(ValueError):
+                postprocess(heads, (640, 640), .2, .7, v3=v)
+        with self.assertRaises(ValueError):
+            postprocess(heads, (640, 640), .2, .7, v3="tiny", p6=True)
 
     def test_v7_classwise_heads(self):
         import numpy as np
