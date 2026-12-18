@@ -26,6 +26,23 @@ COCO val2017 contains 5,000 images; instance annotations serve detection/segment
 
 ImageNet named labels use `<relative-image-path> <zero-based-class-index>` per line. Alternatively, `--label-file` lists synset IDs in model-class order and filenames must contain the corresponding `n########` identifier. Supply exactly one label source. For the original X5 one-label-per-line validation list, use `--val-format ordered --val-txt FILE --label-offset -1`; the list must match sorted image filenames. Do not apply that offset to already zero-based labels.
 
+### YOLO26 semantic FP32 reference
+
+Use the original 640-pixel ONNX class-map export with CPU ONNX Runtime, OpenCV and NumPy.
+ADE20K needs 2,000 JPEG/PNG pairs under `images/validation` and `annotations/validation`.
+For Cityscapes, use `--dataset cityscapes --root /data/cityscapes` with a Cityscapes model
+and 500 official `leftImg8bit/val` and `gtFine/val` pairs (source label IDs).
+Validation resizes the long side to 640 and centers the padded image. Label 255 and
+padding are ignored. mIoU averages classes present in the ground truth. The JSON records
+ratios, input and model digests, and the confusion matrix. Use a new output file each time.
+`--limit 10` selects a smoke run after split checks. CPU results are separate from board metrics.
+
+```bash
+python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
+  --dataset ade20k --root /data/ADEChallengeData2016 \
+  --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
+```
+
 <a id="directory"></a>
 ## Directory structure
 
@@ -39,6 +56,7 @@ evaluator/
 ├── eval_yolo_det.py  # Python script
 ├── eval_yolo_obb.py  # Python script
 ├── eval_yolo_pose.py  # Python script
+├── eval_yolo_sem.py  # Semantic ONNX validation
 └── eval_yolo_seg.py  # Python script
 ```
 

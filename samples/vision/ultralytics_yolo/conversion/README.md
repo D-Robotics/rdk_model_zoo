@@ -203,6 +203,19 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
+For semantic conversion, export a local Cityscapes or ADE20K checkpoint with
+Ultralytics 8.4.153 and ONNX 1.23.2. The standalone adapter extracts stride-8
+logits (1 × 19 or 150 × 80 × 80 at 640 input). To reproduce the original map,
+bilinearly resize each channel with half-pixel coordinates before taking the
+channel argmax. This step checks the export only. Board support requires a
+separate compiled model and runtime validation.
+
+```bash
+yolo export model=/models/yolo26n-sem.pt format=onnx opset=17 imgsz=640 simplify=True device=cpu
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_sem_bpu.py \
+  --source /models/yolo26n-sem.onnx --output /models/yolo26n-sem.bpu.onnx
+```
+
 Every YOLO26 task exporter applies `yolo26/batch_flex.py` after export: internal
 attention `Reshape` targets accept batch eight for PTQ calibration, while graph
 inputs and outputs stay static batch one. The adapter rewrites only recognized

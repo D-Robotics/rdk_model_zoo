@@ -1,0 +1,46 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+"""Semantic validation split, label and metric checks."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from samples.vision.ultralytics_yolo.evaluator import eval_yolo_sem as sem
+
+
+class SemanticMetricsTest(unittest.TestCase):
+    def test_label_ids(self):
+        self.assertEqual(sem.label_lut("ade20k")[[0, 1, 150, 255]].tolist(), [255, 0, 149, 255])
+        self.assertEqual(sem.label_lut("cityscapes")[[7, 16, 33, 255]].tolist(), [0, 255, 18, 255])
+
+    def test_center_padding(self):
+        image = np.zeros((3, 4, 3), np.uint8)
+        mask = np.ones((3, 4), np.uint8)
+        rgb, target = sem.prepare(image, mask, sem.label_lut("ade20k"), 4)
+        self.assertTrue((target[:3] == 0).all())
+        self.assertTrue((target[-1] == 255).all())
+        self.assertTrue((rgb[-1] == 114).all())
+
+    def test_ignore_and_absent_class(self):
+        hist = np.zeros((3, 3), np.int64)
+        sem.accumulate(hist, np.array([0, 0, 1, 255]), np.array([0, 1, 2, 2]))
+        metrics = sem.summarize(hist)
+        self.assertEqual(metrics["valid_pixels"], 3)
+        self.assertAlmostEqual(metrics["miou"], 0.25)
+        self.assertAlmostEqual(metrics["pixel_accuracy"], 1 / 3)
+
+    def test_out_of_range_and_empty(self):
+        hist = np.zeros((3, 3), np.int64)
+        with self.assertRaises(ValueError):
+            sem.accumulate(hist, np.array([0]), np.array([3]))
+        with self.assertRaises(ValueError):
+            sem.summarize(hist)
+
+    def test_missing_split(self):
+        with tempfile.TemporaryDirectory() as path:
+            for dataset in sem.EXPECTED:
+                with self.assertRaisesRegex(ValueError, "Expected"):
+                    sem.validation_pairs(Path(path), dataset)

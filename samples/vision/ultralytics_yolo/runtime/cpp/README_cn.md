@@ -294,3 +294,11 @@ DNN/UCP SDK 头文件和库构建。如果模型绑定拒绝了某个制品，�
 
 共享的 `OutputTensorOwner` 在 SDK 分配返回错误但地址非空时保留该缓冲区
 以便清理，并在返回成功但地址为空时判定失败。
+
+## YOLO26 语义分割
+
+使用 640×640 NV12 输入、单路 FP32 输出的模型，支持 Cityscapes 19 类和 ADE20K 150 类。图像等比缩放后居中填充 114。输出 PNG 在 640×640 画布上保存从 0 开始的类别编号。映射回原图时先去掉填充区域，再用最近邻插值缩放。测速包含逐类双线性插值和取最大值对应的类别，不包含 PNG 编码。
+
+```bash
+./build/ultralytics_yolo_cpp --task semseg "$MODEL" "$IMAGE" semantic_ids.png
+```

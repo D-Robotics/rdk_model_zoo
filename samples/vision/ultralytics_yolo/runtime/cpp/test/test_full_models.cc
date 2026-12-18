@@ -463,6 +463,57 @@ void run_pose() {
                     (0.0 + kCenter) * 8.0, 1e-3));
 }
 
+void run_semantic(bool chw) {
+  install_input(640, 640);
+  const int classes = chw ? 19 : 150;
+  output_metadata.assign(1, chw ? float_map(classes, 80, 80) : float_map(80, 80, classes));
+  fill_outputs = [&](hbDNNTensor *outputs, int count) {
+    expect(count == 1);
+    float *logits = tensor_data(outputs);
+    for (int i = 0; i < 6400; ++i) {
+      for (int c = 0; c < classes; ++c) {
+        const int index = chw ? c * 6400 + i : i * classes + c;
+        logits[index] = c == 0 ? 0.f : -1.f;
+        if (c == classes - 1 && i % 80 >= 40) logits[index] = 1.f;
+      }
+    }
+  };
+  yolo::YoloClassify::Config config;
+  config.semantic = true;
+  config.model_path = "semantic-fixture.bin";
+  yolo::YoloClassify model(config);
+  yolo::YoloClassify::Input input{constant_bgr(360, 640), 360, 640};
+  const auto result = model.predict(input).result;
+  expect(result.semantic_map.size() == 640u * 640u);
+  expect(result.semantic_map[319] == 0);
+  expect(result.semantic_map[320] == classes - 1);
+  expect(result.semantic_map.back() == classes - 1);
+  expect(result.embedding.empty() && result.topk.empty());
+
+  // A class can win inside a cell without winning at any corner.
+  cv::Mat expected(640, 640, CV_8U, cv::Scalar(0)), best;
+  fill_outputs = [&](hbDNNTensor *outputs, int count) {
+    expect(count == 1);
+    float* logits = tensor_data(outputs);
+    cv::RNG rng(26);
+    for (int c = 0; c < classes; ++c) {
+      cv::Mat plane(80, 80, CV_32F), up;
+      rng.fill(plane, cv::RNG::UNIFORM, -3.f, 3.f);
+      if (c == classes - 1) plane.setTo(1.95f);
+      for (int i = 0; i < 6400; ++i)
+        logits[chw ? c * 6400 + i : i * classes + c] = plane.ptr<float>()[i];
+      cv::resize(plane, up, expected.size(), 0, 0, cv::INTER_LINEAR);
+      if (!c) up.copyTo(best);
+      else {
+        expected.setTo(c, up > best);
+        cv::max(best, up, best);
+      }
+    }
+  };
+  const auto tiled = model.predict(input).result;
+  expect(std::equal(tiled.semantic_map.begin(), tiled.semantic_map.end(), expected.ptr<uint8_t>()));
+}
+
 void run_classify() {
   install_input(224, 224);
   output_metadata.clear();
@@ -648,6 +699,8 @@ int main() {
     run_segment();
     run_pose();
     run_classify();
+    run_semantic(true);
+    run_semantic(false);
     run_obb();
   } catch (const std::exception &error) {
     std::printf("test_full_models: FAIL %s\n", error.what());
