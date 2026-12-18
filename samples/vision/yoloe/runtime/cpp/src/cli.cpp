@@ -116,7 +116,7 @@ CliOptions parse_cli(int argc, char **argv) {
 }
 std::string cli_help() {
   return R"(YOLOE native FLOAT32 PF segmentation
-Required: --target x5|s100|s100p|s600 --variant 11s|11m|11l|26n|26s|26m|26l|26x|11s-native-20261102
+Required: --target x5|s100|s100p|s600 --variant v8s|v8m|v8l|11s|11m|11l|26n|26s|26m|26l|26x|11s-native-20261102
   --model-path FILE --model-sha256 HEX64 --test-img FILE --label-file FILE --output NEW_DIR
 Use --local-float for unpublished combinations with a verified model digest. S models need separately converted float outputs.
 Options: --score-thres 0.25 --nms-thres 0.7 (E11 only) --resize-type 1

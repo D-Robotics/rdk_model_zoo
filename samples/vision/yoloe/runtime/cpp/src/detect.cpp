@@ -652,7 +652,7 @@ void checked(int rc, const char *action) {
                              " failed: " + std::to_string(rc));
 }
 Protocol model_protocol(const SdkModel &model) {
-  const bool e11 = model.variant.rfind("11", 0) == 0;
+  const bool e11 = model.variant.rfind("11", 0) == 0 || model.variant.rfind("v8", 0) == 0;
   if (!supported_native_model(model))
     throw std::invalid_argument("Unsupported YOLOE target/variant pair");
 #ifdef YOLO_DNN_STACK_X5

@@ -63,6 +63,18 @@ def fake_runtime(selection, integer=False):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_v8_pf_requires_explicit_local_digest(self):
+        for target in ("x5", "s100", "s100p", "s600"):
+            for variant in ("v8s", "v8m", "v8l"):
+                with self.subTest(target=target, variant=variant):
+                    with self.assertRaises(ValueError):
+                        resolve_selection(target, variant=variant)
+                    selection = resolve_selection(target, variant=variant, model_path="pf.bin",
+                                                  local_float_sha256="a" * 64)
+                    self.assertIsNone(selection.asset)
+                    self.assertEqual(selection.variant, variant)
+
+
     def test_regular_nv12_matches_full_range_color_boundaries(self):
         from samples.vision.yoloe.runtime.python.yoloe import bgr_to_regular_nv12_planes
         from utils.py_utils.image import bgr_to_nv12_planes

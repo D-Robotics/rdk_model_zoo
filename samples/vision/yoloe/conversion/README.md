@@ -246,9 +246,11 @@ The v8 and 11 heads decode their 16-bin DFL distributions inside the graph. Text
 
 For CPU parity checks affected by oneDNN rounding, add `--native-cpu` to run the PyTorch reference and export without oneDNN. The same error tolerances apply. The manifest records the backend setting and library versions.
 
+Use --no-ort-optimizations to compare the original graph before ONNX Runtime optimizations. For YOLOE-11l use --native-cpu --no-fold --no-ort-optimizations together. The manifest records the settings. The comparison still covers all ten outputs.
+
 ### Local PF graph conversion
 
-Use `--local-graph` to prepare YOLOE-11 s/m/l or YOLOE-26 n/s/m/l/x for X5, S100, S100P or S600. This checks the graph and fixed 4,585-class vocabulary, leaves `source_asset_id` null and creates no download entry. Run from the repository root with verified local exports.
+Use `--local-graph` to prepare YOLOE-v8 s/m/l, YOLOE-11 s/m/l or YOLOE-26 n/s/m/l/x for X5, S100, S100P or S600. This checks the graph and fixed 4,585-class vocabulary, leaves `source_asset_id` null and creates no download entry. Run from the repository root with verified local exports.
 
 ```bash
 python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx

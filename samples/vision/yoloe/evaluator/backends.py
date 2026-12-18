@@ -36,7 +36,7 @@ def visible_s11_masks(boxes, masks):
 
 
 def evaluation_result(result, selection):
-    if selection.target != "x5" and selection.variant.startswith("11"):
+    if selection.target != "x5" and selection.variant.startswith(("11", "v8")):
         return replace(result, masks=visible_s11_masks(result.boxes, result.masks))
     return result
 

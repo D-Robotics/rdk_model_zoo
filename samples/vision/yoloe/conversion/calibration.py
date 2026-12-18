@@ -23,7 +23,7 @@ class LocalGraph:
     def __post_init__(self):
         if self.target not in ("x5", "s100", "s100p", "s600"):
             raise ValueError("Specify the deployment board for the local PF graph")
-        if self.variant not in ("11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x"):
+        if self.variant not in ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x"):
             raise ValueError("Unknown local YOLOE PF variant")
 
 

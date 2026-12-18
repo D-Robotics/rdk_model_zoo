@@ -6,7 +6,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-VARIANTS = ("11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
+VARIANTS = ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
 OUTPUT_NAMES = tuple(
     f"{kind}_{stride}" for stride in (8, 16, 32) for kind in ("cls", "box", "mces")
 ) + ("protos",)

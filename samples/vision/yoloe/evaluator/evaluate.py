@@ -59,7 +59,7 @@ def main(argv=None):
             args.score_thres,
             args.nms_thres,
             args.resize_type,
-            args.target != "x5" and args.variant.startswith("11") and not args.no_morph,
+            args.target != "x5" and args.variant.startswith(("11", "v8")) and not args.no_morph,
             args.max_det,
             not args.multi_label,
         )

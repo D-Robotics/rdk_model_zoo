@@ -82,8 +82,10 @@ inline bool supported_native_model(const SdkModel &model) {
   const bool e26 = model.variant == "26n" || model.variant == "26s" ||
                    model.variant == "26m" || model.variant == "26l" ||
                    model.variant == "26x";
+  const bool v8 = model.variant == "v8s" || model.variant == "v8m" ||
+                  model.variant == "v8l";
   if (model.local_float)
-    return (e11 || e26) && (model.target == "x5" || model.target == "s100" ||
+    return (v8 || e11 || e26) && (model.target == "x5" || model.target == "s100" ||
                            model.target == "s100p" || model.target == "s600");
   return (model.target == "x5" && e11) ||
          (model.target == "s100" && (model.variant == "11s" || e26)) ||

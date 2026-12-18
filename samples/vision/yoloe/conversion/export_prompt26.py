@@ -92,8 +92,10 @@ def _export(args):
     with TemporaryDirectory(dir=args.output.parent) as tmp:
         path = Path(tmp) / "segment.onnx"
         torch.onnx.export(model, image, str(path), input_names=["images"], output_names=names,
-                          opset_version=args.opset, dynamo=False)
+                          opset_version=args.opset, dynamo=False, do_constant_folding=not args.no_fold)
         options = ort.SessionOptions()
+        if args.no_ort_optimizations:
+            options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
         options.intra_op_num_threads = 2
         session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         values = session.run(names, {"images": image.numpy()})
@@ -107,7 +109,8 @@ def _export(args):
         meta = dict(reg_max=bins, labels=labels, mode="visual" if args.visual else "text", weights_sha256=digest(args.weights),
                     prompt_source_sha256=digest(source), onnx_sha256=digest(path), opset=args.opset,
                     torch_mkldnn_enabled=torch.backends.mkldnn.enabled, torch_version=str(torch.__version__),
-                    ort_version=ort.__version__, max_absolute_errors=errors)
+                    ort_version=ort.__version__, max_absolute_errors=errors,
+                    constant_folding=not args.no_fold, ort_optimizations=not args.no_ort_optimizations)
         (Path(tmp) / "manifest.json").write_text(json.dumps(meta, indent=2, allow_nan=False))
         Path(tmp).rename(args.output)
         print(errors)
@@ -122,4 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--native-cpu", action="store_true",
                         help="Disable oneDNN for the PyTorch reference and export, keeping parity tolerances unchanged")
+    parser.add_argument("--no-fold", action="store_true", help="Disable constant folding during export")
+    parser.add_argument("--no-ort-optimizations", action="store_true", help="Verify the original ONNX graph")
     export(parser.parse_args())

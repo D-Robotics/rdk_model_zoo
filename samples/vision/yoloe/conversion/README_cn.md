@@ -243,9 +243,11 @@ v8 和 11 在图内解码 16 档 DFL 分布。文本编码需要安装 Ultralyti
 
 如果 oneDNN 的舍入差异影响 CPU 一致性检查，可加 `--native-cpu`，在 PyTorch 参考推理和导出期间禁用 oneDNN。误差阈值保持不变，清单记录后端设置和库版本。
 
+可用 --no-ort-optimizations 比对 ONNX Runtime 优化前的原图。YOLOE-11l 使用 --native-cpu --no-fold --no-ort-optimizations，清单记录后端与优化选项。保持十路输出和原有校验容差。
+
 ### 本地 PF 图转换
 
-使用 `--local-graph` 可为 X5、S100、S100P、S600 准备 YOLOE-11 s/m/l 或 YOLOE-26 n/s/m/l/x 的转换配置。该模式校验图和固定的 4,585 类词表，保留空的 `source_asset_id`，不注册下载项。请在仓库根目录运行。以下示例使用已核验的本地导出文件。
+使用 `--local-graph` 可为 X5、S100、S100P、S600 准备 YOLOE-v8 s/m/l、YOLOE-11 s/m/l 或 YOLOE-26 n/s/m/l/x 的转换配置。该模式校验图和固定的 4,585 类词表，保留空的 `source_asset_id`，不注册下载项。请在仓库根目录运行。以下示例使用已核验的本地导出文件。
 
 ```bash
 python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx

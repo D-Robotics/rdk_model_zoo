@@ -20,6 +20,13 @@ template <class F> void rejects(F fn) {
 }
 int main(int argc, char **argv) {
   expect(argc == 4);
+  for (auto board : {"x5", "s100", "s100p", "s600"}) {
+    for (auto variant : {"v8s", "v8m", "v8l"}) {
+      expect(yoloe::supported_native_model({"", board, variant, true}));
+      expect(!yoloe::supported_native_model({"", board, variant}));
+    }
+    expect(!yoloe::supported_native_model({"", board, "v8x", true}));
+  }
   expect(yoloe::supported_native_model({"", "x5", "11s-native-20261102"}));
   expect(!yoloe::supported_native_model({"", "s600", "26n"}));
   expect(yoloe::supported_native_model({"", "s600", "26n", true}));
