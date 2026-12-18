@@ -309,10 +309,12 @@ variants:
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
   | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
+  | S3D | `metrics/ap3d_50`、`metrics/ap3d_70` | `ap3d_50`、`ap3d_70` |
   | Scene Text | `map_50`、`map_50_95` | `map_50`、`map_50_95` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
-- `scene-text` 使用 `COCO-Text + HierText val`，包含 4,927 张 COCO-Text 和 1,724 张 HierText 图像。`evaluation_scope` 为 `scene_text_val_6651_probiou`。仅记录单类旋转文字框的 ProbIoU AP，文字识别准确率和 Hmean 需单独评测。
+- `s3d` 使用 `kitti-stereo-chen` 的本地 Chen test 划分（3,769 对图像，`images` 按图像对填写 3769），`evaluation_scope` 为 `kitti_chen_test_3769_r40_moderate`。记录 Moderate 难度、R40、三维旋转框 IoU 为 0.50 和 0.70 的跨类别平均 AP。浮点与板端须使用一致的左右图、标定、深度采样值和评测配置。不得用单类结果、加权 AP、二维框或 BEV 指标替代，也不得标为 KITTI 官方测试榜成绩。
+- `scene-text` 使用 `COCO-Text + HierText val`，包含 4,927 张 COCO-Text 和 1,724 张 HierText 图像，`images` 填写 6651。`evaluation_scope` 为 `scene_text_val_6651_probiou`。仅记录单类旋转文字框的 ProbIoU AP，文字识别准确率和 Hmean 需单独评测。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；

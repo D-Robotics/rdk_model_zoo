@@ -20,8 +20,19 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
+test('stereo AP3D requires the full Chen split and Moderate R40 scope', () => {
+  const meta = { dataset: 'kitti-stereo-chen', evaluation_scope: 'kitti_chen_test_3769_r40_moderate' };
+  const scores = { ap3d_50: 0.42, ap3d_70: 0.24 };
+  const records = accuracyRecords('s3d', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), ['stereo-ap3d-50', 'stereo-ap3d-50', 'stereo-ap3d-70', 'stereo-ap3d-70']);
+  assert.throws(() => accuracyRecords('s3d', scores, scores, { ...meta, evaluation_scope: 'dev' }), /evaluation_scope/);
+  assert.throws(() => accuracyRecords('s3d', scores, { map_50: 0.42 }, meta), /ap3d_50/);
+  assert.throws(() => accuracyRecords('s3d', scores, scores, { ...meta, dataset: 'KITTI test' }), /dataset/);
+});
+
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    s3d: [['metrics/ap3d_50', 'ap3d_50'], ['metrics/ap3d_70', 'ap3d_70']],
     'scene-text': [['map_50', 'map_50'], ['map_50_95', 'map_50_95']],
     semseg: [['miou', 'miou'], ['pixel_accuracy', 'pixel_accuracy']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
