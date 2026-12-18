@@ -206,3 +206,5 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_detect \
   --weights yolo26n-objv1-150.pt --opset 11 --image test.jpg --output objv1-detect-n-x5
 ```
+
+板端 C++ 使用 `--task detect --head objv1`。Python 使用 `YOLO26DetectConfig(model_path=path, classes_num=365, objects365=True)`。输入为 640 × 640 等比例填充图。跨尺度保留最高 300 个位置与类别组合，不做 NMS。显示名称请按导出清单中的 `labels` 读取。

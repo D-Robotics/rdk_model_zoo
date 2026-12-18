@@ -33,6 +33,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "objects365.hpp"
 #include "yolo.hpp"
 #include "v5_v7.hpp"
 
@@ -130,7 +131,7 @@ struct YoloDetect::Impl {
   }
 
   bool open_images() const { return cfg.head == "oiv7" || cfg.head == "oiv7-p6"; }
-  int classes() const { return open_images() ? 601 : kClasses; }
+  int classes() const { return cfg.head == "objv1" ? 365 : open_images() ? 601 : kClasses; }
   bool tiny_v3() const { return cfg.head == "v3-tiny"; }
   bool v3() const { return tiny_v3() || cfg.head == "v3"; }
   bool v7() const { return cfg.head == "v5-v7" || v3(); }
@@ -162,14 +163,14 @@ struct YoloDetect::Impl {
       }
       return;
     }
-    if (levels() != 3 || open_images()) {
+    if (levels() != 3 || open_images() || cfg.head == "objv1") {
       const int side = levels() == 4 ? 1280 : 640;
       if (plan.input_h != side || plan.input_w != side)
         throw std::invalid_argument("Unexpected LTRB pyramid input size");
     }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
-    if (open_images() || cfg.head == "ltrb" || levels() != 3) {
+    if (open_images() || cfg.head == "objv1" || cfg.head == "ltrb" || levels() != 3) {
       candidates.push_back(BoxDecode::kDirectLtrb);
     } else if (cfg.head == "dfl") {
       candidates.push_back(BoxDecode::kDfl);
@@ -314,6 +315,28 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
     return decode_v7(raw, impl_->cfg.score_threshold, impl_->cfg.nms_threshold,
                      impl_->cfg.max_det, impl_->tiny_v3());
   const float raw_threshold = raw_logit_threshold(impl_->cfg.score_threshold);
+  if (impl_->cfg.head == "objv1") {
+    Objects365TopK top;
+    for (int scale = 0; scale < 3; ++scale)
+      top.add(raw.outputs[raw.output_order[scale * 2]], scale, raw_threshold);
+    Result result;
+    for (const auto& item : top.take()) {
+      const int stride = impl_->stride(item.scale);
+      const int grid = 640 / stride;
+      const int cell = item.index / 365;
+      const float* offsets = raw.outputs[raw.output_order[2 * item.scale + 1]].data() + 4 * cell;
+      Detection d;
+      d.class_id = item.index % 365;
+      d.score = sigmoid(item.logit);
+      box_from_distances(cell % grid + .5f, cell / grid + .5f, offsets,
+                         static_cast<float>(stride), &d.x1, &d.y1, &d.x2, &d.y2);
+      if (map_to_source(&d.x1, &d.y1, &d.x2, &d.y2, raw.transform,
+                        raw.source_cols, raw.source_rows))
+        result.detections.push_back(d);
+    }
+    limit_detections(result.detections, impl_->cfg.max_det);
+    return result;
+  }
   const int classes = impl_->classes();
   std::vector<std::vector<cv::Rect2d> > boxes(classes);
   std::vector<std::vector<float> > scores(classes);

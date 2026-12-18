@@ -347,6 +347,7 @@ class YOLO26DetectConfig:
     platform: Optional[PlatformProfile] = None
     input_shape: Optional[Tuple[int, int]] = None
     contract: Optional[LTRBDetectionContract] = None
+    objects365: bool = False
 
 
 def _ltrb_selection_from_config(config: YOLO26DetectConfig,
@@ -502,21 +503,32 @@ class YOLO26Detect:
         semantic = _semantic_outputs(self.binding, self.contract, outputs, "LTRB")
         score = self.cfg.score_thres if score_thres is None else float(score_thres)
         nms = self.cfg.nms_thres if nms_thres is None else float(nms_thres)
-        try:
-            boxes, scores, class_ids = decode_ltrb(
-                semantic,
-                self.contract,
-                input_size=self.input_size,
-                grids=self.grids,
-                score_thres=score,
-                nms_thres=nms,
-            )
-        except DecodeError as exc:
-            raise BindingError(str(exc)) from exc
+        objects365 = getattr(self.cfg, "objects365", False)
+        if objects365:
+            from .objects365 import select_objects365
+            if (self.input_size != (640, 640) or self.cfg.resize_type != 1
+                    or self.contract.classes != 365 or tuple(self.contract.strides) != (8, 16, 32)):
+                raise BindingError("Expected a 640x640 letterboxed Objects365 model")
+            boxes, scores, class_ids, _ = select_objects365(semantic, score)
+        else:
+            try:
+                boxes, scores, class_ids = decode_ltrb(
+                    semantic,
+                    self.contract,
+                    input_size=self.input_size,
+                    grids=self.grids,
+                    score_thres=score,
+                    nms_thres=nms,
+                )
+            except DecodeError as exc:
+                raise BindingError(str(exc)) from exc
         concrete = _transform_for_postprocess(
             transform, ori_img_w, ori_img_h,
             self.input_size, self.cfg.resize_type)
         boxes = inverse_boxes(boxes, concrete)
+        if objects365:
+            valid = (boxes[:, 2:] > boxes[:, :2]).all(axis=1)
+            return DetectionResult(boxes[valid], scores[valid], class_ids[valid])
         profile = _profile_from_config(self.cfg)
         if profile is not None and profile.family == "x5" and len(class_ids):
             order = np.argsort(class_ids, kind="stable")

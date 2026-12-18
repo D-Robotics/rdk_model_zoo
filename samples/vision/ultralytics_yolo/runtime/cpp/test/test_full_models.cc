@@ -236,30 +236,32 @@ int hbDNNRelease(void *) { return 0; }
 
 namespace {
 
-void run_detect_pyramid(bool tiny, bool oiv = false) {
+void run_detect_pyramid(bool tiny, bool oiv = false, bool obj = false) {
   const int side = tiny ? 640 : 1280;
   install_input(side, side);
   output_metadata.clear();
-  for (int stride = tiny && !oiv ? 16 : 8; stride <= (tiny ? 32 : 64); stride *= 2) {
+  for (int stride = tiny && !oiv && !obj ? 16 : 8; stride <= (tiny ? 32 : 64); stride *= 2) {
     const int grid = side / stride;
     output_metadata.push_back(float_map(grid, grid, 4));
-    output_metadata.push_back(float_map(grid, grid, oiv ? 601 : 80));
+    output_metadata.push_back(float_map(grid, grid, obj ? 365 : oiv ? 601 : 80));
   }
-  fill_outputs = [oiv](hbDNNTensor *outputs, int count) {
+  fill_outputs = [oiv, obj](hbDNNTensor *outputs, int count) {
     fill_negative(outputs, count);
-    tensor_data(outputs + count - 1)[oiv ? 600 : 3] = 4.0f;
+    tensor_data(outputs + count - 1)[obj ? 364 : oiv ? 600 : 3] = 4.0f;
+    if (obj) tensor_data(outputs + count - 1)[0] = 3.0f;
     float *box = tensor_data(outputs + count - 2);
     box[0] = box[1] = box[2] = box[3] = 1.0f;
   };
   yolo::YoloDetect::Config config;
   config.model_path = "detect-fixture.bin";
-  config.head = oiv ? (tiny ? "oiv7" : "oiv7-p6") : (tiny ? "ltrb-tiny" : "ltrb-p6");
+  config.head = obj ? "objv1" : oiv ? (tiny ? "oiv7" : "oiv7-p6") : (tiny ? "ltrb-tiny" : "ltrb-p6");
   yolo::YoloDetect model(config);
   yolo::YoloDetect::Input input{constant_bgr(side, side), side, side};
   const auto raw = model.infer(model.preprocess(input));
   const auto result = model.postprocess(raw);
-  expect(result.detections.size() == 1);
-  expect(result.detections[0].class_id == (oiv ? 600 : 3));
+  expect(result.detections.size() == (obj ? 2u : 1u));
+  expect(result.detections[0].class_id == (obj ? 364 : oiv ? 600 : 3));
+  if (obj) expect(result.detections[1].class_id == 0);
   expect(near_value(result.detections[0].x2, tiny ? 48.0f : 96.0f));
 }
 
@@ -676,6 +678,7 @@ int main() {
     run_detect_pyramid(false);
     run_detect_pyramid(true, true);
     run_detect_pyramid(false, true);
+    run_detect_pyramid(true, false, true);
     run_segment();
     run_pose();
     run_classify();
