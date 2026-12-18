@@ -3,6 +3,14 @@
 #include "rec.hpp"
 #include <limits>
 int main() {
+  if (rec::recognition_shape(18710, 4, true) != std::vector<int>{1, 40, 18710, 1}) return 8;
+  for (bool x5 : {false, true}) {
+    if (rec::recognition_shape(438, 3, x5) != std::vector<int>{1, 40, 438}) return 9;
+  }
+  try { rec::recognition_shape(18710, 4, false); return 10; }
+  catch (const std::runtime_error&) {}
+  try { rec::recognition_shape(18710, 2, true); return 11; }
+  catch (const std::runtime_error&) {}
   const auto rgb = rec::orientation_input(cv::Mat(32, 40, CV_8UC3, cv::Scalar(0, 127, 255)));
   if (rgb.size() != 38400 || std::abs(rgb[0] - .515f/.229f) > 1e-6f ||
       std::abs(rgb[25600] + .406f/.225f) > 1e-6f) return 4;

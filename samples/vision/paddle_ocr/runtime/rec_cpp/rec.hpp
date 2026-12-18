@@ -12,6 +12,13 @@ constexpr int classes = 18710;
 constexpr int steps = 40;
 constexpr int plane = 48 * 320;
 
+// Bayes-E may append a singleton axis to a [batch, steps, labels] graph.
+inline std::vector<int> recognition_shape(int labels, int rank, bool bayes_e) {
+  if (rank == 3) return {1, steps, labels};
+  if (bayes_e && rank == 4) return {1, steps, labels, 1};
+  throw std::runtime_error("Unexpected recognition output rank");
+}
+
 inline std::vector<float> prepare(const cv::Mat& bgr) {
   if (bgr.empty() || bgr.type() != CV_8UC3)
     throw std::invalid_argument("Expected a BGR word crop");

@@ -64,7 +64,15 @@ struct Pipeline {
         hbDNNGetOutputTensorProperties(&out, model, 0))
       throw std::runtime_error("Expected a standalone recognizer");
     src = layout(in, {1, 3, height, width});
-    dst = orient ? layout(out, {1, 2}) : layout(out, {1, rec::steps, labels});
+#ifdef YOLO_DNN_STACK_X5
+    constexpr bool bayes_e = true;
+#else
+    constexpr bool bayes_e = false;
+#endif
+    dst = orient ? layout(out, {1, 2})
+                 : layout(out, rec::recognition_shape(labels, out.validShape.numDimensions, bayes_e));
+    if (!orient && dst[2] != 1)
+      throw std::runtime_error("Expected contiguous CTC class scores");
     if (input.allocate(in) || output.allocate(out)) throw std::runtime_error("Allocation failed");
   }
 
