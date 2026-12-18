@@ -165,13 +165,20 @@ struct YoloObb::Impl {
       throw std::invalid_argument(
           "OBB requires square stride-32 input geometry.");
 
-    // Bind the nine OBB outputs: per stride one class map, one 4-channel
-    // direct-LTRB box map and one 1-channel angle map. Class counts that
-    // collide with the box/angle roles are rejected by the binder.
+    // Scene text has identical score and angle shapes, so bind by verified names.
+    std::vector<std::string> names;
+    if (cfg.classes == 1) {
+      for (int i = 0; i < kOutputCount; ++i) {
+        const char* name = nullptr;
+        if (hbDNNGetOutputName(&name, model_handle, i) != 0 || !name)
+          throw std::runtime_error("Cannot query scene-text OBB tensor names");
+        names.emplace_back(name);
+      }
+    }
     outputs.bind(model_handle, kOutputCount,
                  [&](const std::vector<OutputShape>& shapes) {
                    heads = bind_obb_heads(shapes, plan.input_h, plan.input_w,
-                                          cfg.classes);
+                                          cfg.classes, names);
                  });
 
     if (!input.allocate(model_handle, plan))

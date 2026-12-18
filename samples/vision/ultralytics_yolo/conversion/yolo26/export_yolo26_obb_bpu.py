@@ -69,6 +69,34 @@ def bpu_obb_forward(self, x):
         res.append(angles)
     return res
 
+def name_single_class_outputs(path, imgsz):
+    """Preserve the explicit head order because score and angle shapes coincide."""
+    import onnx
+
+    model = onnx.load(path)
+    graph = model.graph
+    roles = [(f'{kind}_{stride}', imgsz // stride, channels)
+             for stride in (8, 16, 32)
+             for kind, channels in (('cls', 1), ('box', 4), ('angle', 1))]
+    if len(graph.output) != len(roles):
+        raise ValueError('Expected exactly nine single-class OBB heads')
+    rename = {}
+    for value, (role, grid, channels) in zip(graph.output, roles):
+        shape = tuple(d.dim_value for d in value.type.tensor_type.shape.dim)
+        if shape != (1, grid, grid, channels):
+            raise ValueError(f'Unexpected {role} shape {shape}')
+        rename[value.name] = role
+    for node in graph.node:
+        for names in (node.input, node.output):
+            for i, name in enumerate(names):
+                if name in rename:
+                    names[i] = rename[name]
+    for value in (*graph.value_info, *graph.output):
+        value.name = rename.get(value.name, value.name)
+    onnx.checker.check_model(model)
+    onnx.save(model, path)
+
+
 def export_obb_bpu(model_path: str, output_name: str='yolo26_obb_bpu.onnx', imgsz: int=640, opset=11, simplify=False):
     """Export YOLO26 OBB model.
 
@@ -103,6 +131,8 @@ def export_obb_bpu(model_path: str, output_name: str='yolo26_obb_bpu.onnx', imgs
         print(f'Export exception: {e}')
         raise RuntimeError('YOLO26 export failed; see preceding error')
     if exported_path:
+        if head.nc == 1:
+            name_single_class_outputs(exported_path, imgsz)
         adapt_calibration_batch8(exported_path, 'obb')
         if output_name and exported_path != output_name:
             out_dir = os.path.dirname(output_name)

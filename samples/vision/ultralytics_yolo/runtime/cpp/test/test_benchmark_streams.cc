@@ -251,6 +251,7 @@ int hbDNNGetInputTensorProperties(hbDNNTensorProperties* p, hbDNNHandle_t,
   *p = input_metadata[i];
   return 0;
 }
+int hbDNNGetOutputName(const char**, hbDNNHandle_t, int) { return -1; }
 int hbDNNGetOutputCount(int32_t* n, hbDNNHandle_t) {
   *n = static_cast<int32_t>(output_metadata.size());
   return 0;

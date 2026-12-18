@@ -776,3 +776,16 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLO26-Text
+
+For the single-class YOLO26-Text detector, use the OBB exporter below. Its
+score and angle tensors both have one channel, so preserve the nine names
+`cls_8`, `box_8`, `angle_8` and their stride-16 and stride-32 counterparts.
+Bind compiled outputs by verified role names, never by shape alone.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_obb_bpu.py \
+  --weights /models/yolo26n-text.pt --require-local --opset 17 \
+  --output /models/yolo26n-text.bpu.onnx
+```

@@ -24,6 +24,14 @@ from ultralytics import YOLO  # noqa: F401
 @unittest.skipUnless(os.environ.get('YOLO26_TEST_WEIGHTS'), 'Set YOLO26_TEST_WEIGHTS to the weights directory')
 class OneToOneExportTest(unittest.TestCase):
     def test_real_weight_exports(self):
+        self.check_exports([('detect', ''), ('seg', '-seg'), ('pose', '-pose'), ('obb', '-obb')])
+
+    def test_text_export(self):
+        if not (Path(os.environ['YOLO26_TEST_WEIGHTS']) / 'yolo26n-text.pt').is_file():
+            self.skipTest('Provide yolo26n-text.pt for the text model regression')
+        self.check_exports([('obb', '-text')])
+
+    def check_exports(self, tasks):
         import numpy as np
         import onnx
         import onnxruntime as ort
@@ -34,7 +42,7 @@ class OneToOneExportTest(unittest.TestCase):
         scripts = Path(__file__).resolve().parents[1]
         weights = Path(os.environ['YOLO26_TEST_WEIGHTS']).resolve()
         image = np.random.default_rng(176).random((1, 3, 640, 640), dtype=np.float32)
-        for task, suffix in [('detect', ''), ('seg', '-seg'), ('pose', '-pose'), ('obb', '-obb')]:
+        for task, suffix in tasks:
             with self.subTest(task=task), tempfile.TemporaryDirectory() as tmp:
                 source = weights / f'yolo26n{suffix}.pt'
                 self.assertTrue(source.is_file(), str(source))
@@ -50,6 +58,9 @@ class OneToOneExportTest(unittest.TestCase):
                 self.assertTrue(output.is_file(), result.stdout + result.stderr)
                 onnx.checker.check_model(onnx.load(str(output)))
                 session = ort.InferenceSession(str(output), providers=['CPUExecutionProvider'])
+                if suffix == '-text':
+                    roles = [f'{kind}_{stride}' for stride in (8, 16, 32) for kind in ('cls', 'box', 'angle')]
+                    self.assertEqual([v.name for v in session.get_outputs()], roles)
                 actual = session.run(None, {session.get_inputs()[0].name: image})
 
                 # Independent oracle: native model, explicit one-to-one weights,

@@ -732,3 +732,15 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### YOLO26-Text
+
+单类别 YOLO26-Text 文字检测使用以下 OBB 导出命令。分数和角度输出都是单通道，
+需保留 `cls_8`、`box_8`、`angle_8` 及步幅 16、32 对应的九个名称。
+编译后应核对实际输出名与角色映射，不能只靠形状区分。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_obb_bpu.py \
+  --weights /models/yolo26n-text.pt --require-local --opset 17 \
+  --output /models/yolo26n-text.bpu.onnx
+```

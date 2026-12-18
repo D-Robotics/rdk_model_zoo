@@ -74,7 +74,9 @@ class Yolo26Contracts(unittest.TestCase):
             for name in ('Detect','Classify','Segment','Segment26','Pose','OBB','OBB26'):setattr(head,name,type(name,(),{}))
             model=MagicMock();model.export.return_value='output.onnx';ul.YOLO=lambda _:model
             torch=types.ModuleType('torch'); nn=types.ModuleType('torch.nn'); torch.nn=nn
-            if task=='obb':model.model.model=[head.OBB26()]
+            if task == 'obb':
+                model.model.model = [head.OBB26()]
+                model.model.model[-1].nc = 15
             modules={'torch':torch,'torch.nn':nn,'ultralytics':ul,'ultralytics.nn.modules':head}
             if task=='cls':module.convert_linear_to_conv=lambda _:False
             for platform,opset,simplify in [('x5',11,False),('s600',19,False)]:
@@ -93,6 +95,11 @@ class Yolo26Contracts(unittest.TestCase):
                 self.assertTrue(model.export.call_args.kwargs['simplify'])
                 self.assertIs(model.export.call_args.kwargs['dynamic'],False)
                 adapt.assert_called_once_with('output.onnx',task)
+                if task == 'obb':
+                    model.model.model[-1].nc = 1
+                    with patch.object(module, 'name_single_class_outputs') as name_outputs:
+                        module.main()
+                        name_outputs.assert_called_once_with('output.onnx', 640)
                 model.export.side_effect=RuntimeError('test exporter failure')
                 with self.assertRaises(RuntimeError):module.main()
 

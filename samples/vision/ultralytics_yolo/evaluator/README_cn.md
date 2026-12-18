@@ -1885,3 +1885,44 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26 场景文字验证集
+
+在 SOURCE 下放置 COCO-Text 的 `cocotext.v2.zip`、十二位数字命名的
+`images/*.jpg`、HierText 的 `validation.jsonl.gz` 和 `validation/*.jpg`。
+在仓库根目录执行以下命令，DESTINATION 应为尚不存在的目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
+```
+
+按[上游划分及多边形规则](https://github.com/ultralytics/ultralytics/blob/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6/ultralytics/cfg/datasets/scene-text-obb.yaml)
+生成 COCO-Text 4,927 张和 HierText 1,724 张验证图、可辨识单词标注及摘要。
+图像可能通过硬链接共享，请保持源目录和输出目录只读。验证图不可用于校准。
+此步骤只准备数据，未计算检测精度。
+
+### 旋转框全量评测
+
+使用 `eval_rotated_split.py` 在板端或浮点主机采集预测与标注，回到安装
+Ultralytics 8.4.153 的主机评分。X5 按类别执行旋转框 NMS，S 系列使用
+OpenCV 旋转框 NMS。请按对应平台规则跑浮点基线。分数阈值为 0.01，
+NMS 阈值为 0.70，每图最多 300 框。结果为本地单尺度 ProbIoU AP，
+不能作为 DOTA 官方测试服务器成绩。
+
+| 数据集 | 输入边长 | 所需目录 |
+| --- | --- | --- |
+| dota | 1024 | images/val 和 labels/val 下 458 对 jpg 和归一化多边形 txt |
+| scene-text | 640 | 准备脚本生成的 coco-text/val 和 hiertext/val，共 6,651 对 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture \
+  --dataset scene-text --target x5 --backend onnx --root /datasets/scene-val \
+  --model yolo26n-text.bpu.onnx --output results/text-n-x5-float
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
+```
+
+板端采集改用 `--backend board`、编译后的模型和新目录。编译器如有重命名，
+使用 `--roles mapping.json` 显式指定三个尺度 8、16、32 上 cls、box、angle
+各角色（例如 cls_8）到实际张量名的对应关系。将 records.jsonl 和 capture.json
+传到评分主机。比较时核对数据 SHA256 和后处理规则。采集文件含标注，
+随授权数据集保管，不进入网页目录。

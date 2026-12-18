@@ -1894,3 +1894,47 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### YOLO26 scene text validation
+
+Use COCO-Text v2 annotations in `cocotext.v2.zip`, 12-digit COCO filenames
+in `images/`, and HierText's `validation.jsonl.gz` and `validation/*.jpg`
+under one source directory. From the repository root run
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
+```
+
+This follows the [upstream split and polygon rules](https://github.com/ultralytics/ultralytics/blob/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6/ultralytics/cfg/datasets/scene-text-obb.yaml).
+The destination must be new. It contains 4,927 COCO-Text and 1,724 HierText
+validation images, legible word polygons and a validation digest. Images
+may be hard-linked. Keep both directories immutable. Exclude these images
+from calibration. No detection metrics are computed by this step.
+
+### Complete rotated validation splits
+
+The separate `eval_rotated_split.py` workflow captures predictions and labels
+on the board or float host. Run scoring on a host with Ultralytics 8.4.153.
+For each target use its own float NMS policy. X5 uses per-class rotated NMS
+and S targets use OpenCV rotated NMS. Both use 0.01 confidence, 0.70 NMS
+and up to 300 predictions. The result is local single-scale ProbIoU AP,
+not official DOTA test-server AP. Use the full normalized polygon labels.
+
+| Dataset | Input | Required image and matching label directories |
+| --- | --- | --- |
+| dota | 1024 | images/val and labels/val (458 jpg/txt pairs) |
+| scene-text | 640 | coco-text/val and hiertext/val under the prepared root (6,651 pairs) |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture \
+  --dataset scene-text --target x5 --backend onnx --root /datasets/scene-val \
+  --model yolo26n-text.bpu.onnx --output results/text-n-x5-float
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
+```
+
+For board capture use `--backend board`, the compiled model and a fresh
+directory. If the compiler renames tensors, supply `--roles mapping.json`
+mapping cls, box and angle at strides 8, 16, 32 (e.g. cls_8) to verified
+tensor names. Transfer records.jsonl and capture.json to the scoring host.
+Compare dataset SHA256 and policy before reporting results. Captures contain
+ground truth. Keep them with the licensed dataset, outside the catalog.
