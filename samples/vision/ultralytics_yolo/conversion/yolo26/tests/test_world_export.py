@@ -1,14 +1,13 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 """World attention equivalence tests for the export environment."""
-import os
+import torch
+import ultralytics  # noqa: F401 - export environment
 import unittest
 
 
-@unittest.skipUnless(os.getenv("YOLO_WORLD_EXPORT") == "1", "Requires the export environment")
 class WorldExportTest(unittest.TestCase):
     def test_attention(self):
-        import torch
         from samples.vision.ultralytics_yolo.conversion.export_world import attention
         rng = torch.Generator().manual_seed(123)
         for equation, shape_a, shape_b in [
@@ -25,7 +24,6 @@ class WorldExportTest(unittest.TestCase):
             attention("i,j->ij", a, b)
 
     def test_overlapping_bins(self):
-        import torch
         from samples.vision.ultralytics_yolo.conversion.export_world import pool_windows
         pool = torch.nn.AdaptiveMaxPool2d(3)
         for side in (20, 40, 80):
@@ -33,7 +31,6 @@ class WorldExportTest(unittest.TestCase):
             torch.testing.assert_close(pool_windows(pool, x), pool(x), rtol=0, atol=0)
 
     def test_score_gate_and_background_bound(self):
-        import torch
         from samples.vision.ultralytics_yolo.conversion.export_world import check_predictions
         ref = torch.zeros(1, 84, 2)
         ref[0, 4, 0] = .00099
