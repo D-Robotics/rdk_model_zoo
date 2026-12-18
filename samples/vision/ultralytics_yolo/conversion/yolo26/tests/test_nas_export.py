@@ -8,12 +8,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-try:
-    import torch
-    import onnxruntime
-    import ultralytics
-except ImportError:
-    raise unittest.SkipTest("Requires the ONNX export environment")
+import torch
 
 from samples.vision.ultralytics_yolo.conversion.export_nas import convert, raw_heads
 
