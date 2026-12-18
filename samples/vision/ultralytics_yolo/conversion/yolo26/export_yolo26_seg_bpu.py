@@ -28,13 +28,13 @@ def main():
     parser.add_argument('--imgsz', type=int, default=640, help='Input image size')
     parser.add_argument('--platform', choices=['x5', 's100', 's100p', 's600'], default='x5')
     parser.add_argument('--opset', '--optse', type=int, default=None)
-    parser.add_argument('--simplify', type=int, choices=[0, 1], default=None)
+    parser.add_argument('--simplify', type=int, choices=[0, 1], default=0)
     parser.add_argument('--require-local', action='store_true',
                         help='fail unless --weights already exists locally')
     args = parser.parse_args()
     if args.require_local and not os.path.isfile(args.weights):
         parser.error(f'checkpoint does not exist locally: {args.weights}')
-    export_seg_bpu(args.weights, args.output, args.imgsz, opset=args.opset if args.opset is not None else 11 if args.platform == 'x5' else 19, simplify=bool(args.simplify) if args.simplify is not None else args.platform == 'x5')
+    export_seg_bpu(args.weights, args.output, args.imgsz, opset=args.opset if args.opset is not None else 11 if args.platform == 'x5' else 19, simplify=bool(args.simplify))
 
 def bpu_segment_forward(self, x):
     """Modified forward method for YOLO26 Segment Head (BPU-Optimized).
@@ -70,7 +70,7 @@ def bpu_segment_forward(self, x):
     res.append(proto.permute(0, 2, 3, 1))
     return res
 
-def export_seg_bpu(model_path: str, output_name: str='yolo26_seg_bpu.onnx', imgsz: int=640, opset=11, simplify=True):
+def export_seg_bpu(model_path: str, output_name: str='yolo26_seg_bpu.onnx', imgsz: int=640, opset=11, simplify=False):
     """Export YOLO26 Segmentation model."""
     global torch, YOLO, Segment
     import torch
