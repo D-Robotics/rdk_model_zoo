@@ -268,3 +268,15 @@ replace onnx with the platform and supply its compiled model and a new output.
 python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
 python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
 ```
+
+### Python and C++ parity on the board
+
+Use the exact benchmark model and executable. Sample indices 0, 100, …, 9900
+in the original manifest order. Require identical Top-1 IDs on all 100 images
+and identical Top-5 sets on at least 98. A threshold failure preserves the
+per-image report and returns a nonzero exit code. Run the full 10,000-image
+accuracy evaluation separately.
+
+```bash
+python -m samples.vision.yolov5.evaluator.compare_v7_cls --root /data/imagenetv2 --backend x5 --model "$MODEL" --exe "$CLI" --output parity.json
+```

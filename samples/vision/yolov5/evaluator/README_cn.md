@@ -228,3 +228,13 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 python -m samples.vision.yolov5.conversion.export_v7_cls --source /data/yolov5 --weights yolov5n-cls.pt --image bus.jpg --output graphs
 python -m samples.vision.yolov5.evaluator.eval_v7_cls --root /data/imagenetv2 --backend onnx --model graphs/yolov5n-cls-11.onnx --output topk.json
 ```
+
+### 板端 Python 和 C++ 一致性
+
+使用与测速相同的模型和可执行程序。按原始清单取第 0、100、…、9900 张图像。
+100 张图的 Top-1 必须全部一致，Top-5 类别集合至少 98 张一致。
+数值核对未通过时保留逐图报告并返回非零退出码。该抽检与 10,000 张的全量精度评测分别执行。
+
+```bash
+python -m samples.vision.yolov5.evaluator.compare_v7_cls --root /data/imagenetv2 --backend x5 --model "$MODEL" --exe "$CLI" --output parity.json
+```
