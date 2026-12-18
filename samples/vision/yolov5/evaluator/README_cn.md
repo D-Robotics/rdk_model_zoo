@@ -214,3 +214,7 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 | YOLOv5n_v7.0 | 640×640 | 80 | 1.9 M | 28.0 | - | 85.4 ms / 11.7 FPS(1 thread) <br/> 88.9 ms / 22.4 FPS(2 threads) <br/> 121.9 ms / 32.7 FPS(4 threads) <br/> 213.0 ms / 37.2 FPS(8 threads) | 3 ms |
 | YOLOv5s_v7.0 | 640×640 | 80 | 7.2 M | 37.4 | - | 175.4 ms / 5.7 FPS(1 thread) <br/> 182.3 ms / 11.0 FPS(2 threads) <br/> 217.9 ms / 18.2 FPS(4 threads) <br/> 378.0 ms / 20.9 FPS(8 threads) | 3 ms |
 | YOLOv5x_v7.0 | 640×640 | 80 | 86.7 M | 50.7 | - | 1021.5 ms / 1.0 FPS(1 thread) <br/> 1024.3 ms / 2.0 FPS(2 threads) <br/> 1238.0 ms / 3.1 FPS(4 threads)<br/> 2070.0 ms / 3.6 FPS(8 threads) | 3 ms |
+
+### YOLOv5 v7.0 S 系列 COCO 全量验证
+
+[浮点与板端命令](README.md#coco-val2017-for-the-yolov5-v70-s-series-conversion)。使用全部 5,000 张验证图、80 类、640 × 640 最近邻拉伸及三个 float32 输出头。按 S 系列规则解码，置信度 0.001，分类别 NMS 0.70，每图最多保留 100 个框。历史 X5 OpenCV NMS 和 S 系列 672 输入采用独立协议。

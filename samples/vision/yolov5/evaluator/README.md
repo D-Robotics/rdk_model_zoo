@@ -251,3 +251,20 @@ This source reports 3 ms postprocessing for all five rows; the English source ta
 | YOLOv5n_v7.0 | 640×640 | 80 | 1.9 M | 28.0 | - | 85.4 ms / 11.7 FPS(1 thread) <br/> 88.9 ms / 22.4 FPS(2 threads) <br/> 121.9 ms / 32.7 FPS(4 threads) <br/> 213.0 ms / 37.2 FPS(8 threads) | 3 ms |
 | YOLOv5s_v7.0 | 640×640 | 80 | 7.2 M | 37.4 | - | 175.4 ms / 5.7 FPS(1 thread) <br/> 182.3 ms / 11.0 FPS(2 threads) <br/> 217.9 ms / 18.2 FPS(4 threads) <br/> 378.0 ms / 20.9 FPS(8 threads) | 3 ms |
 | YOLOv5x_v7.0 | 640×640 | 80 | 86.7 M | 50.7 | - | 1021.5 ms / 1.0 FPS(1 thread) <br/> 1024.3 ms / 2.0 FPS(2 threads) <br/> 1238.0 ms / 3.1 FPS(4 threads)<br/> 2070.0 ms / 3.6 FPS(8 threads) | 3 ms |
+
+### COCO val2017 for the YOLOv5 v7.0 S-series conversion
+
+From the repository root, use the raw-F32 three-head export and the corresponding
+S100, S100P or S600 HBM. Keep separate output directories.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --v5-s \
+  --backend onnx --model export/model.onnx --root coco --output-dir float-v7
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --v5-s \
+  --backend s100p --model "$MODEL" --root coco --output-dir board-v7
+```
+
+The evaluation requires 5,000 images, 80 categories, nearest-neighbor stretch to
+640 × 640 and float32 heads at strides 8, 16 and 32. It uses the S decoder,
+score 0.001, class-wise NMS at 0.70 and 100 predictions per image. Historical X5
+OpenCV NMS and S 672-pixel profiles have separate protocols.

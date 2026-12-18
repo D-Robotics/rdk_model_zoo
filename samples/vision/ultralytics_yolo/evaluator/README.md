@@ -1894,3 +1894,20 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### YOLO26-Distill COCO val2017
+
+From the repository root, evaluate the six-head 640-pixel float graph.
+For board runs replace the ONNX with the compiled model and use a fresh
+output directory and the corresponding backend (x5, s100, s100p or s600).
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco \
+  --root /datasets/coco --model yolo26n-distill.bpu.onnx --backend onnx \
+  --output-dir results/yolo26n-distill-float
+```
+
+Both paths use the Model Zoo letterbox (127), score threshold 0.001,
+classwise NMS at 0.70 and pycocotools bbox evaluation. Require 5,000
+val2017 images and annotations/instances_val2017.json. Check both image
+and annotation hashes before comparing float and runtime metrics.

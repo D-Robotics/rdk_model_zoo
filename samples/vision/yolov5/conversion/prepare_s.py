@@ -44,7 +44,7 @@ def configure(args):
     template = args.template.resolve()
     config = yaml.safe_load(template.read_text())
     target = args.target
-    march = {'s100': 'nash-e', 's600': 'nash-p'}[target]
+    march = {'s100': 'nash-e', 's100p': 'nash-m', 's600': 'nash-p'}[target]
     size, tag = args.variant.split('-v')
     prefix = f'yolov5{size}_tag_v{tag}_native_640x640_{march.replace("-", "")}_nv12_20261102'
     config['model_parameters'].update(onnx_model=str(args.onnx.resolve()), march=march,
@@ -73,8 +73,8 @@ def main():
     cfg = sub.add_parser('configure')
     for name in ('template', 'onnx', 'calibration', 'working', 'output'):
         cfg.add_argument('--' + name, type=Path, required=True)
-    cfg.add_argument('--target', choices=('s100', 's600'), required=True)
-    cfg.add_argument('--variant', choices=('s-v2.0', 'n-v7.0'), required=True)
+    cfg.add_argument('--target', choices=('s100', 's100p', 's600'), required=True)
+    cfg.add_argument('--variant', choices=('s-v2.0', 'n-v7.0', 's-v7.0', 'm-v7.0', 'l-v7.0', 'x-v7.0'), required=True)
     args = parser.parse_args()
     calibrate(args) if args.command == 'calibrate' else configure(args)
 

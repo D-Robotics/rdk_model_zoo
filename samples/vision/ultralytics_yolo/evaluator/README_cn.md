@@ -1885,3 +1885,18 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26-Distill COCO val2017
+
+在仓库根目录评测 640 输入、六个输出的浮点模型。板端改用编译后模型，
+选择 x5、s100、s100p 或 s600 后端，并为每次评测指定新目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco \
+  --root /datasets/coco --model yolo26n-distill.bpu.onnx --backend onnx \
+  --output-dir results/yolo26n-distill-float
+```
+
+两端统一使用 Model Zoo 等比例缩放、127 填充、0.001 分数阈值、
+0.70 分类别 NMS 和 pycocotools 检测评测。需提供 val2017 下的 5,000 张图和
+annotations/instances_val2017.json。比较浮点和板端结果前需分别核对图片与标注摘要。

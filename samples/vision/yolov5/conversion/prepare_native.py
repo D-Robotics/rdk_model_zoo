@@ -16,6 +16,10 @@ import types
 PROFILES = {
     "s-v2.0": ("2a149a48d65bf4d358d4289058ef6066cda8c7c9", "9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3"),
     "n-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3"),
+    "l-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f"),
+    "m-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "61d933360ba5a7733a36764996c800287d973889d875227f5beedd2473a97a56"),
+    "s-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "8b3b748c1e592ddd8868022e8732fde20025197328490623cc16c6f24d0782ee"),
+    "x-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859"),
 }
 
 
@@ -73,6 +77,8 @@ def export(args):
     out.mkdir(parents=True, exist_ok=False)
     sys.path.insert(0, str(source))
     torch.set_num_threads(2)
+    if args.disable_mkldnn:
+        torch.backends.mkldnn.enabled = False
     # Official historical checkpoints contain serialized model classes.
     payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
     model = (payload.get("ema") or payload["model"]).float().eval()
@@ -141,6 +147,7 @@ def export(args):
               "checkpoint_size":checkpoint.stat().st_size,"torch":torch.__version__,"onnxruntime":ort.__version__,
               "raw_head_patch_bit_exact":True,"reference":"official eval decoded+raw outputs; raw heads permuted to NHWC before export-only patch",
               "checks":checks,"passed":True,"atol":1e-4,"rtol":1e-3,"output_names":names,"prefix":prefix}
+    report["mkldnn_enabled"] = torch.backends.mkldnn.enabled
     (out / "export-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 
@@ -152,6 +159,8 @@ def main():
     cal.add_argument("--images", type=Path, required=True)
     cal.add_argument("--output", type=Path, required=True)
     exp = commands.add_parser("export")
+    exp.add_argument("--disable-mkldnn", action="store_true",
+                     help="Use PyTorch native CPU kernels for the reference and export checks")
     exp.add_argument("--source", type=Path, required=True)
     exp.add_argument("--checkpoint", type=Path, required=True)
     exp.add_argument("--variant", choices=PROFILES, required=True)

@@ -34,6 +34,7 @@
 
 #include "backend.hpp"
 #include "yolo.hpp"
+#include "v5_v7.hpp"
 
 namespace yolo {
 namespace {
@@ -45,10 +46,11 @@ const int kOutputCount = 6;
 // Letterbox (resize_type 1) or plain resize (0) to the model input, tracking
 // the source mapping. Same arithmetic as the released detect sample.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, ImageTransform* transform) {
+                         int resize_type, ImageTransform* transform, bool nearest) {
   cv::Mat result;
   if (resize_type == 0) {
-    cv::resize(image, result, cv::Size(input_w, input_h));
+    cv::resize(image, result, cv::Size(input_w, input_h), 0, 0,
+               nearest ? cv::INTER_NEAREST : cv::INTER_LINEAR);
     transform->scale_x = static_cast<float>(input_w) / image.cols;
     transform->scale_y = static_cast<float>(input_h) / image.rows;
     transform->shift_x = 0;
@@ -103,7 +105,7 @@ struct YoloDetect::Impl {
     // Bind the six detect outputs: per stride one 80-channel class map plus
     // a box map whose channel count selects the head contract. Auto mode
     // tries direct-LTRB first, then DFL; --head pins one contract.
-    outputs.bind(model_handle, kOutputCount,
+    outputs.bind(model_handle, v7() ? 3 : kOutputCount,
                  [&](const std::vector<OutputShape>& shapes) {
                    bind_outputs(shapes);
                  });
@@ -119,16 +121,29 @@ struct YoloDetect::Impl {
                       : "split Y/UV NV12 ")
               << plan.input_w << "x" << plan.input_h << std::endl;
     std::cout << "[INFO] Head: "
-              << (direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
+              << (v7() ? "v5-v7" : direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
     std::cout << "[INFO] Output order: [";
-    for (int i = 0; i < kOutputCount; ++i) {
+    for (int i = 0; i < (v7() ? 3 : kOutputCount); ++i) {
       if (i) std::cout << ", ";
       std::cout << output_order[i];
     }
     std::cout << "]" << std::endl;
   }
 
+  bool v7() const { return cfg.head == "v5-v7"; }
+
   void bind_outputs(const std::vector<OutputShape>& shapes) {
+    if (v7()) {
+      if (cfg.resize_type != 0 || plan.protocol != InputProtocol::kSplitNv12 ||
+          plan.input_h != 640 || plan.input_w != 640)
+        throw std::invalid_argument("v5-v7 requires 640 split NV12 and --resize-type 0");
+      for (int i = 0; i < 3; ++i) {
+        const int grid = 640 / kStrides[i];
+        output_order[i] = find_output_by_shape(shapes, grid, grid, 255);
+        if (output_order[i] < 0) throw std::runtime_error("Missing v7 NHWC head");
+      }
+      return;
+    }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
     if (cfg.head == "ltrb") {
@@ -198,7 +213,7 @@ YoloDetect::Prepared YoloDetect::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat resized =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, &prepared.transform);
+                       impl_->cfg.resize_type, &prepared.transform, impl_->v7());
   cv::Mat yuv;
   cv::cvtColor(resized, yuv, cv::COLOR_BGR2YUV_I420);
   const uint8_t* y = yuv.ptr<uint8_t>();
@@ -244,6 +259,12 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
   const int box_channel_count = box_channels(
       impl_->direct_ltrb ? BoxDecode::kDirectLtrb : BoxDecode::kDfl);
   for (int i = 0; i < kOutputCount; ++i) {
+    if (impl_->v7()) {
+      if (i >= 3) break;
+      const int side = 640 / kStrides[i];
+      shapes.emplace_back(side, side, 255);
+      continue;
+    }
     const int scale = i / 2;
     const int grid = impl_->plan.input_h / kStrides[scale];
     const int channels =
@@ -266,6 +287,9 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
 }
 
 YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
+  if (impl_->v7())
+    return decode_v7(raw, impl_->cfg.score_threshold, impl_->cfg.nms_threshold,
+                     impl_->cfg.max_det);
   const float raw_threshold = raw_logit_threshold(impl_->cfg.score_threshold);
   std::vector<std::vector<cv::Rect2d> > boxes(kClasses);
   std::vector<std::vector<float> > scores(kClasses);
@@ -333,6 +357,7 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
       result.detections.push_back(detection);
     }
   }
+  limit_detections(result.detections, impl_->cfg.max_det);
   return result;
 }
 

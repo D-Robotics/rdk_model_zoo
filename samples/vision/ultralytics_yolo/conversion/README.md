@@ -776,3 +776,19 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLO11n grayscale
+
+Run from the repository root with the Ultralytics grayscale checkpoint. Select
+opset 11 for X5 and 17 for the S boards. Use a new destination for each graph.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_grayscale \
+  --weights yolo11n-grayscale.pt --annotation coco/annotations/instances_val2017.json \
+  --test-image coco/val2017/000000000139.jpg --opset 11 --output yolo11n-grayscale-11.onnx
+```
+
+A fixed RGB projection (0.299, 0.587, 0.114) produces floating-point luminance
+before the original single-channel convolution. The reference uses the same
+projection after RGB resizing, without rounding to an 8-bit gray image. Supply
+standard color calibration images and use the six direct LTRB detection outputs.

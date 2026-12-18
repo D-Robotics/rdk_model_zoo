@@ -322,3 +322,11 @@ its target, task, layout, dtype and output head against the selected program.
 The shared `OutputTensorOwner` retains an acquired buffer for cleanup when an
 SDK allocation returns an error with a non-null address, and rejects success
 with a null address.
+
+## YOLOv5 v7.0
+
+For S-series 640×640 three-head float models, use nearest-neighbor resizing.
+
+```bash
+./build/ultralytics_yolo_cpp --task detect --head v5-v7 --resize-type 0 --score-thres 0.001 --nms-thres 0.7 --max-det 100 "$MODEL" "$IMAGE"
+```

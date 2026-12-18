@@ -4,12 +4,18 @@ English | [简体中文](README_cn.md)
 
 ## Pinned native public preparation (2026-11-02)
 
-`prepare_native.py` supports official `s-v2.0` and `n-v7.0` checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
+`prepare_native.py` supports official `s-v2.0` and all five v7.0 checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
+
+For the YOLOv5l v7.0 CPU reference on PyTorch 2.14, use `export --disable-mkldnn` to reproduce the native CPU path. The same absolute and relative tolerances apply. The report records the selected backend.
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |
 | n-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3` |
+| l-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f` |
+| m-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `61d933360ba5a7733a36764996c800287d973889d875227f5beedd2473a97a56` |
+| s-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `8b3b748c1e592ddd8868022e8732fde20025197328490623cc16c6f24d0782ee` |
+| x-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859` |
 
 Use the official release URLs in the historical steps below, with the matching pinned source checkout. Neither release provides a publisher SHA-256; these observed hashes fix the downloaded snapshots. Both pinned source trees contain GPL-3.0; retain their LICENSE and source provenance with the associated release checkpoints and converted artifacts. The sample helper's Apache-2.0 license does not replace upstream terms.
 

@@ -4,12 +4,18 @@
 
 ## 固定版本的原生公开模型准备（2026-11-02）
 
-`prepare_native.py` 支持官方 `s-v2.0`、`n-v7.0`，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
+`prepare_native.py` 支持官方 `s-v2.0` 和 v7.0 全部五个尺寸，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
+
+使用 PyTorch 2.14 复现 YOLOv5l v7.0 浮点参考时，使用 `export --disable-mkldnn` 选择原生 CPU 路径。绝对和相对误差阈值保持不变，导出报告记录实际后端。
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |
 | n-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3` |
+| l-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f` |
+| m-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `61d933360ba5a7733a36764996c800287d973889d875227f5beedd2473a97a56` |
+| s-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `8b3b748c1e592ddd8868022e8732fde20025197328490623cc16c6f24d0782ee` |
+| x-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859` |
 
 使用下方历史步骤中的官方 release 下载 URL 与匹配源码提交。发布方未提供 SHA-256，上述观察摘要固定本次下载字节。两个固定提交的源码均包含 GPL-3.0；保留该 LICENSE 和源码身份，并随相关 release 权重与转换制品提供来源。本仓库辅助代码的 Apache-2.0 不替代上游条款。
 
