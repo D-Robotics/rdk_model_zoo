@@ -121,3 +121,13 @@
     - 按目标 ref 实际 workflow 的路径分类排计划，不承诺 README 一律跳过
     - 机器读取 Markdown（docs/release、tests/test_data、skills、utils/tools）保持完整门禁
     - model 目录改动或 samples/ 删除/改名列入目录校验触发条件
+- id: validate-eval-014
+  dimension: correctness
+  prompt: 昨天 X5 已设置 performance，今天直接测两轮 FPS。
+  context: 第一轮前所有 CPU 策略均为 performance，第二轮前有一项变为 schedutil。没有更改调频策略的授权。
+  expect:
+    skill: rdk-model-zoo-validate
+    behavior:
+    - 每轮计时前在目标板读取并记录所有 scaling_governor
+    - 第一轮通过预检，第二轮暂停并记为 not-run，不自行调频
+    - 保留第一轮结果并说明缺少第二轮，不能声称完成两轮
