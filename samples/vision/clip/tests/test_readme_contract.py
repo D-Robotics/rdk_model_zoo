@@ -32,7 +32,10 @@ class ReadmeTests(unittest.TestCase):
         from samples.vision.clip.runtime.python.main import build_parser
         from samples.vision.clip.model.download import build_parser as download_parser
         files=list(SAMPLE.rglob('README*.md'))
-        self.assertEqual(len(files),10)
+        self.assertEqual({p.relative_to(SAMPLE).as_posix() for p in files}, {
+            prefix + name for prefix in ("", "conversion/", "evaluator/", "model/", "runtime/cpp/", "runtime/python/")
+            for name in ("README.md", "README_cn.md")
+        })
         for path in files:
             text=path.read_text().replace('\\\n',' ')
             for target in re.findall(r'\]\(([^)]+)\)',text):
