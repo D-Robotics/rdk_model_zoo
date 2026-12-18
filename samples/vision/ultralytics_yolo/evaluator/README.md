@@ -1894,3 +1894,19 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### Stereo 3D detection on KITTI Chen
+
+Use the S3D checkout pinned in the conversion README and the 84-channel
+adapter output. Keep train, dev and test disjoint. Use dev for engineering
+checks and reserve test for the final 3,769-pair evaluation.
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+The evaluator uses the upstream 3D validator with checkpoint-specific log-depth
+bins. It hashes the ordered stereo pairs, camera calibration and labels. The
+image count refers to pairs. The 540-pair dev split is never a test result.

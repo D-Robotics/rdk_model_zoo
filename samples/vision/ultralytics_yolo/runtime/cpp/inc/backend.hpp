@@ -211,6 +211,8 @@ public:
   int input_count() const { return input_count_; }
 
 private:
+  friend class StereoInputs;
+  bool allocate_impl(hbDNNHandle_t model, const InputPlan *expected, const int *view);
   void release();
 
   hbDNNTensor tensors_[2];

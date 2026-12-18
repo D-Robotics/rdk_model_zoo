@@ -18,7 +18,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../inc)
 # Pure vocabulary tests: everything they exercise is header-only in
 # inc/yolo.hpp / inc/cli.hpp (decode math, plans, NV12 packing, benchmark
 # bookkeeping, oriented-box geometry).
-foreach(test_name test_decode test_head_probe test_nv12_geometry test_benchmark test_classification test_task_outputs test_obb_decode)
+foreach(test_name test_stereo_decode test_decode test_head_probe test_nv12_geometry test_benchmark test_classification test_task_outputs test_obb_decode)
   add_executable(${test_name} ${test_name}.cc)
   add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()

@@ -52,6 +52,22 @@ def options(**overrides):
 
 
 class ConversionWorkflowTests(unittest.TestCase):
+    def test_stereo_precision_does_not_force_int8_softmax_for_int16(self):
+        import yaml
+        from mapper_stereo import paired_config
+
+        for precision, setting in (
+            ("int8", "set_Softmax_input_int8,set_Softmax_output_int8"),
+            ("int16", "set_all_nodes_int16"),
+        ):
+            plan = make_conversion_plan(options(quantized=precision), x5_toolchain(),
+                                        OnnxInput("left_img", "tensor(float)", 384, 1248))
+            config = yaml.safe_load(paired_config(plan))
+            self.assertEqual(config["calibration_parameters"]["optimization"], setting)
+            self.assertEqual(config["input_parameters"]["input_name"], "left_img;right_img")
+            self.assertEqual(config["input_parameters"]["input_type_rt"], "nv12;nv12")
+
+
     def test_task_calibration_matches_runtime_letterbox_pixels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

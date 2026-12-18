@@ -1885,3 +1885,17 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### KITTI Chen 双目 3D 检测
+
+使用转换说明中指定的 S3D 源码和 84 通道模型。开发调试使用 dev 的 540 对图，
+最终评测使用 test 的 3,769 对图，训练和校准均不得使用 test。
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
+相机标定和标注，样本数按图像对计算。

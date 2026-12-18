@@ -1,5 +1,6 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 #include "backend.hpp"
+#include "stereo_inputs.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -15,6 +16,11 @@ int allocated = 0, freed = 0, fail_alloc = -1, fail_flush = 0, fail_query = -1;
 int created = 0, waited = 0, released = 0, submitted = 0, create_rc = 0,
     wait_rc = 0, release_rc = 0, submit_rc = 0;
 bool null_task = false;
+std::vector<std::string> names;
+int hbDNNGetInputName(const char **out, hbDNNHandle_t, int i) {
+  *out = names.at(i).c_str();
+  return 0;
+}
 int hbDNNGetInputCount(int32_t *n, hbDNNHandle_t) {
   *n = metadata.size();
   return 0;
@@ -153,7 +159,46 @@ void inference_failures() {
   expect(yolo::infer_tensors_sync(outputs, raw_inputs, 4, model) == 0);
   expect(created == 1 && waited == 1 && released == 1);
 }
+void stereo() {
+  split();
+  const auto y = metadata[0], uv = metadata[1];
+  metadata = {uv, y, uv, y};
+  names = {"right_img_uv", "left_img_y", "left_img_uv", "right_img_y"};
+  std::vector<uint8_t> left(36, 17), right(36, 29);
+  {
+    yolo::StereoInputs pair(nullptr);
+    expect(pair.count() == 4 && pair.height() == 4 && pair.width() == 6);
+    expect(!pair.upload(left.data(), right.data(), 35));
+    expect(pair.upload(left.data(), right.data(), 36));
+    for (int i = 0; i < 4; ++i) {
+      auto *mem = YOLO_SYS_MEM(pair.tensors()[i]);
+      expect(*static_cast<uint8_t *>(mem->virAddr) == (i == 0 || i == 3 ? 29 : 17));
+    }
+  }
+  expect(allocated == freed);
+  auto reject = [] {
+    try {
+      yolo::StereoInputs pair(nullptr);
+    } catch (const std::runtime_error &) {
+      expect(allocated == freed);
+      return;
+    }
+    throw std::runtime_error("Invalid stereo inputs accepted");
+  };
+  names[3] = names[1];
+  reject();
+  names[3] = "right_img_y";
+  fail_query = 3;
+  reject();
+  fail_query = -1;
+  metadata[3].validShape.dimensionSize[1] = 2;
+  metadata[0].validShape.dimensionSize[1] = 1;
+  reject();
+  reset();
+}
+
 int main() {
+  stereo();
   inference_failures();
   split();
   auto p = plan();
@@ -298,6 +343,16 @@ int main() {
       expect(std::equal(y.begin(), y.end(), bytes));
       expect(std::equal(uv.begin(), uv.end(), bytes + 24));
     }
+    metadata.assign(2, d);
+    names = {"right_img", "left_img"};
+    {
+      yolo::StereoInputs pair(nullptr);
+      std::vector<uint8_t> left(36, 1), right(36, 2);
+      expect(pair.count() == 2 && pair.upload(left.data(), right.data(), 36));
+      expect(*static_cast<uint8_t *>(YOLO_SYS_MEM(pair.tensors()[0])->virAddr) == 2);
+      expect(*static_cast<uint8_t *>(YOLO_SYS_MEM(pair.tensors()[1])->virAddr) == 1);
+    }
+    metadata.assign(1, d);
     metadata[0].alignedByteSize = 24;
     rejects_metadata();
   }
