@@ -1,0 +1,23 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.16)
+project(ppocrv6_rec LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(OpenCV REQUIRED)
+add_executable(rec_contract_test test.cpp)
+target_include_directories(rec_contract_test PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(rec_contract_test PRIVATE ${OpenCV_LIBS})
+enable_testing()
+add_test(NAME recognition_contract COMMAND rec_contract_test)
+option(REC_HOST_ONLY "Build the CPU contract test without the RDK SDK" OFF)
+if(NOT REC_HOST_ONLY)
+  # Use the same native SDK selection, memory owners and timing harness as YOLO.
+  set(NATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../../../ultralytics_yolo/runtime/cpp")
+  add_subdirectory("${NATIVE}" native EXCLUDE_FROM_ALL)
+  add_executable(ppocrv6_rec main.cpp "${NATIVE}/src/backend.cpp")
+  target_include_directories(ppocrv6_rec PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,INCLUDE_DIRECTORIES>)
+  target_link_directories(ppocrv6_rec PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,LINK_DIRECTORIES>)
+  target_link_libraries(ppocrv6_rec PRIVATE $<TARGET_PROPERTY:ultralytics_yolo_cpp,LINK_LIBRARIES>)
+  target_compile_options(ppocrv6_rec PRIVATE -Wall -Wextra)
+endif()
