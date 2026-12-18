@@ -60,6 +60,9 @@ int main(int argc, char** argv) {
     std::cout << "[INFO] Image: " << source.cols() << "x" << source.rows()
               << std::endl;
 
+#ifdef YOLO_RTDETR
+    if (!options.decoder_path.empty()) return yolo::run_rtdetr(options, source);
+#endif
     if (options.task == "detect") {
       yolo::YoloDetect::Config config;
       config.model_path = options.model_path;
