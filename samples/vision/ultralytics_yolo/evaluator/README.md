@@ -1911,3 +1911,22 @@ Both paths use the Model Zoo letterbox (127), score threshold 0.001,
 classwise NMS at 0.70 and pycocotools bbox evaluation. Require 5,000
 val2017 images and annotations/instances_val2017.json. Check both image
 and annotation hashes before comparing float and runtime metrics.
+
+### Dense COCO predictions
+
+For YOLO-NAS S/M/L at 640 × 640, run the following from the repository root.
+Use a new output directory for each graph and platform. Replace the model
+path and select the corresponding backend for board evaluation.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.coco_bounded \
+  --root /datasets/coco --model yolo_nas_s.bpu.onnx --backend onnx \
+  --output-dir results/yolo-nas-s-float
+```
+
+The evaluator writes every post-NMS detection to `predictions.jsonl.gz`.
+The digest in `metrics.json` covers the decompressed JSON lines. Temporary
+files in the output directory hold the stable top 100 per image and
+category as required by COCO bbox maxDets. The evaluator combines the
+precision and recall arrays across categories before summarizing all
+5,000 images. Allow several gigabytes of free space for dense outputs.

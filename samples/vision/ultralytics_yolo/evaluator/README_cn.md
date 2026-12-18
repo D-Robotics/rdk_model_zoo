@@ -1900,3 +1900,20 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco \
 两端统一使用 Model Zoo 等比例缩放、127 填充、0.001 分数阈值、
 0.70 分类别 NMS 和 pycocotools 检测评测。需提供 val2017 下的 5,000 张图和
 annotations/instances_val2017.json。比较浮点和板端结果前需分别核对图片与标注摘要。
+
+### COCO 大规模预测结果评测
+
+YOLO-NAS S/M/L 的输入分辨率为 640 × 640。在仓库根目录运行以下命令。
+每个浮点图和平台分别使用新目录。板测时替换模型路径并选择对应后端。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.coco_bounded \
+  --root /datasets/coco --model yolo_nas_s.bpu.onnx --backend onnx \
+  --output-dir results/yolo-nas-s-float
+```
+
+评测器将 NMS 后的全部检测框写入 `predictions.jsonl.gz`，
+`metrics.json` 中的摘要对应解压后的 JSON 行。输出目录中的临时文件按
+COCO bbox 的 maxDets 规则，对每张图的每个类别稳定排序并保留前 100 个框。
+逐类评测后拼接精确率和召回率数组，再汇总全部 5,000 张图片的指标。
+密集输出需要预留数 GB 磁盘空间。
