@@ -28,7 +28,12 @@ ImageNet named labels use `<relative-image-path> <zero-based-class-index>` per l
 
 ### YOLO26 semantic FP32 reference
 
-Use the original 640-pixel ONNX class-map export with CPU ONNX Runtime, OpenCV and NumPy.
+Use CPU ONNX Runtime, OpenCV and NumPy. Run the original integer class-map export
+and the exact float ONNX supplied to the compiler separately. For the latter, set
+`--model` to the target-specific `.bpu.onnx` and select a distinct output file.
+The evaluator upsamples each [1, C, 80, 80] logit tensor with bilinear interpolation
+before argmax, matching board postprocessing. Check `onnx_output`, `model_sha256`
+and the decoded validation digest before comparing scores.
 ADE20K needs 2,000 JPEG/PNG pairs under `images/validation` and `annotations/validation`.
 For Cityscapes, use `--dataset cityscapes --root /data/cityscapes` with a Cityscapes model
 and 500 official `leftImg8bit/val` and `gtFine/val` pairs (source label IDs).

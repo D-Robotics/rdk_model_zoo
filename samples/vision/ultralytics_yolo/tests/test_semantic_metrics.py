@@ -12,6 +12,21 @@ from samples.vision.ultralytics_yolo.evaluator import eval_yolo_sem as sem
 
 
 class SemanticMetricsTest(unittest.TestCase):
+    def test_onnx_map_and_compiler_logits(self):
+        labels = np.full((1, 640, 640), 8, dtype=np.int64)
+        np.testing.assert_array_equal(sem.decode_onnx(labels, 19), labels[0])
+        for classes in (19, 150):
+            logits = np.zeros((1, classes, 80, 80), dtype=np.float32)
+            logits[:, 8:10] = 1
+            np.testing.assert_array_equal(sem.decode_onnx(logits, classes), labels[0])
+            logits[0, 0, 0, 0] = np.nan
+            with self.assertRaises(ValueError):
+                sem.decode_onnx(logits, classes)
+        with self.assertRaises(ValueError):
+            sem.decode_onnx(np.zeros((1, 19, 80, 80), np.float32), 150)
+        with self.assertRaises(ValueError):
+            sem.decode_onnx(labels.astype(np.float32), 19)
+
     def test_label_ids(self):
         self.assertEqual(sem.label_lut("ade20k")[[0, 1, 150, 255]].tolist(), [255, 0, 149, 255])
         self.assertEqual(sem.label_lut("cityscapes")[[7, 16, 33, 255]].tolist(), [0, 255, 18, 255])

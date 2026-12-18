@@ -104,6 +104,19 @@ def evaluate(pairs, dataset, predict):
                 input_size=640, confusion_matrix=matrix.tolist())
 
 
+def decode_onnx(values, classes):
+    """Decode a static class map or the float graph used for BPU conversion."""
+    if values.shape == (1, 640, 640) and values.dtype.kind in "iu":
+        return values[0]
+    if values.shape != (1, classes, 80, 80) or values.dtype != np.float32:
+        raise ValueError("Expected an integer class map or NCHW float32 semantic logits")
+    if not np.isfinite(values).all():
+        raise ValueError("Non-finite semantic logits")
+    from samples.vision.ultralytics_yolo.runtime.python.dense_output import semantic_map
+
+    return semantic_map(values, classes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, choices=EXPECTED)
@@ -122,12 +135,15 @@ def main():
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = 4
+        opts.intra_op_num_threads = 1
         session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
         image_input, = session.get_inputs()
         output, = session.get_outputs()
-        if image_input.shape != [1, 3, 640, 640] or output.shape != [1, 640, 640]:
-            raise ValueError("Use the original static class-map ONNX export")
+        classes = int((label_lut(args.dataset) != 255).sum())
+        if image_input.shape != [1, 3, 640, 640] or image_input.type != "tensor(float)":
+            raise ValueError("Expected NCHW float32 input at 640x640")
+        if output.shape not in ([1, 640, 640], [1, classes, 80, 80]):
+            raise ValueError("Expected the class map or pre-upsampling semantic logits")
         names = session.get_modelmeta().custom_metadata_map.get("names")
         if names:
             import ast
@@ -136,7 +152,7 @@ def main():
 
         def predict(canvas):
             rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
-            return session.run(None, {image_input.name: rgb})[0][0]
+            return decode_onnx(session.run(None, {image_input.name: rgb})[0], classes)
         backend = "onnxruntime-cpu"
         version = ort.__version__
     else:
@@ -152,6 +168,8 @@ def main():
     result.update(full_split=len(pairs) == EXPECTED[args.dataset], backend=backend,
                   runtime_version=version, model=args.model.name,
                   model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest())
+    if args.backend == "onnx":
+        result["onnx_output"] = "class_map" if len(output.shape) == 3 else "logits_nchw"
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
     print(f"mIoU={result['miou']:.6f} pixel_accuracy={result['pixel_accuracy']:.6f}")

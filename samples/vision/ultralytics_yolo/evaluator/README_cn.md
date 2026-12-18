@@ -28,7 +28,10 @@ ImageNet的named格式每行是`<相对图像路径> <从0开始的类别索引>
 
 ### YOLO26 语义分割 FP32 基准
 
-使用原始 640 输入、输出类别图的 ONNX 模型，依赖 CPU 版 ONNX Runtime、OpenCV 和 NumPy。
+使用 CPU 版 ONNX Runtime、OpenCV 和 NumPy 分别评测原始类别图模型和各平台实际送入编译器的浮点模型。
+后者将 `--model` 指向对应的 `.bpu.onnx`，并指定独立的输出文件。对于 [1, C, 80, 80] 的浮点输出，
+评测器复用板端后处理，逐类双线性插值后再取最大值索引。比较精度前核对 `onnx_output`、
+`model_sha256` 和验证数据解码摘要。
 ADE20K 要求 `images/validation` 和 `annotations/validation` 下有 2000 对 JPEG、PNG。
 Cityscapes 请换用对应模型和 `--dataset cityscapes --root /data/cityscapes`，
 准备 `leftImg8bit/val` 与 `gtFine/val` 下的 500 对图像和原始 labelIds。
