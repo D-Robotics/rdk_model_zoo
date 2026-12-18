@@ -560,3 +560,24 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+## YOLOv5 v7.0 P6 detection
+
+Use the original v7.0 checkpoints for n6, s6, m6, l6 and x6. These anchor-based weights
+use four NHWC heads at strides 8, 16, 32 and 64. The exporter checks the source commit,
+checkpoint digest, anchors and raw logits. A 640 calibration set cannot be reused.
+Use a fresh output directory per command. The image manifest contains 200 entries
+with name and SHA-256, selected with seed 42.
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+The generated X5 config uses raw RGB floats. S-series calibration uses normalized NCHW
+arrays and the same variant in `prepare_s.py configure`. Run the shared COCO evaluator
+with `--v5-p6`. For the unified C++ runtime use `--task detect --head v5-v7 --resize-type 0
+--score-thres 0.001 --nms-thres 0.7 --max-det 100`. Use nearest-neighbor stretch on
+both paths. Check compiled output shapes and numerical accuracy before deployment.

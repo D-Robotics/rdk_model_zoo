@@ -560,3 +560,21 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+## YOLOv5 v7.0 P6 检测
+
+n6、s6、m6、l6、x6 使用 v7.0 原版锚框权重。四路 NHWC 输出步长为 8、16、32、64。
+导出时检查源码提交、权重摘要、锚框和原始输出。校准图清单按种子 42 选取 200 张图，
+每项记录文件名和 SHA-256。各命令使用新目录，1280 输入需要重新生成校准张量。
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+X5 配置使用未归一化的 RGB 浮点校准张量。S 系列使用归一化 NCHW 数组，
+执行 `prepare_s.py configure` 时指定相同变体。共享 COCO 评测器使用 `--v5-p6`，
+统一 C++ 运行时使用 `--task detect --head v5-v7 --resize-type 0 --score-thres 0.001
+--nms-thres 0.7 --max-det 100`。两条路径均使用最近邻拉伸。部署前需核对编译后输出形状及精度。

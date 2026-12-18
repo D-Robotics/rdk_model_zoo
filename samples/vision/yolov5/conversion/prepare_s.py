@@ -22,7 +22,9 @@ def calibrate(args):
     for row in original['images']:
         raw = Path(row['tensor'])
         assert sha(raw) == row['sha256']
-        tensor = np.fromfile(raw, dtype=np.float32).reshape(1, 3, 640, 640) / 255.0
+        if row['shape'] not in ([1, 3, 640, 640], [1, 3, 1280, 1280]):
+            raise ValueError('Unexpected YOLOv5 calibration shape')
+        tensor = np.fromfile(raw, dtype=np.float32).reshape(row['shape']) / 255.0
         assert tensor.dtype == np.float32 and np.isfinite(tensor).all()
         target = output / 'images' / (raw.stem + '.npy')
         np.save(target, tensor)
@@ -46,11 +48,15 @@ def configure(args):
     target = args.target
     march = {'s100': 'nash-e', 's100p': 'nash-m', 's600': 'nash-p'}[target]
     size, tag = args.variant.split('-v')
-    prefix = f'yolov5{size}_tag_v{tag}_native_640x640_{march.replace("-", "")}_nv12_20261102'
+    side = 1280 if size.endswith('6') else 640
+    manifest = json.loads((args.calibration / 'calibration-manifest.json').read_text())
+    if any(row['shape'] != [1, 3, side, side] for row in manifest.get('images', [])):
+        raise ValueError('Calibration shape does not match variant')
+    prefix = f'yolov5{size}_tag_v{tag}_native_{side}x{side}_{march.replace("-", "")}_nv12_20261102'
     config['model_parameters'].update(onnx_model=str(args.onnx.resolve()), march=march,
         working_dir=str(args.working.resolve()), output_model_file_prefix=prefix,
         remove_node_name='', remove_node_type='')
-    config['input_parameters'].update(input_name='images', input_shape='1x3x640x640',
+    config['input_parameters'].update(input_name='images', input_shape=f'1x3x{side}x{side}',
         input_type_rt='nv12', input_type_train='rgb', input_layout_train='NCHW',
         input_space_and_range='bt601_video', mean_value='', scale_value=str(1/255), std_value='')
     config['calibration_parameters'].update(cal_data_dir=str(args.calibration.resolve() / 'images'), quant_config={})
@@ -74,7 +80,8 @@ def main():
     for name in ('template', 'onnx', 'calibration', 'working', 'output'):
         cfg.add_argument('--' + name, type=Path, required=True)
     cfg.add_argument('--target', choices=('s100', 's100p', 's600'), required=True)
-    cfg.add_argument('--variant', choices=('s-v2.0', 'n-v7.0', 's-v7.0', 'm-v7.0', 'l-v7.0', 'x-v7.0'), required=True)
+    cfg.add_argument('--variant', choices=('s-v2.0', 'n-v7.0', 's-v7.0', 'm-v7.0', 'l-v7.0', 'x-v7.0',
+        'n6-v7.0', 's6-v7.0', 'm6-v7.0', 'l6-v7.0', 'x6-v7.0'), required=True)
     args = parser.parse_args()
     calibrate(args) if args.command == 'calibrate' else configure(args)
 

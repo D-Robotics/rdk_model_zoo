@@ -14,6 +14,11 @@ import sys
 import types
 
 PROFILES = {
+    "n6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "496c05a2b991da15acc6c4408c63da287f2513a46c6756618776d4dd71170781"),
+    "s6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "95bda9019ada63f37338308d0c81a66047a6fbaba061abaff271ba9334cf2a6f"),
+    "m6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "7afe7fa0f29a8351467200a2a5a33c7996d1155ed6636c7edd8ca70b14951c64"),
+    "l6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "b357b77f646b0190912985937c44e2923441369d5fda69ba86da2aa919212618"),
+    "x6-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "257c991b216d625427dc4d9c7c76d6c6d93cf3732797538da34bdc02f97bfef0"),
     "s-v2.0": ("2a149a48d65bf4d358d4289058ef6066cda8c7c9", "9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3"),
     "n-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3"),
     "l-v7.0": ("915bbf294bb74c859f0b41f1c23bc395014ea679", "2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f"),
@@ -36,6 +41,7 @@ def calibrate(args):
     import numpy as np
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
     from samples.vision.yolov5.runtime.python.detection import resized_image
+    side = args.side
     source = args.images.resolve()
     manifest = json.loads((source / "manifest.json").read_text())
     assert manifest["count"] == 200 and manifest["seed"] == 42 and len(manifest["images"]) == 200
@@ -47,9 +53,9 @@ def calibrate(args):
         p = source / row["name"]
         assert sha(p) == row["sha256"], p
         # Match X5's actual stretch geometry, including INTER_NEAREST.
-        pixels = resized_image(cv2.imread(str(p)), 640, 640, 0)
+        pixels = resized_image(cv2.imread(str(p)), side, side, 0)
         x = np.ascontiguousarray(cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB).transpose(2, 0, 1)[None], dtype=np.float32)
-        assert x.shape == (1, 3, 640, 640) and np.isfinite(x).all()
+        assert x.shape == (1, 3, side, side) and np.isfinite(x).all()
         dest = out / "rgb_f32" / (p.stem + ".bin")
         x.tofile(dest)
         rows.append({"source": str(p), "source_sha256": row["sha256"], "tensor": str(dest),
@@ -87,29 +93,35 @@ def export(args):
             layer.recompute_scale_factor = None
     head = model.model[-1]
     head.export = False
-    assert head.nc == 80 and head.nl == 3 and head.na == 3
+    p6 = args.variant.endswith("6-v7.0")
+    side = 1280 if p6 else 640
+    strides = [8, 16, 32, 64] if p6 else [8, 16, 32]
+    np.testing.assert_array_equal(head.stride.numpy(), strides)
+    assert head.nc == 80 and head.nl == len(strides) and head.na == 3
     anchors = (head.anchors * head.stride.view(-1, 1, 1)).detach().numpy()
-    np.testing.assert_allclose(anchors.reshape(-1), [10,13,16,30,33,23,30,61,62,45,59,119,116,90,156,198,373,326])
+    np.testing.assert_allclose(anchors.reshape(-1),
+        [19,27,44,40,38,94,96,68,86,152,180,137,140,301,303,264,238,542,436,615,739,380,925,792]
+        if p6 else [10,13,16,30,33,23,30,61,62,45,59,119,116,90,156,198,373,326])
     cal = json.loads((args.calibration.resolve() / "calibration-manifest.json").read_text())
     cases = []
     for i in [0, 52, 143]:
         row = cal["images"][i]
         assert sha(row["tensor"]) == row["sha256"]
-        cases.append((row["source"], np.fromfile(row["tensor"], np.float32).reshape(1, 3, 640, 640) / 255))
-    cases.append(("random-seed42", np.random.default_rng(42).random((1,3,640,640), dtype=np.float32)))
+        cases.append((row["source"], np.fromfile(row["tensor"], np.float32).reshape(1, 3, side, side) / 255))
+    cases.append(("random-seed42", np.random.default_rng(42).random((1,3,side,side), dtype=np.float32)))
     references = []
     with torch.no_grad():
         for _, x in cases:
             result = model(torch.from_numpy(x))
             raw = result[1]
-            assert len(raw) == 3 and np.isfinite(result[0].numpy()).all()
+            assert len(raw) == len(strides) and np.isfinite(result[0].numpy()).all()
             references.append([r.permute(0,2,3,1,4).reshape(1,r.shape[2],r.shape[3],255).numpy().copy() for r in raw])
 
     def raw_heads(self, features):
         return tuple(self.m[i](features[i]).permute(0,2,3,1).contiguous() for i in range(self.nl))
 
     head.forward = types.MethodType(raw_heads, head)
-    names = ["small", "medium", "big"]
+    names = ["small", "medium", "big"] + (["p6"] if p6 else [])
     graph = out / "model.onnx"
     with torch.no_grad():
         for (_, x), expected in zip(cases, references):
@@ -122,8 +134,8 @@ def export(args):
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
     session = ort.InferenceSession(str(graph), sess_options=options, providers=["CPUExecutionProvider"])
-    assert session.get_inputs()[0].shape == [1,3,640,640]
-    assert [o.shape for o in session.get_outputs()] == [[1,80,80,255],[1,40,40,255],[1,20,20,255]]
+    assert session.get_inputs()[0].shape == [1,3,side,side]
+    assert [o.shape for o in session.get_outputs()] == [[1, side // stride, side // stride, 255] for stride in strides]
     checks = []
     for (name, x), expected in zip(cases, references):
         actual = session.run(None, {"images": x})
@@ -134,11 +146,11 @@ def export(args):
             errors.append(float(np.max(np.abs(a-b))))
         checks.append({"input": name, "finite": True, "head_max_abs_error": errors})
     size, tag = args.variant.split("-v")
-    prefix = f"yolov5{size}_tag_v{tag}_native_640x640_bayese_nv12_20261102"
+    prefix = f"yolov5{size}_tag_v{tag}_native_{side}x{side}_bayese_nv12_20261102"
     config = {"model_parameters": {"onnx_model": str(graph), "march": "bayes-e", "layer_out_dump": False,
                "working_dir": str(out / "compiled"), "output_model_file_prefix": prefix},
               "input_parameters": {"input_name": "images", "input_type_rt": "nv12", "input_space_and_range": "bt601_video",
-               "input_type_train": "rgb", "input_layout_train": "NCHW", "input_shape": "1x3x640x640", "norm_type": "data_scale", "scale_value": str(1/255)},
+               "input_type_train": "rgb", "input_layout_train": "NCHW", "input_shape": f"1x3x{side}x{side}", "norm_type": "data_scale", "scale_value": str(1/255)},
               "calibration_parameters": {"cal_data_dir": str(args.calibration.resolve() / "rgb_f32"), "cal_data_type": "float32", "calibration_type": "default"},
               "compiler_parameters": {"compile_mode": "latency", "core_num": 1, "input_source": {"images":"pyramid"}, "debug": False, "optimize_level":"O3", "jobs":2}}
     (out / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
@@ -156,6 +168,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     cal = commands.add_parser("calibrate")
+    cal.add_argument("--side", type=int, choices=(640, 1280), default=640)
     cal.add_argument("--images", type=Path, required=True)
     cal.add_argument("--output", type=Path, required=True)
     exp = commands.add_parser("export")

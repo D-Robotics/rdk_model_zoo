@@ -20,6 +20,18 @@ int main() {
       b.x2 != 18 || b.y2 != 5.25f) return 2;
   p[85 + 4] = p[85 + 5] = 2.f;
   if (yolo::decode_v7(raw, .2f, .7f, 1).detections.at(0).class_id != 0) return 3;
+  raw.outputs.resize(4);
+  for (int i = 0; i < 4; ++i) {
+    raw.output_order[i] = 3 - i;
+    raw.outputs[3 - i].assign((160 >> i) * (160 >> i) * 255, -100.f);
+  }
+  auto first = raw.outputs.front().begin() + (10 * 20 + 10) * 255;
+  std::fill_n(first, 6, 0.f);
+  auto p6 = yolo::decode_v7(raw, .2f, .7f, 100);
+  if (p6.detections.size() != 1) return 5;
+  const auto& large = p6.detections[0];
+  if (large.class_id != 0 || large.score != .25f || large.x1 != 454 ||
+      large.x2 != 890 || large.y1 != 91.125f || large.y2 != 244.875f) return 6;
   raw.outputs.front().pop_back();
   try {
     yolo::decode_v7(raw, .2f, .7f, 100);

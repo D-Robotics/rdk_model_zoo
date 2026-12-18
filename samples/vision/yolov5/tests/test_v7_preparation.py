@@ -52,3 +52,20 @@ class V7Preparation(unittest.TestCase):
         heads["1"][0, 0, 0, 0] = np.nan
         with self.assertRaises(ValueError):
             postprocess(heads, (640, 640), .001, .7)
+
+    def test_p6_stride64_and_backprojection(self):
+        import numpy as np
+        from samples.vision.yolov5.evaluator.v7_predictor import postprocess
+        profiles = [PROFILES[size + "6-v7.0"] for size in "nsmlx"]
+        self.assertEqual(len(set(profiles)), 5)
+        heads = {str(n): np.full((1, n, n, 255), -40., np.float32) for n in (20, 40, 80, 160)}
+        heads["20"][0, 10, 10, :6] = 0
+        boxes, scores, ids = postprocess(heads, (320, 1280), .2, .7, p6=True)
+        np.testing.assert_allclose(boxes, [[454, 91.125, 890, 244.875]])
+        self.assertEqual(ids.tolist(), [0])
+        self.assertEqual(scores.tolist(), [.25])
+        with self.assertRaises(ValueError):
+            postprocess(heads, (320, 1280), .2, .7)
+        del heads["20"]
+        with self.assertRaises(ValueError):
+            postprocess(heads, (320, 1280), .2, .7, p6=True)

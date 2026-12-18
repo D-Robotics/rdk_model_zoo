@@ -105,7 +105,7 @@ struct YoloDetect::Impl {
     // Bind the six detect outputs: per stride one 80-channel class map plus
     // a box map whose channel count selects the head contract. Auto mode
     // tries direct-LTRB first, then DFL; --head pins one contract.
-    outputs.bind(model_handle, v7() ? 3 : kOutputCount,
+    outputs.bind(model_handle, v7() ? (plan.input_h == 1280 ? 4 : 3) : kOutputCount,
                  [&](const std::vector<OutputShape>& shapes) {
                    bind_outputs(shapes);
                  });
@@ -123,7 +123,7 @@ struct YoloDetect::Impl {
     std::cout << "[INFO] Head: "
               << (v7() ? "v5-v7" : direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
     std::cout << "[INFO] Output order: [";
-    for (int i = 0; i < (v7() ? 3 : kOutputCount); ++i) {
+    for (int i = 0; i < (v7() ? (plan.input_h == 1280 ? 4 : 3) : kOutputCount); ++i) {
       if (i) std::cout << ", ";
       std::cout << output_order[i];
     }
@@ -134,11 +134,12 @@ struct YoloDetect::Impl {
 
   void bind_outputs(const std::vector<OutputShape>& shapes) {
     if (v7()) {
-      if (cfg.resize_type != 0 || plan.protocol != InputProtocol::kSplitNv12 ||
-          plan.input_h != 640 || plan.input_w != 640)
-        throw std::invalid_argument("v5-v7 requires 640 split NV12 and --resize-type 0");
-      for (int i = 0; i < 3; ++i) {
-        const int grid = 640 / kStrides[i];
+      const bool p6 = plan.input_h == 1280;
+      if (cfg.resize_type != 0 || plan.input_h != plan.input_w ||
+          (!p6 && (plan.input_h != 640 || plan.protocol != InputProtocol::kSplitNv12)))
+        throw std::invalid_argument("v5-v7 requires 640 split or 1280 NV12 and --resize-type 0");
+      for (int i = 0; i < (p6 ? 4 : 3); ++i) {
+        const int grid = plan.input_h / (8 << i);
         output_order[i] = find_output_by_shape(shapes, grid, grid, 255);
         if (output_order[i] < 0) throw std::runtime_error("Missing v7 NHWC head");
       }
@@ -260,8 +261,8 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
       impl_->direct_ltrb ? BoxDecode::kDirectLtrb : BoxDecode::kDfl);
   for (int i = 0; i < kOutputCount; ++i) {
     if (impl_->v7()) {
-      if (i >= 3) break;
-      const int side = 640 / kStrides[i];
+      if (i >= static_cast<int>(values.size())) break;
+      const int side = impl_->plan.input_h / (8 << i);
       shapes.emplace_back(side, side, 255);
       continue;
     }
