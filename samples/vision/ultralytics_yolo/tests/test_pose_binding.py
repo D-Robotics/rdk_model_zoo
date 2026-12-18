@@ -19,18 +19,18 @@ from samples.vision.ultralytics_yolo.runtime.python.pose import (
 )
 
 
-def fixture(*, target="s100", quantized=False):
+def fixture(*, target="s100", quantized=False, strides=(8, 16, 32)):
     raw = {
         f"{kind}_{stride}": np.full(
             (1, 64 // stride, 64 // stride, channels),
             -24 if kind in ("cls", "box") else 4,
             np.int16,
         )
-        for stride in (8, 16, 32)
+        for stride in strides
         for kind, channels in [("cls", 1), ("box", 64), ("kpts", 51)]
     }
     raw["cls_8"][0, 3, 3, 0] = 20
-    for stride in (8, 16, 32):
+    for stride in strides:
         raw[f"box_{stride}"][..., [1, 17, 33, 49]] = 20
         raw[f"kpts_{stride}"][..., 2::3] = np.linspace(-20, 20, 17, dtype=np.int16)
     quants = {
@@ -68,7 +68,7 @@ def fixture(*, target="s100", quantized=False):
     metadata = RuntimeMetadata.from_runtime(runtime)
     binding = bind_model(
         ModelSelection(
-            "fixture.hbm", target=target, task="pose", contract=DFLPoseContract()
+            "fixture.hbm", target=target, task="pose", contract=DFLPoseContract(strides=strides)
         ),
         metadata,
     )
@@ -86,6 +86,18 @@ class PoseBinding(unittest.TestCase):
         self.assertEqual(len(b), 5)
         for left, right in zip(a, b):
             np.testing.assert_allclose(left, right, rtol=1e-6, atol=1e-5)
+
+    def test_p6_stride64_with_reordered_outputs(self):
+        for target in ("x5", "s100"):
+            model, raw, _ = fixture(target=target, strides=(8, 16, 32, 64))
+            raw["cls_8"].fill(-20)
+            raw["cls_64"].fill(10)
+            raw["kpts_64"].fill(0.25)
+            _, scores, _, points, _ = model.predict(np.zeros((64, 64, 3), np.uint8))
+            self.assertEqual(len(scores), 1)
+            np.testing.assert_allclose(points, 32)
+        with self.assertRaises(ValueError):
+            DFLPoseContract(strides=(8, 16, 64))
 
     def test_float_forward_and_reference_decode(self):
         for target in ("x5", "s100", "s600"):

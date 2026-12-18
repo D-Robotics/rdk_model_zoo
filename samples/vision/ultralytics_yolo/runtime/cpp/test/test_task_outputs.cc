@@ -19,6 +19,16 @@ void rejects(F fn) {
   expect(bad);
 }
 int main() {
+  std::vector<yolo::OutputShape> p6;
+  for (int grid : {20, 80, 40, 160})
+    for (int channels : {51, 64, 1}) p6.push_back({grid, grid, channels});
+  auto pose = yolo::bind_task_heads(p6, 1280, 1280, false);
+  expect(pose.scales == 4 && !pose.direct_ltrb && pose.extra[3] == 0);
+  rejects([&] { yolo::bind_task_heads(p6, 1280, 1280, true); });
+  for (auto& shape : p6) if (shape.c == 64) shape.c = 4;
+  rejects([&] { yolo::bind_task_heads(p6, 1280, 1280, false); });
+  p6.pop_back();
+  rejects([&] { yolo::bind_task_heads(p6, 1280, 1280, false); });
   for (bool segment : {false, true})
     for (int box_channels : {4, 64}) {
       std::vector<yolo::OutputShape> shapes;

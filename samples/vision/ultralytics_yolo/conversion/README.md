@@ -776,3 +776,16 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLOv8x-Pose-P6
+
+Run from the repository root with yolov8x-pose-p6.pt from the official v8.4.0 assets. The exporter verifies the checkpoint digest, compares decoded predictions from the twelve raw outputs with the original model and checks each ONNX output. Use opset 11 on X5 and 17 on S100, S100P and S600, with separate output directories.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_pose_p6 --weights yolov8x-pose-p6.pt --image test.jpg --opset 11 --output p6-11
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx --model p6-11/yolov8x-pose-p6.bpu.onnx --root coco --output p6-float
+```
+
+Use 1280×1280 letterboxing with padding 127 for calibration and evaluation. Provide val2017 and annotations/person_keypoints_val2017.json. On the board change the backend, model path and output directory. Use `--task pose --score-thres 0.001 --nms-thres 0.7` for C++. The fourth scale uses stride 64. COCO keypoint evaluation keeps the 20 highest-scoring people per image.
+
+If oneDNN rounding affects the parity check, use `--native-cpu` with a fresh output directory. The reference and export both run without oneDNN. The tolerances stay unchanged and the manifest records the backend setting.

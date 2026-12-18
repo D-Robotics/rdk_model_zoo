@@ -732,3 +732,16 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### YOLOv8x-Pose-P6
+
+从仓库根目录运行。使用官方 v8.4.0 资产中的 yolov8x-pose-p6.pt。导出脚本检查权重摘要，对比原始预测与 12 个裸输出的解码结果，再校验 ONNX 的各个输出。X5 使用 opset 11，S100、S100P 和 S600 使用 17，分别指定新目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_pose_p6 --weights yolov8x-pose-p6.pt --image test.jpg --opset 11 --output p6-11
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_pose_p6 --backend onnx --model p6-11/yolov8x-pose-p6.bpu.onnx --root coco --output p6-float
+```
+
+校准与评测使用 1280×1280 等比缩放，填充值 127。验证集需要 val2017 和 annotations/person_keypoints_val2017.json。板端替换 backend、模型路径和输出目录。C++ 使用 `--task pose --score-thres 0.001 --nms-thres 0.7`，第 4 个尺度步长为 64。每张图按 COCO 关键点评测规则保留得分最高的 20 人。
+
+若 oneDNN 的舍入误差影响一致性检查，可使用新目录并传入 `--native-cpu`，在参考推理和导出时关闭 oneDNN。校验容差保持不变，清单会记录后端设置。
