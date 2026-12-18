@@ -308,8 +308,10 @@ variants:
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
+  | 文字识别 | `exact_accuracy`、`casefold_accuracy` | `exact_accuracy`、`casefold_accuracy` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `ocr-rec` 使用 `IIIT5K` 测试集全部 3,000 张单词裁剪图，`evaluation_scope` 为 `iiit5k_test_3000_lexicon_free`。禁用词典纠错。整词完全一致和仅做 Unicode casefold 后一致的准确率均为 0 到 1 的比值，保留空格和标点。检测、裁剪和整图 OCR 精度另计。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
