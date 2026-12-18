@@ -20,8 +20,18 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
+test('word recognition separates exact and casefold accuracy on IIIT5K', () => {
+  const meta = { dataset: 'IIIT5K', evaluation_scope: 'iiit5k_test_3000_lexicon_free' };
+  const scores = { exact_accuracy: 0.5, casefold_accuracy: 0.7 };
+  const records = accuracyRecords('ocr-rec', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), ['ocr-word-exact', 'ocr-word-exact', 'ocr-word-casefold', 'ocr-word-casefold']);
+  assert.throws(() => accuracyRecords('ocr-rec', scores, { exact_accuracy: 0.3 }, meta), /casefold_accuracy/);
+  assert.throws(() => accuracyRecords('ocr-rec', scores, scores, { ...meta, evaluation_scope: 'train' }), /evaluation_scope/);
+});
+
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    'ocr-rec': [['exact_accuracy', 'exact_accuracy'], ['casefold_accuracy', 'casefold_accuracy']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
     pose: [['keypoints/AP', 'keypoints_ap']],
