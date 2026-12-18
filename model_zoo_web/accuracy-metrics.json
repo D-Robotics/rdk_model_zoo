@@ -164,6 +164,81 @@
         }
       ]
     },
+    "similarity": {
+      "expected_images": 5000,
+      "required": [
+        "image_to_text_recall_1",
+        "image_to_text_recall_5",
+        "image_to_text_recall_10",
+        "text_to_image_recall_1",
+        "text_to_image_recall_5",
+        "text_to_image_recall_10"
+      ],
+      "dataset": "COCO captions val2017",
+      "evaluation_scope": {
+        "value": "coco_val2017_5000_images_25014_captions",
+        "labels": {
+          "zh": "5,000 张图像 · 25,014 条描述 · 双向检索",
+          "en": "5,000 images · 25,014 captions · Bidirectional retrieval"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "image_to_text_recall_1",
+          "field": "image_to_text_recall_1",
+          "metric": "image-to-text-recall-1",
+          "labels": {
+            "zh": "图搜文 R@1",
+            "en": "Image to text R@1"
+          }
+        },
+        {
+          "receipt_field": "image_to_text_recall_5",
+          "field": "image_to_text_recall_5",
+          "metric": "image-to-text-recall-5",
+          "labels": {
+            "zh": "图搜文 R@5",
+            "en": "Image to text R@5"
+          }
+        },
+        {
+          "receipt_field": "image_to_text_recall_10",
+          "field": "image_to_text_recall_10",
+          "metric": "image-to-text-recall-10",
+          "labels": {
+            "zh": "图搜文 R@10",
+            "en": "Image to text R@10"
+          }
+        },
+        {
+          "receipt_field": "text_to_image_recall_1",
+          "field": "text_to_image_recall_1",
+          "metric": "text-to-image-recall-1",
+          "labels": {
+            "zh": "文搜图 R@1",
+            "en": "Text to image R@1"
+          }
+        },
+        {
+          "receipt_field": "text_to_image_recall_5",
+          "field": "text_to_image_recall_5",
+          "metric": "text-to-image-recall-5",
+          "labels": {
+            "zh": "文搜图 R@5",
+            "en": "Text to image R@5"
+          }
+        },
+        {
+          "receipt_field": "text_to_image_recall_10",
+          "field": "text_to_image_recall_10",
+          "metric": "text-to-image-recall-10",
+          "labels": {
+            "zh": "文搜图 R@10",
+            "en": "Text to image R@10"
+          }
+        }
+      ]
+    },
     "ocr-rec": {
       "expected_images": 3000,
       "required": ["exact_accuracy", "casefold_accuracy"],

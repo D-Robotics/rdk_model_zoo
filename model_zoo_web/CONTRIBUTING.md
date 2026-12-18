@@ -310,11 +310,13 @@ variants:
   | OBB | `mAP50` | `map_50` |
   | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
   | 文字识别 | `exact_accuracy`、`casefold_accuracy` | `exact_accuracy`、`casefold_accuracy` |
+  | 图文双向检索 | `image_to_text_recall_{1,5,10}`、`text_to_image_recall_{1,5,10}` | 同左，展开为六项 |
   | FastSAM | `mask_ap`、`mask_ar100` | `mask_ap`、`mask_ar100` |
   | S3D | `metrics/ap3d_50`、`metrics/ap3d_70` | `ap3d_50`、`ap3d_70` |
   | Scene Text | `map_50`、`map_50_95` | `map_50`、`map_50_95` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `similarity` 使用 `COCO captions val2017`，`evaluation_scope` 为 `coco_val2017_5000_images_25014_captions`。以 5,000 张图像及 25,014 条描述分别作为查询，在另一侧完整集合计算 R@1、R@5、R@10。浮点与板端必须使用相同图像、标注、文本编码器与词表，并记录两侧编码器摘要。填表时将评测器的 `image_to_text.recall_1` 等嵌套字段展开为 `image_to_text_recall_1` 等六个比值。
 - `ocr-rec` 使用 `IIIT5K` 测试集全部 3,000 张单词裁剪图，`evaluation_scope` 为 `iiit5k_test_3000_lexicon_free`。禁用词典纠错。整词完全一致和仅做 Unicode casefold 后一致的准确率均为 0 到 1 的比值，保留空格和标点。检测、裁剪和整图 OCR 精度另计。
 - `mask-proposals` 记录 FastSAM 无提示模式的类别无关掩码评测。使用 `COCO val2017` 全部 5,000 张图像，`evaluation_scope` 为 `coco_val2017_class_agnostic_masks_top100`。浮点与板端均使用 `useCats=0`、置信度阈值 0.25、NMS IoU 0.7，每张图最多保留 100 个掩码。记录掩码 AP 和 AR@100，均为 0 到 1 的比值。
 - `s3d` 使用 `kitti-stereo-chen` 的本地 Chen test 划分（3,769 对图像，`images` 按图像对填写 3769），`evaluation_scope` 为 `kitti_chen_test_3769_r40_moderate`。记录 Moderate 难度、R40、三维旋转框 IoU 为 0.50 和 0.70 的跨类别平均 AP。浮点与板端须使用一致的左右图、标定、深度采样值和评测配置。不得用单类结果、加权 AP、二维框或 BEV 指标替代，也不得标为 KITTI 官方测试榜成绩。

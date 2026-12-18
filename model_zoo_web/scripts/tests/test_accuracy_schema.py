@@ -27,7 +27,8 @@ class AccuracySchemaTest(unittest.TestCase):
                 build_catalog.validate_accuracy(accuracy, task, "fixture.accuracy")
 
     def test_full_split_counts_cannot_be_replaced_by_smoke_runs_or_camera_counts(self):
-        for task, count, invalid in (("ocr-rec", 3000, (2000, 2999, 5000)),
+        for task, count, invalid in (("similarity", 5000, (100, 4999, 25014)),
+                                     ("ocr-rec", 3000, (2000, 2999, 5000)),
                                      ("mask-proposals", 5000, (2, 4999)),
                                      ("s3d", 3769, (540, 7538)), ("scene-text", 6651, (100, 4927))):
             profile = build_catalog.ACCURACY_SCHEMA["tasks"][task]
