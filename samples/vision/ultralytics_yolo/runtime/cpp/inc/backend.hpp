@@ -46,18 +46,23 @@
 // package ever ships a compat "dnn/hb_sys.h", this probe would silently pick
 // the X5 branch on S and fail to link; guard that combination explicitly.
 #if defined(__has_include)
-#if __has_include("dnn/hb_sys.h") && __has_include("hb_ucp_sys.h")
-#error "both hbSys and UCP layers are visible; stack selection is ambiguous"
-#endif
-#if __has_include("dnn/hb_sys.h")
+#if __has_include("dnn/hb_sys.h") || __has_include("hb_ucp_sys.h")
 #include "dnn/hb_dnn.h"
+// SDK doubles identify themselves in their private hb_dnn.h. A board may
+// also expose the opposite stack through its system include directories.
+#if defined(TEST_DNN_X5) && defined(TEST_DNN_UCP)
+#error "conflicting DNN test doubles"
+#elif __has_include("dnn/hb_sys.h") && __has_include("hb_ucp_sys.h") && \
+    !defined(TEST_DNN_X5) && !defined(TEST_DNN_UCP)
+#error "both hbSys and UCP layers are visible; stack selection is ambiguous"
+#elif defined(TEST_DNN_X5) || (__has_include("dnn/hb_sys.h") && !defined(TEST_DNN_UCP))
 #include "dnn/hb_sys.h"
 #define YOLO_DNN_STACK_X5 1
-#elif __has_include("hb_ucp_sys.h")
-#include "dnn/hb_dnn.h"
+#else
 #include "hb_ucp.h"
 #include "hb_ucp_sys.h"
 #define YOLO_DNN_STACK_UCP 1
+#endif
 #endif
 #endif
 
