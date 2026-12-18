@@ -24,7 +24,7 @@ def check_predictions(xywh, scores, reference, *, strict):
 
 
 def verify(raw, reference, strides, *, strict=False, classes=80):
-    if classes not in (80, 601):
+    if classes not in (1, 10, 80, 601):
         raise ValueError("Unsupported detection class count")
     levels_expected = tuple(strides.tolist())
     if levels_expected not in ((16, 32), (8, 16, 32), (8, 16, 32, 64)):

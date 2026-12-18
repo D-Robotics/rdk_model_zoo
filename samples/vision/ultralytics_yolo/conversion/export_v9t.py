@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Export pinned COCO and Open Images detectors with two, three or four direct LTRB scales."""
+"""Export pinned COCO, Open Images and demo detectors with two, three or four direct LTRB scales."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,15 @@ from ultralytics.nn.modules.head import Detect
 from samples.vision.ultralytics_yolo.conversion.export_grayscale import raw_heads as detect
 from samples.vision.ultralytics_yolo.conversion.verify_ltrb import verify
 
+DEMO_LABELS = {
+    "anpr-demo-model": ["plate"],
+    "solutions_ci_parking_model": ["pedestrian", "people", "bicycle", "car", "van", "truck", "tricycle", "awning-tricycle", "bus", "motor"],
+}
+
 WEIGHTS = {
+    "anpr-demo-model": "9b51fd9351b00f52ebbb3a0f06c5ec0d91ad94957585cdefded9718580335b17",
+    "solutions_ci_parking_model": "e5f2685462a10a24e05bd6e5db33e11eb46e0113c96b3440db61483d70831a60",
+
     "yolo11s-oiv7": "61d3a736e3522417f854df672cd5e3dfca701c21d82f854cca3bfc19c6a3282a",
     "yolov8l-v8loader": "f4cea307e93eb0e886ab2dcaedb97e6c475cdded310072467c4b36912af94767",
     "yolov8m-v8loader": "2c5734f507a5346749a968bf9c795d1a44e80be0af47b9e5af4d7bf8e90903b1",
@@ -63,12 +71,18 @@ def convert(weights, annotation, test_image, output, opset=17, unfused=False):
     if not unfused:
         model.fuse()
     head = model.model[-1]
-    classes = 601 if oiv else 80
+    demo = DEMO_LABELS.get(variant)
+    classes = len(demo) if demo else (601 if oiv else 80)
     if (type(head) is not Detect or head.reg_max != 16 or head.nc != classes
             or head.stride.tolist() != strides):
         raise ValueError("Unexpected detection head")
     labels = [model.names[i] for i in range(classes)]
-    if oiv:
+    if demo:
+        if labels != demo or annotation is not None:
+            raise ValueError("Use checkpoint labels only for the two demo weights")
+    elif annotation is None:
+        raise ValueError("Expected COCO or Open Images annotation")
+    elif oiv:
         from samples.vision.ultralytics_yolo.conversion.open_images import class_ids
         mids = class_ids(annotation, labels)
     else:
@@ -110,7 +124,8 @@ def convert(weights, annotation, test_image, output, opset=17, unfused=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("weights", "annotation", "test-image", "output"):
+    parser.add_argument("--annotation", type=Path, help="Required except for the two demo weights")
+    for key in ("weights", "test-image", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
     parser.add_argument("--unfused", action="store_true")

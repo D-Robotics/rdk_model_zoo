@@ -92,6 +92,21 @@ def _metadata(platform, *, bad_box_shape=False, output_dtype=np.float32):
 
 
 class LTRBBindingTests(unittest.TestCase):
+    def test_demo_labels_and_coco_mismatch(self):
+        for classes in (1, 10):
+            with self.subTest(classes=classes):
+                tensors = _semantic_ltrb_outputs(input_size=(640, 640), classes=classes)
+                tensors["cls_8"][0, 0, 0, :] = -20
+                tensors["cls_8"][0, 0, 0, -1] = 4
+                contract = LTRBDetectionContract(classes=classes)
+                _, scores, labels = decode_ltrb(tensors, contract, input_size=(640, 640),
+                                                score_thres=0.25, nms_thres=0.45)
+                self.assertEqual(labels.tolist(), [classes - 1])
+                self.assertAlmostEqual(float(scores[0]), 0.982014, places=5)
+                with self.assertRaises(DecodeError):
+                    decode_ltrb(tensors, LTRBDetectionContract(classes=80),
+                                input_size=(640, 640), score_thres=0.25, nms_thres=0.45)
+
     def test_detect_pyramids(self):
         for strides in ((16, 32), (8, 16, 32, 64)):
             contract = LTRBDetectionContract(classes=1, strides=strides)

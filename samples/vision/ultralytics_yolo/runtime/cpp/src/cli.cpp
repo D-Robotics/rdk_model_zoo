@@ -143,7 +143,9 @@ void draw_detections(cv::Mat* image,
                           detection.y2 - detection.y1);
     cv::rectangle(*image, bbox, color, 2);
     const std::string label =
-        (head == "objv1" ? "Objects365 #" + std::to_string(detection.class_id)
+        (head == "plate" ? std::string("plate")
+         : head == "visdrone" ? "VisDrone #" + std::to_string(detection.class_id)
+         : head == "objv1" ? "Objects365 #" + std::to_string(detection.class_id)
          : (head == "oiv7" || head == "oiv7-p6") ? "OIV7 #" + std::to_string(detection.class_id)
                      : kCocoNames.at(detection.class_id)) + " " +
         std::to_string(static_cast<int>(detection.score * 100.0f)) + "%";
@@ -269,7 +271,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6|objv1\n"
+      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6|objv1|plate|visdrone\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -438,8 +440,12 @@ Options parse_options(int argc, char** argv) {
   if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
       options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7" &&
       options.head != "v3" && options.head != "v3-tiny" &&
-      options.head != "oiv7" && options.head != "oiv7-p6" && options.head != "objv1")
-    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7, oiv7-p6 or objv1");
+      options.head != "oiv7" && options.head != "oiv7-p6" && options.head != "objv1" &&
+      options.head != "plate" && options.head != "visdrone")
+    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7, oiv7-p6, objv1, plate or visdrone");
+  if ((options.head == "plate" || options.head == "visdrone") &&
+      (options.task != "detect" || options.resize_type != 1))
+    throw std::invalid_argument("Demo weights require --task detect --resize-type 1");
   if (options.head == "objv1" && (options.task != "detect" || options.resize_type != 1))
     throw std::invalid_argument("Objects365 requires --task detect --resize-type 1");
   if ((options.head == "oiv7" || options.head == "oiv7-p6") &&
@@ -766,6 +772,8 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.head == "plate" ? "native_cpp_plate" :
+      options.head == "visdrone" ? "native_cpp_visdrone" :
       options.head == "objv1" ? "native_cpp_objv1_one2one" :
       (options.head == "oiv7" || options.head == "oiv7-p6") ? "native_cpp_oiv7_ltrb" :
       (options.head == "v3" || options.head == "v3-tiny") ? "native_cpp_yolov3_v7" :

@@ -27,6 +27,21 @@ python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5
 python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
 ```
 
+### 车牌与 VisDrone 示例权重
+
+使用[原始示例权重](https://github.com/ultralytics/assets/releases/tag/v0.0.0)，导出时省略 `--annotation`。转换脚本核验权重摘要和类别顺序。`solutions_ci_parking_model.pt` 使用 `--head visdrone`，共 10 类。`anpr-demo-model.pt` 使用 `--head plate`，仅检测车牌一类，不识别字符。两者在 C++ 均指定 `--task detect --resize-type 1`。Python 使用 `YOLO26DetectConfig(model_path=path, classes_num=count)`，按模型传入对应类别数。类别名取自导出清单。评测需匹配各自标注，不能套用 COCO 80 类评测。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights anpr-demo-model.pt --opset 11 --test-image test.jpg --output plate-x5
+```
+
+使用[原始验证压缩包](https://github.com/ultralytics/assets/releases/download/v0.0.0/VisDrone2019-DET-val.zip)。评测跳过标注分数为零的行，保留 548 张图片、38,759 个有效目标，按十个类别计算 COCO 框 AP。忽略区域中的预测仍参与计分，因此该协议与 VisDrone 挑战赛有区别。板端使用编译制品并指定 `--backend x5|s100|s100p|s600`。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights solutions_ci_parking_model.pt --opset 17 --test-image test.jpg --output parking-s
+python -m samples.vision.ultralytics_yolo.evaluator.eval_visdrone --archive VisDrone2019-DET-val.zip --model parking-s/model.onnx --output parking-s-fp32
+```
+
 ### 原版 YOLOv3 锚框检测
 
 使用 Ultralytics YOLOv5 v7.0 发布的三份权重，源码版本和权重摘要见 `samples/vision/yolov5/conversion/prepare_native.py`。按照 YOLOv5 的校准流程生成 640 输入，使用最近邻拉伸和按类别 NMS。Tiny 有两层锚框，其余两款有三层。带 u 后缀的权重使用前一节的 LTRB 流程。板端测评替换为对应编译产物并加上 `--backend x5|s100|s100p|s600`。

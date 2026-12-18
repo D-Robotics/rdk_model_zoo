@@ -131,7 +131,12 @@ struct YoloDetect::Impl {
   }
 
   bool open_images() const { return cfg.head == "oiv7" || cfg.head == "oiv7-p6"; }
-  int classes() const { return cfg.head == "objv1" ? 365 : open_images() ? 601 : kClasses; }
+  bool demo() const { return cfg.head == "plate" || cfg.head == "visdrone"; }
+  int classes() const {
+    if (cfg.head == "plate") return 1;
+    if (cfg.head == "visdrone") return 10;
+    return cfg.head == "objv1" ? 365 : open_images() ? 601 : kClasses;
+  }
   bool tiny_v3() const { return cfg.head == "v3-tiny"; }
   bool v3() const { return tiny_v3() || cfg.head == "v3"; }
   bool v7() const { return cfg.head == "v5-v7" || v3(); }
@@ -163,14 +168,16 @@ struct YoloDetect::Impl {
       }
       return;
     }
-    if (levels() != 3 || open_images() || cfg.head == "objv1") {
+    if (demo() && cfg.resize_type != 1)
+      throw std::invalid_argument("Demo weights require letterbox preprocessing");
+    if (levels() != 3 || demo() || open_images() || cfg.head == "objv1") {
       const int side = levels() == 4 ? 1280 : 640;
       if (plan.input_h != side || plan.input_w != side)
         throw std::invalid_argument("Unexpected LTRB pyramid input size");
     }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
-    if (open_images() || cfg.head == "objv1" || cfg.head == "ltrb" || levels() != 3) {
+    if (demo() || open_images() || cfg.head == "objv1" || cfg.head == "ltrb" || levels() != 3) {
       candidates.push_back(BoxDecode::kDirectLtrb);
     } else if (cfg.head == "dfl") {
       candidates.push_back(BoxDecode::kDfl);

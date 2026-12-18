@@ -27,6 +27,21 @@ python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5
 python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
 ```
 
+### Plate and VisDrone demo weights
+
+Use the [original demo weights](https://github.com/ultralytics/assets/releases/tag/v0.0.0) and omit `--annotation` during export. The converter checks the checkpoint hash and exact label order. For `solutions_ci_parking_model.pt` use `--head visdrone` and 10 classes. For `anpr-demo-model.pt` use `--head plate` and 1 class. The latter detects plates only. Use `--task detect --resize-type 1` with either head. For Python pass the corresponding count to `YOLO26DetectConfig(model_path=path, classes_num=count)`. Read the labels from the manifest and use matching domain annotations for evaluation. The COCO evaluator expects 80 classes.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights anpr-demo-model.pt --opset 11 --test-image test.jpg --output plate-x5
+```
+
+Use the original [validation archive](https://github.com/ultralytics/assets/releases/download/v0.0.0/VisDrone2019-DET-val.zip). The evaluator keeps the 38,759 valid objects across 548 images, skips rows with score zero and computes COCO bbox AP on the ten categories. Predictions in ignored regions are not suppressed. This protocol differs from VisDrone challenge scoring. For board runs provide the compiled model and add `--backend x5|s100|s100p|s600`.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights solutions_ci_parking_model.pt --opset 17 --test-image test.jpg --output parking-s
+python -m samples.vision.ultralytics_yolo.evaluator.eval_visdrone --archive VisDrone2019-DET-val.zip --model parking-s/model.onnx --output parking-s-fp32
+```
+
 ### Anchor-based YOLOv3
 
 Use the three checkpoints from the Ultralytics YOLOv5 v7.0 release. Source revision and checkpoint hashes are pinned in `samples/vision/yolov5/conversion/prepare_native.py`. Follow the YOLOv5 calibration procedure for 640 inputs, nearest-neighbor stretch and class-wise NMS. Tiny uses two anchor levels and the other models use three. The u variants use the LTRB workflow above. For board evaluation select the corresponding compiled model and add `--backend x5|s100|s100p|s600`.
