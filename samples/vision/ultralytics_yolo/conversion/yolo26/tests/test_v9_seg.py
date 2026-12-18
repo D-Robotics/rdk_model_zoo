@@ -1,14 +1,13 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 """YOLOv9 mask checks for the export environment."""
-import os
+import torch
+import ultralytics  # noqa: F401 - export environment
 import unittest
 
 
-@unittest.skipUnless(os.getenv("YOLO_V9_EXPORT") == "1", "Requires the export environment")
 class V9ExportTest(unittest.TestCase):
     def test_mask_order_and_prototypes(self):
-        import torch
         from unittest.mock import patch
         from samples.vision.ultralytics_yolo.conversion import export_v9_seg as export_v9
         prediction = torch.zeros(1, 116, 8400)
