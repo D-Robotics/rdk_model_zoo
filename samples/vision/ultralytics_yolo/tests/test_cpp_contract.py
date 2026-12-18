@@ -42,7 +42,8 @@ class CppContractTests(unittest.TestCase):
         from samples.vision.ultralytics_yolo.runtime.python.detect import YOLO26DetectConfig
         from samples.vision.ultralytics_yolo.runtime.python.detect import YoloDetectConfig
         self.assertIn('const int kClasses = 80;', CPP_DETECT)
-        self.assertIn('const int kStrides[3] = {8, 16, 32};', CPP_DETECT)
+        self.assertIn('(cfg.head == "ltrb-tiny" ? 16 : 8) << scale', CPP_DETECT)
+        self.assertIn('cfg.head == "ltrb-p6" ? 4 : 3', CPP_DETECT)
         self.assertEqual(YOLO26DetectConfig(model_path='x').classes_num, 80)
         self.assertEqual(YoloDetectConfig(model_path='x').classes_num, 80)
         self.assertEqual(YOLO26DetectConfig(model_path='x').strides, [8, 16, 32])

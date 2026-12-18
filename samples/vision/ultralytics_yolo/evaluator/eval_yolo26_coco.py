@@ -23,35 +23,40 @@ SCORE = 0.001
 NMS = 0.70
 
 
-def float_predictor(model):
+PYRAMIDS = {"tiny": (16, 32), "p5": (8, 16, 32), "p6": (8, 16, 32, 64)}
+
+
+def float_predictor(model, size=SIZE, strides=PYRAMIDS["p5"]):
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2
     session = ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"])
     image, = session.get_inputs()
-    contract = LTRBDetectionContract()
+    contract = LTRBDetectionContract(strides=strides)
     roles = {}
     for tensor in session.get_outputs():
-        for stride in (8, 16, 32):
+        for stride in strides:
             for role, channels in (("cls", 80), ("box", 4)):
-                if tensor.shape == [1, 640 // stride, 640 // stride, channels]:
+                if tensor.shape == [1, size[0] // stride, size[1] // stride, channels]:
                     roles[f"{role}_{stride}"] = tensor.name
-    if len(roles) != 6 or len(session.get_outputs()) != 6:
-        raise ValueError("Expected six 640-square YOLO26 one-to-one NHWC outputs")
+    if len(roles) != 2 * len(strides) or len(session.get_outputs()) != len(roles):
+        raise ValueError("Expected one NHWC logit and distance pair per stride")
 
     def predict(frame):
-        canvas, geometry = resize_with_transform(frame, SIZE)
+        canvas, geometry = resize_with_transform(frame, size)
         rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
         values = session.run(list(roles.values()), {image.name: rgb})
-        boxes, scores, ids = decode_ltrb(dict(zip(roles, values)), contract, input_size=SIZE,
+        boxes, scores, ids = decode_ltrb(dict(zip(roles, values)), contract, input_size=size,
                                          score_thres=SCORE, nms_thres=NMS)
         return inverse_boxes(boxes, geometry), scores, ids
 
     return predict
 
 
-def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False):
+def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False, ltrb_pyramid="p5"):
+    strides = PYRAMIDS[ltrb_pyramid]
+    size = (1280, 1280) if ltrb_pyramid == "p6" else SIZE
     from pycocotools.coco import COCO
     from pycocotools.cocoeval import COCOeval
 
@@ -65,11 +70,11 @@ def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False):
         from samples.vision.yolov5.evaluator.v7_predictor import predictor
         predict = predictor(model, backend, SCORE, NMS, p6=v5_p6)
     elif backend == "onnx":
-        predict = float_predictor(model)
+        predict = float_predictor(model, size, strides)
     else:
         from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
         predict = YOLO26Detect(YOLO26DetectConfig(model_path=str(model), platform=resolve_platform(backend),
-                                                  input_shape=SIZE, score_thres=SCORE, nms_thres=NMS))
+                                                  input_shape=size, strides=list(strides), score_thres=SCORE, nms_thres=NMS))
     out.mkdir(parents=True, exist_ok=False)
     digest = hashlib.sha256()
     results = []
@@ -103,6 +108,8 @@ def evaluate(model, root, backend, out, *, v5_s=False, v5_p6=False):
                    ap50=float(evaluator.stats[1]), ap75=float(evaluator.stats[2]))
     if v5_s or v5_p6:
         receipt.update(head="yolov5-v7-raw-f32", resize="stretch-nearest", max_det=100, classwise=True)
+    if ltrb_pyramid != "p5":
+        receipt.update(input_side=size[0], strides=list(strides), head="ltrb-" + ltrb_pyramid)
     if v5_p6:
         receipt.update(input_side=1280, strides=[8, 16, 32, 64])
     (out / "metrics.json").write_text(json.dumps(receipt, allow_nan=False, indent=2) + "\n")
@@ -115,7 +122,9 @@ if __name__ == "__main__":
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     parser.add_argument("--output-dir", required=True, type=Path)
     heads = parser.add_mutually_exclusive_group()
+    heads.add_argument("--ltrb-pyramid", choices=PYRAMIDS, default="p5")
     heads.add_argument("--v5-p6", action="store_true", help="YOLOv5 v7 P6 raw F32 at 1280")
     heads.add_argument("--v5-s", action="store_true", help="YOLOv5 v7 S-series raw-F32 class-wise NMS")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.backend, args.output_dir, v5_s=args.v5_s, v5_p6=args.v5_p6)
+    evaluate(args.model, args.root, args.backend, args.output_dir, v5_s=args.v5_s, v5_p6=args.v5_p6,
+             ltrb_pyramid=args.ltrb_pyramid)

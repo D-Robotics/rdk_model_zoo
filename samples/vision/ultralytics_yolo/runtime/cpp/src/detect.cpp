@@ -40,8 +40,7 @@ namespace yolo {
 namespace {
 
 const int kClasses = 80;
-const int kStrides[3] = {8, 16, 32};
-const int kOutputCount = 6;
+
 
 // Letterbox (resize_type 1) or plain resize (0) to the model input, tracking
 // the source mapping. Same arithmetic as the released detect sample.
@@ -102,10 +101,10 @@ struct YoloDetect::Impl {
     if (plan.protocol == InputProtocol::kUnknown)
       throw std::runtime_error("Unsupported model input: " + protocol_error);
 
-    // Bind the six detect outputs: per stride one 80-channel class map plus
+    // Bind the detect outputs: per stride one 80-channel class map plus
     // a box map whose channel count selects the head contract. Auto mode
     // tries direct-LTRB first, then DFL; --head pins one contract.
-    outputs.bind(model_handle, v7() ? (plan.input_h == 1280 ? 4 : 3) : kOutputCount,
+    outputs.bind(model_handle, output_count(),
                  [&](const std::vector<OutputShape>& shapes) {
                    bind_outputs(shapes);
                  });
@@ -123,7 +122,7 @@ struct YoloDetect::Impl {
     std::cout << "[INFO] Head: "
               << (v7() ? "v5-v7" : direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
     std::cout << "[INFO] Output order: [";
-    for (int i = 0; i < (v7() ? (plan.input_h == 1280 ? 4 : 3) : kOutputCount); ++i) {
+    for (int i = 0; i < output_count(); ++i) {
       if (i) std::cout << ", ";
       std::cout << output_order[i];
     }
@@ -131,6 +130,13 @@ struct YoloDetect::Impl {
   }
 
   bool v7() const { return cfg.head == "v5-v7"; }
+
+  int levels() const {
+    if (v7()) return plan.input_h == 1280 ? 4 : 3;
+    return cfg.head == "ltrb-tiny" ? 2 : cfg.head == "ltrb-p6" ? 4 : 3;
+  }
+  int output_count() const { return levels() * (v7() ? 1 : 2); }
+  int stride(int scale) const { return (cfg.head == "ltrb-tiny" ? 16 : 8) << scale; }
 
   void bind_outputs(const std::vector<OutputShape>& shapes) {
     if (v7()) {
@@ -145,9 +151,14 @@ struct YoloDetect::Impl {
       }
       return;
     }
+    if (levels() != 3) {
+      const int side = levels() == 2 ? 640 : 1280;
+      if (plan.input_h != side || plan.input_w != side)
+        throw std::invalid_argument("Unexpected LTRB pyramid input size");
+    }
     // Try the requested protocol first, then fall back for auto mode.
     std::vector<BoxDecode> candidates;
-    if (cfg.head == "ltrb") {
+    if (cfg.head == "ltrb" || levels() != 3) {
       candidates.push_back(BoxDecode::kDirectLtrb);
     } else if (cfg.head == "dfl") {
       candidates.push_back(BoxDecode::kDfl);
@@ -159,9 +170,9 @@ struct YoloDetect::Impl {
     for (size_t candidate = 0; candidate < candidates.size(); ++candidate) {
       const int box_channel_count = box_channels(candidates[candidate]);
       bool complete = true;
-      for (int scale = 0; scale < 3 && complete; ++scale) {
-        const int h = plan.input_h / kStrides[scale];
-        const int w = plan.input_w / kStrides[scale];
+      for (int scale = 0; scale < levels() && complete; ++scale) {
+        const int h = plan.input_h / stride(scale);
+        const int w = plan.input_w / stride(scale);
         const int cls_index = find_output_by_shape(shapes, h, w, kClasses);
         const int box_index =
             find_output_by_shape(shapes, h, w, box_channel_count);
@@ -189,7 +200,7 @@ struct YoloDetect::Impl {
   InputPlan plan;
   Nv12Input input;
   TaskOutputs outputs;
-  int output_order[kOutputCount] = {-1, -1, -1, -1, -1, -1};
+  int output_order[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
   bool direct_ltrb = false;
   std::string model_name;
 };
@@ -259,7 +270,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
   shapes.reserve(values.size());
   const int box_channel_count = box_channels(
       impl_->direct_ltrb ? BoxDecode::kDirectLtrb : BoxDecode::kDfl);
-  for (int i = 0; i < kOutputCount; ++i) {
+  for (int i = 0; i < impl_->output_count(); ++i) {
     if (impl_->v7()) {
       if (i >= static_cast<int>(values.size())) break;
       const int side = impl_->plan.input_h / (8 << i);
@@ -267,7 +278,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
       continue;
     }
     const int scale = i / 2;
-    const int grid = impl_->plan.input_h / kStrides[scale];
+    const int grid = impl_->plan.input_h / impl_->stride(scale);
     const int channels =
         impl_->output_order[i] < 0 ? 0
         : i % 2 == 0              ? kClasses
@@ -278,7 +289,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
   RawResult raw;
   raw.outputs = std::move(values);
   raw.shapes = std::move(shapes);
-  for (int i = 0; i < kOutputCount; ++i) raw.output_order[i] = impl_->output_order[i];
+  for (int i = 0; i < impl_->output_count(); ++i) raw.output_order[i] = impl_->output_order[i];
   raw.direct_ltrb = impl_->direct_ltrb;
   raw.model_frame_bgr = prepared.model_frame_bgr;
   raw.transform = prepared.transform;
@@ -295,8 +306,8 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
   std::vector<std::vector<cv::Rect2d> > boxes(kClasses);
   std::vector<std::vector<float> > scores(kClasses);
 
-  for (int scale = 0; scale < 3; ++scale) {
-    const int stride = kStrides[scale];
+  for (int scale = 0; scale < impl_->levels(); ++scale) {
+    const int stride = impl_->stride(scale);
     const int grid = impl_->plan.input_h / stride;
     const std::vector<float>& cls_values = raw.outputs[raw.output_order[scale * 2]];
     const std::vector<float>& box_values =

@@ -713,8 +713,10 @@ class LTRBDetectionContract:
             raise BindingError("LTRB contract classes must be positive.")
         if not strides or any(stride <= 0 for stride in strides) or len(set(strides)) != len(strides):
             raise BindingError("LTRB contract strides must be distinct positive values.")
-        if strides != (8, 16, 32):
-            raise BindingError("LTRB contract supports only strides 8, 16 and 32.")
+        if strides != (8, 16, 32) and (
+                type(self) is not LTRBDetectionContract or
+                strides not in ((16, 32), (8, 16, 32, 64))):
+            raise BindingError("Unsupported LTRB stride pyramid.")
         if classification != "logits":
             raise BindingError("LTRB classification must be 'logits'.")
         if box_encoding != "ltrb":

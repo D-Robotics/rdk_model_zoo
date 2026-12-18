@@ -547,7 +547,7 @@ class YoloDetect {
  public:
   struct Config {
     std::string model_path;
-    std::string head = "auto";  // auto | dfl | ltrb
+    std::string head = "auto";  // auto | dfl | ltrb | ltrb-tiny | ltrb-p6 | v5-v7
     float score_threshold = 0.25f;
     float nms_threshold = 0.7f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
@@ -569,12 +569,12 @@ class YoloDetect {
     int source_rows = 0;
     int source_cols = 0;
   };
-  // Owned per call: compact finite copies of the six head tensors in model
+  // Owned per call: compact finite copies of the head tensors in model
   // output order, the bound role order and the stage geometry.
   struct RawResult {
     std::vector<std::vector<float>> outputs;
     std::vector<OutputShape> shapes;
-    std::array<int, 6> output_order = {{-1, -1, -1, -1, -1, -1}};
+    std::array<int, 8> output_order = {{-1, -1, -1, -1, -1, -1, -1, -1}};
     bool direct_ltrb = false;
     std::vector<uint8_t> model_frame_bgr;
     ImageTransform transform;

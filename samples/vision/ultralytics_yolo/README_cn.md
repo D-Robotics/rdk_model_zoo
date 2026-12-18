@@ -10,6 +10,21 @@
 
 Python 按目标绑定输入、按模型系列选择任务协议，下载、绘图和评估共用。独立 YOLOv5、YOLOE 和 yolo26_depth 使用各自的模型与运行契约。
 
+### COCO 检测头导出与评估
+
+在仓库根目录运行以下示例。X5 使用 opset 11，S 系列使用 17。Tinyu 需要加上 `--disable-mkldnn --unfused`。导出会校验权重摘要、类别顺序和解码结果。表中参数仅用于这些导出图。板端评估时改用编译后的模型，指定对应的 `--backend`，保持金字塔参数不变。
+
+| Model | Input | Strides | Python `--ltrb-pyramid` | C++ `--head` |
+|---|---|---|---|---|
+| yolov3-tinyu | 640 | 16, 32 | tiny | ltrb-tiny |
+| yolov3u, yolov3-sppu, yolov9t | 640 | 8, 16, 32 | p5 | ltrb |
+| yolov5{n,s,m,l,x}6u, yolov8x6, yolov8x6-500 | 1280 | 8, 16, 32, 64 | p6 | ltrb-p6 |
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5n6u.pt --opset 11 --annotation coco/annotations/instances_val2017.json --test-image coco/val2017/000000000139.jpg --output n6u
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
+```
+
 <a id="directory"></a>
 ## 目录结构
 

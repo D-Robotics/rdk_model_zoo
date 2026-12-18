@@ -10,6 +10,21 @@ This sample provides object detection, instance segmentation, pose estimation, c
 
 Python binds inputs by target and selects task protocols by family, sharing preparation, rendering and evaluation. YOLOv5, YOLOE and yolo26_depth use separate sample interfaces.
 
+### COCO detection export and evaluation
+
+Run from the repository root. Use opset 11 for X5 and 17 for S targets. Add `--disable-mkldnn --unfused` for Tinyu. Export checks the checkpoint digest, class order and decoded predictions. The settings below apply to these exports only. For board evaluation use the compiled model and its `--backend` with the same pyramid.
+
+| Model | Input | Strides | Python `--ltrb-pyramid` | C++ `--head` |
+|---|---|---|---|---|
+| yolov3-tinyu | 640 | 16, 32 | tiny | ltrb-tiny |
+| yolov3u, yolov3-sppu, yolov9t | 640 | 8, 16, 32 | p5 | ltrb |
+| yolov5{n,s,m,l,x}6u, yolov8x6, yolov8x6-500 | 1280 | 8, 16, 32, 64 | p6 | ltrb-p6 |
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5n6u.pt --opset 11 --annotation coco/annotations/instances_val2017.json --test-image coco/val2017/000000000139.jpg --output n6u
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
+```
+
 <a id="directory"></a>
 ## Directory structure
 

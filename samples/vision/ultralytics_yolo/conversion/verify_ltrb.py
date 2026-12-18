@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Check six direct-LTRB heads against a COCO prediction tensor."""
+"""Check direct-LTRB heads against a COCO prediction tensor."""
 import numpy as np
 import torch
 from ultralytics.utils.tal import dist2bbox, make_anchors
@@ -24,10 +24,14 @@ def check_predictions(xywh, scores, reference, *, strict):
 
 
 def verify(raw, reference, strides, *, strict=False):
-    if len(raw) != 6:
-        raise ValueError("Expected six COCO outputs")
+    levels_expected = tuple(strides.tolist())
+    if levels_expected not in ((16, 32), (8, 16, 32), (8, 16, 32, 64)):
+        raise ValueError("Unsupported COCO detection pyramid")
+    if len(raw) != 2 * len(levels_expected):
+        raise ValueError("Expected class and box outputs at each stride")
+    size = 1280 if 64 in levels_expected else 640
     for i, t in enumerate(raw):
-        side = 80 >> (i // 2)
+        side = size // int(levels_expected[i // 2])
         if t.shape != (1, side, side, (80, 4)[i % 2]) or not np.isfinite(t).all():
             raise ValueError(f"Invalid COCO head {i}")
     levels = [torch.from_numpy(t).permute(0, 3, 1, 2) for t in raw]

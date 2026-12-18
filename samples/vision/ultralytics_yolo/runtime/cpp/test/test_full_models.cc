@@ -236,6 +236,33 @@ int hbDNNRelease(void *) { return 0; }
 
 namespace {
 
+void run_detect_pyramid(bool tiny) {
+  const int side = tiny ? 640 : 1280;
+  install_input(side, side);
+  output_metadata.clear();
+  for (int stride = tiny ? 16 : 8; stride <= (tiny ? 32 : 64); stride *= 2) {
+    const int grid = side / stride;
+    output_metadata.push_back(float_map(grid, grid, 4));
+    output_metadata.push_back(float_map(grid, grid, 80));
+  }
+  fill_outputs = [](hbDNNTensor *outputs, int count) {
+    fill_negative(outputs, count);
+    tensor_data(outputs + count - 1)[3] = 4.0f;
+    float *box = tensor_data(outputs + count - 2);
+    box[0] = box[1] = box[2] = box[3] = 1.0f;
+  };
+  yolo::YoloDetect::Config config;
+  config.model_path = "detect-fixture.bin";
+  config.head = tiny ? "ltrb-tiny" : "ltrb-p6";
+  yolo::YoloDetect model(config);
+  yolo::YoloDetect::Input input{constant_bgr(side, side), side, side};
+  const auto raw = model.infer(model.preprocess(input));
+  const auto result = model.postprocess(raw);
+  expect(result.detections.size() == 1);
+  expect(result.detections[0].class_id == 3);
+  expect(near_value(result.detections[0].x2, tiny ? 48.0f : 96.0f));
+}
+
 void run_detect() {
   install_input(640, 640);
   install_stride_outputs(80, 0, false);
@@ -645,6 +672,8 @@ void run_obb() {
 int main() {
   try {
     run_detect();
+    run_detect_pyramid(true);
+    run_detect_pyramid(false);
     run_segment();
     run_pose();
     run_classify();

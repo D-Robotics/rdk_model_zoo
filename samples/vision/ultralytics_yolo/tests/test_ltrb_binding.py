@@ -92,6 +92,22 @@ def _metadata(platform, *, bad_box_shape=False, output_dtype=np.float32):
 
 
 class LTRBBindingTests(unittest.TestCase):
+    def test_detect_pyramids(self):
+        for strides in ((16, 32), (8, 16, 32, 64)):
+            contract = LTRBDetectionContract(classes=1, strides=strides)
+            outputs = {}
+            for stride in strides:
+                side = 128 // stride
+                outputs[f"cls_{stride}"] = np.full((1, side, side, 1), -20, np.float32)
+                outputs[f"box_{stride}"] = np.ones((1, side, side, 4), np.float32)
+            outputs[f"cls_{strides[-1]}"][0, 0, 0, 0] = 4
+            boxes, _, _ = decode_ltrb(outputs, contract, input_size=(128, 128),
+                                      score_thres=0.5, nms_thres=0.5)
+            self.assertEqual(len(boxes), 1)
+            self.assertAlmostEqual(boxes[0, 2], 1.5 * strides[-1])
+        with self.assertRaises(BindingError):
+            LTRBDetectionContract(strides=(8, 64))
+
     def test_direct_offsets_are_not_interpreted_as_dfl_bins(self):
         contract = LTRBDetectionContract(classes=1, strides=(8, 16, 32))
         expected = np.array([[-4.0, -12.0, 28.0, 36.0]], dtype=np.float32)
