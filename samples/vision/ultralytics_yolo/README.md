@@ -40,6 +40,14 @@ python samples/vision/yolov5/conversion/prepare_native.py export --source v5-v7-
 python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model tiny/model.onnx --root coco --v3 tiny --output-dir tiny-fp32
 ```
 
+### Open Images V7 export checks
+
+The exporter recognizes the `-oiv7.pt` checkpoints for YOLOv8n/s/m/l/x, YOLOv8x6 and YOLO11s. Use [Google's class table](https://storage.googleapis.com/openimages/v5/class-descriptions-boxable.csv) to resolve all 601 checkpoint labels and record the corresponding Google IDs in `label_ids`. V7 display names have changed, so CSV row numbers cannot serve as model indices. YOLOv8x6 uses 1280 inputs and the other six use 640. The sample image is for export checks only. The 80-class COCO evaluation and runtime configuration do not apply to these graphs.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov8n-oiv7.pt --annotation class-descriptions-boxable.csv --test-image coco/val2017/000000000139.jpg --opset 17 --output oiv7-n
+```
+
 <a id="directory"></a>
 ## Directory structure
 

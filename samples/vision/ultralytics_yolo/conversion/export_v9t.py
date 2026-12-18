@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Export pinned COCO detectors with two, three or four direct LTRB scales."""
+"""Export pinned COCO and Open Images detectors with two, three or four direct LTRB scales."""
 import argparse
 import hashlib
 import json
@@ -19,6 +19,13 @@ from samples.vision.ultralytics_yolo.conversion.export_grayscale import raw_head
 from samples.vision.ultralytics_yolo.conversion.verify_ltrb import verify
 
 WEIGHTS = {
+    "yolo11s-oiv7": "61d3a736e3522417f854df672cd5e3dfca701c21d82f854cca3bfc19c6a3282a",
+    "yolov8l-oiv7": "7cb0716bb760110d75c04586760084d616555c452c9ace7ed4b44980e8762236",
+    "yolov8m-oiv7": "21ffa3718c577ac23e708e4c0544c49a20682efa03914d5f816166b54e8fd3fe",
+    "yolov8n-oiv7": "3851dfbf39ed2a076b1f39215cc22dba64eb5646f282bf964703785b0bed6a41",
+    "yolov8s-oiv7": "4663086e1b8edbc4202a9ec589b03195ed149ef8aa8beeb4b503e0e35ff1731a",
+    "yolov8x-oiv7": "89acc72b5b4d765a06dcb86c6b34a8b965e63b97c50b04d43fb8634dd27cee5a",
+    "yolov8x6-oiv7": "e3b97137551c59b3088205c6ffe4ef37c2ec67f19e4fd257d4c4633dc5693c63",
     "yolov3-sppu": "8acba4fd772b65f0559ebe98a94eb4bd0c72cba46dc0997bb4820df57f74f79d",
     "yolov3-tinyu": "def5c43360675b9666fe9a3add6a1be849cea2bec3cf20d32b75b85840ed4887",
     "yolov3u": "ce802b34ac80ec3724a028eeb22b19229bb45f3ebc5bc2f08c734c305746d327",
@@ -37,11 +44,12 @@ WEIGHTS = {
 def convert(weights, annotation, test_image, output, opset=17, unfused=False):
     sha = hashlib.sha256(weights.read_bytes()).hexdigest()
     if sha != WEIGHTS.get(weights.stem) or output.exists():
-        raise ValueError("Expected pinned COCO weights and new directory")
+        raise ValueError("Expected pinned detector weights and new directory")
     if opset not in (11, 17):
         raise ValueError("Expected opset 11 or 17")
     variant = weights.stem
-    p6 = variant.startswith(("yolov5", "yolov8"))
+    oiv = variant.endswith("-oiv7")
+    p6 = variant.startswith(("yolov5", "yolov8x6"))
     side = 1280 if p6 else 640
     strides = [8, 16, 32, 64] if p6 else [8, 16, 32]
     if variant == "yolov3-tinyu":
@@ -50,19 +58,25 @@ def convert(weights, annotation, test_image, output, opset=17, unfused=False):
     if not unfused:
         model.fuse()
     head = model.model[-1]
-    categories = sorted(json.loads(annotation.read_text())["categories"], key=lambda c: c["id"])
-    labels = [c["name"] for c in categories]
-    if (type(head) is not Detect or head.reg_max != 16 or head.nc != 80
-            or head.stride.tolist() != strides
-            or labels != [model.names[i] for i in range(80)]):
-        raise ValueError("Unexpected COCO detection head")
+    classes = 601 if oiv else 80
+    if (type(head) is not Detect or head.reg_max != 16 or head.nc != classes
+            or head.stride.tolist() != strides):
+        raise ValueError("Unexpected detection head")
+    labels = [model.names[i] for i in range(classes)]
+    if oiv:
+        from samples.vision.ultralytics_yolo.conversion.open_images import class_ids
+        mids = class_ids(annotation, labels)
+    else:
+        categories = sorted(json.loads(annotation.read_text())["categories"], key=lambda c: c["id"])
+        if labels != [c["name"] for c in categories]:
+            raise ValueError("Unexpected COCO category order")
     rgb = cv2.cvtColor(cv2.resize(cv2.imread(str(test_image)), (side, side)), cv2.COLOR_BGR2RGB)
     image = torch.from_numpy(rgb).permute(2, 0, 1).contiguous().float()[None] / 255
     cases = []
     for x in (torch.rand(image.shape, generator=torch.Generator().manual_seed(9)), image):
         prediction, _ = model(x)
         cases.append((x, prediction))
-    if cases[-1][1][:, 4:84].max() < .001:
+    if cases[-1][1][:, 4:].max() < .001:
         raise ValueError("Real image has no active detections")
     head.forward = MethodType(detect, head)
     kinds = ["cls", "box"]
@@ -79,9 +93,11 @@ def convert(weights, annotation, test_image, output, opset=17, unfused=False):
         if [o.name for o in session.get_outputs()] != names:
             raise ValueError("Unexpected output order")
         for sample, prediction in cases:
-            verify(session.run(names, {"images": sample.numpy()}), prediction, head.stride)
+            verify(session.run(names, {"images": sample.numpy()}), prediction, head.stride, classes=classes)
         manifest = dict(variant=weights.stem, strides=strides, input_side=side, opset=opset, unfused=unfused, mkldnn_enabled=torch.backends.mkldnn.enabled, mode="closed-set", labels=labels, checkpoint_sha256=sha,
                         onnx_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), outputs=names)
+        if oiv:
+            manifest.update(dataset="Open Images V7", label_ids=mids)
         output.mkdir()
         path.replace(output / path.name)
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

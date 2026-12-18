@@ -40,6 +40,14 @@ python samples/vision/yolov5/conversion/prepare_native.py export --source v5-v7-
 python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model tiny/model.onnx --root coco --v3 tiny --output-dir tiny-fp32
 ```
 
+### Open Images V7 导出检查
+
+支持检查 YOLOv8n/s/m/l/x、YOLOv8x6 和 YOLO11s 的 `-oiv7.pt` 权重。使用 [Google 类别表](https://storage.googleapis.com/openimages/v5/class-descriptions-boxable.csv)恢复权重中的 601 类顺序，将稳定的 Google ID 写入清单的 `label_ids`。V7 显示名有变化，不能直接使用 CSV 行号。YOLOv8x6 使用 1280 输入，其他六款使用 640。示例图片仅供导出核对。COCO 的 80 类评估和运行配置不适用于这些图。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov8n-oiv7.pt --annotation class-descriptions-boxable.csv --test-image coco/val2017/000000000139.jpg --opset 17 --output oiv7-n
+```
+
 <a id="directory"></a>
 ## 目录结构
 

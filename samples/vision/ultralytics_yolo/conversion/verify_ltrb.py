@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Check direct-LTRB heads against a COCO prediction tensor."""
+"""Check direct-LTRB heads against a detector prediction tensor."""
 import numpy as np
 import torch
 from ultralytics.utils.tal import dist2bbox, make_anchors
@@ -23,17 +23,19 @@ def check_predictions(xywh, scores, reference, *, strict):
         raise ValueError("COCO background coordinate drift exceeds half a pixel")
 
 
-def verify(raw, reference, strides, *, strict=False):
+def verify(raw, reference, strides, *, strict=False, classes=80):
+    if classes not in (80, 601):
+        raise ValueError("Unsupported detection class count")
     levels_expected = tuple(strides.tolist())
     if levels_expected not in ((16, 32), (8, 16, 32), (8, 16, 32, 64)):
-        raise ValueError("Unsupported COCO detection pyramid")
+        raise ValueError("Unsupported detection pyramid")
     if len(raw) != 2 * len(levels_expected):
         raise ValueError("Expected class and box outputs at each stride")
     size = 1280 if 64 in levels_expected else 640
     for i, t in enumerate(raw):
         side = size // int(levels_expected[i // 2])
-        if t.shape != (1, side, side, (80, 4)[i % 2]) or not np.isfinite(t).all():
-            raise ValueError(f"Invalid COCO head {i}")
+        if t.shape != (1, side, side, (classes, 4)[i % 2]) or not np.isfinite(t).all():
+            raise ValueError(f"Invalid detector head {i}")
     levels = [torch.from_numpy(t).permute(0, 3, 1, 2) for t in raw]
     anchors, scales = make_anchors(levels[::2], strides, 0.5)
     scores, boxes = [torch.cat([t.flatten(2) for t in levels[i::2]], 2) for i in range(2)]
