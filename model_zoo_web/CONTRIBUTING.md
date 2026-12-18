@@ -308,8 +308,10 @@ variants:
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
+  | Scene Text | `map_50`、`map_50_95` | `map_50`、`map_50_95` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `scene-text` 使用 `COCO-Text + HierText val`，包含 4,927 张 COCO-Text 和 1,724 张 HierText 图像，`images` 填写 6651。`evaluation_scope` 为 `scene_text_val_6651_probiou`。仅记录单类旋转文字框的 ProbIoU AP，文字识别准确率和 Hmean 需单独评测。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
