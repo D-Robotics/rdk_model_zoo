@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Write one binary PNG mask for a source-image XYXY box."""
+"""Generate the reference PNG for single-box parity checks."""
 import argparse
 import json
 import sys
@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from samples.vision.ultralytics_sam.runtime.python.pipeline import BoxPipeline
 
