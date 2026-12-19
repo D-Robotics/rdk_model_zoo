@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 import yaml
 
+from stereo_image import stereo_canvas
 from mapper import S_MARCH
 from workflow import OnnxInput, make_conversion_plan, render_config, s_toolchain, x5_toolchain
 
@@ -29,24 +30,10 @@ def pair_list(root, count):
 
 
 def prepare_pair(left, right, normalized, *, siamese=False):
-    if siamese:
-        from stereo_image import stereo_canvas
-
-        pair = stereo_canvas(left, right, siamese=True)
-        tensors = [np.ascontiguousarray(rgb.transpose(2, 0, 1)[None], dtype=np.float32)
-                   for rgb in np.split(pair, 2, axis=2)]
-        return [x / 255 for x in tensors] if normalized else tensors
-    if left is None or right is None or left.shape != right.shape:
-        raise ValueError("Unreadable or mismatched stereo images")
-    height, width = left.shape[:2]
-    scale = min(384 / height, 1248 / width, 1.0)
-    h, w = round(height * scale), round(width * scale)
-    y, x = (384 - h) // 2, (1248 - w) // 2
+    pair = stereo_canvas(left, right, siamese=siamese)
     tensors = []
-    for image in (left, right):
-        canvas = np.full((384, 1248, 3), 114, np.uint8)
-        canvas[y:y+h, x:x+w] = cv2.resize(image, (w, h), interpolation=cv2.INTER_LINEAR)
-        rgb = np.ascontiguousarray(canvas[:, :, ::-1].transpose(2, 0, 1)[None], dtype=np.float32)
+    for canvas in np.split(pair, 2, axis=2):
+        rgb = np.ascontiguousarray(canvas.transpose(2, 0, 1)[None], dtype=np.float32)
         if normalized:
             rgb /= 255
         tensors.append(rgb)

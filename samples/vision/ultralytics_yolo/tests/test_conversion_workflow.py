@@ -68,6 +68,25 @@ class ConversionWorkflowTests(unittest.TestCase):
             self.assertEqual(config["input_parameters"]["input_type_rt"], "nv12;nv12")
 
 
+    def test_stereo_calibration_matches_runtime_for_both_layouts(self):
+        from mapper_stereo import prepare_pair
+        from samples.vision.ultralytics_yolo.conversion.stereo_image import stereo_canvas
+
+        # KITTI frames narrower than 1248 require a resize before letterboxing.
+        rng = np.random.default_rng(26)
+        views = [rng.integers(0, 256, (375, 1242, 3), dtype=np.uint8) for _ in range(2)]
+        for legacy in (False, True):
+            canvas = stereo_canvas(*views, siamese=legacy)
+            for normalized in (False, True):
+                with self.subTest(legacy=legacy, normalized=normalized):
+                    pair = prepare_pair(*views, normalized, siamese=legacy)
+                    self.assertEqual(len(pair), 2)
+                    for actual, rgb in zip(pair, np.split(canvas, 2, axis=2)):
+                        expected = rgb.transpose(2, 0, 1)[None].astype(np.float32)
+                        self.assertTrue(actual.flags.c_contiguous)
+                        self.assertEqual(actual.dtype, np.float32)
+                        np.testing.assert_array_equal(actual, expected / 255 if normalized else expected)
+
     def test_task_calibration_matches_runtime_letterbox_pixels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
