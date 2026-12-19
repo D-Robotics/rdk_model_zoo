@@ -42,7 +42,9 @@ def main():
     query = records(args.dataset / "query")
     gallery = records(args.dataset / "bounding_box_test")
     if (len(query), len(gallery)) != (3368, 15913):
-        parser.error("Need 3368 query and 15913 valid gallery images")
+        raise ValueError(
+            f"Need 3368 query and 15913 valid gallery images, got {len(query)} and {len(gallery)}"
+        )
     if args.backend == "onnx":
         import onnxruntime as ort
 
