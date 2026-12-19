@@ -378,6 +378,18 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres, *,
     )
 
 
+def _mask_probabilities(prototype, coefficients):
+    """Yield masks in detection order without materializing every instance at once."""
+    mh, mw, channels = prototype.shape
+    basis = prototype.reshape(-1, channels).T
+    # A 64-instance block at 160 x 160 uses 6.25 MiB per float32 matrix.
+    # Dense scenes at evaluation thresholds can have over 1,000 instances.
+    block_size = 64
+    for start in range(0, len(coefficients), block_size):
+        logits = coefficients[start : start + block_size] @ basis
+        yield from sigmoid(logits).reshape(-1, mh, mw)
+
+
 def _probability_roi_masks(
     prototype, coefficients, model_boxes, original_boxes, transform
 ):
@@ -396,9 +408,7 @@ def _probability_roi_masks(
     """
     if len(coefficients) == 0:
         return []
-    mh, mw, channels = prototype.shape
-    logits = coefficients @ prototype.reshape(-1, channels).T
-    probabilities = sigmoid(logits).reshape(-1, mh, mw)
+    probabilities = _mask_probabilities(prototype, coefficients)
     ih, iw = transform.model_size
     oh, ow = transform.original_size
     left, top, right, bottom = transform.padding
