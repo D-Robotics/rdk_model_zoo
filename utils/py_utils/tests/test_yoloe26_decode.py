@@ -3,6 +3,7 @@
 from pathlib import Path
 import importlib.util
 import unittest
+import cv2
 import numpy as np
 from utils.py_utils.yoloe26_decode import (
     decode_candidates,
@@ -169,6 +170,40 @@ class YoloE26Kernels(unittest.TestCase):
             np.testing.assert_array_equal(a, b)
         self.assertGreater(np.count_nonzero(masks[0]), 0)
         self.assertLess(np.count_nonzero(masks[0]), masks[0].size)
+
+    def test_mask_crop_matches_pixel_grid_at_fractional_and_clipped_edges(self):
+        rng = np.random.default_rng(417)
+        boxes = np.array(
+            [
+                [-20.1, -2, 642.5, 641],
+                [16.00001, 112.5, 512.1, 539.99994],
+                [10, 113, 202, 500],
+                [201.5, 400, 201.5, 420],
+                [-3, 120, -1, 260],
+                [639.2, 0, 700, 640],
+            ],
+            np.float32,
+        )
+        proto = rng.standard_normal((160, 160, 32), dtype=np.float32)
+        coeff = rng.standard_normal((len(boxes), 32), dtype=np.float32)
+        yy, xx = np.mgrid[:640, :640]
+        for h, w in [(333, 701), (701, 333), (640, 640)]:
+            _, context = letterbox(np.zeros((h, w, 3), np.uint8))
+            rh, rw = context.resized_size
+            left, top, _, _ = context.padding
+            restored, masks = restore_masks(boxes, coeff, proto, context)
+            self.assertEqual(len(masks), len(boxes))
+            for i, (x1, y1, x2, y2) in enumerate(boxes):
+                logits = cv2.resize(proto @ coeff[i], (640, 640))
+                grid = (xx >= x1) & (xx < x2) & (yy >= y1) & (yy < y2)
+                binary = ((logits > 0) & grid).astype(np.uint8)
+                full = cv2.resize(
+                    binary[top : top + rh, left : left + rw],
+                    (w, h),
+                    interpolation=cv2.INTER_NEAREST,
+                )
+                a, b, c, d = restored[i].astype(np.int64)
+                np.testing.assert_array_equal(masks[i], full[b:d, a:c])
 
     def test_calibration_matches_runtime_pixels(self):
         from utils.py_utils.yoloe26_geometry import prepare_rgb
