@@ -5,18 +5,15 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import onnx
+import onnxruntime as ort
+import torch
+
+from samples.vision.clip.conversion.export_mobileclip import export_graph
 
 
 class ImageAttentionTest(unittest.TestCase):
     def test_opset11_attention(self):
-        try:
-            import torch
-            import onnx
-            import onnxruntime as ort
-        except ImportError:
-            self.skipTest("Requires PyTorch, ONNX and ONNX Runtime")
-        from samples.vision.clip.conversion.export_mobileclip import export_graph
-
         class Encoder(torch.nn.Module):
             def forward(self, x):
                 return torch.nn.functional.scaled_dot_product_attention(x, x + 1, x * 2)
@@ -37,12 +34,6 @@ class ImageAttentionTest(unittest.TestCase):
                 np.testing.assert_allclose(actual, model(sample).numpy(), rtol=1e-5, atol=1e-5)
 
     def test_causal_attention_is_rejected(self):
-        try:
-            import torch
-        except ImportError:
-            self.skipTest("Requires PyTorch")
-        from samples.vision.clip.conversion.export_mobileclip import export_graph
-
         class Causal(torch.nn.Module):
             def forward(self, x):
                 return torch.nn.functional.scaled_dot_product_attention(x, x, x, is_causal=True)
