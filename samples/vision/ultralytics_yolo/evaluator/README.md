@@ -1926,3 +1926,31 @@ python evaluator/eval_yolo_s3d.py --siamese --model n17.onnx --root "$KITTI_CHEN
 Pass `--siamese` to mapper_stereo.py and capture_yolo_s3d.py as well.
 The 14 channels contain decoded boxes, three class scores, disparity, dimensions, orientation
 and depth. Report legacy metrics separately with dense alignment disabled. Use `--camera-dir` to export the first pair’s camera and inverse letterbox parameters. Append `--siamese` to the C++ stereo_capture command for both raw output and benchmarking.
+
+### Stereo head parity
+
+From the repository root, run the native capture on the board using the same
+model and executable used for benchmarking. Set `ROOT` to the KITTI Chen
+directory, `TARGET` to the board name, and `MODEL` and `EXE` to those two files.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.s3d_parity collect \
+  --root "$ROOT" --backend "$TARGET" --model "$MODEL" --executable "$EXE" \
+  --output native.json
+```
+
+Copy native.json to the evaluation host. Use the local dataset root, the
+Python capture directory from capture_yolo_s3d.py, and the two SHA-256 values
+from the independent benchmark manifest. Choose new paths for both reports.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.s3d_parity verify \
+  --root "$ROOT" --backend "$TARGET" --capture "$CAPTURE" --native native.json \
+  --model-sha256 "$MODEL_SHA256" --exe-sha256 "$EXE_SHA256" --output verified.json
+```
+
+The check samples 100 evenly spaced pairs, including both endpoints of the
+sorted 3,769-pair test split. It verifies both JPEG hashes and compares the
+complete FP32 tensor byte for byte using SHA-256. Add `--siamese` to both
+commands for the historical 14-channel head. Evaluate decoded 3D AP separately
+on the full split.

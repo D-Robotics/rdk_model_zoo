@@ -1907,3 +1907,12 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 X5 使用 opset 11，S100、S100P 和 S600 使用 opset 17。
 转换脚本 mapper_stereo.py、板端采集脚本 capture_yolo_s3d.py 和评测脚本 eval_yolo_s3d.py 都需加 `--siamese`。
 14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。使用 `--camera-dir` 导出第一对图像的相机参数和缩放补边信息。使用 C++ stereo_capture 采集输出或测速时，在命令末尾追加 `--siamese`。
+
+### 双目原始输出对照
+
+从仓库根目录执行[英文示例](README.md#stereo-head-parity)。板端使用测速时的模型和
+可执行文件运行 `collect`，将 native.json 传到评测主机。主机用 `verify` 读取
+Python 采集目录，并从独立的测速清单传入模型和可执行文件的 SHA-256。输出路径需为新文件。
+工具按文件名排序，从 3,769 对测试图片中等间隔抽取 100 对，覆盖首尾两对。
+每对均检查左右图片摘要，并通过 SHA-256 核对所有 FP32 输出字节。旧版 14 通道模型
+两步都需加 `--siamese`。解码后的 3D AP 仍需在全量测试集上单独评测。
