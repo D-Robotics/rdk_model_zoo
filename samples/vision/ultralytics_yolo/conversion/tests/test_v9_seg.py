@@ -7,6 +7,11 @@ import unittest
 
 
 class V9ExportTest(unittest.TestCase):
+    def test_reject_unknown_opset_before_reading_weights(self):
+        from samples.vision.ultralytics_yolo.conversion import export_v9_seg
+        with self.assertRaisesRegex(ValueError, "opset"):
+            export_v9_seg.convert(None, None, None, None, opset=13)
+
     def test_mask_order_and_prototypes(self):
         from unittest.mock import patch
         from samples.vision.ultralytics_yolo.conversion import export_v9_seg as export_v9
@@ -65,9 +70,15 @@ class V9ExportTest(unittest.TestCase):
 
                 self.assertTrue(cv2.imwrite(str(image), np.zeros((32, 48, 3), np.uint8)))
                 with patch.object(exporter.torch.onnx, "export",
-                                  side_effect=lambda model, image, path, **kwargs: Path(path).write_bytes(b"graph")), \
+                                  side_effect=lambda model, image, path, **kwargs: Path(path).write_bytes(b"graph")) as export, \
                         patch.object(exporter.ort, "InferenceSession"), \
                         patch.object(exporter, "check"):
                     exporter.convert(weights, annotation, image, output)
+                    self.assertEqual(export.call_args.kwargs["opset_version"], 17)
+                    self.assertEqual(json.loads((output / "manifest.json").read_text())["opset"], 17)
+                    x5 = root / "x5"
+                    exporter.convert(weights, annotation, image, x5, opset=11)
+                    self.assertEqual(export.call_args.kwargs["opset_version"], 11)
+                    self.assertEqual(json.loads((x5 / "manifest.json").read_text())["opset"], 11)
             self.assertTrue((output / "model.onnx").is_file())
             self.assertTrue((output / "manifest.json").is_file())

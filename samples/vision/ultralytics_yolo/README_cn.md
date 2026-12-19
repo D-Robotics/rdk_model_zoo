@@ -148,14 +148,15 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
 
-### S600 的 YOLOv9c/e 实例分割
+### YOLOv9c/e 实例分割导出与评估
 
 运行 `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg`，
 指定 `--weights`、`--annotation`（instances_val2017.json）、`--test-image` 和新的
-`--output` 目录。YOLOv9e-seg 使用 `--disable-mkldnn`。运行
+`--output` 目录。X5 使用 `--opset 11`，S100、S100P 和 S600 使用默认的 `--opset 17`。
+YOLOv9e-seg 使用 `--disable-mkldnn`。运行
 `python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg` 时，使用
 `--manifest` 传入导出的 manifest.json，指定 `--root`、`--model` 和独立的
-`--output` 目录。分别用 `--backend onnx` 和 `--backend s600` 对比 5000 张图像上的框和掩码 AP。
+`--output` 目录。分别用 `--backend onnx` 和目标板的 `--backend`（`x5`、`s100`、`s100p`、`s600`）对比 5000 张图像上的框和掩码 AP。
 
 可选的 `--roles roles.json` 将十个逻辑输出名映射到互不重复的实际张量名。三个步长 8、16、32 各有 `cls_步长`、`box_步长`、`mces_步长`，另有 `protos`，例如将 `cls_8` 映射到 `output0`。省略时，ONNX 使用导出时的逻辑名，板端根据形状绑定。如果形状有歧义，请提供完整映射。
 

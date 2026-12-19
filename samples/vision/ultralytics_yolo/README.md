@@ -152,13 +152,14 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
 
-### YOLOv9c/e segmentation on S600
+### YOLOv9c/e segmentation export and evaluation
 
 Run `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg` with
 `--weights`, `--annotation` (instances_val2017.json), `--test-image` and a fresh
-`--output`. Use `--disable-mkldnn` for YOLOv9e-seg. Pass the resulting
+`--output`. Use `--opset 11` for X5 and `--opset 17` (default) for S100, S100P and S600.
+Use `--disable-mkldnn` for YOLOv9e-seg. Pass the resulting
 manifest.json to `python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg`
-with `--manifest`, `--model`, `--root`, `--backend onnx` or `--backend s600`
+with `--manifest`, `--model`, `--root`, `--backend onnx` or the target backend (`x5`, `s100`, `s100p`, `s600`)
 and a new `--output` for each run. Compare box and mask AP on all 5000 images.
 
 Optionally pass `--roles roles.json` with a JSON object mapping all ten logical roles to distinct tensor names. Use `cls_S`, `box_S` and `mces_S` for each stride S in 8, 16 and 32, plus `protos`. For example, `cls_8` can map to `output0`. Without the file, ONNX uses the exported role names and the board binds by shape. Supply the complete mapping for ambiguous shapes.

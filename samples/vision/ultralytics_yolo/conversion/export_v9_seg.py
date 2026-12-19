@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Verify the COCO YOLOv9c/e-seg exports for S600."""
+"""Verify the COCO YOLOv9c/e-seg exports for X5 and S-series boards."""
 import argparse
 import hashlib
 import json
@@ -44,7 +44,9 @@ def check(raw, prediction, proto, strides):
 
 
 @torch.no_grad()
-def convert(weights, annotation, test_image, output):
+def convert(weights, annotation, test_image, output, *, opset=17):
+    if opset not in (11, 17):
+        raise ValueError("Expected ONNX opset 11 or 17")
     sha = hashlib.sha256(weights.read_bytes()).hexdigest()
     if sha != WEIGHTS.get(weights.stem) or output.exists():
         raise ValueError("Expected pinned YOLOv9 weights and new directory")
@@ -78,13 +80,13 @@ def convert(weights, annotation, test_image, output):
     with TemporaryDirectory(dir=output.parent) as tmp:
         path = Path(tmp) / "model.onnx"
         torch.onnx.export(model, image, str(path), input_names=["images"], output_names=names,
-                          opset_version=17, dynamo=False)
+                          opset_version=opset, dynamo=False)
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
         for sample, prediction, proto in cases:
             check(session.run(names, {"images": sample.numpy()}), prediction, proto, head.stride)
-        manifest = dict(variant=weights.stem, mkldnn_enabled=torch.backends.mkldnn.enabled, mode="closed-set", labels=labels, checkpoint_sha256=sha,
+        manifest = dict(variant=weights.stem, opset=opset, mkldnn_enabled=torch.backends.mkldnn.enabled, mode="closed-set", labels=labels, checkpoint_sha256=sha,
                         onnx_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), outputs=names)
         output.mkdir()
         path.replace(output / path.name)
@@ -95,6 +97,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("weights", "annotation", "test-image", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--opset", type=int, choices=(11, 17), default=17)
     parser.add_argument("--disable-mkldnn", action="store_true")
     args = vars(parser.parse_args())
     if args.pop("disable_mkldnn"):
