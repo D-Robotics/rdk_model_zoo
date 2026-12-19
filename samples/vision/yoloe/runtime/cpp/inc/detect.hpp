@@ -72,6 +72,7 @@ public:
 // float-output deployment.
 struct SdkModel {
   std::string path, target, variant;
+  bool local_float = false;
 };
 inline bool supported_native_model(const SdkModel &model) {
   if (model.variant == "11s-native-20261102")
@@ -81,6 +82,11 @@ inline bool supported_native_model(const SdkModel &model) {
   const bool e26 = model.variant == "26n" || model.variant == "26s" ||
                    model.variant == "26m" || model.variant == "26l" ||
                    model.variant == "26x";
+  const bool v8 = model.variant == "v8s" || model.variant == "v8m" ||
+                  model.variant == "v8l";
+  if (model.local_float)
+    return (v8 || e11 || e26) && (model.target == "x5" || model.target == "s100" ||
+                           model.target == "s100p" || model.target == "s600");
   return (model.target == "x5" && e11) ||
          (model.target == "s100" && (model.variant == "11s" || e26)) ||
          (model.target == "s100p" && e26);
@@ -185,9 +191,7 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs,
 
 // Semantic order: (class, box, coefficients) at strides 8/16/32, prototype.
 // Physical output order is deliberately not part of the contract. This only
-// binds logical roles; use nhwc_float_plan/copy_float_output at the SDK
-// boundary to require unquantized FLOAT32 and validate physical
-// strides/allocation.
+// binds logical roles. The SDK validates strides, capacity and dtype.
 std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
                                int box_channels);
 

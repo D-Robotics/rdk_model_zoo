@@ -167,17 +167,19 @@ def restore_masks(boxes, coefficients, proto, context):
     restored = boxes.copy()
     restored[:, [0, 2]] = np.clip((boxes[:, [0, 2]] - left) / context.scale_x, 0, w)
     restored[:, [1, 3]] = np.clip((boxes[:, [1, 3]] - top) / context.scale_y, 0, h)
-    yy, xx = np.mgrid[:640, :640]
+    # Integer pixels in [lo, hi) start at ceil(lo) and stop before ceil(hi).
+    # Clip before converting to indices so negative bounds never wrap around.
+    crops = np.ceil(np.clip(boxes, 0, 640)).astype(np.intp)
+    binary = np.empty((640, 640), dtype=np.uint8)
     masks = []
-    for box, coeff, original in zip(boxes, coefficients, restored):
+    for box, coeff, original in zip(crops, coefficients, restored):
         raw = proto @ coeff
         if not np.isfinite(raw).all():
             raise ValueError("Mask combination overflowed to nonfinite values.")
         raw = cv2.resize(raw, (640, 640), interpolation=cv2.INTER_LINEAR)
         x1, y1, x2, y2 = box
-        binary = ((raw > 0) & (xx >= x1) & (xx < x2) & (yy >= y1) & (yy < y2)).astype(
-            np.uint8
-        )
+        binary.fill(0)
+        binary[y1:y2, x1:x2] = raw[y1:y2, x1:x2] > 0
         content = binary[top : top + rh, left : left + rw]
         full = cv2.resize(content, (w, h), interpolation=cv2.INTER_NEAREST)
         x1, y1, x2, y2 = original.astype(np.int64)

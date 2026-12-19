@@ -40,6 +40,10 @@ int main() {
   EXPECT((single[0].box == std::array<float, 4>({-4, -4, 12, 12})));
   EXPECT(single[0].coefficients[0] == 17);
   EXPECT(std::abs(single[0].score - 0.880797f) < 1e-6f);
+  outputs[1][0] = -2.f;
+  auto valid = yoloe::decode_e26(outputs, 0.25f, 3, true);
+  EXPECT(valid.size() == 2 && valid[0].label == 9 && valid[1].label == 3);
+  outputs[1][0] = 1.f;
   auto multi = yoloe::decode_e26(outputs, 0.25f, 3, false);
   EXPECT(multi.size() == 3);
   EXPECT(multi[0].label == 7);

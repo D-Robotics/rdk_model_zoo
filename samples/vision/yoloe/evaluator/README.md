@@ -3,12 +3,16 @@ English | [简体中文](README_cn.md)
 # YOLOE PF evaluation
 
 
-Evaluate a local floating-output model with the same postprocessing used by [the runtime](../runtime/python/README.md). The ONNX backend runs on CPU; the board backend requires the matching installed SDK and a separately prepared float BIN/HBM. This directory does not download models/datasets or compile a model; recorded BPU reference performance is listed in the reference results section.
+Evaluate local models with the same postprocessing as [the runtime](../runtime/python/README.md). ONNX runs on CPU. Board evaluation requires the matching SDK and a local BIN/HBM. The evaluator does not download models or datasets or compile models.
 
 <a id="dataset"></a>
 ## Dataset and category mapping
 
 Use a held-out COCO-format instance dataset, with `images`, `categories` and `annotations`. Each image needs integer `id`, relative `file_name`, `width` and `height`; each category needs integer `id` and `name`. Box/mask scoring needs valid instance ground truth, including bounding boxes, segmentation, area and crowd flags. Predictions-only mode accepts an image/category manifest with an empty annotations list. Dataset acquisition is described in the unified [COCO](../../../../datasets/coco/README.md) guide, prepare the validation split and annotation JSON before running.
+The [COCO-80 map](mapping.coco80.json) binds one PF class per category. It uses 69 exact names and 11 explicit aliases, including suitcase → luggage, cell phone → smartphone and dining table → dinning table. This is a repository-specific comparison protocol. For paired full runs use the same map and `--score-thres 0.001` on both sides and omit `--limit`.
+
+For S-series YOLOE-11, scoring treats nonzero Lanczos mask values as foreground and removes the one-pixel scratch extent on a zero-sized integer axis. The original boxes and scores are preserved. Other shape mismatches still fail.
+
 
 PF class IDs are **not COCO category IDs**. Supply a reviewed mapping that binds the fixed [4585-class vocabulary](../test_data/classes.names), checking both source and destination names. [mapping.example.json](mapping.example.json) demonstrates person (PF 2163 → COCO 1) and chair (PF 821 → COCO 62). It covers two categories only and is **not a complete COCO-80 mapping**. Replace/extend it for your annotation categories:
 
@@ -55,7 +59,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py --help
 
 This includes ONNX/ONNX Runtime, NumPy, OpenCV, SciPy, PyYAML and pycocotools; PyTorch is needed only for [checkpoint export](../conversion/README.md). The board route uses the runtime prerequisites and the image-provided `hbm_runtime`; additionally install `pycocotools` there. RLE encoding requires pycocotools even in predictions-only mode. Help works without these packages or the SDK.
 
-The host ONNX backend uses `CPUExecutionProvider` and explicitly disables graph optimization, matching export verification. It receives float RGB NCHW input and **does not simulate an NV12 roundtrip, quantization or BPU execution**. `--target` selects the target-specific preprocessing/postprocessing protocol on the host; it is used to choose the corresponding image and output geometry. The board backend checks the actual hardware target, file SHA-256 and ten float32 output roles. Published S quantized models are incompatible with that float entry.
+The host ONNX backend uses `CPUExecutionProvider` and explicitly disables graph optimization, matching export verification. It receives float RGB NCHW input and **does not simulate an NV12 roundtrip, quantization or BPU execution**. `--target` selects the target-specific preprocessing/postprocessing protocol on the host; it is used to choose the corresponding image and output geometry. The board backend verifies the hardware target, file SHA-256 and ten output roles. When the file digest matches the catalog entry for the target and variant, evaluation uses its runtime binding rules. Integer outputs require valid SCALE metadata. Private conversions still require float32 outputs.
 
 <a id="command"></a>
 ## Commands
@@ -77,7 +81,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 
 To export predictions without calculating metrics, add `--predictions-only` and use a new output directory. An annotation-format image/category manifest is still required, but it may have no ground truth. For a smoke check, add `--limit 1`; remove that limit for the intended full split. A subset or predictions-only success is not a full-dataset accuracy result.
 
-Board evaluation, only after preparing a compatible float artifact and entering the matching board environment:
+On the target board, supply a published artifact or a local conversion with float outputs. The example uses a local conversion.
 
 ```bash
 python3 samples/vision/yoloe/evaluator/evaluate.py \
@@ -93,7 +97,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--backend` | required | `onnx` CPU or `board`; never inferred |
-| `--target`, `--variant` | required | X5 11s/m/l; S100 11s or 26n/s/m/l/x; S100P 26n/s/m/l/x |
+| `--target`, `--variant` | required | X5 / S100 / S100P / S600 · 11s/m/l, 26n/s/m/l/x |
 | `--model-path`, `--model-sha256` | required | Local model and its exact 64-digit SHA-256 |
 | `--image-dir`, `--annotation`, `--category-map` | required | Images, COCO JSON and reviewed PF mapping |
 | `--output-dir` | required | A new directory; existing content is never overwritten |
@@ -194,3 +198,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Fixed YOLOE-26 text prompts
+
+Use the export manifest for the 80 COCO categories. Run the first command on the board with your model, manifest and validation paths. Copy the entire output directory to the host and run the second command on the same COCO val2017 split. Scoring verifies digests for all 5,000 images, annotations and predictions.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt --backend s100 --model model.hbm --manifest manifest.json --root coco --output capture --capture-only
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yoloe_prompt score capture --root coco
+```
+
+For end-to-end benchmarks with the generic C++ runtime, use `--task segment --score-thres 0.001 --nms-thres 0.7 --max-det 300`. Prompt-free models use their separate vocabulary mapping.

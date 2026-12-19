@@ -38,7 +38,7 @@ conversion/
 | s100 | 26n, 26s, 26m, 26l, 26x | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
 | s100p | 26n, 26s, 26m, 26l, 26x | nash-m | `hb_compile` | NPY RGB float32, 0..1 |
 
-All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. S600, X5 E26 and S100P E11 are rejected; there is no cross-target fallback. The preparation entry supports all 14 target/variant combinations. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
+All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. The table describes the default routes. Use local graph mode below for unpublished combinations. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
 
 General OE resources: [OE environment documentation](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) and [toolchain download](https://toolchain.d-robotics.cc/).
 
@@ -232,3 +232,29 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+## YOLOE v8, 11 and 26 with fixed text or visual prompts
+
+Use `export_prompt26.py` with a local YOLOE v8, 11 or 26 segmentation checkpoint and an ordered JSON list of class names. The script embeds one prompt set at export time. Re-export and recalibrate to change prompts. It produces a ten-output direct-LTRB graph for the Ultralytics YOLO segmentation runtime, separate from the 4585-class PF recipes above.
+
+```bash
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
+```
+
+The v8 and 11 heads decode their 16-bin DFL distributions inside the graph. Text encoding requires local `mobileclip_blt.ts` for v8 and 11 or `mobileclip2_b.ts` for 26 in the working directory plus Ultralytics CLIP. A visual prompt NPZ must contain a uint8 RGB image (640, 640, 3) named `rgb` and aligned binary `masks` (N, 640, 640), ordered as in the label list. Use reference images disjoint from the evaluation split. The manifest records prompt provenance and differences against the original unfused network. Both paths use the dense one-to-many head.
+
+For CPU parity checks affected by oneDNN rounding, add `--native-cpu` to run the PyTorch reference and export without oneDNN. The same error tolerances apply. The manifest records the backend setting and library versions.
+
+Use --no-ort-optimizations to compare the original graph before ONNX Runtime optimizations. For YOLOE-11l use --native-cpu --no-fold --no-ort-optimizations together. The manifest records the settings. The comparison still covers all ten outputs.
+
+### Local PF graph conversion
+
+Use `--local-graph` to prepare YOLOE-v8 s/m/l, YOLOE-11 s/m/l or YOLOE-26 n/s/m/l/x for X5, S100, S100P or S600. This checks the graph and fixed 4,585-class vocabulary, leaves `source_asset_id` null and creates no download entry. Run from the repository root with verified local exports.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx
+python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
+```
+
+X5 uses opset 11 and raw RGB float32 calibration data in the 0 to 255 range. S boards can use the E26 opset 17 graph with NPY values in the 0 to 1 range. Both use padding value 114 for E26. Pass `--compile` in the corresponding OE environment and verify the resulting artifact on the board separately.

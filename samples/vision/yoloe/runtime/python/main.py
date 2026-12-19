@@ -48,7 +48,7 @@ def main(argv=None):
             args.nms_thres,
             args.resize_type,
             selection.target != "x5"
-            and selection.variant.startswith("11")
+            and selection.variant.startswith(("11", "v8"))
             and not args.no_morph,
             args.max_det,
             not args.multi_label,

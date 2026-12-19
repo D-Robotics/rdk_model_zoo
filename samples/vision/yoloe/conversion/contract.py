@@ -98,5 +98,9 @@ def _tensors(message, tensor_type):
         return
     for descriptor, value in message.ListFields():
         if descriptor.message_type is not None:
-            for child in value if descriptor.is_repeated else (value,):
+            # Older OE images expose label, while protobuf 7 uses is_repeated.
+            repeated = getattr(descriptor, "is_repeated", None)
+            if repeated is None:
+                repeated = descriptor.label == descriptor.LABEL_REPEATED
+            for child in value if repeated else (value,):
                 yield from _tensors(child, tensor_type)

@@ -36,7 +36,7 @@ conversion/
 | s100 | 26n、26s、26m、26l、26x | nash-e | `hb_compile` | NPY RGB float32，0..1 |
 | s100p | 26n、26s、26m、26l、26x | nash-m | `hb_compile` | NPY RGB float32，0..1 |
 
-ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。拒绝 S600、X5 E26、S100P E11，不自动回退到其他平台。准备入口支持全部 14 种目标/变体组合。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
+ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。上表列出默认路线。开发未发布的组合时，请显式使用下方的本地图模式。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
 
 通用 OE 资源：[OE 环境文档](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) 与[工具链下载](https://toolchain.d-robotics.cc/)。
 
@@ -229,3 +229,29 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+## YOLOE v8、11 和 26 固定文本或视觉提示
+
+使用本地 YOLOE v8、11 或 26 分割权重和按类别顺序排列的 JSON 字符串列表。脚本在导出时固定提示，更换提示后需要重新导出和校准。生成的十路直接回归模型走 Ultralytics YOLO 分割推理流程。上文的 4585 类 PF 配方仅用于免提示权重。
+
+```bash
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --opset 11 --output prompt-x5
+python export_prompt26.py --weights yoloe-26n-seg.pt --labels labels.json --visual prompts.npz --opset 17 --output visual-s
+```
+
+v8 和 11 在图内解码 16 档 DFL 分布。文本编码需要安装 Ultralytics CLIP，并将对应编码器放在当前目录。v8 和 11 使用 `mobileclip_blt.ts`，26 使用 `mobileclip2_b.ts`。视觉提示 NPZ 包含名为 `rgb` 的 uint8 RGB 图像 (640, 640, 3)，以及名为 `masks` 的二值掩码 (N, 640, 640)。掩码按类别列表排序，参考图像与验证集分开。清单记录提示来源和相对原始未融合网络的输出误差。两条路径都使用一对多预测头。
+
+如果 oneDNN 的舍入差异影响 CPU 一致性检查，可加 `--native-cpu`，在 PyTorch 参考推理和导出期间禁用 oneDNN。误差阈值保持不变，清单记录后端设置和库版本。
+
+可用 --no-ort-optimizations 比对 ONNX Runtime 优化前的原图。YOLOE-11l 使用 --native-cpu --no-fold --no-ort-optimizations，清单记录后端与优化选项。保持十路输出和原有校验容差。
+
+### 本地 PF 图转换
+
+使用 `--local-graph` 可为 X5、S100、S100P、S600 准备 YOLOE-v8 s/m/l、YOLOE-11 s/m/l 或 YOLOE-26 n/s/m/l/x 的转换配置。该模式校验图和固定的 4,585 类词表，保留空的 `source_asset_id`，不注册下载项。请在仓库根目录运行。以下示例使用已核验的本地导出文件。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx
+python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
+```
+
+X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S 系列可直接使用 E26 的 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。

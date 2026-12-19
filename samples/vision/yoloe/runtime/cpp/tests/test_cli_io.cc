@@ -51,6 +51,18 @@ int main(int argc, char **argv) {
   auto opts = options(args);
   expect(opts.config.protocol == yoloe::Protocol::E26 &&
          !opts.config.do_morph && opts.config.max_det == 300);
+  auto bench = args;
+  bench.insert(bench.end(), {"--pipeline-streams", "2"});
+  rejects([&] { options(bench); });
+  bench.insert(bench.end(), {"--runtime-source-sha256", std::string(64, 'f')});
+  expect(options(bench).streams == 2);
+  bench[bench.size() - 3] = "1";
+  expect(options(bench).streams == 1);
+  bench.back()[0] = 'g';
+  rejects([&] { options(bench); });
+  bench.back()[0] = 'a';
+  bench[bench.size() - 3] = "3";
+  rejects([&] { options(bench); });
   auto bad = args;
   bad.insert(bad.end(), {"--nms-thres", "0.7"});
   rejects([&] { options(bad); });

@@ -20,7 +20,20 @@ template <class F> void rejects(F fn) {
 }
 int main(int argc, char **argv) {
   expect(argc == 4);
+  for (auto board : {"x5", "s100", "s100p", "s600"}) {
+    for (auto variant : {"v8s", "v8m", "v8l"}) {
+      expect(yoloe::supported_native_model({"", board, variant, true}));
+      expect(!yoloe::supported_native_model({"", board, variant}));
+    }
+    expect(!yoloe::supported_native_model({"", board, "v8x", true}));
+  }
   expect(yoloe::supported_native_model({"", "x5", "11s-native-20261102"}));
+  expect(!yoloe::supported_native_model({"", "s600", "26n"}));
+  expect(yoloe::supported_native_model({"", "s600", "26n", true}));
+  expect(yoloe::supported_native_model({"", "s100p", "11l", true}));
+  expect(yoloe::supported_native_model({"", "x5", "26x", true}));
+  expect(!yoloe::supported_native_model({"", "s600", "11x", true}));
+  expect(!yoloe::supported_native_model({"", "unknown", "26n", true}));
   expect(!yoloe::supported_native_model({"", "s100", "11s-native-20261102"}));
   std::string model_path = argv[1], labels = argv[2], expected = argv[3];
   yoloe::SdkModel model{model_path, "s100p", "26n"};

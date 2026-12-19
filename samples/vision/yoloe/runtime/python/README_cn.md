@@ -150,3 +150,7 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### 本地转换验证
+
+可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。

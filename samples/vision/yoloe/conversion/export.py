@@ -15,7 +15,12 @@ if str(ROOT) not in sys.path:
 from utils.py_utils.assets import sha256_file
 from samples.vision.yoloe.model.vocabulary import LABELS_SHA256
 
-VARIANTS = ("11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
+V8_HASHES = {
+    "v8l": "0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37",
+    "v8m": "d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538",
+    "v8s": "df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1",
+}
+VARIANTS = ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
 
 
 def export_checkpoint(*, weights, variant, output_dir, test_image=None, threads=2,
@@ -49,6 +54,8 @@ def export_checkpoint(*, weights, variant, output_dir, test_image=None, threads=
     if ultralytics.__version__ != "8.4.127":
         raise ValueError("Use the pinned export environment: ultralytics==8.4.127.")
     checkpoint_sha = sha256_file(weights)
+    if (variant in V8_HASHES or checkpoint_sha in V8_HASHES.values()) and V8_HASHES.get(variant) != checkpoint_sha:
+        raise ValueError("Unexpected YOLOE-v8 PF checkpoint or scale")
     root.mkdir(parents=True, exist_ok=False)
     report = {
         "status": "exporting",
@@ -114,7 +121,7 @@ def export_checkpoint(*, weights, variant, output_dir, test_image=None, threads=
                 if image is None:
                     raise ValueError(f"Unreadable test image: {image_path}")
                 tensor = prepare_rgb(image) if variant.startswith("26") else (
-                    calibration_tensor(image, "x5", variant) / 255
+                    calibration_tensor(image, "x5", variant, local_graph=variant.startswith("v8")) / 255
                 )
                 value = torch.from_numpy(tensor)
                 record = {"kind": "image", "path": str(image_path),

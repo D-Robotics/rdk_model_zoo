@@ -50,7 +50,7 @@ if _converted_path.exists():
 class Selection:
     target: str
     variant: str
-    asset: Asset
+    asset: Asset | None
     model_path: Path
     local_float_sha256: str | None = None
 
@@ -59,8 +59,12 @@ class Selection:
         return self.local_float_sha256 is not None
 
     @property
+    def source_asset_id(self):
+        return self.asset.reference if self.asset is not None else None
+
+    @property
     def published_float(self):
-        return self.target == "x5" or self.asset.filename in CONVERTED_S
+        return self.asset is not None and (self.target == "x5" or self.asset.filename in CONVERTED_S)
 
 
 def list_models(target=None):
@@ -106,6 +110,7 @@ def resolve_selection(
 ):
     """No implicit downloads or local-file trust; a custom float file needs its digest."""
     concrete = resolve_target(target)
+    explicit_variant = variant
     rows = list_models(concrete)
     if asset_id is not None:
         rows = tuple(row for row in rows if row[2].reference == asset_id)
@@ -113,6 +118,12 @@ def resolve_selection(
         variant = variant or DEFAULTS.get(concrete)
     if variant is not None:
         rows = tuple(row for row in rows if row[1] == variant)
+    if (not rows and asset_id is None and explicit_variant in
+            ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
+            and concrete in ("x5", "s100", "s100p", "s600")
+            and model_path is not None and local_float_sha256 is not None):
+        # No publication is implied by a private conversion.
+        rows = ((concrete, explicit_variant, None),)
     if len(rows) != 1:
         raise ValueError(
             f"No unique YOLOE asset for target={concrete}, variant={variant}, asset_id={asset_id}."
@@ -141,7 +152,7 @@ def resolve_selection(
 
 def build_parser():
     p = argparse.ArgumentParser(
-        description="YOLOE-11/26 prompt-free segmentation with native float or SCALE-quantized outputs."
+        description="YOLOE-v8/11/26 prompt-free segmentation with native float or SCALE-quantized outputs."
     )
     p.add_argument(
         "--target", choices=("auto", "x5", "s100", "s100p", "s600"), default="auto"
@@ -149,7 +160,7 @@ def build_parser():
     p.add_argument(
         "--variant",
         default=None,
-        help="11s/m/l, 26n/s/m/l/x, or x5 11s-native-20261102; defaults unchanged.",
+        help="v8s/m/l, 11s/m/l, 26n/s/m/l/x, or x5 11s-native-20261102; defaults unchanged.",
     )
     p.add_argument(
         "--asset-id", default=None, help="Exact original publication identity."
@@ -221,7 +232,7 @@ def run_dry_run(selection, config) -> int:
             {
                 "target": selection.target,
                 "variant": selection.variant,
-                "source_asset_id": selection.asset.reference,
+                "source_asset_id": selection.source_asset_id,
                 "model_path": str(selection.model_path),
                 "published_float": selection.published_float,
                 "local_float_sha256": selection.local_float_sha256,

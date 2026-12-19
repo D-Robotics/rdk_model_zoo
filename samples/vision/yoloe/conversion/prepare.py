@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from utils.py_utils.assets import sha256_file
 from samples.vision.yoloe.runtime.python.cli import resolve_selection
-from samples.vision.yoloe.conversion.calibration import select_images, write_calibration
+from samples.vision.yoloe.conversion.calibration import LocalGraph, select_images, write_calibration
 from samples.vision.yoloe.conversion.contract import inspect_graph
 from samples.vision.yoloe.conversion.configuration import make_config
 
@@ -80,6 +80,7 @@ def prepare_conversion(
     sample_count=100,
     compile_model=False,
     compiler=None,
+    local_graph=False,
 ):
     """Snapshot validated inputs, prepare calibration/YAML and optionally compile.
 
@@ -88,7 +89,7 @@ def prepare_conversion(
     """
     import yaml
 
-    selection = resolve_selection(target, variant=variant)
+    selection = LocalGraph(target, variant) if local_graph else resolve_selection(target, variant=variant)
     root = Path(output_dir).expanduser().resolve()
     if root.exists():
         raise FileExistsError(f"Refusing existing conversion directory: {root}")
@@ -110,7 +111,7 @@ def prepare_conversion(
     report = {
         "target": selection.target,
         "variant_declared": selection.variant,
-        "source_asset_id": selection.asset.reference,
+        "source_asset_id": None if local_graph else selection.asset.reference,
         "status": "preparing",
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "source": str(source),
@@ -133,7 +134,7 @@ def prepare_conversion(
         ):
             raise ValueError("Source changed while snapshotting conversion inputs.")
         records = write_calibration(
-            paths, root / "calibration", selection.target, selection.variant
+            paths, root / "calibration", selection.target, selection.variant, local_graph=local_graph
         )
         write_json(root / "calibration.json", records)
         config, warnings = make_config(selection, root, graph)
@@ -175,7 +176,8 @@ def build_parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--onnx", required=True, type=Path)
     p.add_argument("--names", required=True, type=Path)
-    p.add_argument("--target", required=True, choices=("x5", "s100", "s100p"))
+    p.add_argument("--target", required=True, choices=("x5", "s100", "s100p", "s600"))
+    p.add_argument("--local-graph", action="store_true", help="Prepare a local PF graph without a published asset ID")
     p.add_argument("--variant", required=True)
     p.add_argument("--cal-images", required=True, type=Path)
     p.add_argument("--output-dir", required=True, type=Path)
@@ -202,6 +204,7 @@ def main(argv=None):
             sample_count=args.sample_count,
             compile_model=args.compile,
             compiler=args.compiler,
+            local_graph=args.local_graph,
         )
         print(json.dumps(report, indent=2))
         return 1 if report["status"] == "compile_failed" else 0
