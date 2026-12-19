@@ -566,6 +566,8 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx 
 
 Use opset 11, 640-square RGB divided by 255, centred letterboxing with padding 114, NV12 input and float NHWC output. Each of the three stride levels packs three 117-channel anchors. The fourth output is a 160×160×32 prototype. For board capture use the compiled model, the same manifest and --backend x5, s100, s100p or s600 with --capture-only. Copy the result directory to the host and run `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`. Use the Ultralytics C++ runner with --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1. The v7 path uses class-wise NMS and up to 300 instances per image.
 
+The v7 mask decoder rounds prototype sampling coordinates to the nearest 1/32 pixel before bilinear interpolation. This matches the OpenCV 4 board runtime when evaluating on hosts with OpenCV 5. Record the OpenCV version when comparing older mask AP results.
+
 `runtime/python/segmentation.py` is a numerical helper for letterboxing, output binding and ROI mask decoding. It does not load models, call the SDK or write files. Use the `eval_v7_seg` entry point above for inference. Board artifacts must contain a single model with packed NV12 on X5 or separate Y/UV planes on S-series boards.
 
 For v7 segmentation, round the scaled image dimensions before padding to match the runtime. Run the shared mapper in the target toolchain container. Replace `s100` with your board and point `cal_images` to representative training images.

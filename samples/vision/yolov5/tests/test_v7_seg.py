@@ -30,6 +30,22 @@ class PackedSegmentation(unittest.TestCase):
         row[85:] = -1
         self.assertFalse(decode(self.outputs, self.geometry)[3][0].any())
 
+    def test_mask_sampling_uses_board_interpolation_grid(self):
+        row = self.outputs[80][0, 10, 12, 117:234]
+        row[:5] = 0
+        row[12] = 0
+        row[85:] = 0
+        row[85] = 2  # Objectness 0.5 gives the first prototype unit weight.
+        proto = self.outputs["proto"]
+        proto[:, :, :23, 0] = np.log(.153 / .847)
+        proto[:, :, 23:, 0] = np.log(.653 / .347)
+        boxes, _, _, masks = decode(self.outputs, (0, 0, 640, 640, 500, 500))
+        self.assertEqual(int(boxes[0, 0]), 71)
+        # Source x=72 maps to 22.7, rounded to 22 + 22/32 on the board.
+        # Interpolating at 22.7 instead would cross the 0.5 mask threshold.
+        self.assertFalse(masks[0][:, 1].any())
+        self.assertTrue(masks[0][:, 2].all())
+
     def test_empty_and_invalid_heads(self):
         self.assertEqual(decode(self.outputs, self.geometry)[0].shape, (0, 4))
         self.outputs[20][0, 0, 0, 0] = np.nan

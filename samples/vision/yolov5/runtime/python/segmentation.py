@@ -111,6 +111,10 @@ def decode(outputs, geometry, score=.001, nms=.6):
         # Sample the prototype at original image pixel centres within each ROI.
         xs = ((np.arange(x1, x2, dtype=np.float32) + .5) * width / w + left) / 4 - .5
         ys = ((np.arange(y1, y2, dtype=np.float32) + .5) * height / h + top) / 4 - .5
+        # Match OpenCV 4 remap on the boards. OpenCV 5 can interpolate at
+        # unrounded positions, changing pixels near the mask threshold.
+        xs = np.rint(xs * 32) / 32
+        ys = np.rint(ys * 32) / 32
         prob = sigmoid(proto @ row[6:])
         roi = cv2.remap(prob, *np.meshgrid(xs, ys), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         masks.append((roi > .5).astype(np.uint8))
