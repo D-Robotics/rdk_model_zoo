@@ -240,8 +240,11 @@ DFL and direct-distance decode math lives in `inc/yolo.hpp`
 (`decode_box_dfl`, `decode_box_ltrb`); the keypoint equations, NMS and
 rendering policies follow the behavior described above.
 
-The standard COCO segmentation and pose heads discard boxes crossing the
-model-input boundary. Standard COCO segmentation uses class-agnostic NMS.
+The pose head discards boxes crossing the model-input boundary. COCO
+segmentation with DFL or direct LTRB keeps partially visible boxes, runs
+per-class NMS before clipping, then ranks survivors by score. The returned
+boxes are clipped to the model canvas. A fractional left or top edge excludes
+the first column or row of the integer mask crop, matching Python.
 Segment renders a **model-input-sized** three-panel image
 (detections, colored mask, combined), with total width `3 * input_width`. Pose
 renders on the original image using its resize/padding arithmetic. A failed

@@ -405,6 +405,29 @@ void run_segment(int classes) {
     expect(near_value(narrow.transform.scale_x, 1.0));
     expect(near_value(narrow.transform.scale_y, 640.0 / 1920));
 
+  } else {
+    // Suppress identical same-class boxes but retain overlapping other classes.
+    auto raw = raw_first;
+    for (int i = 1; i <= 2; ++i) {
+      const int cell = kAnchor + i;
+      raw.outputs[raw.heads.cls[0]][cell * classes + label + (i == 1)] = 3.f - i;
+      float *box = raw.outputs[raw.heads.box[0]].data() + cell * 4;
+      box[0] = 2.f + i;
+      box[1] = box[3] = 2.f;
+      box[2] = 2.f - i;
+    }
+    const auto overlap = model.postprocess(raw);
+    expect(overlap.detections.size() == 2);
+    expect(overlap.detections[0].class_id != overlap.detections[1].class_id);
+
+    raw = raw_first;
+    float *edge = raw.outputs[raw.heads.box[0]].data() + kAnchor * 4;
+    edge[0] = edge[3] = 42.f;
+    const auto clipped = model.postprocess(raw);
+    expect(clipped.detections.size() == 1);
+    expect(clipped.detections[0].x1 == 0 && clipped.detections[0].y2 == 640);
+  }
+  {
     // A constant positive prototype exposes the fractional left/top border
     // independently of interpolation. Preserve the integer ROI dimensions.
     auto raw = raw_first;
