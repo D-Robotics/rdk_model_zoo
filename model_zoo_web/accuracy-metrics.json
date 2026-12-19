@@ -5,6 +5,32 @@
     "segment": "seg"
   },
   "tasks": {
+    "s3d": {
+      "expected_images": 3769,
+      "required": ["ap3d_50", "ap3d_70"],
+      "dataset": "kitti-stereo-chen",
+      "evaluation_scope": {
+        "value": "kitti_chen_test_3769_r40_moderate",
+        "labels": {
+          "zh": "KITTI Chen 划分 · 3769 对 · R40 中等难度",
+          "en": "KITTI Chen split · 3769 pairs · R40 Moderate"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "metrics/ap3d_50",
+          "field": "ap3d_50",
+          "metric": "stereo-ap3d-50",
+          "labels": {"zh": "三维框平均 AP@0.50", "en": "Mean AP3D@0.50"}
+        },
+        {
+          "receipt_field": "metrics/ap3d_70",
+          "field": "ap3d_70",
+          "metric": "stereo-ap3d-70",
+          "labels": {"zh": "三维框平均 AP@0.70", "en": "Mean AP3D@0.70"}
+        }
+      ]
+    },
     "reid": {
       "required": [
         "rank1",

@@ -17,7 +17,7 @@ class AccuracySchemaTest(unittest.TestCase):
             accuracy = {
                 "dataset": profile.get("dataset", "test dataset"),
                 "task": task,
-                "images": 100,
+                "images": profile.get("expected_images", 100),
                 "float_onnx": stage,
                 "runtime": stage,
             }
@@ -25,6 +25,22 @@ class AccuracySchemaTest(unittest.TestCase):
                 accuracy["evaluation_scope"] = profile["evaluation_scope"]["value"]
             with self.subTest(task=task):
                 build_catalog.validate_accuracy(accuracy, task, "fixture.accuracy")
+
+    def test_full_split_counts_cannot_be_replaced_by_smoke_runs_or_camera_counts(self):
+        for task, profile in build_catalog.ACCURACY_SCHEMA["tasks"].items():
+            count = profile.get("expected_images")
+            if count is None:
+                continue
+            invalid = (1, count - 1, count * 2)
+            stage = {field: 0.5 for field in profile["required"]}
+            record = {"dataset": profile["dataset"], "task": task, "images": count,
+                      "evaluation_scope": profile["evaluation_scope"]["value"],
+                      "float_onnx": stage, "runtime": stage}
+            build_catalog.validate_accuracy(record, task, "fixture")
+            for wrong in invalid:
+                with self.subTest(task=task, count=wrong):
+                    with self.assertRaisesRegex(build_catalog.CatalogError, f"images must be {count}"):
+                        build_catalog.validate_accuracy(dict(record, images=wrong), task, "fixture")
 
     def test_aliases_use_the_canonical_task_profile(self):
         for alias, canonical in build_catalog.ACCURACY_SCHEMA["task_aliases"].items():

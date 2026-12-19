@@ -373,6 +373,7 @@ const pendingIds = new Set((fullCatalog.models || [])
   .map(record => record.id));
 
 const taskMetadata = {
+  s3d: { id: taskRegistry.tasks.s3d.facet_id, label: taskRegistry.tasks.s3d.label_zh, description: '通过标定后的左右图像检测三维目标框' },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
   classify: { id: 'image-classification', label: '图像分类', description: '图像分类模型' },
