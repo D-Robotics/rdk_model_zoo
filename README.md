@@ -116,6 +116,8 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
 | **Robotics** | 1 | HIMLoco legged locomotion policy (Unitree Go2) | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
+For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README.md#segment-support) and [YOLOv9 c/e with direct LTRB outputs](./samples/vision/ultralytics_yolo/README.md#v9-direct-seg). Both require manual artifact preparation.
+
 <details>
 <summary><b>Expand full model list (by category and platform)</b></summary>
 
@@ -254,7 +256,7 @@ rdk_model_zoo/
 │       ├── vit/                 # Image classification
 │       ├── yolo26_depth/        # Monocular depth estimation
 │       ├── yoloe/               # Prompt-free instance segmentation
-│       ├── yolov5/              # Object detection
+│       ├── yolov5/              # Object detection and v7.0 instance segmentation
 │       └── yoloworld/           # Open-vocabulary object detection
 ├── datasets/                    # Sample datasets & download scripts
 ├── docs/                        # Standards, architecture, release manifests & user guides

@@ -23,6 +23,7 @@ import numbers
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from typing import Callable, Iterable, Optional, Sequence, Tuple
 
@@ -88,6 +89,7 @@ class ConversionPlan:
     calibration_resize: str
     calibration_interpolation: str
     calibration_pad: int
+    max_calibration: bool = False
 
     @property
     def calibration_suffix(self) -> str:
@@ -194,13 +196,18 @@ def build_mapper_parser(
         help="Directory containing JPG/PNG calibration images (20-50 recommended).",
     )
     parser.add_argument(
-        "--calibration-resize", choices=("stretch", "letterbox"), default="stretch",
-        help="Calibration image geometry; legacy default is stretch.",
+        "--calibration-resize", choices=("stretch", "letterbox", "letterbox-round"), default="stretch",
+        help="Use letterbox-round for YOLOv5 v7 segmentation or letterbox for truncated dimensions.",
     )
     parser.add_argument(
         "--calibration-interpolation", choices=("nearest", "linear"), default="linear",
         help="OpenCV resize interpolation; legacy default is linear.",
     )
+    if profile.x5_protocol:
+        parser.add_argument(
+            "--max-calibration", action="store_true",
+            help="Use X5 max calibration with max_percentile=1.0 instead of automatic selection.",
+        )
     parser.add_argument(
         "--calibration-pad", type=int, default=127,
         help="RGB padding value for letterbox calibration (0..255).",
@@ -383,12 +390,15 @@ def make_conversion_plan(
     calibration_resize = str(getattr(options, "calibration_resize", "stretch"))
     calibration_interpolation = str(getattr(options, "calibration_interpolation", "linear"))
     calibration_pad = int(getattr(options, "calibration_pad", 127))
-    if calibration_resize not in {"stretch", "letterbox"}:
+    if calibration_resize not in {"stretch", "letterbox", "letterbox-round"}:
         raise ValueError(f"unsupported calibration resize: {calibration_resize}")
     if calibration_interpolation not in {"nearest", "linear"}:
         raise ValueError(f"unsupported calibration interpolation: {calibration_interpolation}")
     if not 0 <= calibration_pad <= 255:
         raise ValueError("calibration pad must be in [0, 255]")
+    max_calibration = getattr(options, "max_calibration", False)
+    if max_calibration and not profile.x5_protocol:
+        raise ValueError("Max calibration requires the X5 toolchain")
     return ConversionPlan(
         toolchain=profile,
         onnx_path=onnx_path,
@@ -414,6 +424,7 @@ def make_conversion_plan(
         calibration_resize=calibration_resize,
         calibration_interpolation=calibration_interpolation,
         calibration_pad=calibration_pad,
+        max_calibration=max_calibration,
     )
 
 
@@ -444,8 +455,11 @@ def render_config(plan: ConversionPlan) -> str:
         "calibration_parameters:",
         f"  cal_data_dir: '{_yaml_path(plan.calibration_dir)}'",
         "  cal_data_type: 'float32'",
-        "  calibration_type: 'default'",
     ]
+    if plan.max_calibration:
+        lines.extend(["  calibration_type: 'max'", "  max_percentile: 1.0"])
+    else:
+        lines.append("  calibration_type: 'default'")
     if profile.x5_protocol:
         optimization = "set_Softmax_input_int8,set_Softmax_output_int8"
         if plan.quantized == "int16":
@@ -518,7 +532,11 @@ def prepare_calibration(
         else:
             height, width = tensor.shape[:2]
             scale = min(plan.input.height / height, plan.input.width / width)
-            new_width, new_height = int(width * scale), int(height * scale)
+            if plan.calibration_resize == "letterbox-round":
+                new_width = max(1, round(width * scale))
+                new_height = max(1, round(height * scale))
+            else:
+                new_width, new_height = int(width * scale), int(height * scale)
             tensor = cv2_module.resize(
                 tensor, (new_width, new_height), interpolation=interpolation)
             pad_width = plan.input.width - new_width
@@ -537,7 +555,10 @@ def prepare_calibration(
         if plan.normalize_calibration:
             np_module.save(str(destination), tensor)
         else:
-            tensor.tofile(str(destination))
+            if not __package__ and str(Path(__file__).resolve().parents[4]) not in sys.path:
+                sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+            from utils.py_utils.x5_calibration import write_raw
+            write_raw(tensor, destination, (1, 3, plan.input.height, plan.input.width))
         generated.append(destination)
     if not generated:
         raise ValueError("none of the calibration images could be decoded")

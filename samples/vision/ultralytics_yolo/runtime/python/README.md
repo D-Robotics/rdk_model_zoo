@@ -107,7 +107,7 @@ Registered families and their decoder protocol:
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL |
+| `yolov9` | detect, seg | DFL or manual direct LTRB for seg |
 | `yolov10` | detect | DFL; NMS-free decode on S-series |
 | `yolo11` | detect, seg, pose, cls | DFL (default family) |
 | `yolo12` | detect | DFL |
@@ -124,6 +124,7 @@ The Default column shows parser values. `null` means resolved later from platfor
 | `--task` | str | `detect` | detect/seg/pose/cls/obb; availability depends on family. |
 | `--family` | str | `null` | Infer recognized local filename, otherwise yolo11. Conflicting explicit family is rejected. |
 | `--model-size` | str | `null` | Family/task default from the published inventory; see model README. |
+| `--direct-ltrb` | flag | `false` | Manual YOLOv9c/e segmentation only. |
 | `--model-path` | str | `null` | Explicit compiled file; never automatically downloaded. |
 | `--asset-id` | str | `null` | Exact group:sample:filename reference; constrains manifest selection. |
 | `--input-shape` | HxW | `null` | Fallback input H×W only when runtime metadata is absent. |
@@ -150,6 +151,17 @@ The Default column shows parser values. `null` means resolved later from platfor
 | `--download` | flag | `false` | Prepare selected published model and exit without inference. |
 
 Non-classification tasks default to letterbox. YOLO26 classification defaults to stretch on every target; other classification families use letterbox on X5 and stretch on S. Set `--reg`, `--strides`, `--mc`, geometry and class count to match the model output protocol. YOLO26 non-classification tasks reject DFL/keypoint/mask overrides differing from 16/17/32. YOLOv13 is published only on X5.
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+From the sample root, use `--direct-ltrb` only with a local YOLOv9c/e segmentation model from this exporter. The flag defaults to off, preserving the published DFL decoder. The direct contract fixes 640 × 640 letterbox, strides 8/16/32, 80 classes and 32 mask coefficients. Score defaults to 0.25 and NMS IoU to 0.70. Use `--dry-run` for a host path check.
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
 
 <a id="results"></a>
 ## Results

@@ -1325,7 +1325,7 @@ class CTestDefaultTests(RunnerFixtureTestCase):
                 self.assertIn(
                     project["name"],
                     ("gemma4-e2b-native", "yoloe-cpp-tests",
-                     "c-utils-file-io-tests"),
+                     "c-utils-file-io-tests", "yolov5-segment"),
                     "unknown OpenCV-requiring project")
 
     @unittest.skipUnless(_interpreter_tool("cmake") and _interpreter_tool("ctest"),
@@ -2968,7 +2968,7 @@ class RealRepositoryTests(unittest.TestCase):
             names,
             {"gemma4-e2b-native", "yoloe-cpp-tests", "asr-cpp-tests",
              "ultralytics-yolo-cpp-common", "paraformer-cpp-tests",
-             "himloco-cpp-tests", "c-utils-file-io-tests"})
+             "himloco-cpp-tests", "c-utils-file-io-tests", "yolov5-segment"})
         for project in registry:
             source = REPO / project["source"]
             self.assertTrue(
@@ -2977,6 +2977,8 @@ class RealRepositoryTests(unittest.TestCase):
         # The two runtime/cpp roots are registered at their actual project
         # locations, not at some derived tests subdirectory.
         sources = {project["name"]: project["source"] for project in registry}
+        self.assertEqual(sources["yolov5-segment"],
+                         "samples/vision/yolov5/tests/cpp")
         self.assertEqual(sources["paraformer-cpp-tests"],
                          "samples/speech/paraformer/runtime/cpp")
         self.assertEqual(sources["himloco-cpp-tests"],

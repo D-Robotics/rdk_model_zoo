@@ -116,6 +116,8 @@ python3 main.py \
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 | **机器人运控** | 1 个 | HIMLoco 足式机器人运动控制策略（Unitree Go2） | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
+使用本地编译的模型进行实例分割时，请参阅 [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README_cn.md#segment-support) 和 [YOLOv9 c/e 直接输出 LTRB](./samples/vision/ultralytics_yolo/README_cn.md#v9-direct-seg)。两组模型均需手动准备制品。
+
 <details>
 <summary><b>展开完整模型列表（按类别与支持平台）</b></summary>
 
@@ -254,7 +256,7 @@ rdk_model_zoo/
 │       ├── vit/                 # 图像分类
 │       ├── yolo26_depth/        # 单目深度估计
 │       ├── yoloe/               # 免提示实例分割
-│       ├── yolov5/              # 目标检测
+│       ├── yolov5/              # 目标检测与 v7.0 实例分割
 │       └── yoloworld/           # 开放词表目标检测
 ├── datasets/                    # 示例数据集与下载脚本
 ├── docs/                        # 工程规范、架构说明、版本制品清单与用户指南

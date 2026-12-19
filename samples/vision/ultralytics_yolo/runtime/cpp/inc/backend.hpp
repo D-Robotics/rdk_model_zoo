@@ -342,10 +342,13 @@ class TaskOutputs {
     for (size_t i = 0; i < tensors_.size(); ++i) {
       if (allocated_[i])
         throw std::invalid_argument("Task output already allocated.");
-      check(YOLO_SYS_ALLOC_CACHED(YOLO_SYS_MEM(tensors_[i]),
-                                  tensors_[i].properties.alignedByteSize),
+      const int rc = YOLO_SYS_ALLOC_CACHED(YOLO_SYS_MEM(tensors_[i]),
+                                           tensors_[i].properties.alignedByteSize);
+      // The SDK can return an acquired allocation alongside an error code.
+      // Record ownership before the error check to unwind partial allocation.
+      allocated_[i] = YOLO_SYS_MEM(tensors_[i])->virAddr != nullptr;
+      check(rc != 0 ? rc : (allocated_[i] ? 0 : -1),
             "Cannot allocate task output.");
-      allocated_[i] = true;
     }
   }
   hbDNNTensor* tensors() { return tensors_.data(); }

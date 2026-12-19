@@ -5,7 +5,7 @@
 <a id="dataset"></a>
 ## 数据集
 
-源提供 X5 的 `test_data/bus.jpg`、S 的 `test_data/kite.jpg` 以及 `coco_classes.names`，没有带标签的 mAP benchmark harness。评估器在相同图片、目标板卡、制品和阈值下比较两套实现的完整运行，是一致性证据工具，不是 mAP 评估器。
+源提供 X5 的 `test_data/bus.jpg`、S 的 `test_data/kite.jpg` 以及 `coco_classes.names`，检测评估器在相同图片、目标板卡、制品和阈值下比较两套实现的完整运行。实例分割评测使用 [COCO val2017](https://cocodataset.org/#download) 全部 5000 张图片和 instances_val2017.json。
 
 <a id="directory"></a>
 ## 目录结构
@@ -16,6 +16,7 @@ evaluator/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 ├── compare.py  # Python 脚本
+├── eval_v7_seg.py  # COCO 全量实例分割评测
 └── source_reference.py  # Python 脚本
 ```
 
@@ -115,6 +116,23 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 非零返回码、模型/图片摘要或阈值不一致都以非零返回码失败并保留已收集
 证据；原生失败绝不能以空数组通过。这些原生对照步骤在真实板卡上执行
 （构建说明见 `runtime/cpp/README_cn.md`）。
+
+### YOLOv5 v7.0 实例分割
+
+从官方 COCO 数据集准备 `coco/val2017/` 和 `coco/annotations/instances_val2017.json`。安装 NumPy、OpenCV 和 pycocotools，浮点推理安装 ONNX Runtime，板端推理安装相应 SDK。使用[转换脚本](../conversion/README_cn.md#export)生成的清单。
+
+```bash
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend onnx --root coco --model seg-n/model.onnx \
+  --manifest seg-n/manifest.json --output fp-n
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend s100 --root coco --model samples/vision/yolov5/model/s100/yolov5n-seg.hbm \
+  --manifest seg-n/manifest.json --output board-n --capture-only
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score board-n --root coco
+```
+
+按已准备的模型制品选择 x5、s100、s100p 或 s600。S100 使用 `--capture-only`，再将采集目录复制到具备相同验证图片与标注的主机评分。采集流式写入 `records.jsonl` 和 `capture.json`，记录数据集、模型及预测 SHA-256。评分逐类别计算并合并 COCO 指标至 `metrics.json`，同时生成 `classes.csv`。全量评估使用置信度 0.001、按类别 NMS 0.6，每图最多 300 条预测；COCO AP 使用标准 100 检测上限指标。对照浮点基线时记录 OpenCV 和 ONNX Runtime 版本。
+
 
 <a id="metrics"></a>
 ## 指标

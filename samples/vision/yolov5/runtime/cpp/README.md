@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # YOLOv5 native C++ runtime
 
 This directory is the native C++ runtime of the YOLOv5 sample,
-delivered as the ordinary five files: `inc/detect.hpp` + `src/detect.cpp` own
+with dedicated model files: `inc/detect.hpp` + `src/detect.cpp` own
 the detection model (SDK-free tensor gates, head decoder, S dequantizer, and
 the X5 HB-DNN and S UCP backends behind compile-time target guards in the same
 translation unit), `inc/cli.hpp` + `src/cli.cpp` own the command line, the
@@ -22,8 +22,8 @@ Run YOLOv5 detection with the X5 HB-DNN or S UCP adapter. The native application
 
 ```text
 cpp/
-├── inc/  # detect.hpp (model), cli.hpp (CLI)
-├── src/  # main.cpp, cli.cpp, detect.cpp
+├── inc/  # detect.hpp, segment.hpp (models), cli.hpp (CLI)
+├── src/  # main.cpp, cli.cpp, detect.cpp, segment.cpp, segment_cli.cpp
 ├── CMakeLists.txt  # Explicit-target build
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
@@ -51,7 +51,7 @@ differ between S600 and the rest.
 ## Dependencies
 
 - CMake ≥ 3.16 and a C++17 compiler.
-- OpenCV development headers and libraries (rendered output only).
+- OpenCV development headers and libraries.
 - Horizon DNN headers under `/usr/hobot/include` and libraries under
   `/usr/hobot/lib`; the S target additionally links `hbucp`.
 - The shared C++ helpers in `utils/c_utils` (`preprocess`, `postprocess`,
@@ -108,15 +108,62 @@ external `--model-path` is accepted only together with the exact `--asset-id`
 from the manifest. Expect `result.jpg` (or `--output <file>`) plus, when
 `--dump-dir` is given, a `manifest.json` and one raw file per tensor.
 
+<a id="segment-v7"></a>
+### YOLOv5 v7 instance segmentation
+
+X5, S100, S100P and S600 use a 640×640 segmentation protocol. Prepare
+`model/<target>/yolov5n-seg.bin` (X5) or `yolov5n-seg.hbm` (S series)
+manually using the [conversion guide](../../conversion/README.md).
+Artifacts are unpublished; board accuracy and performance are pending.
+
+```bash
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target x5 --dry-run
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target s100 --variant n-v7.0 --model-path /absolute/yolov5n-seg.hbm --test-img /absolute/bus.jpg
+```
+
+Segmentation accepts `--task segment` (alias `seg`),
+`--variant {n,s,m,l,x}-v7.0` (default n-v7.0), standalone `--model-path`,
+`--max-det` (100), `--resize-type 1` (letterbox), and `--no-save` (skip image output).
+Thresholds default to 0.25 / 0.45. Scheduling requires priority 0 and
+BPU core -1. Segmentation supports `--dump-dir`, writing instances.json and one binary
+ROI PNG per instance. `--asset-id` applies to published detection artifacts.
+
+`YoloV5Segment` exposes preprocess, infer, postprocess and predict
+using the shared C++ SDK backend. It converts uint8 BGR through a
+114-padded letterbox to 640×640 NV12. Three F32 NHWC anchor heads have
+80/40/20 square grids ×351 channels and the prototype is 160×160×32.
+Binding uses unique tensor shapes. Results contain original-image xyxy boxes,
+class IDs, scores and uint8 binary ROI masks. The default image overlays masks.
+
+
+Run a one- or two-stream benchmark for stage latency, end-to-end latency
+and aggregate throughput.
+
+```bash
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target s100 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 --rounds 3 --benchmark-json /tmp/benchmark.json --no-save
+```
+
+`--opencv-threads` defaults to 0 (all online CPUs). `--no-save` skips
+image and instance dumps. An explicitly requested benchmark JSON is still written.
+
 <a id="parameters"></a>
 ## Parameters
 
 | Parameter | Default | Description |
 | --- | --- | --- |
+| `--task` | `detect` | `detect`, `segment` (alias `seg`) |
+| `--max-det` | `100` | Segmentation instance limit |
+| `--resize-type` | `1` | Letterbox |
+| `--no-save` | off | Skip result image and segmentation instance dump |
+| `--benchmark` | off | Segmentation benchmark |
+| `--warmup` / `--runs` / `--rounds` | 20 / 200 / 3 | Per-stream warmup, timed frames and rounds |
+| `--pipeline-streams` | 1 | One or two independent streams |
+| `--opencv-threads` | 0 | 0 = all online CPUs |
+| `--benchmark-json` / `--json-path` | none | Explicit benchmark JSON path |
 | `--target` | `auto` | `x5`, `s100`, `s100p` or `s600`; `auto` resolves from board identity in the launcher |
 | `--variant` | X5 `s-v2.0`, S `x-672` | Artifact variant; per-board default shown |
-| `--asset-id` | omitted | Required together with `--model-path`; must match the manifest exactly |
-| `--model-path` | resolved manifest path | Model file; only valid with `--asset-id` |
+| `--asset-id` | omitted | Required with detection `--model-path`; segmentation uses manual artifacts |
+| `--model-path` | resolved manifest path | Model file; segmentation accepts standalone path |
 | `--test-img` | sample test data | BGR input image |
 | `--label-file` | none | One class label per line for rendering |
 | `--output` | `result.jpg` | Rendered output image |

@@ -20,6 +20,12 @@ Input is a local Ultralytics PyTorch `.pt` checkpoint matching the selected task
 
 ```text
 conversion/
+├── compile_v9_seg.py
+├── export_v9_seg.py
+├── segmentation_ptq.py
+├── tests/
+├── licenses/
+├── UPSTREAM_NOTICE.md
 ├── imgs/  # Files for imgs
 ├── yolo26/  # Files for yolo26
 ├── README.md  # English instructions
@@ -468,6 +474,35 @@ python samples/vision/ultralytics_yolo/conversion/mapper.py \
   --cal-images /datasets/calibration \
   --output-dir /models/compiled
 ```
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+Run from the repository root. Install PyTorch, ONNX and ONNX Runtime in the export environment with Ultralytics 8.4.249 and OpenCV. Obtain `yolov9c-seg.pt` or `yolov9e-seg.pt` from [upstream](UPSTREAM_NOTICE.md). The exporter checks its pinned SHA-256 before loading. For e, change the weight and output names and pass `--disable-mkldnn`. Use a new directory per run.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
+  --weights /models/yolov9c-seg.pt --opset 17 --output /work/v9c \
+  --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --annotation /data/coco/annotations/instances_val2017.json
+```
+
+In the target OpenExplore container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY.
+
+| Platform | Opset | March | Compiler |
+|---|---|---|---|
+| x5 | 11 | bayes-e | hb_mapper O3 |
+| s100 | 17 | nash-e | hb_compile O2 |
+| s100p | 17 | nash-m | hb_compile O2 |
+| s600 | 17 | nash-p | hb_compile O2 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
+  --platform s600 --onnx /work/v9c/model.onnx --manifest /work/v9c/manifest.json \
+  --cal-images /data/calibration --val-images /data/coco/val2017 --output /work/v9c-s600
+```
+
+Check `conversion-manifest.json`, the generated YAML under `work/` and the OE report. Require ten NHWC float32 outputs, three sets of class, distance and coefficient maps (80/4/32 channels) plus a 160 × 160 × 32 prototype. Verify each compiled product on its target before use.
 
 <a id="validation"></a>
 ## Post-conversion validation

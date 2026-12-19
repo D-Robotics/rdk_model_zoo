@@ -84,6 +84,18 @@ bash samples/vision/ultralytics_yolo/model/fulldownload.sh \
 ```
 `fulldownload.sh` 下载目标板的全部已发布制品；可用 `--family` 限定范围。
 
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+仅支持手动准备。选择 c 或 e，在对应工具链中编译。用 `conversion-manifest.json` 的 `artifact_sha256` 核对编译文件，按下表复制，并保留清单与源图。暂无公开 URL，公开 SHA-256 为 `null (unknown)`。模型输入为 640 × 640 NV12，标签使用 COCO 顺序的 `test_data/coco_classes.names`。
+
+| 目标板卡 | Sample 根目录下的手动制品 |
+|---|---|
+| x5 | `model/x5/yolov9c-seg.bin`, `model/x5/yolov9e-seg.bin` |
+| s100 | `model/s100/yolov9c-seg.hbm`, `model/s100/yolov9e-seg.hbm` |
+| s100p | `model/s100p/yolov9c-seg.hbm`, `model/s100p/yolov9e-seg.hbm` |
+| s600 | `model/s600/yolov9c-seg.hbm`, `model/s600/yolov9e-seg.hbm` |
+
 <a id="accompanying-files"></a>
 ## 输入、标签与后续步骤
 

@@ -187,6 +187,12 @@ HOST_VALIDATION_DIR = "utils/tools/host_validation"
 #: :data:`MANDATORY_SAFE_DEFINES`).
 CTEST_PROJECTS = (
     {
+        "name": "yolov5-segment",
+        "source": "samples/vision/yolov5/tests/cpp",
+        "requires_opencv": True,
+        "note": "YOLOv5 v7 segmentation with X5 and UCP SDK doubles",
+    },
+    {
         "name": "gemma4-e2b-native",
         "source": "samples/llm/gemma4-e2b/tests/native",
         "requires_opencv": True,

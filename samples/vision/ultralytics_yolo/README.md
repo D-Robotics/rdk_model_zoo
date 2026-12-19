@@ -15,6 +15,7 @@ Python binds inputs by target and selects task protocols by family, sharing prep
 
 ```text
 ultralytics_yolo/
+├── tests/
 ├── conversion/  # Export and quantization configuration
 ├── evaluator/  # Evaluation commands and metrics
 ├── model/  # Model files and download scripts
@@ -88,6 +89,24 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --target x5 --task detect \
   --asset-id x5:ultralytics_yolo:yolov8n_detect_bayese_640x640_nv12.bin --dry-run
+```
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+The published matrix describes DFL models. For manual c/e exports on X5, S100, S100P and S600, follow [conversion](conversion/README.md#v9-direct-seg) and [model preparation](model/README.md#v9-direct-seg). Run from the sample directory on S600. Add `--dry-run` to check the path on a host.
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+For C++ use the same model and input. The output shows boxes, masks and their overlay.
+
+```bash
+YOLO_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
+  model/s600/yolov9c-seg.hbm test_data/bus.jpg result-seg-cpp.jpg
 ```
 
 <a id="expected-results"></a>

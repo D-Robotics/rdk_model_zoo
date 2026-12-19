@@ -15,6 +15,7 @@ Python 按目标绑定输入、按模型系列选择任务协议，下载、绘�
 
 ```text
 ultralytics_yolo/
+├── tests/
 ├── conversion/  # 导出与量化配置
 ├── evaluator/  # 评估程序与指标
 ├── model/  # 模型文件与下载脚本
@@ -88,6 +89,24 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --target x5 --task detect \
   --asset-id x5:ultralytics_yolo:yolov8n_detect_bayese_640x640_nv12.bin --dry-run
+```
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+上表列出已发布的 DFL 模型。X5、S100、S100P 和 S600 的 c/e 两档手动制品请按[转换](conversion/README_cn.md#v9-direct-seg)和[模型准备](model/README_cn.md#v9-direct-seg)操作。以下命令在 S600 的 Sample 根目录执行，主机检查路径时加 `--dry-run`。
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+C++ 入口使用同一制品和输入，结果图依次展示检测框、掩码与叠加效果。
+
+```bash
+YOLO_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
+  model/s600/yolov9c-seg.hbm test_data/bus.jpg result-seg-cpp.jpg
 ```
 
 <a id="expected-results"></a>

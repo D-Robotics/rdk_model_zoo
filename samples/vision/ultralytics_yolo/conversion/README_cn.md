@@ -18,6 +18,12 @@ YOLOv8/YOLO11 的 DFL 检测和 YOLO26 的直接 LTRB 检测；下文同时列�
 
 ```text
 conversion/
+├── compile_v9_seg.py
+├── export_v9_seg.py
+├── segmentation_ptq.py
+├── tests/
+├── licenses/
+├── UPSTREAM_NOTICE.md
 ├── imgs/  # imgs 相关文件
 ├── yolo26/  # yolo26 相关文件
 ├── README.md  # 英文说明
@@ -415,6 +421,35 @@ python samples/vision/ultralytics_yolo/conversion/mapper.py \
   --cal-images /datasets/calibration \
   --output-dir /models/compiled
 ```
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+从仓库根目录运行。导出环境需安装 PyTorch、ONNX、ONNX Runtime、Ultralytics 8.4.249 与 OpenCV。从[上游](UPSTREAM_NOTICE.md)取得 `yolov9c-seg.pt` 或 `yolov9e-seg.pt`。加载前会验证固定 SHA-256。e 档替换权重和输出目录名并加 `--disable-mkldnn`。每次使用新的输出目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
+  --weights /models/yolov9c-seg.pt --opset 17 --output /work/v9c \
+  --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --annotation /data/coco/annotations/instances_val2017.json
+```
+
+在目标 OpenExplore 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。
+
+| Platform | Opset | March | Compiler |
+|---|---|---|---|
+| x5 | 11 | bayes-e | hb_mapper O3 |
+| s100 | 17 | nash-e | hb_compile O2 |
+| s100p | 17 | nash-m | hb_compile O2 |
+| s600 | 17 | nash-p | hb_compile O2 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
+  --platform s600 --onnx /work/v9c/model.onnx --manifest /work/v9c/manifest.json \
+  --cal-images /data/calibration --val-images /data/coco/val2017 --output /work/v9c-s600
+```
+
+核对 `conversion-manifest.json`、`work/` 内的 YAML 和 OE 报告。制品应有十个 NHWC float32 输出，包含三组分类、边距和系数图（通道数为 80/4/32），以及 160 × 160 × 32 原型张量。每份制品使用前需在对应板卡验证。
 
 <a id="validation"></a>
 ## 转换后验证

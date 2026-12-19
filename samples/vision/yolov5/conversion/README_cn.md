@@ -554,3 +554,39 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+<a id="segment-v7"></a>
+### YOLOv5 v7.0 实例分割
+
+从官方 [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 下载对应的 `yolov5{n,s,m,l,x}-seg.pt`，并使用提交 `915bbf294bb74c859f0b41f1c23bc395014ea679` 的干净源码。在安装上游依赖、PyTorch、ONNX 和 ONNX Runtime 的独立进程中执行。脚本在反序列化前核对权重摘要，使用实图和固定种子的输入比对四路原始输出，原子写入 `model.onnx` 和 `manifest.json`。
+
+从仓库根目录导出指定尺寸（将 n 改为 s、m、l 或 x）：
+
+```bash
+python3 -m samples.vision.yolov5.conversion.export_v7_seg --source ../yolov5 \
+  --weights yolov5n-seg.pt --image test.jpg --opset 11 --output seg-n
+```
+
+X5 使用 opset 11，S 系列新导出使用 17。此前四板配方均使用 opset 11，复现旧图时选择 11；新导出的 opset 17 需独立验证精度。
+
+ONNX 输入为 RGB float32 NCHW 640×640 除以 255。等比缩放时对尺寸四舍五入、线性插值并居中填充 114。四路输出均为 float32 NHWC，分别是 `pred_8`、`pred_16`、`pred_32`（每点 351 通道）和 `proto`（160×160×32）。
+
+在 X5 OE 1.2.8-py310 或 S OpenExplorer 3.7.0 容器中运行：
+
+```bash
+python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
+  --onnx seg-n/model.onnx --manifest seg-n/manifest.json \
+  --cal-images /data/coco-train-calibration --val-images /data/coco/val2017 \
+  --output seg-n-x5
+```
+
+每个目标使用独立输出目录，将 `x5` 替换为 `s100`、`s100p` 或 `s600`。编译前核对 5000 张验证图片与校准训练图片的文件名及 SHA-256，确保无交集。X5 编译入口根据权重 SHA-256 为 YOLOv5n-Seg 选择最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。其余变体及平台使用自动校准。各配方均使用全部校准图片、2 个编译任务和 latency 模式，工具链参数见下表。
+
+| 目标 | March | 编译器 | 优化级别 |
+|---|---|---|---|
+| x5 | bayes-e | hb_mapper makertbin | O3 |
+| s100 | nash-e | hb_compile | O2 |
+| s100p | nash-m | hb_compile | O2 |
+| s600 | nash-p | hb_compile | O2 |
+
+生成的配置与中间文件保留在输出工作区。脚本写入包含制品文件名和 SHA-256 的 `conversion-manifest.json`，按[模型准备指南](../model/README_cn.md#preparation)将独立制品复制至相应路径。X5 校准为 RGB float32 0–255 NCHW 裸数据，scale 为 1/255；S 使用归一化 RGB float32 NCHW NPY。编译制品必须有四路 float32 NHWC 输出。使用 `hrt_model_exec model_info --model_file FILE.bin`（X5）或 `hb_model_info FILE.hbm`（S）检查单模型、四路输出及输入；X5 为打包 NV12，S 为独立 Y/UV 平面。使用[评估脚本](../evaluator/README_cn.md#command)验证框 AP 和掩码 AP。

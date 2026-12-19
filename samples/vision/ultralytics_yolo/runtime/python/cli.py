@@ -844,6 +844,9 @@ def prepare_runtime_model(profile, args):
             raise ValueError('YOLO26 uses direct LTRB, 17 pose points and 32 mask coefficients; DFL overrides do not apply.')
         if args.task == 'obb':
             kw.update(angle_sign=args.angle_sign, angle_offset=args.angle_offset, regularize=bool(args.regularize))
+    if getattr(args, 'direct_ltrb', False):
+        from samples.vision.ultralytics_yolo.runtime.python.segment import LTRBSegmentationContract
+        kw['contract'] = LTRBSegmentationContract(classes=80)
     return Model, Config(**kw)
 
 # ====================================================================
@@ -933,6 +936,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--model-path', type=str, default=None,
                         help='Path to a compiled model. Overrides the resolved '
                              'default path and is never downloaded.')
+    parser.add_argument('--direct-ltrb', action='store_true',
+                        help='Use a manual 640x640 YOLOv9c/e COCO segmentation export instead of the published DFL model.')
     parser.add_argument('--asset-id', default=None,
                         help='Exact existing manifest reference group:sample:filename; '
                              'use --list-models to inspect references.')
@@ -1037,6 +1042,7 @@ def print_model_listing(profile: PlatformProfile) -> None:
     print(f"  NV12 input      : {profile.input_protocol}")
     print(f"  default NMS IoU : {profile.nms_thres}")
     print("  C++ sources     : detect/classify/pose/segment; board verification separate")
+    print("  manual exports  : yolov9 seg(c/e) --direct-ltrb --model-path PATH")
     print("  published assets:")
     for entry in family_listing(profile):
         tasks = ", ".join(
@@ -1089,6 +1095,19 @@ def describe_plan(profile: PlatformProfile, args) -> dict:
     Raises:
         UnsupportedAssetError: If the platform publishes no such asset.
     """
+    if getattr(args, 'direct_ltrb', False):
+        if (args.family != 'yolov9' or args.task != 'seg' or not args.model_path
+                or args.asset_id or args.download or args.model_size not in (None, 'c', 'e')):
+            raise UnsupportedAssetError(
+                "--direct-ltrb requires --family yolov9 --task seg and a manual c/e --model-path")
+        if (args.input_shape not in (None, (640, 640)) or args.classes_num not in (None, 80)
+                or args.mc != 32 or args.reg != 16 or args.strides != [8, 16, 32]
+                or args.resize_type not in (None, 1)):
+            raise UnsupportedAssetError("YOLOv9 direct segmentation requires 640x640 COCO letterbox and 32 coefficients")
+        args.input_shape = (640, 640)
+        args.resize_type = 1
+        if args.nms_thres is None:
+            args.nms_thres = 0.7
     if args.asset_id:
         select_manifest_reference(profile, args)
     inferred = family_from_filename(profile, args.model_path) if args.model_path else None
@@ -1134,6 +1153,8 @@ def print_dry_run(profile: PlatformProfile, args, plan: dict) -> None:
     print(f"  platform        : {profile.key} ({profile.march})")
     print(f"  task            : {args.task}")
     print(f"  family          : {args.family}")
+    if getattr(args, 'direct_ltrb', False):
+        print("  box encoding    : direct LTRB (manual, COCO 80)")
     print(f"  model file      : {plan['filename']}")
     if plan.get('asset_reference'):
         print(f"  asset reference : {plan['asset_reference']}")

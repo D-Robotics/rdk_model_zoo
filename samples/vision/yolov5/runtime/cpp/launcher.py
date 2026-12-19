@@ -28,6 +28,17 @@ X5_CPP_SOURCE_DEFAULT_VARIANT = "s-v2.0"
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("auto", "x5", "s100", "s100p", "s600"), default="auto")
+    parser.add_argument("--task", choices=("detect", "segment", "seg"), default="detect")
+    parser.add_argument("--max-det", type=int)
+    parser.add_argument("--resize-type", type=int, choices=(1,), default=1)
+    parser.add_argument("--no-save", action="store_true")
+    parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--warmup", type=int, default=20)
+    parser.add_argument("--runs", type=int, default=200)
+    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--pipeline-streams", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--opencv-threads", type=int, default=0)
+    parser.add_argument("--benchmark-json", "--json-path")
     parser.add_argument("--variant")
     parser.add_argument("--asset-id")
     parser.add_argument("--model-path")
@@ -73,9 +84,69 @@ def _validate_runtime_args(args) -> None:
         )
 
 
+def _segment(args):
+    """Manual artifact workflow for the unpublished v7 profile."""
+    _validate_runtime_args(args)
+    if args.max_det is None:
+        args.max_det = 100
+    if args.max_det < 1 or args.priority != 0 or args.bpu_core != -1 or args.asset_id:
+        raise ValueError("segment requires positive max-det, default scheduling and manual artifacts")
+    if min(args.warmup, args.opencv_threads) < 0 or min(args.runs, args.rounds) < 1:
+        raise ValueError("invalid benchmark controls")
+    variants = tuple(f"{size}-v7.0" for size in "nsmlx")
+    if args.list_models:
+        print("\n".join(variants))
+        return 0
+    variant = args.variant or "n-v7.0"
+    if variant not in variants:
+        raise ValueError("unsupported segmentation variant")
+    if args.target == "auto" and args.dry_run:
+        raise ValueError("--dry-run requires an explicit --target")
+    from utils.py_utils.platforms import resolve_target
+    target = resolve_target(args.target)
+    filename = f"yolov5{variant[0]}-seg." + ("bin" if target == "x5" else "hbm")
+    model = Path(args.model_path).expanduser() if args.model_path else binding.SAMPLE_DIR / "model" / target / filename
+    image = Path(args.test_img).expanduser() if args.test_img else binding.SAMPLE_DIR / "test_data" / "bus.jpg"
+    binary = args.binary or CPP / "build" / target / "yolov5_cpp"
+    command = [str(binary), "--task", "segment", "--target", target,
+               "--model-path", str(model), "--test-img", str(image), "--output", args.output,
+               "--score-thres", str(args.score_thres), "--nms-thres", str(args.nms_thres),
+               "--max-det", str(args.max_det)]
+    if args.dump_dir:
+        command.extend(["--dump-dir", str(args.dump_dir)])
+    if args.benchmark:
+        command.extend(["--benchmark", "--warmup", str(args.warmup), "--runs", str(args.runs),
+                        "--rounds", str(args.rounds), "--pipeline-streams", str(args.pipeline_streams),
+                        "--opencv-threads", str(args.opencv_threads)])
+        if args.benchmark_json:
+            command.extend(["--benchmark-json", args.benchmark_json])
+    elif args.benchmark_json:
+        raise ValueError("--benchmark-json requires --benchmark")
+    if args.label_file:
+        command.extend(["--label-file", args.label_file])
+    if args.no_save:
+        command.append("--no-save")
+    if args.dry_run:
+        print(json.dumps({"task": "segment", "target": target, "variant": variant,
+                          "model_path": str(model), "test_img": str(image),
+                          "max_det": args.max_det, "board_status": "not-run", "command": command}, indent=2))
+        return 0
+    from utils.py_utils.platforms import require_execution_target
+    require_execution_target(target)
+    if not model.is_file() or not binary.is_file():
+        raise FileNotFoundError(f"Expected model {model} and executable {binary}")
+    return subprocess.call(command)
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.task in ("segment", "seg"):
+            return _segment(args)
+        if args.benchmark or args.benchmark_json:
+            raise ValueError("benchmark is supported for segment only")
+        if args.max_det is not None:
+            raise ValueError("--max-det is supported for segment only")
         if args.list_models:
             for asset in binding.list_available_assets(args.target):
                 if asset.group == "s" and any(
@@ -119,6 +190,8 @@ def main(argv=None) -> int:
                    "--score-thres", str(args.score_thres), "--nms-thres", str(args.nms_thres),
                    "--priority", str(args.priority), "--bpu-core", str(args.bpu_core),
                    "--asset-id", selection.asset.reference]
+        if args.no_save:
+            command.append("--no-save")
         if args.label_file:
             command.extend(["--label-file", args.label_file])
         if args.dump_dir is not None:

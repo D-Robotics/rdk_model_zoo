@@ -366,6 +366,12 @@ bool write_dump(const RunEvidence& record, std::string* error) {
 void print_help(const char* program) {
   std::cout << "Usage: " << program << " --target <x5|s100|s600> --model-path <file>"
             << " --test-img <file> [options]\n"
+            << "  --task <detect|segment|seg> default detect\n"
+            << "  --max-det <positive>      segment only, default 100\n"
+            << "  --resize-type 1          segment letterbox\n"
+            << "  --benchmark --warmup N --runs N --rounds N (segment)\n"
+            << "  --pipeline-streams <1|2> --opencv-threads N --benchmark-json <path>\n"
+            << "  --no-save                disable result image\n"
             << "  --asset-id <published-id>  checked by launcher, recorded in dump\n"
             << "  --label-file <file>       labels for rendering\n"
             << "  --output <file>           rendered output (default result.jpg)\n"
@@ -381,10 +387,25 @@ void print_help(const char* program) {
 bool parse_options(int argc, char** argv, RuntimeOptions* options) {
   for (int i = 0; i < argc; ++i) options->argv.push_back(argv[i]);
   bool help = false;
+  bool max_det_given = false;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--help" || arg == "-h") { help = true; continue; }
-    if (arg == "--target") options->target = require_value(argc, argv, &i, "--target");
+    if (arg == "--task") options->task = require_value(argc, argv, &i, "--task");
+    else if (arg == "--no-save") options->save_result = false;
+    else if (arg == "--benchmark") options->benchmark = true;
+    else if (arg == "--warmup") options->warmup = parse_int(require_value(argc, argv, &i, "--warmup"), "--warmup");
+    else if (arg == "--runs") options->runs = parse_int(require_value(argc, argv, &i, "--runs"), "--runs");
+    else if (arg == "--rounds") options->rounds = parse_int(require_value(argc, argv, &i, "--rounds"), "--rounds");
+    else if (arg == "--pipeline-streams") options->pipeline_streams = parse_int(require_value(argc, argv, &i, "--pipeline-streams"), "--pipeline-streams");
+    else if (arg == "--opencv-threads") options->opencv_threads = parse_int(require_value(argc, argv, &i, "--opencv-threads"), "--opencv-threads");
+    else if (arg == "--benchmark-json" || arg == "--json-path") options->json_path = require_value(argc, argv, &i, arg.c_str());
+    else if (arg == "--max-det") {
+      max_det_given = true;
+      options->max_det = parse_int(require_value(argc, argv, &i, "--max-det"), "--max-det");
+    }
+    else if (arg == "--resize-type") { if (std::string(require_value(argc, argv, &i, "--resize-type")) != "1") throw std::invalid_argument("Only letterbox resize-type 1 is supported"); }
+    else if (arg == "--target") options->target = require_value(argc, argv, &i, "--target");
     else if (arg == "--model-path") options->model_path = require_value(argc, argv, &i, "--model-path");
     else if (arg == "--test-img") options->image_path = require_value(argc, argv, &i, "--test-img");
     else if (arg == "--label-file") options->label_path = require_value(argc, argv, &i, "--label-file");
@@ -398,6 +419,19 @@ bool parse_options(int argc, char** argv, RuntimeOptions* options) {
     else throw std::invalid_argument("unknown option: " + arg);
   }
   if (help) { print_help(argv[0]); return true; }
+  if (options->task == "seg") options->task = "segment";
+  if (options->task != "detect" && options->task != "segment")
+    throw std::invalid_argument("Unknown task");
+  if (options->task == "detect" && max_det_given) throw std::invalid_argument("--max-det is supported for segment only");
+  if (options->max_det <= 0) throw std::invalid_argument("max-det must be positive");
+  if (options->task == "segment" && (options->priority != 0 || options->bpu_core != -1))
+    throw std::invalid_argument("Segment supports default scheduling");
+  if (options->warmup < 0 || options->runs < 1 || options->rounds < 1 ||
+      options->pipeline_streams < 1 || options->pipeline_streams > 2 || options->opencv_threads < 0)
+    throw std::invalid_argument("Invalid benchmark controls");
+  if (!options->benchmark && !options->json_path.empty()) throw std::invalid_argument("--benchmark-json requires --benchmark");
+  if (options->task == "detect" && options->benchmark)
+    throw std::invalid_argument("Benchmark is available for segment only");
   if (options->target.empty() || options->model_path.empty() || options->image_path.empty())
     throw std::invalid_argument("--target, --model-path and --test-img are required");
   if (options->priority < 0 || options->priority > 255 || options->bpu_core < -1 ||
@@ -506,7 +540,7 @@ int report(const RuntimeOptions& options, const Yolov5::Prediction& run,
   // the CLI's frame matches the fixed source, which rendered onto the image it
   // had just read.
   cv::Mat canvas = source.canvas();
-  render_detections(canvas, record.detections, model_size, true, options.output_path,
+  if (options.save_result) render_detections(canvas, record.detections, model_size, true, options.output_path,
                     load_labels(options.label_path));
   return 0;
 }

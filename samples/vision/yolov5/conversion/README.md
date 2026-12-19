@@ -554,3 +554,39 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+<a id="segment-v7"></a>
+### YOLOv5 v7.0 instance segmentation
+
+Use the official [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) and a clean source checkout at commit `915bbf294bb74c859f0b41f1c23bc395014ea679`. Download the matching `yolov5{n,s,m,l,x}-seg.pt` weights. Use the upstream dependencies, PyTorch, ONNX and ONNX Runtime in a dedicated process. The exporter checks the pinned checkpoint digest before deserialization, compares all four raw outputs on a real image and a seeded input, and atomically saves `model.onnx` and `manifest.json`.
+
+From the repository root, export a size (replace n with s, m, l or x):
+
+```bash
+python3 -m samples.vision.yolov5.conversion.export_v7_seg --source ../yolov5 \
+  --weights yolov5n-seg.pt --image test.jpg --opset 11 --output seg-n
+```
+
+Use opset 11 for X5 and 17 for a new S-series export. The earlier four-board recipe used opset 11 for all targets; use that option to reproduce those exports. New opset 17 exports need independent accuracy validation.
+
+The ONNX input is RGB float32 NCHW 640×640 divided by 255. Letterbox rounds resized dimensions, pads with 114 and uses linear interpolation. Outputs are float32 NHWC `pred_8`, `pred_16`, `pred_32` (351 channels per cell) and `proto` (160×160×32).
+
+In the X5 OE 1.2.8-py310 or S OpenExplorer 3.7.0 container, run:
+
+```bash
+python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
+  --onnx seg-n/model.onnx --manifest seg-n/manifest.json \
+  --cal-images /data/coco-train-calibration --val-images /data/coco/val2017 \
+  --output seg-n-x5
+```
+
+Use a separate output per target and replace `x5` with `s100`, `s100p` or `s600`. Calibration checks the 5000 validation images against the training image filenames and SHA-256 before compilation. For YOLOv5n-Seg on X5, the compiler entry point selects `calibration_type: max` and `max_percentile: 1.0` by checkpoint SHA-256. Other variants and targets use automatic calibration. All recipes use the complete calibration input, two compiler jobs, latency mode and the following settings:
+
+| Target | March | Compiler | Optimization |
+|---|---|---|---|
+| x5 | bayes-e | hb_mapper makertbin | O3 |
+| s100 | nash-e | hb_compile | O2 |
+| s100p | nash-m | hb_compile | O2 |
+| s600 | nash-p | hb_compile | O2 |
+
+The generated configuration and intermediate files remain in the output workspace. The compiler wrapper writes `conversion-manifest.json` with the artifact filename and SHA-256; copy that standalone artifact to the corresponding location in the [model guide](../model/README.md#preparation). X5 uses raw RGB float32 0–255 NCHW calibration with scale 1/255. S uses normalized RGB float32 NCHW NPY calibration. Compiled artifacts must expose four float32 NHWC outputs; inspect metadata with `hrt_model_exec model_info --model_file FILE.bin` (X5) or `hb_model_info FILE.hbm` (S). Verify one model and packed NV12 input on X5 or Y/UV planes on S. Use the [evaluator](../evaluator/README.md#command) to validate both box and mask AP before relying on the artifact.

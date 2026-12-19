@@ -350,7 +350,10 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
     boxes, scores, ids, coefficients = [
         np.concatenate(parts, axis=0) for parts in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    # Equal quantized scores can represent distinct masks. Match the C++
+    # OpenCV path by retaining the first cell in stride and raster order.
+    keep = post.NMS(boxes, scores, ids, nms_thres, stable=True)
+    keep.sort(key=lambda index: -scores[index])
     xyxy = inverse_boxes(boxes[keep], transform)
     masks = _probability_roi_masks(
         outputs["protos"][0], coefficients[keep], boxes[keep], xyxy, transform
@@ -361,6 +364,18 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
         np.array(ids[keep], dtype=np.int64, copy=True),
         masks,
     )
+
+
+def _mask_probabilities(prototype, coefficients):
+    """Yield masks in detection order without materializing every instance at once."""
+    mh, mw, channels = prototype.shape
+    basis = prototype.reshape(-1, channels).T
+    # A 64-instance block at 160 x 160 uses 6.25 MiB per float32 matrix.
+    # Dense scenes at evaluation thresholds can have over 1,000 instances.
+    block_size = 64
+    for start in range(0, len(coefficients), block_size):
+        logits = coefficients[start : start + block_size] @ basis
+        yield from sigmoid(logits).reshape(-1, mh, mw)
 
 
 def _probability_roi_masks(
@@ -381,9 +396,7 @@ def _probability_roi_masks(
     """
     if len(coefficients) == 0:
         return []
-    mh, mw, channels = prototype.shape
-    logits = coefficients @ prototype.reshape(-1, channels).T
-    probabilities = sigmoid(logits).reshape(-1, mh, mw)
+    probabilities = _mask_probabilities(prototype, coefficients)
     ih, iw = transform.model_size
     oh, ow = transform.original_size
     left, top, right, bottom = transform.padding

@@ -31,6 +31,8 @@ ImageNet named labels use `<relative-image-path> <zero-based-class-index>` per l
 
 ```text
 evaluator/
+├── eval_v9_seg.py
+├── coco_segmentation.py
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── eval_batch.py  # Python script
@@ -159,6 +161,28 @@ Review the printed selections and confirm interactively; `--yes` skips that prom
 | `--angle-sign`, `--angle-offset` | 1, 0 | OBB angle transformation |
 
 Each script's `--help` lists its task-specific contract options. YOLO26 uses direct LTRB; other supported detection families use DFL. S YOLOv10 is NMS-free; X5 YOLOv10 retains NMS. Do not force an unsupported family/task combination or use thresholds to hide an incompatible tensor protocol.
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+Run from the repository root with a complete COCO val2017 split. Copy the matching export manifest to the board. The capture uses a score threshold of 0.001, per-class NMS IoU 0.70 and up to 300 detections per image. Use `--capture-only` on the board to stream predictions without scoring them locally. Use the same compiler input ONNX for the floating baseline.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend s600 --manifest /work/v9c/manifest.json \
+  --model samples/vision/ultralytics_yolo/model/s600/yolov9c-seg.hbm \
+  --output /work/capture-v9c-s600 --capture-only
+```
+
+Copy the entire capture directory to the scoring host. The scorer verifies the image, annotation and prediction digests before calculating box and mask AP for each category. Keep `capture.json`, `records.jsonl`, `classes.csv` and `metrics.json` together. For ambiguous tensor names provide `--roles` with a JSON object mapping every exported role to a distinct output name.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score \
+  /work/capture-v9c-s600 --root /data/coco
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend onnx --manifest /work/v9c/manifest.json \
+  --model /work/v9c/model.onnx --output /work/capture-v9c-onnx
+```
 
 <a id="metrics"></a>
 ## Metrics and comparability

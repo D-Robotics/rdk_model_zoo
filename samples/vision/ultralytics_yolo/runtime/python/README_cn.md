@@ -101,7 +101,7 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL |
+| `yolov9` | detect, seg | DFL 或手动分割模型的直接 LTRB |
 | `yolov10` | detect | DFL；S 系列走 NMS-free 解码 |
 | `yolo11` | detect, seg, pose, cls | DFL（默认系列） |
 | `yolo12` | detect | DFL |
@@ -118,6 +118,7 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `--task` | str | `detect` | detect/seg/pose/cls/obb；可用范围取决于系列。 |
 | `--family` | str | `null` | 识别本地文件名中的系列，否则 yolo11；显式系列冲突会拒绝。 |
 | `--model-size` | str | `null` | 使用发布清单中的系列/任务默认尺度，见模型说明。 |
+| `--direct-ltrb` | flag | `false` | 仅适用于手动准备的 YOLOv9c/e 分割模型。 |
 | `--model-path` | str | `null` | 显式编译文件路径，不自动下载。 |
 | `--asset-id` | str | `null` | 精确 group:sample:filename 引用，约束清单选择。 |
 | `--input-shape` | HxW | `null` | 仅在缺少运行时尺寸元数据时指定 H×W。 |
@@ -144,6 +145,17 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `--download` | flag | `false` | 准备所选发布模型后退出，不推理。 |
 
 非分类任务默认 letterbox。分类中，YOLO26 全目标默认拉伸；其他系列 X5 默认 letterbox，S 默认拉伸。输入尺寸、类别数及 `--reg`、`--strides`、`--mc` 须与模型输出协议一致。YOLO26 非分类任务拒绝偏离 16/17/32 的 DFL/关键点/mask 覆盖参数。YOLOv13 仅在 X5 发布。
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+从 Sample 根目录运行。仅对本导出器生成的本地 YOLOv9c/e 分割模型启用 `--direct-ltrb`。该选项默认关闭，沿用已发布的 DFL 解码。直接边距模型固定采用 640 × 640 等比例补边、步长 8/16/32、80 类和 32 个掩码系数。默认置信度 0.25，NMS IoU 为 0.70。主机检查路径时加 `--dry-run`。
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
 
 <a id="results"></a>
 ## 输出结果
