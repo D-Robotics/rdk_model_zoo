@@ -107,9 +107,11 @@ struct YoloClassify::Impl {
         0)
       throw std::runtime_error("Failed to get output tensor properties");
 
-    plan1000 = bind_classification(output_properties);
-    std::cout << "[INFO] Output: 1000 FLOAT32 logits, class byte stride="
-              << plan1000.class_stride << std::endl;
+    if (cfg.reid && (plan.input_h != 448 || plan.input_w != 448 || cfg.resize_type != 0))
+      throw std::invalid_argument("ReID requires 448x448 stretched person crops");
+    vector_plan = bind_classification(output_properties, cfg.reid ? 512 : 1000);
+    std::cout << "[INFO] Output: " << (cfg.reid ? 512 : 1000) << " FLOAT32 values, byte stride="
+              << vector_plan.class_stride << std::endl;
 
     if (!input.allocate(model_handle, plan))
       throw std::runtime_error("Failed to allocate model input tensors");
@@ -131,7 +133,7 @@ struct YoloClassify::Impl {
   Nv12Input input;
   OutputTensorOwner output_owner;
   hbDNNTensorProperties output_properties{};
-  ClassificationPlan plan1000{};
+  ClassificationPlan vector_plan{};
 };
 
 YoloClassify::YoloClassify(const Config& config)
@@ -203,7 +205,7 @@ YoloClassify::RawResult YoloClassify::infer(const Prepared& prepared) {
 
   RawResult raw;
   raw.output_bytes.assign(bytes, bytes + byte_count);
-  raw.plan = impl_->plan1000;
+  raw.plan = impl_->vector_plan;
   raw.model_frame_bgr = prepared.model_frame_bgr;
   raw.transform = prepared.transform;
   raw.source_rows = prepared.source_rows;
@@ -213,6 +215,10 @@ YoloClassify::RawResult YoloClassify::infer(const Prepared& prepared) {
 
 YoloClassify::Result YoloClassify::postprocess(const RawResult& raw) const {
   Result result;
+  if (impl_->cfg.reid) {
+    result.embedding = normalized_embedding(raw.output_bytes, raw.plan);
+    return result;
+  }
   result.topk = classification_topk(raw.output_bytes.data(),
                                     raw.output_bytes.size(), raw.plan,
                                     impl_->cfg.topk);

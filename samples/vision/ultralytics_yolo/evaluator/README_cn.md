@@ -1885,3 +1885,21 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26-ReID 的 Market-1501 基准
+
+使用原始动态 ONNX 和 CPU 版 ONNX Runtime，另需 NumPy、OpenCV。
+`query` 下需有 3368 张查询图，`bounding_box_test` 排除 PID 为 -1 的图片后需有 15913 张。
+按 RGB 浮点值归一化到 [0, 1] 后双线性缩放到 448 × 448。
+复用 OSNet 的检索评测，L2 归一化后计算平方欧氏距离，排除同人同相机，不重排。
+新建输出目录存放特征和百分制 Rank-1、mAP。
+
+核对编译输入时，换用对应的单输出 [1, 512] ONNX 和独立目录重复评测。即使图中省略末端 L2 归一化，检索评分仍会归一化特征。共享主机可用 `--ort-threads 1` 减少 CPU 争用。该参数只用于 ONNX Runtime，默认使用四个算子内线程。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
+  --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
+  --output-dir results/market-n
+```
+
+板端评测使用对应的编译模型，指定 `--backend x5|s100|s100p|s600` 并使用新的输出目录。核对样本摘要和数量后再比较精度。

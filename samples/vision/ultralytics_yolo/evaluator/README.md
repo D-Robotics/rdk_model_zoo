@@ -1894,3 +1894,22 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### Market-1501 reference for YOLO26-ReID
+
+Use the original dynamic ONNX, CPU ONNX Runtime, NumPy and OpenCV. The split
+requires 3,368 images in `query` and 15,913 images in `bounding_box_test` after
+excluding PID -1. Scale RGB floats to [0, 1] and bilinearly resize to 448 × 448.
+The OSNet retrieval metric uses L2-normalized squared Euclidean distance,
+excludes same-person same-camera matches and skips reranking. A new output
+directory stores features and Rank-1 and mAP percentages.
+
+To evaluate the exact compiler input, repeat the command with the corresponding single-output [1, 512] ONNX and a separate directory. Retrieval normalizes the features even if the graph omits final L2 normalization. Set `--ort-threads 1` to limit CPU contention on shared hosts. The default is four intra-op threads. This option applies only to ONNX Runtime.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
+  --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
+  --output-dir results/market-n
+```
+
+Use the compiled model with `--backend x5|s100|s100p|s600` and a new output directory. Compare sample counts and dataset digests before reporting accuracy.

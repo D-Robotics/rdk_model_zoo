@@ -776,3 +776,27 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLO26-ReID
+
+Use the dynamic YOLO26-ReID ONNX encoder with onnx, onnxslim, onnxruntime
+and NumPy. The adapter fixes the input at [1, 3, 448, 448] and extracts the
+512 features before L2 normalization. Normalize on the host after inference.
+Three seeded inputs check the normalized vectors against the original before saving.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_bpu.py \
+  --source /models/yolo26n-reid.onnx --output /models/yolo26n-reid.bpu.onnx
+```
+
+For the separate YOLO26-ReID-Market checkpoints use the
+[pinned ReID source](https://github.com/ultralytics/ultralytics/tree/d8ef38435ecd579995fd7ffb42a81a8e140b4713)
+on PYTHONPATH. The exporter checks the training dataset and input size,
+compares normalized features with PyTorch and checks host normalization
+against the float ONNX. Use the same 448-square stretch protocol for both
+Model Zoo paths. Report this checkpoint separately from MSMT17 weights.
+
+```bash
+PYTHONPATH="$YOLO26_REID_SOURCE" python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_reid_market.py \
+  --weights yolo26n-reid-market.pt --reference yolo26n-reid-market.onnx --output yolo26n-reid-market.bpu.onnx
+```

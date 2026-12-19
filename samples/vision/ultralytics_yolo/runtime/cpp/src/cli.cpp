@@ -253,7 +253,7 @@ size_t result_output_count(const YoloPose::Result& result) {
   return result.detections.size();
 }
 size_t result_output_count(const YoloClassify::Result& result) {
-  return result.topk.size();
+  return result.embedding.empty() ? result.topk.size() : result.embedding.size();
 }
 size_t result_output_count(const YoloObb::Result& result) {
   return result.detections.size();
@@ -265,7 +265,7 @@ void print_usage(const char* program) {
   std::cout
       << "Usage: " << program << " [model] [image] [result.jpg] [options]\n"
       << "Options:\n"
-      << "  --task detect|segment|pose|classify|obb\n"
+      << "  --task detect|segment|pose|classify|obb|reid\n"
       << "                       Task runtime to run (default: detect)\n"
       << "  --head auto|dfl|ltrb\n"
       << "                       Box decode contract (default: auto-detect\n"
@@ -403,6 +403,10 @@ Options parse_options(int argc, char** argv) {
         "source/reference_bin_models/pose/yolo11n_pose_bayese_640x640_nv12.bin";
     options.image_path = "test_data/bus.jpg";
     options.output_path = "pose_result.jpg";
+  } else if (options.task == "reid") {
+    if (positional.size() != 2)
+      throw std::runtime_error("ReID requires a model path and a person crop");
+    options.resize_type = 0;
   } else if (options.task == "classify") {
     options.model_path =
         "source/reference_bin_models/cls/yolo11n_cls_bayese_224x224_nv12.bin";
@@ -415,7 +419,7 @@ Options parse_options(int argc, char** argv) {
     if (!options.nms_given) options.nms_threshold = 0.2f;
   } else {
     throw std::runtime_error(
-        "--task must be detect, segment, pose, classify or obb");
+        "--task must be detect, segment, pose, classify, reid or obb");
   }
   if (!positional.empty()) {
     options.model_path = positional[0];
@@ -607,6 +611,12 @@ void report_pose(const Options& options, const YoloPose::Prediction& run,
 
 void report_classify(const Options& options,
                      const YoloClassify::Prediction& run) {
+  if (options.task == "reid") {
+    std::cout << "[INFO] L2-normalized embedding:";
+    for (float value : run.result.embedding) std::cout << " " << value;
+    std::cout << std::endl;
+    return;
+  }
   std::cout << "[INFO] Classification results:" << std::endl;
   std::cout << "[INFO] Image: " << options.image_path << std::endl;
   std::cout << std::endl;
@@ -797,12 +807,14 @@ int run_classify_benchmark(const Options& options, const SourceImage& source,
                            YoloClassify* main_model,
                            const YoloClassify::Prediction& validation) {
   return run_task_benchmark(
-      options, source, main_model, validation.result.topk.size(),
-      "native_cpp_yolo_classify", "topk_predictions",
-      "in_memory_bgr_to_topk_predictions",
+      options, source, main_model, result_output_count(validation.result),
+      options.task == "reid" ? "native_cpp_yolo_reid" : "native_cpp_yolo_classify",
+      options.task == "reid" ? "normalized_embedding" : "topk_predictions",
+      options.task == "reid" ? "in_memory_bgr_to_l2_embedding" : "in_memory_bgr_to_topk_predictions",
       [](const Options& parsed) {
         YoloClassify::Config config;
         config.model_path = parsed.model_path;
+        config.reid = parsed.task == "reid";
         config.topk = parsed.topk;
         config.resize_type = parsed.resize_type;
         return config;
