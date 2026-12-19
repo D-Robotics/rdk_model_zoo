@@ -28,7 +28,14 @@ def pair_list(root, count):
             for name in sorted(random.Random(26).sample(sorted(left), count))]
 
 
-def prepare_pair(left, right, normalized):
+def prepare_pair(left, right, normalized, *, siamese=False):
+    if siamese:
+        from stereo_image import stereo_canvas
+
+        pair = stereo_canvas(left, right, siamese=True)
+        tensors = [np.ascontiguousarray(rgb.transpose(2, 0, 1)[None], dtype=np.float32)
+                   for rgb in np.split(pair, 2, axis=2)]
+        return [x / 255 for x in tensors] if normalized else tensors
     if left is None or right is None or left.shape != right.shape:
         raise ValueError("Unreadable or mismatched stereo images")
     height, width = left.shape[:2]
@@ -65,13 +72,18 @@ def paired_config(plan):
 def compile_stereo(args):
     import onnx
 
-    graph = onnx.load(args.onnx).graph
+    model = onnx.load(args.onnx)
+    graph = model.graph
     inputs = [(v.name, [d.dim_value for d in v.type.tensor_type.shape.dim], v.type.tensor_type.elem_type)
               for v in graph.input]
     if inputs != [(name, [1, 3, 384, 1248], onnx.TensorProto.FLOAT) for name in ("left_img", "right_img")]:
         raise ValueError("Expected left and right static KITTI inputs in order")
-    if len(graph.output) != 1 or [d.dim_value for d in graph.output[0].type.tensor_type.shape.dim] != [1, 84, 9828]:
-        raise ValueError("Expected full stereo predictions including uncertainty and center offsets")
+    channels = 14 if args.siamese else 84
+    if len(graph.output) != 1 or [d.dim_value for d in graph.output[0].type.tensor_type.shape.dim] != [1, channels, 9828]:
+        raise ValueError(f"Expected {channels}-channel stereo predictions")
+    if args.siamese and (graph.output[0].name != "siamese_predictions" or
+                          "siamese_checkpoint_sha256" not in {p.key for p in model.metadata_props}):
+        raise ValueError("Expected an exported legacy stereo3ddet model")
     pairs = pair_list(args.root, args.count)
     profile = x5_toolchain() if args.platform == "x5" else s_toolchain(S_MARCH[args.platform])
     args.cal_images = args.root / "images/train"
@@ -83,7 +95,8 @@ def compile_stereo(args):
         (plan.calibration_dir / side).mkdir(parents=True)
     manifest = []
     for index, paths in enumerate(pairs):
-        tensors = prepare_pair(*(cv2.imread(str(p)) for p in paths), plan.normalize_calibration)
+        tensors = prepare_pair(*(cv2.imread(str(p)) for p in paths), plan.normalize_calibration,
+                               siamese=args.siamese)
         for side, path, tensor in zip(("left", "right"), paths, tensors):
             dest = plan.calibration_dir / side / (f"{index:05d}" + plan.calibration_suffix)
             if plan.normalize_calibration:
@@ -105,6 +118,7 @@ def compile_stereo(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--siamese", action="store_true", help="Historical stereo3ddet graph")
     parser.add_argument("--platform", required=True, choices=("x5", *S_MARCH))
     parser.add_argument("--root", type=Path, required=True, help="KITTI Chen root containing images/train")
     parser.add_argument("--ws", type=Path, required=True, help="New output directory")

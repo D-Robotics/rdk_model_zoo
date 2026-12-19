@@ -4,6 +4,21 @@ import unittest
 
 
 class StereoCaptureTest(unittest.TestCase):
+    def test_siamese_layout(self):
+        import numpy as np
+        from samples.vision.ultralytics_yolo.runtime.python.stereo_output import full_output
+
+        raw = np.arange(14 * 9828, dtype=np.float32).reshape(1, 14, 9828)
+        with self.assertRaises(ValueError):
+            full_output(raw)
+        for view in (raw, raw[:, :, None], raw.transpose(0, 2, 1)[:, None]):
+            np.testing.assert_array_equal(full_output(view, siamese=True), raw)
+        with self.assertRaises(ValueError):
+            full_output(np.zeros((1, 84, 9828), np.float32), siamese=True)
+        raw[0, 13, 0] = np.nan
+        with self.assertRaises(ValueError):
+            full_output(raw, siamese=True)
+
     def test_camera_export(self):
         import tempfile
         from pathlib import Path

@@ -1899,3 +1899,11 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 
 评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
 相机标定和标注，样本数按图像对计算。
+
+### 早期 YOLO26 stereo3ddet-siamese（n/s/m/l）
+
+按[英文示例](README.md#historical-yolo26-stereo3ddet-siamese-nsml)从样例目录执行，使用独立的
+[Ultralytics 历史源码](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)、配置目录和 KITTI Chen 标签缓存。
+X5 使用 opset 11，S100、S100P 和 S600 使用 opset 17。
+转换脚本 mapper_stereo.py、板端采集脚本 capture_yolo_s3d.py 和评测脚本 eval_yolo_s3d.py 都需加 `--siamese`。
+14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。暂不支持导出相机参数。

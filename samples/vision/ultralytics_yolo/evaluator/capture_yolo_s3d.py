@@ -18,7 +18,7 @@ def capture(args):
     if not 0 <= args.start < len(paths) or args.count < 1:
         raise ValueError("Invalid capture range")
     args.output.mkdir(parents=True, exist_ok=True)
-    model = StereoOutput(args.model, args.backend)
+    model = StereoOutput(args.model, args.backend, siamese=args.siamese)
     sha = hashlib.sha256(args.model.read_bytes()).hexdigest()
     for path in paths[args.start:args.start + args.count]:
         right = path.parent.parent / "right" / path.name
@@ -32,6 +32,7 @@ def capture(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--siamese", action="store_true", help="Historical stereo3ddet graph")
     parser.add_argument("--backend", required=True, choices=("x5", "s100", "s100p", "s600"))
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--root", required=True, type=Path)

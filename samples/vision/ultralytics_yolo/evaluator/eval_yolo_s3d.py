@@ -25,7 +25,17 @@ def unpack(raw, grid):
     return pred
 
 
-def read_capture(path, hashes, previous):
+def unpack_siamese(raw):
+    """Historical stereo3ddet exports have scalar depth and two orientation channels."""
+    if raw.shape != (1, 14, 9828) or raw.dtype != np.float32 or not np.isfinite(raw).all():
+        raise ValueError("Expected finite FP32 stereo3ddet predictions [1,14,9828]")
+    import torch
+
+    keys = ("det", "lr_distance", "dimensions", "orientation", "depth")
+    return dict(zip(keys, torch.from_numpy(raw).split((7, 1, 3, 2, 1), dim=1)))
+
+
+def read_capture(path, hashes, previous, channels=84):
     with np.load(path, allow_pickle=False) as record:
         identity = (str(record["backend"]), str(record["model_sha256"]))
         if identity[0] not in ("x5", "s100", "s100p", "s600") or len(identity[1]) != 64:
@@ -35,7 +45,7 @@ def read_capture(path, hashes, previous):
         if record["inputs"].tolist() != hashes:
             raise ValueError(f"Stereo input mismatch for {path}")
         raw = record["raw"]
-        if raw.dtype != np.float32 or raw.shape != (1, 84, 9828):
+        if raw.dtype != np.float32 or raw.shape != (1, channels, 9828):
             raise ValueError("Expected full FP32 predictions")
         return raw, identity
 
@@ -52,27 +62,41 @@ def write_camera(directory, stem, calib, grid):
         np.savetxt(stream, np.concatenate([values, grid]))
 
 
-def evaluate(model, root, output, split, capture=None, camera_dir=None):
+def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=False):
     import onnxruntime as ort
     import torch
     import yaml
-    from ultralytics.models.yolo.s3d.val import Stereo3DDetValidator
+    if siamese:
+        if camera_dir is not None:
+            raise ValueError("Legacy stereo3ddet has no S3D camera grid")
+        from ultralytics.models.yolo.stereo3ddet.val import Stereo3DDetValidator
+    else:
+        from ultralytics.models.yolo.s3d.val import Stereo3DDetValidator
     from ultralytics.utils import ROOT
 
-    config = ROOT / "cfg/datasets/kitti-stereo-chen.yaml"
+    config = ROOT / "cfg/datasets" / ("kitti-stereo.yaml" if siamese else "kitti-stereo-chen.yaml")
     data = yaml.safe_load(config.read_text())
     data["val"] = dict(type="kitti_stereo", split=split, root=str(root.resolve()))
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 3
+    options.intra_op_num_threads = 1 if siamese else 3
     session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
     meta = session.get_modelmeta().custom_metadata_map
-    grid = torch.tensor(json.loads(meta["s3d_log_depth_grid"]), dtype=torch.float32)
-    names = ast.literal_eval(meta["names"])
+    if siamese:
+        out, = session.get_outputs()
+        if out.name != "siamese_predictions" or out.shape != [1, 14, 9828] or "siamese_checkpoint_sha256" not in meta:
+            raise ValueError("Expected an exported legacy stereo3ddet model")
+        names = data["names"] = {0: "Car", 1: "Pedestrian", 2: "Cyclist"}
+    else:
+        grid = torch.tensor(json.loads(meta["s3d_log_depth_grid"]), dtype=torch.float32)
+        names = ast.literal_eval(meta["names"])
     if names != data["names"]:
         raise ValueError("Inconsistent KITTI class order")
-    args = dict(task="s3d", imgsz=[384, 1248], split=split, plots=False, workers=0,
+    args = dict(task="stereo3ddet" if siamese else "s3d", imgsz=[384, 1248], split=split, plots=False, workers=0,
                 conf=0.001, iou=0.7, batch=1, device="cpu")
     val = Stereo3DDetValidator(args=args.copy(), save_dir=output.parent)
+    if siamese:
+        val.args.use_dense_alignment = False
+        args["use_dense_alignment"] = False
     val.data = data
     val.device = torch.device("cpu")
     val.init_metrics(SimpleNamespace(names=names))
@@ -106,8 +130,8 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None):
         if capture is None:
             raw, = session.run(None, {"left_img": image[:, :3], "right_img": image[:, 3:]})
         else:
-            raw, identity = read_capture(capture / (left.stem + ".npz"), hashes[:2], identity)
-        val.update_metrics(val.postprocess(unpack(raw, grid)), batch)
+            raw, identity = read_capture(capture / (left.stem + ".npz"), hashes[:2], identity, 14 if siamese else 84)
+        val.update_metrics(val.postprocess(unpack_siamese(raw) if siamese else unpack(raw, grid)), batch)
         if (i + 1) % 100 == 0:
             print(f"{i+1}/{expected} pairs", flush=True)
     if val.seen != expected or len(seen) != expected:
@@ -133,5 +157,6 @@ if __name__ == "__main__":
     parser.add_argument("--split", choices=["dev", "test"], default="test")
     parser.add_argument("--capture", type=Path, help="Board NPZ directory. Use the matching FP32 ONNX for metadata.")
     parser.add_argument("--camera-dir", type=Path, help="Export first pair calibration for the C++ benchmark")
+    parser.add_argument("--siamese", action="store_true", help="Use the historical stereo3ddet validator")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.output, args.split, args.capture, args.camera_dir)
+    evaluate(args.model, args.root, args.output, args.split, args.capture, args.camera_dir, args.siamese)
