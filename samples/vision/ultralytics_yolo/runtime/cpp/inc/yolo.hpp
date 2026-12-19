@@ -535,7 +535,7 @@ class YoloDetect {
  public:
   struct Config {
     std::string model_path;
-    std::string head = "auto";  // auto | dfl | ltrb
+    std::string head = "auto";  // auto | dfl | world | ltrb
     float score_threshold = 0.25f;
     float nms_threshold = 0.7f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox

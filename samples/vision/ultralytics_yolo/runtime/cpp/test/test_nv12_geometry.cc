@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "yolo.hpp"
+#include "world_geometry.hpp"
 
 namespace {
 
@@ -26,6 +27,23 @@ void expect_eq(const char* what, int actual, int expected) {
 }  // namespace
 
 int main() {
+  const auto world = yolo::world_letterbox(333, 500, 640, 640);
+  expect_eq("World resized width", world.width, 640);
+  expect_eq("World resized height", world.height, 426);
+  expect_eq("World top", world.transform.shift_y, 107);
+  expect_eq("World unequal scales", world.transform.scale_y != world.transform.scale_x, 1);
+  float x1 = 0, y1 = 107, x2 = 640, y2 = 533;
+  expect_eq("World map", yolo::map_to_source(&x1, &y1, &x2, &y2, world.transform, 500, 333), 1);
+  expect_eq("World height restored", std::abs(y2 - 333.0f) < 0.0001f, 1);
+  const auto portrait = yolo::world_letterbox(500, 334, 640, 640);
+  expect_eq("World odd padding", portrait.transform.shift_x, 106);
+  expect_eq("World thin input", yolo::world_letterbox(1, 2000, 640, 640).height, 1);
+  try {
+    yolo::world_letterbox(0, 500, 640, 640);
+    ++failures;
+  } catch (const std::invalid_argument&) {
+  }
+
   const int h = 4;
   const int w = 4;
   // I420 planes: Y 4x4, U 2x2, V 2x2.
