@@ -1894,6 +1894,8 @@ DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v
 复用 OSNet 的检索评测，L2 归一化后计算平方欧氏距离，排除同人同相机，不重排。
 新建输出目录存放特征和百分制 Rank-1、mAP。
 
+核对编译输入时，换用对应的单输出 [1, 512] ONNX 和独立目录重复评测。即使图中省略末端 L2 归一化，检索评分仍会归一化特征。共享主机可用 `--ort-threads 1` 减少 CPU 争用。该参数只用于 ONNX Runtime，默认使用四个算子内线程。
+
 ```bash
 python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
   --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \

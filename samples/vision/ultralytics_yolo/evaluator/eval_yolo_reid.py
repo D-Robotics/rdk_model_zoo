@@ -24,13 +24,21 @@ def crop_tensor(image):
     return np.ascontiguousarray(resized.transpose(2, 0, 1)[None])
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
-    args = parser.parse_args()
+    parser.add_argument("--ort-threads", type=int, help="CPU ONNX Runtime intra-op threads (default 4)")
+    args = parser.parse_args(argv)
+    if args.ort_threads is not None and (args.backend != "onnx" or args.ort_threads < 1):
+        parser.error("--ort-threads requires a positive integer and the onnx backend")
+    return args
+
+
+def main():
+    args = parse_args()
     query = records(args.dataset / "query")
     gallery = records(args.dataset / "bounding_box_test")
     if (len(query), len(gallery)) != (3368, 15913):
@@ -39,7 +47,7 @@ def main():
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = 4
+        opts.intra_op_num_threads = args.ort_threads or 4
         session = ort.InferenceSession(str(args.model), opts, providers=["CPUExecutionProvider"])
         image, = session.get_inputs()
         embedding, = session.get_outputs()
@@ -79,6 +87,8 @@ def main():
     score.update(dataset="Market1501", dataset_sha256=digest.hexdigest(), backend=backend,
                  runtime_version=version, model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest(),
                  model=args.model.name, query=len(query), gallery=len(gallery), input_size=448)
+    if args.backend == "onnx":
+        score["ort_threads"] = opts.intra_op_num_threads
     (args.output_dir / "metrics.json").write_text(json.dumps(score, indent=2, allow_nan=False) + "\n")
     print(score)
 

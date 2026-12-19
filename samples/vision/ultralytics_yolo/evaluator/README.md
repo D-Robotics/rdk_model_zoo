@@ -1904,6 +1904,8 @@ The OSNet retrieval metric uses L2-normalized squared Euclidean distance,
 excludes same-person same-camera matches and skips reranking. A new output
 directory stores features and Rank-1 and mAP percentages.
 
+To evaluate the exact compiler input, repeat the command with the corresponding single-output [1, 512] ONNX and a separate directory. Retrieval normalizes the features even if the graph omits final L2 normalization. Set `--ort-threads 1` to limit CPU contention on shared hosts. The default is four intra-op threads. This option applies only to ONNX Runtime.
+
 ```bash
 python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo_reid \
   --model /models/yolo26n-reid.onnx --dataset /data/Market-1501-v15.09.15 \
