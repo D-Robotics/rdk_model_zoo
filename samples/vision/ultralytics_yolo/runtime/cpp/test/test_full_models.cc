@@ -395,6 +395,16 @@ void run_segment(int classes) {
   expect(mask.bytes[8 * 32 + 8] == 0);
 
   if (classes == 365) {
+    // COCO 2299 scales to 640 x 386. Invert the actual integer resize.
+    const auto resized = model.preprocess({constant_bgr(302, 500), 302, 500});
+    expect(resized.transform.shift_x == 0 && resized.transform.shift_y == 127);
+    expect(near_value(resized.transform.scale_x, 640.0 / 500));
+    expect(near_value(resized.transform.scale_y, 386.0 / 302));
+    const auto narrow = model.preprocess({constant_bgr(1920, 1), 1920, 1});
+    expect(narrow.transform.shift_x == 319 && narrow.transform.shift_y == 0);
+    expect(near_value(narrow.transform.scale_x, 1.0));
+    expect(near_value(narrow.transform.scale_y, 640.0 / 1920));
+
     // A constant positive prototype exposes the fractional left/top border
     // independently of interpolation. Preserve the integer ROI dimensions.
     auto raw = raw_first;
