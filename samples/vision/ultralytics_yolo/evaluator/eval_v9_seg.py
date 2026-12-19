@@ -21,16 +21,23 @@ CONF = 0.001
 def ordered_categories(truth, manifest):
     categories = sorted(truth.getCatIds())
     if len(categories) != 80 or manifest["labels"] != [truth.cats[i]["name"] for i in categories]:
-        raise ValueError("Prompt order must exactly match COCO's 80 categories")
+        raise ValueError("Label order must exactly match COCO's 80 categories")
     return categories
 
 
 def evaluate(args):
     from pycocotools.coco import COCO
-    from pycocotools.cocoeval import COCOeval
 
     annotation = args.root / "annotations/instances_val2017.json"
-    truth = COCO(str(annotation))
+    if args.capture_only:
+        # Keep image and category metadata, leaving ground-truth masks on the host.
+        data = json.loads(annotation.read_bytes())
+        truth = COCO()
+        truth.dataset = dict(images=data["images"], categories=data["categories"])
+        del data
+        truth.createIndex()
+    else:
+        truth = COCO(str(annotation))
     manifest = json.loads(args.manifest.read_text())
     closed = manifest["mode"] == "closed-set"
     if not closed or manifest["variant"] not in {"yolov9c-seg", "yolov9e-seg"}:
@@ -39,7 +46,7 @@ def evaluate(args):
     ids = sorted(truth.getImgIds())
     if len(ids) != 5000:
         raise ValueError("Expected the full 5000-image COCO val2017 split")
-    model_sha = hashlib.sha256(args.model.read_bytes()).hexdigest()
+    model_sha = file_digest(args.model)
     if args.backend == "onnx" and manifest["onnx_sha256"] != model_sha:
         raise ValueError("Segmentation manifest and ONNX differ")
     predict = predictor(args, classes=80, conf=CONF)
@@ -68,6 +75,46 @@ def evaluate(args):
                   backend=args.backend, model_sha256=model_sha, score_threshold=CONF, nms_threshold=NMS)
     scores.update(variant=manifest["variant"], checkpoint_sha256=manifest["checkpoint_sha256"],
                   onnx_sha256=manifest["onnx_sha256"])
+    scores["records_sha256"] = file_digest(records)
+    (args.output / "capture.json").write_text(json.dumps(scores, indent=2))
+    if not args.capture_only:
+        score_records(truth, records, scores)
+
+
+def file_digest(path):
+    """Hash the model or prediction stream without loading it into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def score_capture(directory, root):
+    """Verify a complete board capture against the host validation set."""
+    from pycocotools.coco import COCO
+
+    scores = json.loads((directory / "capture.json").read_text())
+    annotation = root / "annotations/instances_val2017.json"
+    truth = COCO(str(annotation))
+    ids = sorted(truth.getImgIds())
+    if len(ids) != 5000 or scores["images"] != len(ids) or scores["dataset"] != "COCO val2017":
+        raise ValueError("Expected a full COCO val2017 capture")
+    digest = hashlib.sha256(annotation.read_bytes())
+    for image_id in ids:
+        path = root / "val2017" / truth.imgs[image_id]["file_name"]
+        digest.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())
+    if digest.hexdigest() != scores["dataset_sha256"]:
+        raise ValueError("COCO images or annotations differ from capture")
+    score_records(truth, directory / "records.jsonl", scores)
+
+
+def score_records(truth, records, scores):
+    """Compute COCO box and mask AP from the same verified predictions."""
+    if file_digest(records) != scores["records_sha256"]:
+        raise ValueError("Prediction digest mismatch")
+    from pycocotools.cocoeval import COCOeval
+
     for kind, metric in (("bbox", "box_ap"), ("segm", "mask_ap")):
         rows = []
         with records.open() as stream:
@@ -87,12 +134,19 @@ def evaluate(args):
         validator.summarize()
         scores[metric] = float(validator.stats[0])
         del rows, validator
-    (args.output / "metrics.json").write_text(json.dumps(scores, indent=2, allow_nan=False))
+    (records.parent / "metrics.json").write_text(json.dumps(scores, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
+    if sys.argv[1:2] == ["score"]:
+        parser.add_argument("command", choices=["score"])
+        parser.add_argument("capture", type=Path)
+        args = parser.parse_args()
+        score_capture(args.capture, args.root)
+        sys.exit(0)
+    parser.add_argument("--capture-only", action="store_true", help="Save predictions for host scoring")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)

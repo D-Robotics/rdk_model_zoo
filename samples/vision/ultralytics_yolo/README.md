@@ -164,6 +164,13 @@ and a new `--output` for each run. Compare box and mask AP on all 5000 images.
 
 Optionally pass `--roles roles.json` with a JSON object mapping all ten logical roles to distinct tensor names. Use `cls_S`, `box_S` and `mces_S` for each stride S in 8, 16 and 32, plus `protos`. For example, `cls_8` can map to `output0`. Without the file, ONNX uses the exported role names and the board binds by shape. Supply the complete mapping for ambiguous shapes.
 
+For boards with limited memory, add `--capture-only` to the evaluation command.
+Copy `capture.json` and `records.jsonl` from the output directory to the same
+directory on the host. Run
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score CAPTURE_DIR --root COCO_ROOT`.
+The host checks the annotations, all 5,000 images and the predictions against
+the captured digests before writing `metrics.json`.
+
 ### YOLO26 Objects365v1 instance segmentation
 
 Run from the repository root with n/s/m/l/x pretrained weights. Use opset 11 for X5 or 17 for S100, S100P and S600. Use a fresh output directory. The exporter selects the one-to-one branch explicitly and checks class scores and box distances at every scale using the checkpoint’s 365-class order. It also checks 32 mask coefficients per location and the prototype map. The example image checks export parity only. Use the corresponding Objects365v1 annotations for accuracy evaluation.

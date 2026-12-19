@@ -160,6 +160,11 @@ YOLOv9e-seg 使用 `--disable-mkldnn`。运行
 
 可选的 `--roles roles.json` 将十个逻辑输出名映射到互不重复的实际张量名。三个步长 8、16、32 各有 `cls_步长`、`box_步长`、`mces_步长`，另有 `protos`，例如将 `cls_8` 映射到 `output0`。省略时，ONNX 使用导出时的逻辑名，板端根据形状绑定。如果形状有歧义，请提供完整映射。
 
+板端内存有限时，在评估命令后加上 `--capture-only`。把输出目录中的
+`capture.json` 和 `records.jsonl` 一起复制到主机的同一目录，运行
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score CAPTURE_DIR --root COCO_ROOT`。
+主机会核对标注、全部 5,000 张图片及预测文件的摘要，再生成 `metrics.json`。
+
 ### YOLO26 Objects365v1 实例分割
 
 从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。另核对 32 个掩码系数和原型图。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
