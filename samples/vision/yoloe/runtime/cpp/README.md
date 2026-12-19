@@ -285,3 +285,5 @@ Use the Python entry point with `--target`, `--variant`, `--model-path` and `--l
 Run the native Linux binary directly with the same verified inputs and a new output directory per condition. Add `--pipeline-streams 1 --runtime-source-sha256 HEX64`, then repeat with 2 streams. Supply the lowercase SHA-256 of the source manifest for the build. The executable hashes itself via `/proc/self/exe`.
 
 Benchmark mode writes `benchmark.json` instead of rendering. Each stream owns its SDK context and performs 20 warmups and 200 timed frames per round for three rounds. Throughput uses shared wall time. Frame latency includes BGR preprocessing, synchronous inference and ROI mask restoration. File I/O and visualization are excluded. The E26 NMS threshold sentinel is -1 because its decoder skips NMS.
+
+For E26, benchmark.json records the configured `max_det`. For the capped COCO benchmark use `--score-thres 0.001 --max-det 100` on both streams and keep the full accuracy evaluation separate.

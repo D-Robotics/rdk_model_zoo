@@ -15,6 +15,8 @@ int benchmark(const yoloe::CliOptions &cli, const cv::Mat &image,
   options.save_result = false;
   options.pipeline_streams = cli.streams;
   options.score_threshold = cli.config.score_threshold;
+  if (cli.config.protocol == yoloe::Protocol::E26)
+    options.max_det = cli.config.max_det;
   options.nms_threshold = cli.config.protocol == yoloe::Protocol::E11
                               ? cli.config.nms_threshold.value_or(0.7f)
                               : -1.0f;
