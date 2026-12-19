@@ -134,7 +134,7 @@ bool is_sha256(const std::string& value) {
 
 // Detect render: axis-aligned boxes with a class-name/score label chip.
 void draw_detections(cv::Mat* image,
-                     const std::vector<YoloDetect::Detection>& detections) {
+                     const std::vector<YoloDetect::Detection>& detections, const std::string& head) {
   for (size_t i = 0; i < detections.size(); ++i) {
     const YoloDetect::Detection& detection = detections[i];
     const cv::Scalar color = kColors[detection.class_id % kColors.size()];
@@ -143,7 +143,11 @@ void draw_detections(cv::Mat* image,
                           detection.y2 - detection.y1);
     cv::rectangle(*image, bbox, color, 2);
     const std::string label =
-        kCocoNames[detection.class_id] + " " +
+        (head == "plate" ? std::string("plate")
+         : head == "visdrone" ? "VisDrone #" + std::to_string(detection.class_id)
+         : head == "objv1" ? "Objects365 #" + std::to_string(detection.class_id)
+         : (head == "oiv7" || head == "oiv7-p6") ? "OIV7 #" + std::to_string(detection.class_id)
+                     : kCocoNames.at(detection.class_id)) + " " +
         std::to_string(static_cast<int>(detection.score * 100.0f)) + "%";
     int baseline = 0;
     const cv::Size text_size =
@@ -267,7 +271,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb\n"
+      << "  --head auto|dfl|ltrb|ltrb-tiny|ltrb-p6|v5-v7|v3|v3-tiny|oiv7|oiv7-p6|objv1|plate|visdrone\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -279,6 +283,7 @@ void print_usage(const char* program) {
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
       << "  --resize-type 0|1    0=resize, 1=letterbox (default: 1)\n"
+      << "  --max-det N          Post-NMS limit for detect, segment and obb (default: unlimited)\n"
       << "  --topk N             Classification Top-K (default: 5)\n"
       << "  --kpt-conf-thres VALUE\n"
       << "                       Pose keypoint confidence (default: 0.5)\n"
@@ -338,6 +343,8 @@ Options parse_options(int argc, char** argv) {
       options.nms_given = true;
     } else if (arg == "--kpt-conf-thres") {
       options.kpt_conf_threshold = std::stof(next_value(arg));
+    } else if (arg == "--max-det") {
+      options.max_det = parse_positive(next_value(arg), arg);
     } else if (arg == "--topk") {
       options.topk = parse_positive(next_value(arg), arg);
     } else if (arg == "--classes") {
@@ -430,10 +437,32 @@ Options parse_options(int argc, char** argv) {
     options.output_given = true;
   }
 
-  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb")
-    throw std::runtime_error("--head must be auto, dfl or ltrb");
+  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb" &&
+      options.head != "ltrb-tiny" && options.head != "ltrb-p6" && options.head != "v5-v7" &&
+      options.head != "v3" && options.head != "v3-tiny" &&
+      options.head != "oiv7" && options.head != "oiv7-p6" && options.head != "objv1" &&
+      options.head != "plate" && options.head != "visdrone")
+    throw std::runtime_error("--head must be auto, dfl, ltrb, ltrb-tiny, ltrb-p6, v5-v7, v3, v3-tiny, oiv7, oiv7-p6, objv1, plate or visdrone");
+  if ((options.head == "plate" || options.head == "visdrone") &&
+      (options.task != "detect" || options.resize_type != 1))
+    throw std::invalid_argument("Demo weights require --task detect --resize-type 1");
+  if (options.head == "objv1" && (options.task != "detect" || options.resize_type != 1))
+    throw std::invalid_argument("Objects365 requires --task detect --resize-type 1");
+  if ((options.head == "oiv7" || options.head == "oiv7-p6") &&
+      (options.task != "detect" || options.resize_type != 1))
+    throw std::invalid_argument("Open Images requires --task detect --resize-type 1");
+  if ((options.head == "ltrb-tiny" || options.head == "ltrb-p6") && options.task != "detect")
+    throw std::invalid_argument("LTRB pyramid requires --task detect");
+  if ((options.head == "v3" || options.head == "v3-tiny") &&
+      (options.task != "detect" || options.resize_type != 0))
+    throw std::invalid_argument("YOLOv3 requires --task detect --resize-type 0");
+  if (options.head == "v5-v7" && (options.task != "detect" || options.resize_type != 0))
+    throw std::invalid_argument("v5-v7 requires --task detect --resize-type 0");
   if (options.resize_type != 0 && options.resize_type != 1)
     throw std::runtime_error("--resize-type must be 0 or 1");
+  if (options.max_det && options.task != "detect" && options.task != "segment" &&
+      options.task != "obb")
+    throw std::invalid_argument("--max-det requires detect, segment or obb");
   if (options.score_threshold < 0.0f || options.score_threshold > 1.0f)
     throw std::runtime_error("--score-thres must be in [0, 1]");
   if (options.nms_threshold < 0.0f || options.nms_threshold > 1.0f)
@@ -479,7 +508,8 @@ void report_detect(const Options& options, const YoloDetect::Prediction& run,
     // Render on a copy: the benchmark that may follow reuses the source pixels.
     cv::Mat rendered = cv::Mat(source.rows(), source.cols(), CV_8UC3,
                                const_cast<uint8_t*>(source.bgr().data())).clone();
-    draw_detections(&rendered, run.result.detections);
+    draw_detections(&rendered, run.result.detections,
+                    options.head);
     if (!cv::imwrite(options.output_path, rendered))
       throw std::runtime_error("Cannot write result: " + options.output_path);
     std::cout << "[INFO] Result saved: " << options.output_path << std::endl;
@@ -713,6 +743,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   benchmark.opencv_threads = options.opencv_threads;
   benchmark.resize_type = options.resize_type;
   benchmark.score_threshold = options.score_threshold;
+  benchmark.max_det = options.max_det;
   benchmark.nms_threshold = options.nms_threshold;
   benchmark.angle_sign = options.angle_sign;
   benchmark.angle_offset_degrees = options.angle_offset_degrees;
@@ -741,6 +772,12 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.head == "plate" ? "native_cpp_plate" :
+      options.head == "visdrone" ? "native_cpp_visdrone" :
+      options.head == "objv1" ? "native_cpp_objv1_one2one" :
+      (options.head == "oiv7" || options.head == "oiv7-p6") ? "native_cpp_oiv7_ltrb" :
+      (options.head == "v3" || options.head == "v3-tiny") ? "native_cpp_yolov3_v7" :
+      options.head == "v5-v7" ? "native_cpp_yolov5_v7" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"
                                 : "native_cpp_yolo_dfl",
       "detections", "in_memory_bgr_to_detections",
@@ -749,6 +786,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.head = parsed.head;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.resize_type = parsed.resize_type;
         return config;
@@ -767,6 +805,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
         YoloSegment::Config config;
         config.model_path = parsed.model_path;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.mask_threshold = 0.5f;
         config.resize_type = parsed.resize_type;
@@ -821,6 +860,7 @@ int run_obb_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.classes = parsed.classes > 0 ? parsed.classes : 15;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.angle_sign = parsed.angle_sign;
         config.angle_offset_degrees = parsed.angle_offset_degrees;

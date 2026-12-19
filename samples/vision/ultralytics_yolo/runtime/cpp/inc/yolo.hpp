@@ -49,6 +49,18 @@
 
 namespace yolo {
 
+// Apply a global score cap after class-wise suppression. Preserve ties.
+template <class Detection>
+inline void limit_detections(std::vector<Detection>& items, int cap) {
+  if (cap <= 0 || items.size() <= static_cast<size_t>(cap)) return;
+  std::stable_sort(items.begin(), items.end(),
+                   [](const Detection& a, const Detection& b) {
+                     return a.score > b.score;
+                   });
+  items.resize(static_cast<size_t>(cap));
+}
+
+
 // ---------------------------------------------------------------------------
 // Tensor views and shared head contracts (pure, host-testable).
 // ---------------------------------------------------------------------------
@@ -535,10 +547,11 @@ class YoloDetect {
  public:
   struct Config {
     std::string model_path;
-    std::string head = "auto";  // auto | dfl | ltrb
+    std::string head = "auto";  // auto | dfl | ltrb | ltrb-tiny | ltrb-p6 | v5-v7 | v3 | v3-tiny | oiv7 | oiv7-p6 | objv1 | plate | visdrone
     float score_threshold = 0.25f;
     float nms_threshold = 0.7f;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   // Caller-owned BGR pixels plus source geometry; the CLI loads the image.
   struct Input {
@@ -556,12 +569,12 @@ class YoloDetect {
     int source_rows = 0;
     int source_cols = 0;
   };
-  // Owned per call: compact finite copies of the six head tensors in model
+  // Owned per call: compact finite copies of the head tensors in model
   // output order, the bound role order and the stage geometry.
   struct RawResult {
     std::vector<std::vector<float>> outputs;
     std::vector<OutputShape> shapes;
-    std::array<int, 6> output_order = {{-1, -1, -1, -1, -1, -1}};
+    std::array<int, 8> output_order = {{-1, -1, -1, -1, -1, -1, -1, -1}};
     bool direct_ltrb = false;
     std::vector<uint8_t> model_frame_bgr;
     ImageTransform transform;
@@ -614,6 +627,7 @@ class YoloSegment {
     float score_threshold = 0.25f;
     float nms_threshold = 0.45f;
     float mask_threshold = 0.5f;
+    int max_det = 0;  // Zero preserves the uncapped API.
     int resize_type = 1;  // 0 = resize, 1 = letterbox
   };
   struct Input {
@@ -836,6 +850,7 @@ class YoloObb {
     float angle_offset_degrees = 0.0f;
     bool regularize_obb = true;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the uncapped API.
   };
   struct Input {
     std::vector<uint8_t> bgr;

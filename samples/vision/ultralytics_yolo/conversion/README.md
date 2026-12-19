@@ -776,3 +776,50 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLO11n grayscale
+
+Run from the repository root with the Ultralytics grayscale checkpoint. Select
+opset 11 for X5 and 17 for the S boards. Use a new destination for each graph.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_grayscale \
+  --weights yolo11n-grayscale.pt --annotation coco/annotations/instances_val2017.json \
+  --test-image coco/val2017/000000000139.jpg --opset 11 --output yolo11n-grayscale-11.onnx
+```
+
+A fixed RGB projection (0.299, 0.587, 0.114) produces floating-point luminance
+before the original single-channel convolution. The reference uses the same
+projection after RGB resizing, without rounding to an 8-bit gray image. Supply
+standard color calibration images and use the six direct LTRB detection outputs.
+
+### YOLO-NAS S/M/L
+
+Use a separate Python 3.10 environment for the SuperGradients checkpoints.
+The export was tested with SuperGradients 3.7.1, PyTorch 2.5.1, torchvision
+0.20.1, Ultralytics 8.4.153, NumPy 1.26.4, ONNX 1.16.2 and ONNX Runtime
+1.19.2. Use the original filenames from the
+[Ultralytics assets release](https://github.com/ultralytics/assets/releases/tag/v8.4.0).
+Check the YOLO-NAS weight license before distributing any artifacts.
+
+From the repository root, set COCO to the COCO 2017 directory and run
+
+```bash
+for size in s m l; do
+  for op in 11 17; do
+    python -m samples.vision.ultralytics_yolo.conversion.export_nas \
+      --weights "yolo_nas_${size}.pt" --opset "$op" \
+      --annotation "$COCO/annotations/instances_val2017.json" \
+      --test-image "$COCO/val2017/000000000139.jpg" \
+      --output "yolo_nas_${size}-$op.onnx"
+  done
+done
+```
+
+The exporter checks the checkpoint digest before loading and verifies the
+COCO label order. It compares decoded boxes and class probabilities against
+SuperGradients on noise and a real image. Use opset 11 for X5 and 17 for
+S100, S100P and S600. Use the YOLO26 six-output mapper and COCO evaluator
+with 640×640 RGB input, linear letterbox and padding value 127. The outputs
+are NHWC logits and projected LTRB distances at strides 8, 16 and 32.
+Apply the sigmoid and decode distances once in postprocessing.

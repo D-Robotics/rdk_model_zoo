@@ -1885,3 +1885,56 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26-Distill COCO val2017
+
+在仓库根目录评测 640 输入、六个输出的浮点模型。板端改用编译后模型，
+选择 x5、s100、s100p 或 s600 后端，并为每次评测指定新目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco \
+  --root /datasets/coco --model yolo26n-distill.bpu.onnx --backend onnx \
+  --output-dir results/yolo26n-distill-float
+```
+
+两端统一使用 Model Zoo 等比例缩放、127 填充、0.001 分数阈值、
+0.70 分类别 NMS 和 pycocotools 检测评测。需提供 val2017 下的 5,000 张图和
+annotations/instances_val2017.json。比较浮点和板端结果前需分别核对图片与标注摘要。
+
+### COCO 大规模预测结果评测
+
+YOLO-NAS S/M/L 的输入分辨率为 640 × 640。在仓库根目录运行以下命令。
+每个浮点图和平台分别使用新目录。板测时替换模型路径并选择对应后端。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.coco_bounded \
+  --root /datasets/coco --model yolo_nas_s.bpu.onnx --backend onnx \
+  --output-dir results/yolo-nas-s-float
+```
+
+评测器将 NMS 后的全部检测框写入 `predictions.jsonl.gz`，
+`metrics.json` 中的摘要对应解压后的 JSON 行。输出目录中的临时文件按
+COCO bbox 的 maxDets 规则，对每张图的每个类别稳定排序并保留前 100 个框。
+逐类评测后拼接精确率和召回率数组，再汇总全部 5,000 张图片的指标。
+密集输出需要预留数 GB 磁盘空间。
+
+如需提前释放板卡，在板端命令中添加 `--capture-only`。成功后将
+`capture.json` 和 `predictions.jsonl.gz` 一起复制到主机的新目录。
+在主机将该参数替换为 `--score-capture`，并用 `--output-dir` 指向该目录。
+保留原板卡的 backend，提供相同的编译模型和 COCO 文件。回放时核验模型、
+标注、图片及解压后预测的哈希，评分完成后写入 `metrics.json`。
+只有采集结果时不能报告 AP。
+
+<a id="open-images-v7-low-memory-scoring"></a>
+### Open Images V7 低内存评分
+
+按照 [Open Images V7 导出和采集流程](../README_cn.md)采集全部 41,620 张验证图片。在主机上使用原始标注 CSV、模型清单、完整采集目录以及 Ultralytics 8.4.153 执行评分。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_open_images score \
+  --root oiv7 --manifest oiv7-n/manifest.json --directory predictions --low-memory
+```
+
+可选模式保留图像和采集回执校验、IoU 匹配、全局置信度排序（包括同分数预测）以及 Ultralytics AP 积分流程，输出相同的 `metrics.json` 字段 AP50–95、AP50 和 AP75。该模式通过紧凑存储逐检测统计、逐类别和逐 IoU 阈值评分减少内存占用。每图最多 300 个检测框时，检测统计的预分配空间约为 200 MB，排序、AP 积分、标注和运行库还需要额外内存。
+
+省略 `--low-memory` 时沿用默认的 Ultralytics DetMetrics 评分流程。该参数仅用于 `score`，全量评分包含无检测和无标注的图片。

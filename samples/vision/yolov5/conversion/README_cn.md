@@ -4,12 +4,18 @@
 
 ## 固定版本的原生公开模型准备（2026-11-02）
 
-`prepare_native.py` 支持官方 `s-v2.0`、`n-v7.0`，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
+`prepare_native.py` 支持官方 `s-v2.0` 和 v7.0 全部五个尺寸，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
+
+使用 PyTorch 2.14 复现 YOLOv5l v7.0 浮点参考时，使用 `export --disable-mkldnn` 选择原生 CPU 路径。绝对和相对误差阈值保持不变，导出报告记录实际后端。
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |
 | n-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3` |
+| l-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f` |
+| m-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `61d933360ba5a7733a36764996c800287d973889d875227f5beedd2473a97a56` |
+| s-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `8b3b748c1e592ddd8868022e8732fde20025197328490623cc16c6f24d0782ee` |
+| x-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859` |
 
 使用下方历史步骤中的官方 release 下载 URL 与匹配源码提交。发布方未提供 SHA-256，上述观察摘要固定本次下载字节。两个固定提交的源码均包含 GPL-3.0；保留该 LICENSE 和源码身份，并随相关 release 权重与转换制品提供来源。本仓库辅助代码的 Apache-2.0 不替代上游条款。
 
@@ -554,3 +560,21 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+## YOLOv5 v7.0 P6 检测
+
+n6、s6、m6、l6、x6 使用 v7.0 原版锚框权重。四路 NHWC 输出步长为 8、16、32、64。
+导出时检查源码提交、权重摘要、锚框和原始输出。校准图清单按种子 42 选取 200 张图，
+每项记录文件名和 SHA-256。各命令使用新目录，1280 输入需要重新生成校准张量。
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+X5 配置使用未归一化的 RGB 浮点校准张量。S 系列使用归一化 NCHW 数组，
+执行 `prepare_s.py configure` 时指定相同变体。共享 COCO 评测器使用 `--v5-p6`，
+统一 C++ 运行时使用 `--task detect --head v5-v7 --resize-type 0 --score-thres 0.001
+--nms-thres 0.7 --max-det 100`。两条路径均使用最近邻拉伸。部署前需核对编译后输出形状及精度。

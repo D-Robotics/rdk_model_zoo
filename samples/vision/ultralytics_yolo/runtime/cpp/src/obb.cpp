@@ -364,6 +364,7 @@ YoloObb::Result YoloObb::postprocess(const RawResult& raw) const {
           "Cannot restore rotated box to the source image.");
     result.detections.push_back(detection);
   }
+  limit_detections(result.detections, impl_->cfg.max_det);
   return result;
 }
 

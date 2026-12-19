@@ -294,3 +294,11 @@ DNN/UCP SDK 头文件和库构建。如果模型绑定拒绝了某个制品，�
 
 共享的 `OutputTensorOwner` 在 SDK 分配返回错误但地址非空时保留该缓冲区
 以便清理，并在返回成功但地址为空时判定失败。
+
+## YOLOv5 v7.0
+
+S 系列 640×640 三头浮点模型使用最近邻缩放。
+
+```bash
+./build/ultralytics_yolo_cpp --task detect --head v5-v7 --resize-type 0 --score-thres 0.001 --nms-thres 0.7 --max-det 100 "$MODEL" "$IMAGE"
+```

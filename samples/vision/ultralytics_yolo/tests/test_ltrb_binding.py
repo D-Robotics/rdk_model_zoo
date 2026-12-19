@@ -92,6 +92,37 @@ def _metadata(platform, *, bad_box_shape=False, output_dtype=np.float32):
 
 
 class LTRBBindingTests(unittest.TestCase):
+    def test_demo_labels_and_coco_mismatch(self):
+        for classes in (1, 10):
+            with self.subTest(classes=classes):
+                tensors = _semantic_ltrb_outputs(input_size=(640, 640), classes=classes)
+                tensors["cls_8"][0, 0, 0, :] = -20
+                tensors["cls_8"][0, 0, 0, -1] = 4
+                contract = LTRBDetectionContract(classes=classes)
+                _, scores, labels = decode_ltrb(tensors, contract, input_size=(640, 640),
+                                                score_thres=0.25, nms_thres=0.45)
+                self.assertEqual(labels.tolist(), [classes - 1])
+                self.assertAlmostEqual(float(scores[0]), 0.982014, places=5)
+                with self.assertRaises(DecodeError):
+                    decode_ltrb(tensors, LTRBDetectionContract(classes=80),
+                                input_size=(640, 640), score_thres=0.25, nms_thres=0.45)
+
+    def test_detect_pyramids(self):
+        for strides in ((16, 32), (8, 16, 32, 64)):
+            contract = LTRBDetectionContract(classes=1, strides=strides)
+            outputs = {}
+            for stride in strides:
+                side = 128 // stride
+                outputs[f"cls_{stride}"] = np.full((1, side, side, 1), -20, np.float32)
+                outputs[f"box_{stride}"] = np.ones((1, side, side, 4), np.float32)
+            outputs[f"cls_{strides[-1]}"][0, 0, 0, 0] = 4
+            boxes, _, _ = decode_ltrb(outputs, contract, input_size=(128, 128),
+                                      score_thres=0.5, nms_thres=0.5)
+            self.assertEqual(len(boxes), 1)
+            self.assertAlmostEqual(boxes[0, 2], 1.5 * strides[-1])
+        with self.assertRaises(BindingError):
+            LTRBDetectionContract(strides=(8, 64))
+
     def test_direct_offsets_are_not_interpreted_as_dfl_bins(self):
         contract = LTRBDetectionContract(classes=1, strides=(8, 16, 32))
         expected = np.array([[-4.0, -12.0, 28.0, 36.0]], dtype=np.float32)
@@ -168,8 +199,8 @@ class LTRBBindingTests(unittest.TestCase):
 
     def test_classification_threshold_uses_declared_domain(self):
         raw_threshold = np.float32(-np.log(1.0 / 0.25 - 1.0))
-        raw_below = np.nextafter(raw_threshold, -np.inf)
-        raw_above = np.nextafter(raw_threshold, np.inf)
+        raw_below = np.nextafter(raw_threshold, -np.inf, dtype=np.float32)
+        raw_above = np.nextafter(raw_threshold, np.inf, dtype=np.float32)
 
         def outputs_for(value):
             outputs = {}
@@ -198,7 +229,7 @@ class LTRBBindingTests(unittest.TestCase):
         probabilities = DFLDetectionContract(
             classes=1, reg_bins=1, strides=(8, 16, 32),
             classification="probabilities", nms="classwise")
-        probability_below = np.nextafter(np.float32(0.25), -np.inf)
+        probability_below = np.nextafter(np.float32(0.25), -np.inf, dtype=np.float32)
         probability_outputs = outputs_for(0.0)
         for stride in probabilities.strides:
             probability_outputs[f"cls_{stride}"].fill(0.0)

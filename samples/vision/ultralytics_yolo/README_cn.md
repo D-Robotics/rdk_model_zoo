@@ -10,6 +10,75 @@
 
 Python 按目标绑定输入、按模型系列选择任务协议，下载、绘图和评估共用。独立 YOLOv5、YOLOE 和 yolo26_depth 使用各自的模型与运行契约。
 
+### COCO 检测头导出与评估
+
+在仓库根目录运行以下示例。X5 使用 opset 11，S 系列使用 17。Tinyu 需要加上 `--disable-mkldnn --unfused`。导出会校验权重摘要、类别顺序和解码结果。表中参数仅用于这些导出图。板端评估时改用编译后的模型，指定对应的 `--backend`，保持金字塔参数不变。
+
+| Model | Input | Strides | Python `--ltrb-pyramid` | C++ `--head` |
+|---|---|---|---|---|
+| yolov3-tinyu | 640 | 16, 32 | tiny | ltrb-tiny |
+| yolov3u, yolov3-sppu, yolov9t, yolov8{n,s,m,l,x}-v8loader | 640 | 8, 16, 32 | p5 | ltrb |
+| yolov5{n,s,m,l,x}6u, yolov8x6, yolov8x6-500 | 1280 | 8, 16, 32, 64 | p6 | ltrb-p6 |
+
+v8loader 使用 [v8.2.0 发布的原始权重](https://github.com/ultralytics/assets/releases/tag/v8.2.0)，例如 `yolov8n-v8loader.pt`。导出时检查文件摘要和全部 80 个 COCO 类别名称。记录精度和性能时保留完整权重名。使用下方命令时替换权重和输出目录，评测参数改用 `--ltrb-pyramid p5`。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov5n6u.pt --opset 11 --annotation coco/annotations/instances_val2017.json --test-image coco/val2017/000000000139.jpg --output n6u
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model n6u/model.onnx --root coco --ltrb-pyramid p6 --output-dir n6u-fp32
+```
+
+### 车牌与 VisDrone 示例权重
+
+使用[原始示例权重](https://github.com/ultralytics/assets/releases/tag/v0.0.0)，导出时省略 `--annotation`。转换脚本核验权重摘要和类别顺序。`solutions_ci_parking_model.pt` 使用 `--head visdrone`，共 10 类。`anpr-demo-model.pt` 使用 `--head plate`，仅检测车牌一类，不识别字符。两者在 C++ 均指定 `--task detect --resize-type 1`。Python 使用 `YOLO26DetectConfig(model_path=path, classes_num=count)`，按模型传入对应类别数。类别名取自导出清单。评测需匹配各自标注，不能套用 COCO 80 类评测。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights anpr-demo-model.pt --opset 11 --test-image test.jpg --output plate-x5
+```
+
+使用[原始验证压缩包](https://github.com/ultralytics/assets/releases/download/v0.0.0/VisDrone2019-DET-val.zip)。评测跳过标注分数为零的行，保留 548 张图片、38,759 个有效目标，按十个类别计算 COCO 框 AP。忽略区域中的预测仍参与计分，因此该协议与 VisDrone 挑战赛有区别。板端使用编译制品并指定 `--backend x5|s100|s100p|s600`。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights solutions_ci_parking_model.pt --opset 17 --test-image test.jpg --output parking-s
+python -m samples.vision.ultralytics_yolo.evaluator.eval_visdrone --archive VisDrone2019-DET-val.zip --model parking-s/model.onnx --output parking-s-fp32
+```
+
+### 原版 YOLOv3 锚框检测
+
+使用 Ultralytics YOLOv5 v7.0 发布的三份权重，源码版本和权重摘要见 `samples/vision/yolov5/conversion/prepare_native.py`。按照 YOLOv5 的校准流程生成 640 输入，使用最近邻拉伸和按类别 NMS。Tiny 有两层锚框，其余两款有三层。带 u 后缀的权重使用前一节的 LTRB 流程。板端测评替换为对应编译产物并加上 `--backend x5|s100|s100p|s600`。
+
+| Checkpoint | Export `--variant` | Python `--v3` | C++ `--head` |
+|---|---|---|---|
+| yolov3.pt | yolov3-v7.0 | base | v3 |
+| yolov3-spp.pt | yolov3-spp-v7.0 | spp | v3 |
+| yolov3-tiny.pt | yolov3-tiny-v7.0 | tiny | v3-tiny |
+
+```bash
+python samples/vision/yolov5/conversion/prepare_native.py export --source v5-v7-source --checkpoint yolov3-tiny.pt --variant yolov3-tiny-v7.0 --calibration v7-cal --output tiny --disable-mkldnn --no-fold --no-ort-optimizations
+python -m samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco --model tiny/model.onnx --root coco --v3 tiny --output-dir tiny-fp32
+```
+
+### Open Images V7 导出检查
+
+支持检查 YOLOv8n/s/m/l/x、YOLOv8x6 和 YOLO11s 的 `-oiv7.pt` 权重。使用 [Google 类别表](https://storage.googleapis.com/openimages/v5/class-descriptions-boxable.csv)恢复权重中的 601 类顺序，将稳定的 Google ID 写入清单的 `label_ids`。V7 显示名有变化，不能直接使用 CSV 行号。YOLOv8x6 使用 1280 输入，其他六款使用 640。示例图片仅供导出核对。COCO 的 80 类评估和运行配置不适用于这些图。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.export_v9t --weights yolov8n-oiv7.pt --annotation class-descriptions-boxable.csv --test-image coco/val2017/000000000139.jpg --opset 17 --output oiv7-n
+```
+
+C++ 检测使用 `--head oiv7`，1280 输入使用 `--head oiv7-p6`。在 oiv7/ 下放置下列三个 CSV 和 validation/ 下的全部 41,620 张 JPEG。板端采集时把 onnx 换成 x5、s100、s100p 或 s600，并指定相应的板端模型和导出清单。可用 `--start` 和 `--count` 分批采集，各模型、各后端使用独立目录。回传后在主机上用 ultralytics 8.4.153 计分。采用扁平类别 AP，群组框按普通框计算，不扩展父类，保留无框图片。结果与 Google Challenge 指标不可直接比较。
+
+- `class-descriptions-boxable.csv`
+- `validation-images-with-rotation.csv`
+- `validation-annotations-bbox.csv`
+
+```bash
+module=samples.vision.ultralytics_yolo.evaluator.eval_open_images
+python -m "$module" capture --root oiv7 --manifest oiv7-n/manifest.json --directory predictions --model oiv7-n/model.onnx --backend onnx
+python -m "$module" score --root oiv7 --manifest oiv7-n/manifest.json --directory predictions
+```
+
+主机可用内存有限时，可在 score 命令中添加 `--low-memory`。该模式保留所有采集回执校验，采用相同的 Ultralytics 扁平类别 AP，通过紧凑存储匹配结果并逐类别、逐 IoU 阈值计算降低内存峰值。详见[评估指南](evaluator/README_cn.md#open-images-v7-low-memory-scoring)。
+
 <a id="directory"></a>
 ## 目录结构
 
@@ -147,3 +216,14 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+
+### YOLO26 Objects365v1 检测
+
+从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_detect \
+  --weights yolo26n-objv1-150.pt --opset 11 --image test.jpg --output objv1-detect-n-x5
+```
+
+板端 C++ 使用 `--task detect --head objv1`。Python 使用 `YOLO26DetectConfig(model_path=path, classes_num=365, objects365=True)`。输入为 640 × 640 等比例填充图。跨尺度保留最高 300 个位置与类别组合，不做 NMS。显示名称请按导出清单中的 `labels` 读取。

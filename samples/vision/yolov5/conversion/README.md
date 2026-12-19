@@ -4,12 +4,18 @@ English | [简体中文](README_cn.md)
 
 ## Pinned native public preparation (2026-11-02)
 
-`prepare_native.py` supports official `s-v2.0` and `n-v7.0` checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
+`prepare_native.py` supports official `s-v2.0` and all five v7.0 checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
+
+For the YOLOv5l v7.0 CPU reference on PyTorch 2.14, use `export --disable-mkldnn` to reproduce the native CPU path. The same absolute and relative tolerances apply. The report records the selected backend.
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
 | s-v2.0 | `2a149a48d65bf4d358d4289058ef6066cda8c7c9` | `9713ecb6fb0ff7af408e280599232bc18bbed32a2cdce956eac003b11a123eb3` |
 | n-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `4f180cf23ba0717ada0badd6c685026d73d48f184d00fc159c2641284b2ac0a3` |
+| l-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `2f603b7354c25454d1270663a14d8ddc1eea98e5eebc1d84ce0c6e3150fa155f` |
+| m-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `61d933360ba5a7733a36764996c800287d973889d875227f5beedd2473a97a56` |
+| s-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `8b3b748c1e592ddd8868022e8732fde20025197328490623cc16c6f24d0782ee` |
+| x-v7.0 | `915bbf294bb74c859f0b41f1c23bc395014ea679` | `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859` |
 
 Use the official release URLs in the historical steps below, with the matching pinned source checkout. Neither release provides a publisher SHA-256; these observed hashes fix the downloaded snapshots. Both pinned source trees contain GPL-3.0; retain their LICENSE and source provenance with the associated release checkpoints and converted artifacts. The sample helper's Apache-2.0 license does not replace upstream terms.
 
@@ -554,3 +560,24 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+## YOLOv5 v7.0 P6 detection
+
+Use the original v7.0 checkpoints for n6, s6, m6, l6 and x6. These anchor-based weights
+use four NHWC heads at strides 8, 16, 32 and 64. The exporter checks the source commit,
+checkpoint digest, anchors and raw logits. A 640 calibration set cannot be reused.
+Use a fresh output directory per command. The image manifest contains 200 entries
+with name and SHA-256, selected with seed 42.
+
+```bash
+python prepare_native.py calibrate --side 1280 --images "$IMAGES" --output cal1280
+python prepare_native.py export --variant n6-v7.0 --source "$V7_REPO" \
+  --checkpoint "$WEIGHTS/yolov5n6.pt" --calibration cal1280 --output n6 --disable-mkldnn
+python prepare_s.py calibrate --source-manifest cal1280/calibration-manifest.json --output cal1280s
+```
+
+The generated X5 config uses raw RGB floats. S-series calibration uses normalized NCHW
+arrays and the same variant in `prepare_s.py configure`. Run the shared COCO evaluator
+with `--v5-p6`. For the unified C++ runtime use `--task detect --head v5-v7 --resize-type 0
+--score-thres 0.001 --nms-thres 0.7 --max-det 100`. Use nearest-neighbor stretch on
+both paths. Check compiled output shapes and numerical accuracy before deployment.
