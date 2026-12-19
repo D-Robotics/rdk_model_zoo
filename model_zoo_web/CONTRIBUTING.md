@@ -309,9 +309,10 @@ variants:
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
   | S3D | `metrics/ap3d_50`、`metrics/ap3d_70` | `ap3d_50`、`ap3d_70` |
+  | S3D（早期 Siamese） | `ap3d_50`、`ap3d_70` | `ap3d_50`、`ap3d_70` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
-- `s3d` 使用 `kitti-stereo-chen` 的本地 Chen test 划分（3,769 对图像，`images` 按图像对填写 3769），`evaluation_scope` 为 `kitti_chen_test_3769_r40_moderate`。记录 Moderate 难度、R40、三维旋转框 IoU 为 0.50 和 0.70 的跨类别平均 AP。浮点与板端须使用一致的左右图、标定、深度采样值和评测配置。不得用单类结果、加权 AP、二维框或 BEV 指标替代，也不得标为 KITTI 官方测试榜成绩。
+- `s3d` 使用 `kitti-stereo-chen` 的本地 Chen test 划分（3,769 对图像，`images` 按图像对填写 3769），`evaluation_scope` 为 `kitti_chen_test_3769_r40_moderate`。记录 Moderate 难度、R40、三维旋转框 IoU 为 0.50 和 0.70 的跨类别平均 AP。浮点与板端须使用一致的左右图、标定、评测器版本和评测配置。84 通道模型还须核对深度采样值。早期 14 通道 `stereo3ddet-siamese` 使用历史评测器，两端均关闭稠密对齐（`use_dense_alignment=false`），分别从各自结果的 `metrics` 对象读取上表所列字段。两种模型须分别记录变体及其浮点基线。不得用单类结果、加权 AP、二维框或 BEV 指标替代，也不得标为 KITTI 官方测试榜成绩。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
