@@ -3,6 +3,7 @@
 """Measure YOLO26 semantic class maps on ADE20K or Cityscapes validation."""
 
 import argparse
+import ast
 import hashlib
 import json
 import math
@@ -17,7 +18,38 @@ if not __package__:
 
 
 CITY_IDS = (7, 8, 11, 12, 13, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33)
+CITY_NAMES = (
+    "road", "sidewalk", "building", "wall", "fence", "pole", "traffic light", "traffic sign",
+    "vegetation", "terrain", "sky", "person", "rider", "car", "truck", "bus", "train",
+    "motorcycle", "bicycle",
+)
 EXPECTED = {"ade20k": 2000, "cityscapes": 500}
+
+
+def validate_names(dataset, metadata):
+    """Check the exported channel order before comparing predictions to train IDs."""
+    names = ast.literal_eval(metadata)
+    if isinstance(names, dict):
+        if set(names) == set(map(str, range(len(names)))):
+            names = {int(k): v for k, v in names.items()}
+        if set(names) != set(range(len(names))):
+            raise ValueError("Expected contiguous class indices starting at zero")
+        names = [names[i] for i in range(len(names))]
+    if not isinstance(names, (list, tuple)) or len(names) != int((label_lut(dataset) != 255).sum()):
+        raise ValueError("Checkpoint and evaluation dataset have different class counts")
+    if dataset == "cityscapes" and tuple(names) != CITY_NAMES:
+        raise ValueError("Expected Cityscapes channels ordered by train ID")
+
+
+def read_mask(path, dataset):
+    """Keep Cityscapes label IDs intact. Color and instance masks are not label IDs."""
+    flag = cv2.IMREAD_UNCHANGED if dataset == "cityscapes" else cv2.IMREAD_GRAYSCALE
+    mask = cv2.imread(str(path), flag)
+    if mask is None or mask.ndim != 2 or mask.dtype != np.uint8:
+        raise ValueError(f"Expected a single-channel 8-bit mask at {path}")
+    if dataset == "cityscapes" and np.any((mask > 33) & (mask != 255)):
+        raise ValueError(f"Unexpected Cityscapes label ID at {path}")
+    return mask
 
 
 def validation_pairs(root, dataset):
@@ -92,8 +124,8 @@ def evaluate(pairs, dataset, predict):
     digest = hashlib.sha256()
     for index, (path, label) in enumerate(pairs, 1):
         image = cv2.imread(str(path))
-        mask = cv2.imread(str(label), cv2.IMREAD_GRAYSCALE)
-        if image is None or mask is None:
+        mask = read_mask(label, dataset)
+        if image is None:
             raise ValueError(f"Unreadable pair {path} {label}")
         digest.update(path.name.encode() + b"\0" + image.tobytes() + mask.tobytes())
         canvas, target = prepare(image, mask, lut)
@@ -146,9 +178,7 @@ def main():
             raise ValueError("Expected the class map or pre-upsampling semantic logits")
         names = session.get_modelmeta().custom_metadata_map.get("names")
         if names:
-            import ast
-            if len(ast.literal_eval(names)) != int((label_lut(args.dataset) != 255).sum()):
-                raise ValueError("Checkpoint and evaluation dataset have different class counts")
+            validate_names(args.dataset, names)
 
         def predict(canvas):
             rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255

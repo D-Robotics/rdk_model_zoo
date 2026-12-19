@@ -59,3 +59,29 @@ class SemanticMetricsTest(unittest.TestCase):
             for dataset in sem.EXPECTED:
                 with self.assertRaisesRegex(ValueError, "Expected"):
                     sem.validation_pairs(Path(path), dataset)
+
+    def test_cityscapes_channel_order(self):
+        ordered = dict(enumerate(sem.CITY_NAMES))
+        sem.validate_names("cityscapes", repr(dict(reversed(list(ordered.items())))))
+        sem.validate_names("cityscapes", repr({str(k): v for k, v in ordered.items()}))
+        sem.validate_names("ade20k", repr(list(range(150))))
+        ordered[0], ordered[1] = ordered[1], ordered[0]
+        with self.assertRaisesRegex(ValueError, "train ID"):
+            sem.validate_names("cityscapes", repr(ordered))
+        ordered[19] = ordered.pop(0)
+        with self.assertRaisesRegex(ValueError, "contiguous"):
+            sem.validate_names("cityscapes", repr(ordered))
+
+    def test_cityscapes_mask_file_formats(self):
+        import cv2
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "frame_gtFine_labelIds.png"
+            ids = np.array([[0, 7, 8, 33, 255]], dtype=np.uint8)
+            self.assertTrue(cv2.imwrite(str(path), ids))
+            np.testing.assert_array_equal(sem.read_mask(path, "cityscapes"), ids)
+            for invalid in (ids.astype(np.uint16), np.repeat(ids[:, :, None], 3, axis=2),
+                            np.array([[34]], dtype=np.uint8)):
+                self.assertTrue(cv2.imwrite(str(path), invalid))
+                with self.assertRaises(ValueError):
+                    sem.read_mask(path, "cityscapes")
