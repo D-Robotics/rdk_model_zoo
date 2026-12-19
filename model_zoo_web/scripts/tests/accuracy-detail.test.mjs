@@ -452,9 +452,11 @@ test('pending pages without a published task profile use named accuracy tiles an
   assert.match(tiles, /Runtime 延迟/);
   assert.match(tiles, /端到端延迟/);
   assert.match(tiles, /吞吐量/);
-  assert.match(tiles, /CLIP zero-shot Top-1/);
-  assert.match(tiles, /图文检索 R@1/);
-  assert.equal(tiles.split('<strong>').length - 1, 5);
+  assert.doesNotMatch(tiles, /CLIP zero-shot Top-1/);
+  for (const direction of ['图搜文', '文搜图']) {
+    for (const k of [1, 5, 10]) assert.ok(tiles.includes(direction + ' R@' + k + '<'));
+  }
+  assert.equal(tiles.split('<strong>').length - 1, 9);
 });
 
 test('published quick start stays on YOLO pages and a pending step without a command is omitted', () => {

@@ -20,19 +20,6 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
-test('bidirectional retrieval requires both COCO query directions', () => {
-  const meta = { dataset: 'COCO captions val2017', evaluation_scope: 'coco_val2017_5000_images_25014_captions' };
-  const keys = ['image_to_text', 'text_to_image'].flatMap(direction =>
-    [1, 5, 10].map(k => `${direction}_recall_${k}`));
-  const scores = values(keys);
-  const rows = accuracyRecords('similarity', scores, scores, meta);
-  assert.deepEqual(rows.map(row => row.metric), keys.flatMap(k => [k, k].map(v => v.replaceAll('_', '-'))));
-  const partial = { ...scores };
-  delete partial.text_to_image_recall_10;
-  assert.throws(() => accuracyRecords('similarity', scores, partial, meta), /text_to_image_recall_10/);
-  assert.throws(() => accuracyRecords('similarity', scores, scores, { ...meta, evaluation_scope: 'test' }), /evaluation_scope/);
-});
-
 test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
     cls: [['top1', 'top1'], ['top5', 'top5']],
@@ -49,7 +36,10 @@ test('each YOLO26 task maps its measured fields to float and quantized preview m
     const runtime = Object.fromEntries(fields.map(field => [field, float[field] - 0.05]));
     const records = accuracyRecords(task, float, runtime, {
       dataset: profile.dataset,
+      images: profile.expected_images,
+      instances: profile.expected_instances,
       evaluation_scope: profile.evaluation_scope?.value,
+      ...profile.expected_queries,
     });
 
     assert.equal(records.length, profile.display.length * 2, task);

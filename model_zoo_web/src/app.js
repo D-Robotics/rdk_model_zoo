@@ -26,6 +26,8 @@
     'video-cls':    { key: 'video-cls',  domain: 'vision',     zh: '视频分类',   en: 'Video classification' },
     '文本生成':     { key: 'text-gen',   domain: 'llm',        zh: '文本生成',   en: 'Text generation' },
     '视觉语言模型': { key: 'vlm',        domain: 'multimodal', zh: '视觉语言模型', en: 'Vision-language model' },
+    get '图文匹配'() { return this['similarity']; },
+    get 'image-text-similarity'() { return this['similarity']; },
     'similarity':   { key: 'similarity', domain: 'multimodal', zh: '图文匹配',   en: 'Image-text similarity' },
     '语音识别':     { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
     'asr':          { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
