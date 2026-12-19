@@ -24,6 +24,30 @@ void expect_near(const char* what, float actual, float expected, float tol) {
 }  // namespace
 
 int main() {
+  std::vector<yolo::OutputShape> shapes;
+  std::vector<std::string> names;
+  for (const int stride : {32, 8, 16}) {
+    for (const std::string kind : {"angle", "box", "cls"}) {
+      names.push_back(kind + "_" + std::to_string(stride));
+      shapes.emplace_back(640 / stride, 640 / stride, kind == "box" ? 4 : 1);
+    }
+  }
+  const auto plan = yolo::bind_obb_heads(shapes, 640, 640, 1, names);
+  if (plan.cls[0] != 5 || plan.angle[0] != 3 || plan.box[2] != 1) ++failures;
+  names[3] = names[5];
+  try {
+    yolo::bind_obb_heads(shapes, 640, 640, 1, names);
+    ++failures;
+  } catch (const std::invalid_argument&) {
+  }
+  names[3] = "angle_8";
+  shapes[3].c = 4;
+  try {
+    yolo::bind_obb_heads(shapes, 640, 640, 1, names);
+    ++failures;
+  } catch (const std::invalid_argument&) {
+  }
+
   const float ltrb[4] = {2.0f, 1.0f, 4.0f, 3.0f};
   yolo::RotatedBox box;
   if (!yolo::decode_obb_cell(ltrb, 0.0f, 0.5f, 0.5f, 8.0f, 1.0f, 0.0f,

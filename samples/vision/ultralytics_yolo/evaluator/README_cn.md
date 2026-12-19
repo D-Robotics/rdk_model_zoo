@@ -1885,3 +1885,65 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### YOLO26 场景文字验证集
+
+在 SOURCE 下放置 COCO-Text 的 `cocotext.v2.zip`、十二位数字命名的
+`images/*.jpg`、HierText 的 `validation.jsonl.gz` 和 `validation/*.jpg`。
+在仓库根目录执行以下命令，DESTINATION 应为尚不存在的目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.prepare_scene_text SOURCE DESTINATION
+```
+
+按[上游划分及多边形规则](https://github.com/ultralytics/ultralytics/blob/9c8982c0edaaaf1014ca6dd39c34d196aed2c4c6/ultralytics/cfg/datasets/scene-text-obb.yaml)
+生成 COCO-Text 4,927 张和 HierText 1,724 张验证图、可辨识单词标注及摘要。
+图像可能通过硬链接共享，请保持源目录和输出目录只读。验证图不可用于校准。
+此步骤只准备数据，未计算检测精度。
+
+### 旋转框全量评测
+
+使用 `eval_rotated_split.py` 在板端或浮点主机采集预测与标注，回到安装
+Ultralytics 8.4.153 的主机评分。X5 按类别执行旋转框 NMS，S 系列使用
+OpenCV 旋转框 NMS。请按对应平台规则跑浮点基线。分数阈值为 0.01，
+NMS 阈值为 0.70，每图最多 300 框。结果为本地单尺度 ProbIoU AP，
+不能作为 DOTA 官方测试服务器成绩。
+
+| 数据集 | 输入边长 | 所需目录 |
+| --- | --- | --- |
+| dota | 1024 | images/val 和 labels/val 下 458 对 jpg 和归一化多边形 txt |
+| scene-text | 640 | 准备脚本生成的 coco-text/val 和 hiertext/val，共 6,651 对 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture \
+  --dataset scene-text --target x5 --backend onnx --root /datasets/scene-val \
+  --model yolo26n-text.bpu.onnx --output results/text-n-x5-float
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
+```
+
+板端采集改用 `--backend board`、编译后的模型和新目录。编译器如有重命名，
+使用 `--roles mapping.json` 显式指定三个尺度 8、16、32 上 cls、box、angle
+各角色（例如 cls_8）到实际张量名的对应关系。将 records.jsonl 和 capture.json
+传到评分主机。比较时核对数据 SHA256 和后处理规则。采集文件含标注，
+随授权数据集保管，不进入网页目录。
+
+### 场景文字检测补充指标 Hmean
+
+在评测主机上对每份完整采集结果运行以下命令。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
+```
+
+逐框对比时，两份采集结果须使用相同的解码策略（X5 或 S100/S100P/S600）、数据集摘要、图像顺序和逐图标注数量。不同版本的 OpenCV 可能用不同角度表示同一个旋转框，因此该模式对两组预测统一使用 ONNX 采集的标注。Hmean 表示板端预测在这组标注上的得分。`paired_annotations` 按全量和子集分别统计两端都命中、仅板端命中、仅 ONNX 命中和两端都漏检的标注数。目录中的 AP 保持不变。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-board-01 --reference results/text-n-x5-float
+```
+
+诊断漏检时可追加 `--confidence 0.25`，取值范围为 0.01 到 1，包含两端。浮点和板端使用同一阈值。多边形 IoU 固定为 0.50，目录 AP 和默认置信度 0.50 的 Hmean 评测保持不变。
+
+此项本地诊断沿用采集时保存的最小外接旋转矩形。每张图中，按置信度从高到低处理分数至少为 0.50 的预测框。
+每个预测框最多匹配一个尚未使用的标注框，选择旋转矩形多边形 IoU 最大且至少为 0.50 的候选。
+全量 Hmean 等于匹配数的两倍除以预测框总数与标注框总数之和，同时分别报告 COCO-Text 和 HierText 的结果。
+目录继续使用标准 ProbIoU AP。该矩形指标不宜与官方多边形或文字识别评测直接比较。

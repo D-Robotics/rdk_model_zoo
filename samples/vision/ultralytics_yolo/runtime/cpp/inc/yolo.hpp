@@ -444,7 +444,8 @@ struct ObbHeadPlan {
   std::array<int, 3> cls, box, angle;
 };
 inline ObbHeadPlan bind_obb_heads(const std::vector<OutputShape>& shapes,
-                                  int h, int w, int classes) {
+                                  int h, int w, int classes,
+                                  const std::vector<std::string>& names = {}) {
   if (h <= 0 || h != w || h % 32 || shapes.size() != 9u)
     throw std::invalid_argument(
         "OBB requires square stride-32 geometry and exactly 9 heads.");
@@ -453,6 +454,27 @@ inline ObbHeadPlan bind_obb_heads(const std::vector<OutputShape>& shapes,
   ObbHeadPlan plan;
   for (int i = 0; i < 3; ++i) {
     const int grid = h / (8 << i);
+    if (classes == 1) {
+      if (names.size() != shapes.size())
+        throw std::invalid_argument("Single-class OBB requires tensor names.");
+      const auto named = [&](const std::string& kind, int channels) {
+        const std::string key = kind + "_" + std::to_string(8 << i);
+        int found = -1;
+        for (size_t j = 0; j < names.size(); ++j) {
+          if (names[j] != key) continue;
+          const auto& shape = shapes[j];
+          if (found >= 0 || shape.h != grid || shape.w != grid || shape.c != channels)
+            throw std::invalid_argument("Invalid single-class OBB tensor " + key);
+          found = static_cast<int>(j);
+        }
+        if (found < 0) throw std::invalid_argument("Missing single-class OBB tensor " + key);
+        return found;
+      };
+      plan.cls[i] = named("cls", 1);
+      plan.box[i] = named("box", 4);
+      plan.angle[i] = named("angle", 1);
+      continue;
+    }
     plan.cls[i] = find_output_by_shape(shapes, grid, grid, classes);
     plan.box[i] = find_output_by_shape(shapes, grid, grid, 4);
     plan.angle[i] = find_output_by_shape(shapes, grid, grid, 1);
