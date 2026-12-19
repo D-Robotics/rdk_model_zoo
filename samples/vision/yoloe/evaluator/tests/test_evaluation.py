@@ -245,6 +245,28 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(mapping.ids[821], 62)
         self.assertEqual(sum(r["pf_name"] != r["category_name"] for r in rows), 11)
 
+    def test_board_output_contract_follows_verified_catalog_digest(self):
+        from unittest.mock import patch
+        from samples.vision.yoloe.evaluator import backends
+        from samples.vision.yoloe.runtime.python.cli import Config, resolve_selection
+
+        for target in ("s100", "s100p"):
+            asset = resolve_selection(target, variant="26n").asset
+            for digest in (asset.sha256, "f" * 64):
+                with self.subTest(target=target, digest=digest), patch.object(
+                    backends, "sha256_file", return_value=digest
+                ), patch.object(backends, "YOLOE"):
+                    predictor = backends.create_predictor(
+                        "board", target, "26n", "custom.hbm", digest, Config()
+                    )
+                    self.assertEqual(predictor.identity["model_sha256"], digest)
+                    self.assertEqual(predictor.selection.local_float, digest != asset.sha256)
+                    self.assertEqual(predictor.selection.source_asset_id, asset.reference)
+                    with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                        backends.create_predictor(
+                            "board", target, "26n", "custom.hbm", "0" * 64, Config()
+                        )
+
     def test_visible_s11_masks(self):
         from pycocotools import mask as mask_utils
         from samples.vision.yoloe.evaluator.backends import visible_s11_masks

@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # YOLOE PF evaluation
 
 
-Evaluate a local floating-output model with the same postprocessing used by [the runtime](../runtime/python/README.md). The ONNX backend runs on CPU; the board backend requires the matching installed SDK and a separately prepared float BIN/HBM. This directory does not download models/datasets or compile a model; recorded BPU reference performance is listed in the reference results section.
+Evaluate local models with the same postprocessing as [the runtime](../runtime/python/README.md). ONNX runs on CPU. Board evaluation requires the matching SDK and a local BIN/HBM. The evaluator does not download models or datasets or compile models.
 
 <a id="dataset"></a>
 ## Dataset and category mapping
@@ -59,7 +59,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py --help
 
 This includes ONNX/ONNX Runtime, NumPy, OpenCV, SciPy, PyYAML and pycocotools; PyTorch is needed only for [checkpoint export](../conversion/README.md). The board route uses the runtime prerequisites and the image-provided `hbm_runtime`; additionally install `pycocotools` there. RLE encoding requires pycocotools even in predictions-only mode. Help works without these packages or the SDK.
 
-The host ONNX backend uses `CPUExecutionProvider` and explicitly disables graph optimization, matching export verification. It receives float RGB NCHW input and **does not simulate an NV12 roundtrip, quantization or BPU execution**. `--target` selects the target-specific preprocessing/postprocessing protocol on the host; it is used to choose the corresponding image and output geometry. The board backend checks the actual hardware target, file SHA-256 and ten float32 output roles. Published S quantized models are incompatible with that float entry.
+The host ONNX backend uses `CPUExecutionProvider` and explicitly disables graph optimization, matching export verification. It receives float RGB NCHW input and **does not simulate an NV12 roundtrip, quantization or BPU execution**. `--target` selects the target-specific preprocessing/postprocessing protocol on the host; it is used to choose the corresponding image and output geometry. The board backend verifies the hardware target, file SHA-256 and ten output roles. When the file digest matches the catalog entry for the target and variant, evaluation uses its runtime binding rules. Integer outputs require valid SCALE metadata. Private conversions still require float32 outputs.
 
 <a id="command"></a>
 ## Commands
@@ -81,7 +81,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 
 To export predictions without calculating metrics, add `--predictions-only` and use a new output directory. An annotation-format image/category manifest is still required, but it may have no ground truth. For a smoke check, add `--limit 1`; remove that limit for the intended full split. A subset or predictions-only success is not a full-dataset accuracy result.
 
-Board evaluation, only after preparing a compatible float artifact and entering the matching board environment:
+On the target board, supply a published artifact or a local conversion with float outputs. The example uses a local conversion.
 
 ```bash
 python3 samples/vision/yoloe/evaluator/evaluate.py \

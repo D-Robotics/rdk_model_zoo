@@ -3,7 +3,7 @@
 # YOLOE PF 评估
 
 
-使用与[运行时](../runtime/python/README_cn.md)相同的后处理评估本地浮点输出模型。ONNX 后端在 CPU 执行；板端后端需要匹配的 SDK 和另行准备的浮点 BIN/HBM。本目录不下载模型/数据集，也不编译模型；已记录的 BPU 性能见参考结果一节。
+本地模型评估使用与[运行时](../runtime/python/README_cn.md)相同的后处理。ONNX 在 CPU 上运行。板端需要对应 SDK 和本地 BIN/HBM。评估器不下载模型或数据集，也不编译模型。
 
 <a id="dataset"></a>
 ## 数据集与类别映射
@@ -59,7 +59,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py --help
 
 依赖包含 ONNX/ONNX Runtime、NumPy、OpenCV、SciPy、PyYAML 和 pycocotools；只有[权重导出](../conversion/README_cn.md)需要 PyTorch。板端沿用运行时前提和系统镜像提供的 `hbm_runtime`，另安装 `pycocotools`。仅导出预测也需要它完成 RLE 编码。帮助命令无需这些第三方包或板端 SDK。
 
-主机 ONNX 后端使用 `CPUExecutionProvider`，显式关闭图优化，与导出检查一致。输入为 float RGB NCHW，**不模拟 NV12 往返、量化或 BPU 执行**。主机上的 `--target` 选择按目标区分的前后处理协议，不表示当前电脑就是该板卡。板端后端会检查真实硬件身份、模型 SHA-256 和十个 float32 输出角色；已发布的 S 量化模型不能用于浮点入口。
+主机 ONNX 后端使用 `CPUExecutionProvider`，显式关闭图优化，与导出检查一致。输入为 float RGB NCHW，**不模拟 NV12 往返、量化或 BPU 执行**。主机上的 `--target` 选择按目标区分的前后处理协议，不表示当前电脑就是该板卡。板端会核验硬件、文件 SHA-256 和十路输出。文件摘要与目标板和变体的发布清单完全一致时，评估器使用该模型的运行时配置，整型输出需要有效的 SCALE 元数据。自行转换的模型仍须提供 float32 输出。
 
 <a id="command"></a>
 ## 命令
@@ -81,7 +81,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 
 只导出预测、不计分时，增加 `--predictions-only` 并使用新输出目录；仍需要 COCO 格式图片/类别清单，但可以没有真值。流程检查可加 `--limit 1`，正式验证目标 split 时移除限制。子集或只导出预测的结果仅覆盖所选范围；完整数据集精度在完整 split 上运行取得。
 
-板端评估仅在准备好兼容浮点制品、进入匹配板端环境后运行：
+在对应板卡上指定已发布的模型或自行转换的浮点输出模型。下例使用后者。
 
 ```bash
 python3 samples/vision/yoloe/evaluator/evaluate.py \

@@ -127,7 +127,7 @@ class BoardPredictor:
         self.identity = {
             "backend": "board",
             "model_path": str(selection.model_path),
-            "model_sha256": selection.local_float_sha256,
+            "model_sha256": selection.local_float_sha256 or selection.asset.sha256,
             "target": selection.target,
             "variant": selection.variant,
             "source_asset_id": selection.source_asset_id,
@@ -164,5 +164,9 @@ def create_predictor(
         local = resolve_selection(
             target, variant=variant, model_path=path, local_float_sha256=digest
         )
+        # Only an exact catalog match can opt into native integer outputs.
+        # Private conversions keep the runtime's float-only binding checks.
+        if local.asset is not None and digest == local.asset.sha256:
+            local = replace(local, local_float_sha256=None)
         return BoardPredictor(local, cfg)
     raise ValueError(f"Unknown evaluation backend: {backend}")
