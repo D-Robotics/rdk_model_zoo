@@ -139,6 +139,7 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 | `--head` | `auto` | auto/dfl/ltrb，仅 detect |
 | `--score-thres` | `0.25` | 分数阈值（内部按原始 logit 比较） |
 | `--nms-thres` | detect `0.7`，segment/pose `0.45`，obb `0.2` | NMS IoU 阈值 |
+| `--max-det` | 不限 | 检测、旋转框与分割在 NMS 后的全图输出上限。Web 测速指定 100，JSON 中以 max_det 记录显式上限。 |
 | `--kpt-conf-thres` | `0.5` | 姿态关键点置信度 |
 | `--topk` | `5` | 分类 Top-K |
 | `--classes` | `15` | OBB 类别通道数 |

@@ -68,6 +68,7 @@ struct Options {
   int topk = 5;
   int classes = 0;  // obb class channels; 0 keeps the task default (15)
   float score_threshold = 0.25f;
+  int max_det = 0;
   float nms_threshold = 0.45f;
   float kpt_conf_threshold = 0.5f;
   float angle_sign = 1.0f;             // obb angle convention
@@ -209,6 +210,7 @@ struct BenchmarkMeta {
   int runs_per_round = 200;
   int rounds = 3;
   float score_threshold = 0.25f;
+  int max_det = 0;
   float nms_threshold = 0.7f;
 };
 
@@ -227,6 +229,7 @@ struct BenchmarkOptions {
   int resize_type = -1;
   int classes = 0;
   float score_threshold = 0.25f;
+  int max_det = 0;
   float nms_threshold = 0.7f;
   float angle_sign = 1.0f;
   float angle_offset_degrees = 0.0f;
@@ -308,13 +311,17 @@ inline void write_metric(std::ofstream* stream, const std::string& name,
 // Writes the aggregate report. Returns false when `path` cannot be opened.
 // `outputs_per_frame` is emitted as such and, for the detect output kind,
 // additionally as `detections_per_frame`; the angle options are recorded for
-// oriented boxes and score/NMS are omitted for Top-K classification.
+// oriented boxes. Only tasks with scored boxes report score/NMS settings.
 inline bool write_benchmark_json(const std::string& path,
                                  const BenchmarkMeta& meta,
                                  const StageSamples& samples,
                                  size_t outputs_per_frame,
                                  size_t completed_frames,
                                  double aggregate_wall_ms) {
+  const bool supports_limit = meta.output_kind == "detections" ||
+                              meta.output_kind == "instance_masks" ||
+                              meta.output_kind == "rotated_boxes";
+  const bool has_thresholds = supports_limit || meta.output_kind == "pose_instances";
   std::ofstream stream(path.c_str());
   if (!stream) {
     std::cerr << "[ERROR] Cannot write benchmark JSON: " << path << std::endl;
@@ -375,14 +382,17 @@ inline bool write_benchmark_json(const std::string& path,
                  ? "  \"detections_per_frame\": " +
                        std::to_string(outputs_per_frame) + ",\n"
                  : "")
-         << (meta.output_kind == "topk_predictions"
+         << (!has_thresholds
                  ? ""
                  : "  \"score_threshold\": " +
                        std::to_string(meta.score_threshold) + ",\n")
-         << (meta.output_kind == "topk_predictions"
+         << (!has_thresholds
                  ? ""
                  : "  \"nms_threshold\": " +
                        std::to_string(meta.nms_threshold) + ",\n")
+         << (supports_limit && meta.max_det > 0
+                 ? "  \"max_det\": " + std::to_string(meta.max_det) + ",\n"
+                 : "")
          << "  \"metrics_ms\": {\n";
   benchmark_detail::write_metric(&stream, "preprocess", samples.preprocess,
                                  true);
@@ -560,11 +570,13 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline>& pipelines,
               << " aggregate fps" << std::endl;
   }
 
+  if (options.resize_type >= 0) meta.resize_type = options.resize_type;
   meta.pipeline_streams = options.pipeline_streams;
   meta.warmup_frames_per_round = options.warmup_frames;
   meta.runs_per_round = options.runs_per_round;
   meta.rounds = options.rounds;
   meta.score_threshold = options.score_threshold;
+  meta.max_det = options.max_det;
   meta.nms_threshold = options.nms_threshold;
   meta.angle_sign = options.angle_sign;
   meta.angle_offset_degrees = options.angle_offset_degrees;

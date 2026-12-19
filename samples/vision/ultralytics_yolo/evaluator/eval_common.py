@@ -25,9 +25,12 @@ Both original evaluator CLIs use NMS=0.70; runtime CLI defaults are separate.
 """
 
 import argparse
+import hashlib
 import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional, Tuple
 
 #: Image file suffixes the evaluators process.
@@ -257,3 +260,27 @@ def evaluation_options(args,task):
     if getattr(args,'strides',None) is not None:options['strides']=args.strides
     if task in ('detect','seg','obb') and getattr(args,'classes_num',None) is not None:options['classes_num']=args.classes_num
     return options
+
+
+def file_digest(path):
+    """Hash large models and capture files without reading them into RAM."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@contextmanager
+def capture_directory(path):
+    """Check write access before loading a model and publish only complete captures."""
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as tmp:
+        stage = Path(tmp) / "capture"
+        stage.mkdir()
+        yield stage
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(path)
+        stage.rename(path)

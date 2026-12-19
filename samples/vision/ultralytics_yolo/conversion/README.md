@@ -30,7 +30,16 @@ conversion/
 ├── mapper_s.py  # Python script
 ├── mapper_x5.py  # Python script
 ├── requirements.txt  # Source or data file
+├── verify_ltrb.py  # Direct LTRB verification
 └── workflow.py  # Python script
+```
+
+Exporters can call `verify_ltrb.verify(raw, reference, strides, classes=80)`. Pass pairs of NHWC class logits and box distances in ascending stride order. The reference is a `[1, 4+C, N]` tensor of pixel xywh coordinates and probabilities. Use `strict=True` to check every location. The default checks boxes where either probability reaches 0.001 and limits background drift to 0.5 pixels.
+
+For X5 recipes requiring headerless float32 NCHW inputs, run this command from the repository root with 100 matching `.npy` files and a new destination. Keep the manifest with both source and output SHA-256 digests.
+
+```bash
+python3 utils/py_utils/x5_calibration.py /data/calib-npy /data/calib-raw --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>

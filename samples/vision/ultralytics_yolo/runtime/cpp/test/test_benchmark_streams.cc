@@ -149,7 +149,7 @@ int output_index(hbDNNTensor* outputs, int count, int h, int w, int c) {
   throw std::runtime_error("fixture output role not found");
 }
 
-// The single active anchor is stride-8 cell (row 40, col 40), the same cell
+// The primary active anchor is stride-8 cell (row 40, col 40), the same cell
 // test_full_models drives: symmetric LTRB distances 2 give a 32x32 box
 // centred at (324, 324) in the 640x640 model frame.
 constexpr int kGrid8 = 80;
@@ -184,6 +184,14 @@ void fill_anchor_cell(hbDNNTensor* outputs, int count, int cls_channels,
 void fill_segment_outputs() {
   fill_outputs = [](hbDNNTensor* outputs, int count) {
     fill_anchor_cell(outputs, count, 80, 32, 5);
+    // A second, non-overlapping instance must survive unless capped.
+    constexpr int second = kAnchor + 12;
+    const int cls = output_index(outputs, count, kGrid8, kGrid8, 80);
+    const int box = output_index(outputs, count, kGrid8, kGrid8, 4);
+    const int mces = output_index(outputs, count, kGrid8, kGrid8, 32);
+    tensor_data(outputs + cls)[second * 80 + 7] = kAnchorLogit + 1;
+    std::fill_n(tensor_data(outputs + box) + second * 4, 4, 2.0f);
+    std::fill_n(tensor_data(outputs + mces) + second * 32, 32, 0.0f);
     // Uniform zero prototype: sigmoid 0.5 stays under the 0.5 mask
     // threshold, so the crop is a valid deterministic all-zero plane.
     const int proto = output_index(outputs, count, 160, 160, 32);
@@ -327,6 +335,7 @@ void run_scenario(const std::string& image_path, const std::string& json_path,
   config.head = options.head;
   config.score_threshold = options.score_threshold;
   config.nms_threshold = options.nms_threshold;
+  config.max_det = options.max_det;
   config.resize_type = options.resize_type;
   yolo::YoloDetect model(config);
 
@@ -344,6 +353,7 @@ void run_scenario(const std::string& image_path, const std::string& json_path,
   expect(json.good());
   std::string json_text((std::istreambuf_iterator<char>(json)),
                         std::istreambuf_iterator<char>());
+  expect(json_text.find("\"max_det\"") == std::string::npos);
   expect(json_text.find("\"pipeline_streams\": " + streams) !=
          std::string::npos);
 }
@@ -355,6 +365,7 @@ yolo::YoloSegment::Config segment_config(const yolo::Options& options) {
   config.model_path = options.model_path;
   config.score_threshold = options.score_threshold;
   config.nms_threshold = options.nms_threshold;
+  config.max_det = options.max_det;
   config.mask_threshold = 0.5f;
   config.resize_type = options.resize_type;
   return config;
@@ -384,6 +395,7 @@ yolo::YoloObb::Config obb_config(const yolo::Options& options) {
   config.classes = options.classes > 0 ? options.classes : 15;
   config.score_threshold = options.score_threshold;
   config.nms_threshold = options.nms_threshold;
+  config.max_det = options.max_det;
   config.angle_sign = options.angle_sign;
   config.angle_offset_degrees = options.angle_offset_degrees;
   config.regularize_obb = options.regularize_obb;
@@ -455,10 +467,17 @@ void run_wrapper_scenario(const std::string& task, const std::string& image_path
 // (warmup 0 allowed, streams capped at 2, SHA256 provenance validated) and
 // invalid input is rejected with the CLI contract's error strings.
 void check_option_surface() {
+  struct Item { int id; float score; };
+  std::vector<Item> items{{1, 0.1f}, {2, 0.9f}, {3, 0.9f}, {4, 0.8f}};
+  yolo::limit_detections(items, 0);
+  expect(items.size() == 4 && items.front().id == 1);
+  yolo::limit_detections(items, 2);
+  expect(items.size() == 2 && items[0].id == 2 && items[1].id == 3);
   const std::string source_sha(64, 'a');
   const std::string executable_sha(64, 'b');
   std::vector<std::string> arguments = {
       "ultralytics_yolo_cpp", "--benchmark", "--warmup", "0",
+      "--task", "detect", "--max-det", "100",
       "--runs",               "3",           "--rounds", "1",
       "--pipeline-streams",   "2",           "--opencv-threads", "all",
       "--no-save",            "--runtime-source-sha256", source_sha,
@@ -472,12 +491,28 @@ void check_option_surface() {
   expect(options.benchmark);
   expect(options.pipeline_streams == 2);
   expect(options.warmup == 0);
+  expect(options.max_det == 100);
   expect(options.runs == 3);
   expect(options.rounds == 1);
   expect(options.opencv_threads == 0);
   expect(!options.save_result);
   expect(options.runtime_source_sha256 == source_sha);
   expect(options.executable_sha256 == executable_sha);
+
+  auto reject_limit = [](const char* task, const char* value) {
+    const char* args[] = {"ultralytics_yolo_cpp", "fixture.bin", "bus.png",
+                          "--task", task, "--max-det", value};
+    try {
+      yolo::parse_options(7, const_cast<char**>(args));
+    } catch (const std::exception& error) {
+      return std::string(error.what()).find("--max-det") != std::string::npos;
+    }
+    return false;
+  };
+  for (const char* value : {"0", "-1", "1.5", "2x", "2147483648"})
+    expect(reject_limit("detect", value));
+  expect(reject_limit("pose", "100"));
+  expect(reject_limit("classify", "100"));
 
   const char* invalid[] = {"ultralytics_yolo_cpp", "--runtime-source-sha256",
                            "nope"};
@@ -535,7 +570,15 @@ int main() {
     install_input(640, 640);
     fill_segment_outputs();
     run_wrapper_scenario<yolo::YoloSegment>(
-        "segment", image_path, directory + "/segment.json", 2, {}, {
+        "segment", image_path, directory + "/uncapped.json", 1, {},
+        {"\"outputs_per_frame\": 2"}, {"\"max_det\""}, segment_config,
+        yolo::run_segment_benchmark);
+    expect(model_releases == 2);
+    run_wrapper_scenario<yolo::YoloSegment>(
+        "segment", image_path, directory + "/segment.json", 2,
+        {"--max-det", "1", "--resize-type", "0"}, {
+            "\"max_det\": 1,",
+            "\"resize_type\": 0,",
             "\"pipeline_streams\": 2",
             "\"output_kind\": \"instance_masks\"",
             "\"outputs_per_frame\": 1",
@@ -552,7 +595,7 @@ int main() {
             "\"pipeline_streams\": 2",
             "\"output_kind\": \"pose_instances\"",
             "\"outputs_per_frame\": 1",
-        }, {}, pose_config, yolo::run_pose_benchmark);
+        }, {"\"max_det\""}, pose_config, yolo::run_pose_benchmark);
     expect(model_releases == 2);
 
     // Classify wrapper: Top-5 per frame; Top-K records no score/NMS.
@@ -564,6 +607,7 @@ int main() {
             "\"output_kind\": \"topk_predictions\"",
             "\"outputs_per_frame\": 5",
         }, {
+            "\"max_det\"",
             "\"score_threshold\"",
             "\"nms_threshold\"",
         }, classify_config, yolo::run_classify_benchmark);
@@ -578,8 +622,9 @@ int main() {
     run_wrapper_scenario<yolo::YoloObb>(
         "obb", image_path, directory + "/obb.json", 1,
         {"--runtime-source-sha256", source_sha, "--executable-sha256",
-         executable_sha},
+         executable_sha, "--max-det", "25"},
         {
+            "\"max_det\": 25,",
             "\"pipeline_streams\": 2",
             "\"output_kind\": \"rotated_boxes\"",
             "\"outputs_per_frame\": 1",

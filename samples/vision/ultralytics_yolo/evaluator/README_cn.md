@@ -3,7 +3,7 @@
 # Ultralytics YOLO 模型评估
 
 
-评估器复用[Python运行时](../runtime/python/README.md)的任务实现。检测、实例分割、姿态估计使用COCO指标；分类使用ImageNet Top-1/Top-5；YOLO26旋转框只导出预测。本目录不下载模型或数据集、不编译模型，也不测量纯BPU延迟。
+评估器复用[Python运行时](../runtime/python/README.md)的任务实现。检测、实例分割、姿态估计使用COCO指标；分类使用ImageNet Top-1/Top-5；`eval_yolo_obb.py` 只导出预测。本目录不下载模型或数据集、不编译模型，也不测量纯BPU延迟。
 
 <a id="dataset"></a>
 ## 数据集准备
@@ -39,7 +39,25 @@ evaluator/
 ├── eval_yolo_det.py  # Python 脚本
 ├── eval_yolo_obb.py  # Python 脚本
 ├── eval_yolo_pose.py  # Python 脚本
-└── eval_yolo_seg.py  # Python 脚本
+├── eval_yolo_seg.py  # Python 脚本
+├── eval_yolo26_coco.py
+├── eval_rotated_split.py
+└── ltrb_predictor.py
+```
+
+### 分离采集和评分
+
+从仓库根目录运行。COCO 需要完整的 val2017 和 pycocotools。ONNX 使用 CPU 版 ONNX Runtime。板端将 `--backend onnx` 换为对应平台名并使用编译模型。旋转框板端采集使用 `--backend board`，保留匹配的 `--target`。评分主机需要 PyTorch 和 Ultralytics。每次采集使用新的输出路径，跨机时复制整个目录。
+
+DOTA 输入为 `images/val` 下的 458 张 JPG 和 `labels/val` 下同名的归一化多边形 TXT。下例的 ONNX 输出以语义角色命名，若已重命名请通过 `--roles` 传入角色到张量名的 JSON 映射。分割评估代码可调用 `ltrb_predictor.predictor(args, classes=80)`，提供 model、size、backend 和可选的 roles 路径（默认传 None）。
+
+```bash
+sample=samples/vision/ultralytics_yolo
+python3 "$sample/evaluator/eval_yolo26_coco.py" capture --root /data/coco --model /models/detect.onnx --backend onnx --output-dir coco-run
+python3 "$sample/evaluator/eval_yolo26_coco.py" score coco-run --root /data/coco
+python3 "$sample/evaluator/eval_rotated_split.py" capture --dataset dota --root /data/dota --target s100 --backend onnx --model /models/obb.onnx --output obb-run
+python3 "$sample/evaluator/eval_rotated_split.py" score obb-run
+python3 -m unittest discover -s "$sample/tests/integration"
 ```
 
 <a id="environment"></a>

@@ -145,6 +145,37 @@ int main() {
     ++failures;
   }
 
+  for (const char* kind : {"embeddings", "semantic_masks", "ctc_text"}) {
+    yolo::BenchmarkOptions options;
+    options.resize_type = 0;
+    options.max_det = 100;
+    options.warmup_frames = 0;
+    options.runs_per_round = 1;
+    options.rounds = 1;
+    options.json_path = cls_path;
+    yolo::BenchmarkMeta task;
+    task.output_kind = kind;
+    task.implementation = std::string("fixture_") + kind;
+    yolo::BenchmarkPipeline pipeline =
+        [](yolo::StageTiming*, size_t* count, std::string*) {
+          *count = 1;
+          return true;
+        };
+    if (!yolo::run_benchmark({pipeline}, options, 1, task)) return 1;
+    std::ifstream input(cls_path.c_str());
+    std::stringstream buffer;
+    buffer << input.rdbuf();
+    const std::string output = buffer.str();
+    expect_contains(kind, output, "\"resize_type\": 0,");
+    expect_contains(kind, output, task.implementation);
+    for (const char* field : {"score_threshold", "nms_threshold", "max_det"}) {
+      if (output.find(field) != std::string::npos) {
+        std::printf("FAIL %s: unexpected %s\n", kind, field);
+        ++failures;
+      }
+    }
+  }
+
   std::atomic<int> calls0(0);
   std::atomic<int> calls1(0);
   std::vector<yolo::BenchmarkPipeline> pipelines;

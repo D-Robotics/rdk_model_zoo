@@ -28,7 +28,16 @@ conversion/
 ├── mapper_s.py  # Python 脚本
 ├── mapper_x5.py  # Python 脚本
 ├── requirements.txt  # 源码或数据文件
+├── verify_ltrb.py  # 直接距离输出校验
 └── workflow.py  # Python 脚本
+```
+
+导出代码可调用 `verify_ltrb.verify(raw, reference, strides, classes=80)`。按步长从小到大传入 NHWC 分类 logits 和四边距离张量对，参考输出形状为 `[1, 4+C, N]`，包含像素坐标 xywh 和概率。使用 `strict=True` 检查全部位置。默认模式检查任一侧概率达到 0.001 的位置，并限制背景坐标误差不超过 0.5 像素。
+
+若 X5 配方要求无文件头的 float32 NCHW 数据，在仓库根目录执行以下命令。输入为 100 个相同形状的 `.npy` 文件，输出目录必须尚不存在。保留包含源文件和输出 SHA-256 的清单。
+
+```bash
+python3 utils/py_utils/x5_calibration.py /data/calib-npy /data/calib-raw --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>
