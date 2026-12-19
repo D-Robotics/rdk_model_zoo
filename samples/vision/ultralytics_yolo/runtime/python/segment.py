@@ -365,7 +365,9 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres, *,
     boxes, scores, ids, coefficients = [
         np.concatenate(parts, axis=0) for parts in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    # Equal quantized scores can represent distinct masks. Match the C++
+    # OpenCV path by retaining the first cell in stride and raster order.
+    keep = post.NMS(boxes, scores, ids, nms_thres, stable=True)
     xyxy = inverse_boxes(boxes[keep], transform)
     masks = _probability_roi_masks(
         outputs["protos"][0], coefficients[keep], boxes[keep], xyxy, transform
