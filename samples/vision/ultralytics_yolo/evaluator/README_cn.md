@@ -1917,3 +1917,10 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.coco_bounded \
 COCO bbox 的 maxDets 规则，对每张图的每个类别稳定排序并保留前 100 个框。
 逐类评测后拼接精确率和召回率数组，再汇总全部 5,000 张图片的指标。
 密集输出需要预留数 GB 磁盘空间。
+
+如需提前释放板卡，在板端命令中添加 `--capture-only`。成功后将
+`capture.json` 和 `predictions.jsonl.gz` 一起复制到主机的新目录。
+在主机将该参数替换为 `--score-capture`，并用 `--output-dir` 指向该目录。
+保留原板卡的 backend，提供相同的编译模型和 COCO 文件。回放时核验模型、
+标注、图片及解压后预测的哈希，评分完成后写入 `metrics.json`。
+只有采集结果时不能报告 AP。

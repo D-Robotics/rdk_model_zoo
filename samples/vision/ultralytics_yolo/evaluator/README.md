@@ -1930,3 +1930,11 @@ files in the output directory hold the stable top 100 per image and
 category as required by COCO bbox maxDets. The evaluator combines the
 precision and recall arrays across categories before summarizing all
 5,000 images. Allow several gigabytes of free space for dense outputs.
+
+To release the board before CPU scoring, add `--capture-only` to the board
+command. After success, copy `capture.json` and `predictions.jsonl.gz` to
+a fresh directory on the host. Run the same command there with
+`--score-capture` instead, pointing `--output-dir` to that directory.
+Keep the original board backend and supply the identical compiled model
+and COCO files. Replay checks their hashes and the decompressed predictions
+before writing `metrics.json`. Capture alone provides no AP result.

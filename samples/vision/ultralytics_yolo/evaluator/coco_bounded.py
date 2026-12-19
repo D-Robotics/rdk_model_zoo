@@ -1,7 +1,10 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 """Score image-ordered detections with the stock COCO bbox protocol, one class at a time."""
-from collections import defaultdict
+from collections import defaultdict, deque
+import gzip
+import hashlib
+import json
 from contextlib import ExitStack
 from itertools import groupby
 from operator import itemgetter
@@ -77,22 +80,64 @@ def score_ordered(truth, predictions, *, scratch=None):
     return summary
 
 
-def evaluate(model, root, backend, out):
-    """Run a dense LTRB detector, retaining all post-NMS detections in a compressed archive."""
-    import gzip
-    import hashlib
-    import json
+def _archive_rows(archive, expected):
+    digest = hashlib.sha256()
+    previous = -1
+    with gzip.open(archive, "rb") as stream:
+        for line in stream:
+            digest.update(line)
+            row = json.loads(line)
+            image, score, box = row["image_id"], row["score"], row["bbox"]
+            if (type(image) is not int or image < previous or type(row["category_id"]) is not int
+                    or not isinstance(box, list) or len(box) != 4
+                    or any(type(v) not in (float, int) or not math.isfinite(v) for v in [score, *box])
+                    or not 0 <= score <= 1 or min(box[2:]) < 0):
+                raise ValueError("Invalid capture row")
+            previous = image
+            yield row
+    if digest.hexdigest() != expected:
+        raise ValueError("Prediction digest mismatch")
 
+
+def evaluate(model, root, backend, out, *, capture_only=False, score_capture=False):
+    """Capture dense LTRB predictions, score a capture, or do both in one pass."""
     import cv2
     from pycocotools.coco import COCO
 
     from samples.vision.ultralytics_yolo.evaluator.eval_yolo26_coco import NMS, SCORE, SIZE, float_predictor
 
+    if capture_only and score_capture:
+        raise ValueError("Choose one mode")
     annotation = root / "annotations/instances_val2017.json"
     truth = COCO(str(annotation))
     images, categories = sorted(truth.imgs), sorted(truth.cats)
     if len(images) != 5000 or len(categories) != 80:
         raise ValueError("Expected all 5000 COCO val2017 images and 80 classes")
+    dataset = hashlib.sha256()
+    archive = out / "predictions.jsonl.gz"
+    receipt = dict(dataset="COCO val2017", images=len(images), backend=backend,
+                   annotation_sha256=hashlib.sha256(annotation.read_bytes()).hexdigest(),
+                   model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(),
+                   score_threshold=SCORE, nms_threshold=NMS)
+
+    def read_image(image):
+        name = truth.imgs[image]["file_name"]
+        data = (root / "val2017" / name).read_bytes()
+        dataset.update(name.encode() + hashlib.sha256(data).digest())
+        return data
+
+    if score_capture:
+        capture = json.loads((out / "capture.json").read_text())
+        for image in images:
+            read_image(image)
+        receipt.update(dataset_sha256=dataset.hexdigest(),
+                       predictions_jsonl_sha256=capture["predictions_jsonl_sha256"])
+        if receipt != capture:
+            raise ValueError("Capture metadata mismatch")
+        rows = _archive_rows(archive, receipt["predictions_jsonl_sha256"])
+        _write_metrics(out, receipt, score_ordered(truth, rows, scratch=out))
+        return
+
     if backend == "onnx":
         predict = float_predictor(model)
     else:
@@ -103,18 +148,15 @@ def evaluate(model, root, backend, out):
         predict = YOLO26Detect(config).predict
 
     out.mkdir(parents=True, exist_ok=False)
-    dataset = hashlib.sha256()
     records = hashlib.sha256()
 
     def detections():
-        with gzip.open(out / "predictions.jsonl.gz", "wb", compresslevel=1) as stream:
+        with gzip.open(archive, "wb", compresslevel=1) as stream:
             for index, image in enumerate(images, 1):
-                name = truth.imgs[image]["file_name"]
-                data = (root / "val2017" / name).read_bytes()
-                dataset.update(name.encode() + hashlib.sha256(data).digest())
+                data = read_image(image)
                 frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
                 if frame is None:
-                    raise ValueError(name)
+                    raise ValueError(image)
                 boxes, scores, labels = predict(frame)
                 if not len(boxes) == len(scores) == len(labels):
                     raise ValueError("Mismatched detection counts")
@@ -129,13 +171,23 @@ def evaluate(model, root, backend, out):
                 if index % 100 == 0:
                     print(f"{index}/5000", flush=True)
 
-    evaluator = score_ordered(truth, detections(), scratch=out)
-    receipt = dict(dataset="COCO val2017", images=len(images), dataset_sha256=dataset.hexdigest(),
-                   annotation_sha256=hashlib.sha256(annotation.read_bytes()).hexdigest(),
-                   model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(), backend=backend,
-                   score_threshold=SCORE, nms_threshold=NMS, predictions_jsonl_sha256=records.hexdigest(),
-                   box_ap=float(evaluator.stats[0]), ap50=float(evaluator.stats[1]), ap75=float(evaluator.stats[2]))
-    (out / "metrics.json").write_text(json.dumps(receipt, allow_nan=False, indent=2) + "\n")
+    if capture_only:
+        deque(detections(), maxlen=0)
+    else:
+        evaluator = score_ordered(truth, detections(), scratch=out)
+    receipt.update(dataset_sha256=dataset.hexdigest(), predictions_jsonl_sha256=records.hexdigest())
+    if capture_only:
+        (out / "capture.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    else:
+        _write_metrics(out, receipt, evaluator)
+
+
+def _write_metrics(out, receipt, evaluator):
+    metrics = dict(receipt, box_ap=float(evaluator.stats[0]), ap50=float(evaluator.stats[1]),
+                   ap75=float(evaluator.stats[2]))
+    payload = json.dumps(metrics, allow_nan=False, indent=2) + "\n"
+    with (out / "metrics.json").open("x") as stream:
+        stream.write(payload)
 
 
 if __name__ == "__main__":
@@ -147,5 +199,9 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--backend", choices=["onnx", "x5", "s100", "s100p", "s600"], default="onnx")
     parser.add_argument("--output-dir", type=Path, required=True)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--capture-only", action="store_true")
+    modes.add_argument("--score-capture", action="store_true")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.backend, args.output_dir)
+    evaluate(args.model, args.root, args.backend, args.output_dir,
+             capture_only=args.capture_only, score_capture=args.score_capture)
