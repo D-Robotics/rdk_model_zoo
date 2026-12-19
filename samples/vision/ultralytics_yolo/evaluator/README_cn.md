@@ -1885,3 +1885,46 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### KITTI Chen 双目 3D 检测
+
+使用转换说明中指定的 S3D 源码和 84 通道模型。开发调试使用 dev 的 540 对图，
+最终评测使用 test 的 3,769 对图，训练和校准均不得使用 test。
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
+相机标定和标注，样本数按图像对计算。
+
+84 通道 S3D 浮点评测和板端回放都可加 `--depth-errors`。输出 JSON 的
+`depth_errors` 按总体和类别记录标注数、匹配数、相机 Z 轴平均绝对误差
+（`mae_m`，米）和逐目标绝对误差除以真实深度后的均值（`abs_rel`，比例）。
+每帧按置信度降序处理预测，将三维框投影到左图，在同类未匹配标注中选择
+IoU 最高且不低于 0.50 的框。统计包含所有难度，未匹配目标只计入标注数。
+无匹配时误差为 null。请同时报告匹配覆盖情况，三维检测仍以 AP3D 为主。
+
+`by_depth` 按标注的相机 Z 坐标分组，区间为 [0, 20)、[20, 40)、[40, 60)
+和 60 米及以上，最后一组的 `max_m` 为 null。每组另报 `bias_m`，即已匹配目标
+的预测深度减去标注深度后的均值，正值表示估远。不同模型各自匹配，比较误差时
+请同时核对匹配数。
+
+### 早期 YOLO26 stereo3ddet-siamese（n/s/m/l）
+
+按[英文示例](README.md#historical-yolo26-stereo3ddet-siamese-nsml)从样例目录执行，使用独立的
+[Ultralytics 历史源码](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)、配置目录和 KITTI Chen 标签缓存。
+X5 使用 opset 11，S100、S100P 和 S600 使用 opset 17。
+转换脚本 mapper_stereo.py、板端采集脚本 capture_yolo_s3d.py 和评测脚本 eval_yolo_s3d.py 都需加 `--siamese`。
+14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。使用 `--camera-dir` 导出第一对图像的相机参数和缩放补边信息。使用 C++ stereo_capture 采集输出或测速时，在命令末尾追加 `--siamese`。
+
+### 双目原始输出对照
+
+从仓库根目录执行[英文示例](README.md#stereo-head-parity)。板端使用测速时的模型和
+可执行文件运行 `collect`，将 native.json 传到评测主机。主机用 `verify` 读取
+Python 采集目录，并从独立的测速清单传入模型和可执行文件的 SHA-256。输出路径需为新文件。
+工具按文件名排序，从 3,769 对测试图片中等间隔抽取 100 对，覆盖首尾两对。
+每对均检查左右图片摘要，并通过 SHA-256 核对所有 FP32 输出字节。旧版 14 通道模型
+两步都需加 `--siamese`。解码后的 3D AP 仍需在全量测试集上单独评测。

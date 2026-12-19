@@ -732,3 +732,19 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### KITTI Chen 双目编译
+
+在对应工具链容器中运行双目入口。脚本校验两路 384×1248 输入的左右顺序和
+84 通道输出，从 images/train/left 和 images/train/right 选取 32 对同名训练帧。
+左右相机的缩放、114 填充和样本顺序一致。X5 使用原始范围的 float32 RGB CHW，
+S 系列使用归一化后的 NumPy 文件。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
+  --platform x5 --onnx /models/yolo26n-s3d.x5.onnx \
+  --root /datasets/kitti-stereo-chen --ws /work/stereo-n-x5
+```
+
+X5 使用 opset 11 版本。请指定新工作目录，保留 config.yaml、pairs.json、
+校准张量及编译日志。仅检查配对和配置时可用 `--prepare-only`。

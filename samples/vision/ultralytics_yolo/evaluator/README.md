@@ -1894,3 +1894,80 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### Stereo 3D detection on KITTI Chen
+
+Use the S3D checkout pinned in the conversion README and the 84-channel
+adapter output. Keep train, dev and test disjoint. Use dev for engineering
+checks and reserve test for the final 3,769-pair evaluation.
+
+```bash
+PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_s3d.py \
+  --root /datasets/kitti-stereo-chen --model /models/yolo26n-s3d.full.onnx \
+  --split test --output /results/yolo26n-s3d-test-cpu.json
+```
+
+The evaluator uses the upstream 3D validator with checkpoint-specific log-depth
+bins. It hashes the ordered stereo pairs, camera calibration and labels. The
+image count refers to pairs. The 540-pair dev split is never a test result.
+
+For 84-channel S3D, add `--depth-errors` to either FP32 or board replay.
+The extra `depth_errors` JSON section reports target and match counts, mean
+absolute camera-Z error in metres (`mae_m`) and mean absolute error divided
+by ground-truth depth (`abs_rel`, a ratio). In each frame, predictions in
+descending confidence order match the remaining same-class left-image
+annotation with highest IoU at or above 0.50. The predicted rectangle is
+the projection of the 3D box. All difficulties are included. Unmatched
+targets contribute only to target counts. Errors are null for groups with
+no matches. Report coverage alongside errors and keep AP3D as the primary metric.
+
+The `by_depth` array groups targets by ground-truth camera Z in metres.
+Ranges include the lower bound and exclude the upper bound. The boundaries
+are 0, 20, 40 and 60 m, with `max_m: null` for the last group.
+Each group also reports `bias_m`, the mean predicted minus true Z of
+matched targets. Positive values indicate overestimation. Each run uses
+its own matches, so compare counts when interpreting changes in error.
+
+### Historical YOLO26 stereo3ddet-siamese (n/s/m/l)
+
+Use an isolated checkout of [Ultralytics da65a1c](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)
+and a separate KITTI Chen label cache. Run from the sample directory with absolute paths.
+Use opset 11 for X5 and 17 for S100, S100P and S600.
+
+```bash
+export PYTHONPATH="$LEGACY_CHECKOUT:$PWD/../../.." YOLO_CONFIG_DIR="$(mktemp -d)"
+python conversion/yolo26/export_siamese.py --source "$WEIGHTS/yolo26n-stereo3ddet-siamese.pt" --output n17.onnx --opset 17
+python evaluator/eval_yolo_s3d.py --siamese --model n17.onnx --root "$KITTI_CHEN" --output n17.json
+```
+
+Pass `--siamese` to mapper_stereo.py and capture_yolo_s3d.py as well.
+The 14 channels contain decoded boxes, three class scores, disparity, dimensions, orientation
+and depth. Report legacy metrics separately with dense alignment disabled. Use `--camera-dir` to export the first pair’s camera and inverse letterbox parameters. Append `--siamese` to the C++ stereo_capture command for both raw output and benchmarking.
+
+### Stereo head parity
+
+From the repository root, run the native capture on the board using the same
+model and executable used for benchmarking. Set `ROOT` to the KITTI Chen
+directory, `TARGET` to the board name, and `MODEL` and `EXE` to those two files.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.s3d_parity collect \
+  --root "$ROOT" --backend "$TARGET" --model "$MODEL" --executable "$EXE" \
+  --output native.json
+```
+
+Copy native.json to the evaluation host. Use the local dataset root, the
+Python capture directory from capture_yolo_s3d.py, and the two SHA-256 values
+from the independent benchmark manifest. Choose new paths for both reports.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.s3d_parity verify \
+  --root "$ROOT" --backend "$TARGET" --capture "$CAPTURE" --native native.json \
+  --model-sha256 "$MODEL_SHA256" --exe-sha256 "$EXE_SHA256" --output verified.json
+```
+
+The check samples 100 evenly spaced pairs, including both endpoints of the
+sorted 3,769-pair test split. It verifies both JPEG hashes and compares the
+complete FP32 tensor byte for byte using SHA-256. Add `--siamese` to both
+commands for the historical 14-channel head. Evaluate decoded 3D AP separately
+on the full split.

@@ -211,6 +211,8 @@ public:
   int input_count() const { return input_count_; }
 
 private:
+  friend class StereoInputs;
+  bool allocate_impl(hbDNNHandle_t model, const InputPlan *expected, const int *view);
   void release();
 
   hbDNNTensor tensors_[2];
@@ -289,6 +291,31 @@ inline FloatOutputPlan bind_float_nhwc(const hbDNNTensorProperties& p) {
                          p.tensorType == HB_DNN_TENSOR_TYPE_F32,
                          p.quantiType == NONE);
 }
+// S-series stereo HBM exposes [1, channels, anchors] or its transpose.
+// Add only a logical singleton dimension. Keep the SDK descriptor and the
+// physical row pitch unchanged, including padding before the next row.
+inline FloatOutputPlan bind_stereo_float(const hbDNNTensorProperties& p) {
+#if !defined(YOLO_DNN_STACK_X5)
+  if (p.validShape.numDimensions == 3) {
+    const auto* dim = p.validShape.dimensionSize;
+    if (dim[0] != 1 || (dim[1] != 9828 && dim[2] != 9828) ||
+        p.alignedByteSize <= 0 || p.stride[0] <= 0 || p.stride[1] <= 0 ||
+        p.stride[2] != sizeof(float))
+      throw std::invalid_argument("Invalid rank-three stereo output.");
+    const auto batch = static_cast<size_t>(p.stride[0]);
+    const auto row = static_cast<size_t>(p.stride[1]);
+    const bool transposed = dim[1] == 9828;
+    const std::vector<int> shape = transposed
+        ? std::vector<int>{1, 1, dim[1], dim[2]}
+        : std::vector<int>{1, dim[1], 1, dim[2]};
+    return nhwc_float_plan(shape, {batch, transposed ? batch : row, row, sizeof(float)},
+                           static_cast<size_t>(p.alignedByteSize),
+                           p.tensorType == HB_DNN_TENSOR_TYPE_F32, p.quantiType == NONE);
+  }
+#endif
+  return bind_float_nhwc(p);
+}
+
 // Owns every acquired allocation. Bind before allocate; results are copied
 // after successful inference/cache invalidation so decoders see compact finite
 // NHWC.
@@ -310,6 +337,17 @@ class TaskOutputs {
   // FLOAT32/stride/capacity ownership stays shared across model families.
   void bind(hbDNNHandle_t model, int expected_count,
             const std::function<void(const std::vector<OutputShape>&)>& validate) {
+    bind_impl(model, expected_count, validate, false);
+  }
+  void bind_stereo(hbDNNHandle_t model,
+                   const std::function<void(const std::vector<OutputShape>&)>& validate) {
+    bind_impl(model, 1, validate, true);
+  }
+
+ private:
+  void bind_impl(hbDNNHandle_t model, int expected_count,
+                 const std::function<void(const std::vector<OutputShape>&)>& validate,
+                 bool stereo) {
     if (!validate || expected_count <= 0 || expected_count > 64)
       throw std::invalid_argument("Provide bounded output count and semantic validator.");
     if (!tensors_.empty())
@@ -325,12 +363,15 @@ class TaskOutputs {
       std::memset(&tensors_[i], 0, sizeof(hbDNNTensor));
       check(hbDNNGetOutputTensorProperties(&tensors_[i].properties, model, i),
             "Cannot query output descriptor.");
-      plans_.push_back(bind_float_nhwc(tensors_[i].properties));
+      const auto& properties = tensors_[i].properties;
+      plans_.push_back(stereo ? bind_stereo_float(properties) : bind_float_nhwc(properties));
       shapes.push_back(plans_.back().shape);
     }
     validate(shapes);
     bound_ = true;
   }
+
+ public:
   void allocate() {
     if (!bound_ || plans_.size() != tensors_.size() || plans_.empty())
       throw std::invalid_argument("Bind task outputs before allocation.");

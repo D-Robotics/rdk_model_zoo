@@ -294,3 +294,41 @@ DNN/UCP SDK 头文件和库构建。如果模型绑定拒绝了某个制品，�
 
 共享的 `OutputTensorOwner` 在 SDK 分配返回错误但地址非空时保留该缓冲区
 以便清理，并在返回成功但地址为空时判定失败。
+
+### 双目 S3D 原始输出核验
+
+在板端指定对应的 `YOLO_TARGET`。以下命令按左图、右图的顺序接收一对已校正的 KITTI 图像，按模型张量名绑定输入。X5 模型可能先声明 `right_img`。
+
+```bash
+cmake -S . -B build-stereo -DYOLO_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-stereo --target stereo_capture -j1
+build-stereo/stereo_capture model.bin left.jpg right.jpg pair.f32
+```
+
+输出文件采用连续 float32，形状为 `[1, 84, 9828]`。可以使用 `numpy.fromfile("pair.f32", dtype=numpy.float32).reshape(1, 84, 9828)` 与 Python 的 `StereoOutput.predict` 核对。此工具用于检查前处理、左右图顺序和原始预测。KITTI 3D 解码与计分还需相机标定、匹配的深度采样值和验证集标注。
+
+X5 的连续内存池有限。建议先完成 C++ 采集并退出进程，再加载 Python 模型做比对，避免两个运行时同时占用模型缓冲区。
+
+### KITTI Chen 双目端到端测速
+
+运行浮点评测脚本 `eval_yolo_s3d.py` 时增加 `--camera-dir cameras`，将首对图像的网络坐标系内参、以米为单位的基线和该权重的 64 个对数深度采样值写入同名文件。使用该帧的左右图与对应的量化模型。以下命令需要提前设置源码清单和可执行文件的 SHA-256。
+
+```bash
+for streams in 1 2; do
+  build-stereo/stereo_capture model.bin left/000001.jpg right/000001.jpg cameras/000001.camera \
+    "$streams" "e2e-$streams.json" "$SOURCE_SHA" "$EXE_SHA" || exit 1
+done
+```
+
+计时从内存中的两张 BGR 图开始，到生成三维框结束，包含图像变换、数据传输、推理、NMS、深度融合与朝向解码。每路独立加载模型，每轮预热 20 对后计时 200 对，共 3 轮。吞吐单位为图像对每秒。双路内存不足时须记录失败，不能用单路结果推算。
+
+### 在主机上重放一对图像的输出
+
+在 C++ 运行时目录使用 C++17 编译器构建。重放工具复用测速程序的解码器，无需板端 SDK。
+
+```bash
+c++ -std=c++17 -O2 -Iinc src/stereo_replay.cpp -o /tmp/stereo_replay
+/tmp/stereo_replay pair.f32 cameras/000001.camera > boxes.txt
+```
+
+相机文件必须对应同一对图像和同一份权重。输入为 `stereo_capture` 保存的连续 FP32 张量，形状为 1 × 84 × 9828，主机与板端字节序须一致。历史 14 通道权重使用对应的相机文件并追加 `--siamese`。每行依次为类别编号、置信度、中心坐标 x/y/z（米）、长宽高（米）和偏航角（弧度）。执行成功且输出为空表示没有检测框。使用相同张量与上游后处理逐行对照，主机耗时不计入板端性能。

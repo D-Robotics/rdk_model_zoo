@@ -322,3 +322,41 @@ its target, task, layout, dtype and output head against the selected program.
 The shared `OutputTensorOwner` retains an acquired buffer for cleanup when an
 SDK allocation returns an error with a non-null address, and rejects success
 with a null address.
+
+### Raw stereo S3D parity check
+
+Set `YOLO_TARGET` for the board. Provide rectified KITTI images in left, right order. Binding follows tensor names even if the X5 model declares `right_img` first.
+
+```bash
+cmake -S . -B build-stereo -DYOLO_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-stereo --target stereo_capture -j1
+build-stereo/stereo_capture model.bin left.jpg right.jpg pair.f32
+```
+
+Read the contiguous float32 predictions with `numpy.fromfile("pair.f32", dtype=numpy.float32).reshape(1, 84, 9828)` and compare them with Python's `StereoOutput.predict`. This tool checks preprocessing, camera order and raw predictions. KITTI 3D decoding and scoring additionally require camera calibration, matching depth bins and validation labels.
+
+On X5, finish the C++ capture and exit before loading the Python model. Concurrent model instances can exhaust the contiguous memory pool.
+
+### KITTI Chen stereo end-to-end benchmark
+
+Add `--camera-dir cameras` to the FP32 `eval_yolo_s3d.py` invocation to export the first pair's intrinsics in network pixels, baseline in metres and 64 checkpoint log-depth values. Use the matching images and compiled model. Set the source manifest and executable SHA-256 variables first.
+
+```bash
+for streams in 1 2; do
+  build-stereo/stereo_capture model.bin left/000001.jpg right/000001.jpg cameras/000001.camera \
+    "$streams" "e2e-$streams.json" "$SOURCE_SHA" "$EXE_SHA" || exit 1
+done
+```
+
+Timing starts with two BGR images in memory and ends with decoded 3D boxes. It includes image transforms, transfers, inference, NMS, depth fusion and orientation decoding. Each stream loads its own model and processes 20 warmup pairs and 200 timed pairs per round for three rounds. Report throughput in pairs per second. Record a dual-stream allocation failure if it occurs. Do not extrapolate throughput from one stream.
+
+### Replay a captured pair on a host
+
+From the C++ runtime directory, build with a C++17 compiler. The replay tool uses the same decoder as the benchmark and needs no board SDK.
+
+```bash
+c++ -std=c++17 -O2 -Iinc src/stereo_replay.cpp -o /tmp/stereo_replay
+/tmp/stereo_replay pair.f32 cameras/000001.camera > boxes.txt
+```
+
+Use the exact pair and checkpoint that produced the camera file. Input is one contiguous native-endian FP32 tensor from `stereo_capture` with shape 1 × 84 × 9828. For a 14-channel historical checkpoint, use its own camera file and append `--siamese`. Each line gives class ID, confidence, center x/y/z in metres, length/width/height in metres and yaw in radians. An empty successful result means no boxes. Compare rows in order with the upstream postprocessor on the same tensor. This host check contributes no board timing data.

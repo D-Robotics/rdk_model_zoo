@@ -69,6 +69,34 @@ void setup(bool segment) {
   std::reverse(metadata.begin(), metadata.end());
 }
 int main() {
+#if !defined(YOLO_DNN_STACK_X5)
+  for (int channels : {14, 84}) {
+    for (bool transposed : {false, true}) {
+      const int rows = transposed ? 9828 : channels;
+      const int cols = transposed ? channels : 9828;
+      auto p = descriptor(1, rows, cols);
+      p.validShape = {3, {1, rows, cols}};
+      p.stride[2] = 4;
+      p.stride[1] = 4 * (cols + 1);
+      p.stride[0] = p.alignedByteSize = rows * p.stride[1];
+      rejects([&] { yolo::bind_float_nhwc(p); });
+      const auto plan = yolo::bind_stereo_float(p);
+      expect(plan.shape.h == (transposed ? 1 : channels));
+      expect(plan.shape.w == (transposed ? 9828 : 1));
+      expect(plan.shape.c == cols);
+      std::vector<float> padded(rows * (cols + 1), -1);
+      padded[(rows - 1) * (cols + 1)] = 7;
+      auto output = yolo::copy_float_output(padded.data(), p.alignedByteSize, plan);
+      expect(output.size() == static_cast<size_t>(rows * cols));
+      expect(output[(rows - 1) * cols] == 7);
+      p.alignedByteSize -= 5;
+      rejects([&] { yolo::bind_stereo_float(p); });
+      p.alignedByteSize += 5;
+      p.stride[1] = 4 * (cols - 1);
+      rejects([&] { yolo::bind_stereo_float(p); });
+    }
+  }
+#endif
   for (bool segment : {false, true}) {
     setup(segment);
     {
