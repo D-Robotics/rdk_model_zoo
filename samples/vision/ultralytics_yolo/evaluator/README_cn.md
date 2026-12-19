@@ -1900,6 +1900,13 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 评测使用上游 3D 验证器和权重对应的对数深度分箱。摘要按顺序覆盖左右图、
 相机标定和标注，样本数按图像对计算。
 
+84 通道 S3D 浮点评测和板端回放都可加 `--depth-errors`。输出 JSON 的
+`depth_errors` 按总体和类别记录标注数、匹配数、相机 Z 轴平均绝对误差
+（`mae_m`，米）和逐目标绝对误差除以真实深度后的均值（`abs_rel`，比例）。
+每帧按置信度降序处理预测，将三维框投影到左图，在同类未匹配标注中选择
+IoU 最高且不低于 0.50 的框。统计包含所有难度，未匹配目标只计入标注数。
+无匹配时误差为 null。请同时报告匹配覆盖情况，三维检测仍以 AP3D 为主。
+
 ### 早期 YOLO26 stereo3ddet-siamese（n/s/m/l）
 
 按[英文示例](README.md#historical-yolo26-stereo3ddet-siamese-nsml)从样例目录执行，使用独立的

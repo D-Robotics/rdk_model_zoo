@@ -66,7 +66,79 @@ def write_camera(directory, stem, calib, grid, *, siamese=False):
         np.savetxt(stream, np.concatenate([values, grid]))
 
 
-def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=False):
+class DepthErrors:
+    """Depth errors on same-class matches in the left image, before any difficulty filter."""
+
+    def __init__(self, names):
+        self.names = dict(names)
+        self.counts = {k: 0 for k in names}
+        self.errors = {k: [] for k in names}
+
+    @staticmethod
+    def _iou(a, b):
+        def area(box):
+            return (box[2] - box[0]) * (box[3] - box[1])
+
+        w = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+        h = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+        return w * h / (area(a) + area(b) - w * h)
+
+    def add(self, targets, predictions):
+        remaining = {}
+        for i, (label, z, box) in enumerate(targets):
+            if not np.isfinite(z) or z <= 0 or box[2] <= box[0] or box[3] <= box[1]:
+                raise ValueError("Invalid KITTI depth target")
+            self.counts[label] += 1
+            remaining[i] = (label, z, box)
+        for label, score, z, box in sorted(predictions, key=lambda row: -row[1]):
+            if not np.isfinite([score, z, *box]).all():
+                raise ValueError("Invalid depth prediction")
+            if box[2] <= box[0] or box[3] <= box[1]:
+                continue
+            candidates = ((self._iou(box, gt), i) for i, (cls, _, gt) in remaining.items() if cls == label)
+            overlap, index = max(candidates, default=(0, -1))
+            if overlap >= .5:
+                _, actual, _ = remaining.pop(index)
+                error = abs(float(z) - actual)
+                self.errors[label].append((error, error / actual))
+
+    def report(self):
+        def describe(keys):
+            values = [v for k in keys for v in self.errors[k]]
+            return dict(targets=sum(self.counts[k] for k in keys), matched=len(values),
+                        mae_m=float(np.mean([v[0] for v in values])) if values else None,
+                        abs_rel=float(np.mean([v[1] for v in values])) if values else None)
+
+        return dict(left_iou=0.5, overall=describe(self.names),
+                    classes={name: describe([k]) for k, name in self.names.items()})
+
+    def update(self, batch, boxes):
+        from ultralytics.models.yolo.s3d.val import Box3D, _reverse_letterbox_calib, compute_letterbox_params
+
+        height, width = map(int, batch["ori_shape"][0])
+        scale, px, py = compute_letterbox_params(height, width, [384, 1248])
+        calib = _reverse_letterbox_calib(batch["calib"][0], scale, px, py, width, height)
+        targets = []
+        for lab in batch["labels"][0]:
+            obj = Box3D.from_label(lab, calib, class_names=self.names, image_hw=(height, width))
+            if obj is None:
+                raise ValueError("Cannot decode KITTI depth target")
+            left = lab["left_box"]
+            x = (left["center_x"] * 1248 - px) / scale
+            y = (left["center_y"] * 384 - py) / scale
+            dx, dy = left["width"] * 624 / scale, left["height"] * 192 / scale
+            targets.append((obj.class_id, float(obj.center_3d[2]), (x - dx, y - dy, x + dx, y + dy)))
+        predictions = []
+        for obj in boxes:
+            box = obj.project_to_2d(calib)
+            if box is not None:
+                predictions.append((obj.class_id, float(obj.confidence), float(obj.center_3d[2]), tuple(map(float, box))))
+        self.add(targets, predictions)
+
+
+def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=False, depth_errors=False):
+    if siamese and depth_errors:
+        raise ValueError("Depth diagnostics require the 84-channel S3D validator")
     import onnxruntime as ort
     import torch
     import yaml
@@ -103,6 +175,7 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=
     val.data = data
     val.device = torch.device("cpu")
     val.init_metrics(SimpleNamespace(names=names))
+    depth = DepthErrors(names) if depth_errors else None
     loader = val.get_dataloader(data["val"], 1)
     expected = {"test": 3769, "dev": 540}[split]
     if len(loader.dataset) != expected:
@@ -138,7 +211,10 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=
             raw, = session.run(None, {"left_img": image[:, :3], "right_img": image[:, 3:]})
         else:
             raw, identity = read_capture(capture / (left.stem + ".npz"), hashes[:2], identity, 14 if siamese else 84)
-        val.update_metrics(val.postprocess(unpack_siamese(raw) if siamese else unpack(raw, grid)), batch)
+        predictions = val.postprocess(unpack_siamese(raw) if siamese else unpack(raw, grid))
+        if depth is not None:
+            depth.update(batch, predictions[0])
+        val.update_metrics(predictions, batch)
         if (i + 1) % 100 == 0:
             print(f"{i+1}/{expected} pairs", flush=True)
     if val.seen != expected or len(seen) != expected:
@@ -147,6 +223,8 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=
                   model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(), backend="onnxruntime-cpu",
                   config_sha256=hashlib.sha256(config.read_bytes()).hexdigest(), settings=args,
                   metrics={k: float(v) for k, v in val.get_stats().items()})
+    if depth is not None:
+        result["depth_errors"] = depth.report()
     if identity is not None:
         result["reference_onnx_sha256"] = result["model_sha256"]
         result["backend"], result["model_sha256"] = identity
@@ -165,5 +243,6 @@ if __name__ == "__main__":
     parser.add_argument("--capture", type=Path, help="Board NPZ directory. Use the matching FP32 ONNX for metadata.")
     parser.add_argument("--camera-dir", type=Path, help="Export first pair calibration for the C++ benchmark")
     parser.add_argument("--siamese", action="store_true", help="Use the historical stereo3ddet validator")
+    parser.add_argument("--depth-errors", action="store_true", help="Report matched object depth MAE and AbsRel")
     args = parser.parse_args()
-    evaluate(args.model, args.root, args.output, args.split, args.capture, args.camera_dir, args.siamese)
+    evaluate(args.model, args.root, args.output, args.split, args.capture, args.camera_dir, args.siamese, args.depth_errors)
