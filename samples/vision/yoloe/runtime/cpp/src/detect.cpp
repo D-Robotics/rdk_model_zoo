@@ -741,7 +741,7 @@ template <class T>
 std::vector<float> unpack(const void *data, const HeadPlan &plan) {
   const auto &s = plan.shape;
   std::vector<float> result(size_t(s.h) * s.w * s.c);
-  auto dst = result.begin();
+  float *dst = result.data();
   for (int y = 0; y < s.h; ++y)
     for (int x = 0; x < s.w; ++x) {
       const auto *src = static_cast<const uint8_t *>(data) +
