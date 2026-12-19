@@ -1894,3 +1894,40 @@ With the default `test_data/kite.jpg`, the runtime should output boxes that matc
 For classification, report the number of readable, labeled images actually processed. For OBB, export detections and run the DOTA scorer separately. Record the model, target, dataset, and metric settings alongside each result.
 
 DFL pose returns point probabilities. COCO JSON serialization writes v=1 when the probability is >0 and 0 otherwise; this is not a 0.5 visibility filter and does not remove low-confidence points. Drawing thresholds and evaluation serialization are separate operations.
+
+### Complete rotated validation splits
+
+The separate `eval_rotated_split.py` workflow captures predictions and labels
+on the board or float host. Run scoring on a host with Ultralytics 8.4.153.
+For each target use its own float NMS policy. X5 uses per-class rotated NMS
+and S targets use OpenCV rotated NMS. Both use 0.01 confidence, 0.70 NMS
+and up to 300 predictions. The result is local single-scale ProbIoU AP,
+not official DOTA test-server AP. Use the full normalized polygon labels.
+
+For a separate S100, S100P or S600 DOTA experiment, append `--classwise-nms` to the `capture` command for both ONNX and board runs. Use new output directories. This applies OpenCV rotated NMS independently to each class, then sorts retained boxes by score before the 300-box limit. The default S-series evaluation groups all classes together. The optional run records `classwise_nms: true` in `capture.json`. Keep its results separate from default C++ benchmarks.
+
+| Dataset | Input | Required image and matching label directories |
+| --- | --- | --- |
+| dota | 1024 | images/val and labels/val (458 jpg/txt pairs) |
+| scene-text | 640 | coco-text/val and hiertext/val under the prepared root (6,651 pairs) |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture \
+  --dataset scene-text --target x5 --backend onnx --root /datasets/scene-val \
+  --model yolo26n-text.bpu.onnx --output results/text-n-x5-float
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
+```
+
+To isolate differences in polygon fitting across platforms, run
+`python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-board --reference results/text-n-x5-float`.
+Use the corresponding ONNX capture for the same target, dataset and settings.
+The scorer checks image order and class sequences, then uses the host labels
+with the original board detections. It writes both record digests to
+`metrics-reference.json` and leaves `metrics.json` unchanged.
+
+For board capture use `--backend board`, the compiled model and a fresh
+directory. If the compiler renames tensors, supply `--roles mapping.json`
+mapping cls, box and angle at strides 8, 16, 32 (e.g. cls_8) to verified
+tensor names. Transfer records.jsonl and capture.json to the scoring host.
+Compare dataset SHA256 and policy before reporting results. Captures contain
+ground truth. Keep them with the licensed dataset, outside the catalog.

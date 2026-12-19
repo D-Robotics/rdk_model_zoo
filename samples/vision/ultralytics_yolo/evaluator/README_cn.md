@@ -1885,3 +1885,37 @@ sudo bash -c "echo performance > /sys/devices/system/cpu/cpufreq/policy0/scaling
 分类评估按前述规则跳过不可读或无标签图像，报告时必须给出实际处理的图像数量；OBB只导出预测，DOTA mAP需另行使用评分器计算。
 
 DFL 姿态接口返回关键点概率。COCO JSON 序列化在概率 >0 时写 v=1，否则写 0；这不是 0.5 可见性筛选，不会删除低置信度点。绘制阈值与评测序列化是不同操作。
+
+### 旋转框全量评测
+
+使用 `eval_rotated_split.py` 在板端或浮点主机采集预测与标注，回到安装
+Ultralytics 8.4.153 的主机评分。X5 按类别执行旋转框 NMS，S 系列使用
+OpenCV 旋转框 NMS。请按对应平台规则跑浮点基线。分数阈值为 0.01，
+NMS 阈值为 0.70，每图最多 300 框。结果为本地单尺度 ProbIoU AP，
+不能作为 DOTA 官方测试服务器成绩。
+
+在 S100、S100P 或 S600 上做 DOTA 对照实验时，可在浮点和板端两条 `capture` 命令中都加上 `--classwise-nms`，并分别使用新输出目录。此时 OpenCV 对每个类别独立执行旋转框 NMS，然后按分数合并排序，每图最多保留 300 个框。S 系列默认对所有类别一起筛框。启用该选项会在 `capture.json` 中记录 `classwise_nms: true`，请将实验结果与默认 C++ 配置的测速数据分开记录。
+
+| 数据集 | 输入边长 | 所需目录 |
+| --- | --- | --- |
+| dota | 1024 | images/val 和 labels/val 下 458 对 jpg 和归一化多边形 txt |
+| scene-text | 640 | 准备脚本生成的 coco-text/val 和 hiertext/val，共 6,651 对 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture \
+  --dataset scene-text --target x5 --backend onnx --root /datasets/scene-val \
+  --model yolo26n-text.bpu.onnx --output results/text-n-x5-float
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
+```
+
+若要排查不同平台的多边形拟合差异，可运行
+`python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-board --reference results/text-n-x5-float`。
+请选择相同平台、数据集和评测参数下对应的 ONNX 采集目录。评分器核对图像顺序和逐图类别后，
+用主机标注和原始板端预测复算，将结果和两份记录的摘要写入
+`metrics-reference.json`，保留原有的 `metrics.json`。
+
+板端采集改用 `--backend board`、编译后的模型和新目录。编译器如有重命名，
+使用 `--roles mapping.json` 显式指定三个尺度 8、16、32 上 cls、box、angle
+各角色（例如 cls_8）到实际张量名的对应关系。将 records.jsonl 和 capture.json
+传到评分主机。比较时核对数据 SHA256 和后处理规则。采集文件含标注，
+随授权数据集保管，不进入网页目录。

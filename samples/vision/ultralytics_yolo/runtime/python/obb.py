@@ -64,6 +64,7 @@ class YOLO26OBBConfig:
         regularize: Whether to regularize boxes (w > h).
         resize_type: Image resize strategy (0=stretch, 1=letterbox).
         strides: Feature map strides.
+        classwise_nms: Group S-series OpenCV rotated NMS by class. X5 always groups classes.
     """
 
     model_path: str
@@ -79,6 +80,7 @@ class YOLO26OBBConfig:
     classes_num: int = 15
 
     contract: Optional[LTRBOBBContract] = None
+    classwise_nms: bool = False
 
 
 class YOLO26OBB:
@@ -167,6 +169,7 @@ class YOLO26OBB:
             regularize=self.cfg.regularize,
             platform_family=self.profile.family,
             grids=self.grids,
+            classwise_nms=self.cfg.classwise_nms,
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
@@ -221,6 +224,21 @@ def _rotated_iou(left, right):
     intersection = cv2.contourArea(points)
     union = left[2] * left[3] + right[2] * right[3] - intersection
     return 0.0 if union <= 0 else intersection / union
+
+
+def _opencv_classwise_nms(boxes, scores, ids, score_thres, nms_thres):
+    """Return original indices, breaking equal score ties in input order."""
+    groups = {}
+    for index, label in enumerate(ids):
+        groups.setdefault(label, []).append(index)
+    keep = []
+    for indices in groups.values():
+        selected = cv2.dnn.NMSBoxesRotated(
+            [_cv_rectangle(boxes[i]) for i in indices],
+            [scores[i] for i in indices], score_thres, nms_thres,
+        )
+        keep.extend(indices[i] for i in np.asarray(selected, dtype=np.int64).reshape(-1))
+    return sorted(keep, key=lambda i: (-scores[i], i))
 
 
 def _rotated_nms(boxes, scores, ids, score_thres, nms_thres, family):
@@ -288,6 +306,7 @@ def decode_obb(
     regularize=True,
     platform_family,
     grids=None,
+    classwise_nms=False,
 ):
     """Return independent scalar records, preserving X5/S rotated NMS distinctions."""
     score_thres, nms_thres = float(score_thres), float(nms_thres)
@@ -355,7 +374,10 @@ def decode_obb(
             ids.append(int(cid))
     if not boxes:
         return []
-    keep = _rotated_nms(boxes, scores, ids, score_thres, nms_thres, platform_family)
+    if classwise_nms and platform_family == "s":
+        keep = _opencv_classwise_nms(boxes, scores, ids, score_thres, nms_thres)
+    else:
+        keep = _rotated_nms(boxes, scores, ids, score_thres, nms_thres, platform_family)
     return [
         {
             "rrect": _restore_rrect(boxes[i], transform, platform_family),

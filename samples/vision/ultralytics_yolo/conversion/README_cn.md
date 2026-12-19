@@ -732,3 +732,16 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` 默认 int8，可选 int16；`--jobs` 默认 16，`--save-cache` 默认 false。不同工具链的优化选项见 `mapper.py --platform x5 --toolchain-help` 或对应 S 目标。
 - 容器镜像链接是环境示例；选择与目标工具链要求匹配的镜像。
 - 新制品按[转换后验证](#validation)完成绑定检查、匹配板卡推理与数据集/参考数值比较。
+
+### YOLOv8 和 YOLO11 DOTA 旋转框
+
+使用 Ultralytics 8.4.153，按 1024 输入尺寸导出 15 类 DOTA 权重。
+图内完成 DFL 距离解码和角度弧度转换。三个尺度分别输出类别分数原值、
+四个距离和角度，共九个 NHWC 张量，复用 LTRBOBBContract。
+后处理无需重复执行 DFL 或角度 sigmoid。保存前使用固定种子输入，
+逐个锚点与原始 PyTorch 的 NMS 前预测对齐。该检查不计算 DOTA AP。
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/export_dfl_obb.py \
+  --weights yolo11n-obb.pt --output yolo11n-obb.bpu.onnx --imgsz 1024
+```
