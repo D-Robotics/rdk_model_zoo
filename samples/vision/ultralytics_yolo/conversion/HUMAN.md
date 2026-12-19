@@ -66,3 +66,35 @@ attribute accuracy without the original label definitions and decoder.
 避免重复执行向下取整的缩放。X5 使用 opset 11，S100、S100P、S600
 使用 opset 17 并分别指定平台、工作区和输出目录。X5 校准文件直接核对
 `rgbchw_sha256`。S 系列先加载数组，再核对不含文件头的 `normalized_sha256`。
+
+## Capture raw tensors
+
+At the repository root, use the same pre-letterboxed 640×640 PNG for both
+captures. Prepare a held-out image with the calibration helper in a separate
+directory. Keep the validation input outside the compiler calibration set.
+
+```bash
+python -m samples.vision.ultralytics_yolo.evaluator.human_raw \
+  --target onnx --model human-n-11/human.onnx --image validation/images/00000.png --output host-raw
+python -m samples.vision.ultralytics_yolo.evaluator.human_raw \
+  --target x5 --model /models/human.bin --image validation/images/00000.png --output board-raw
+```
+
+For S-series boards, use the corresponding target and HBM file. The board
+path uses NV12. Check the image digest in both capture.json files before
+comparing the 21 arrays in branches.npz. Integer tensors require a valid
+scale descriptor. When the compiler renames outputs, pass a verified JSON
+object via `--roles` mapping all 21 ONNX names to physical output names.
+At each stride, cv4, cv5 and cv6 all have 16 channels. Shapes alone cannot
+identify those branches. This tool records tensors in NCHW float32 order
+before attribute decoding.
+
+## 采集原始张量
+
+在仓库根目录执行上述命令。单独准备验证图，用相同的预处理脚本生成
+640×640 PNG，验证图不能进入校准集。S 系列使用对应平台参数和 HBM
+文件。板端使用 NV12 输入。先比对两份 capture.json 的图像摘要，再逐项
+核对 branches.npz 中的 21 个 NCHW 浮点张量。整数输出必须具有有效的
+量化尺度。若输出被改名，使用 `--roles` 指向已核对的 JSON 文件，提供
+全部 21 个 ONNX 输出名到物理输出名的一一映射。每个尺度的 cv4、cv5、
+cv6 均为 16 通道，不能仅凭形状确定对应关系。
