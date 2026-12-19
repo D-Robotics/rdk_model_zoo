@@ -768,6 +768,7 @@ class YoloClassify {
   struct Config {
     std::string model_path;
     int topk = 5;
+    bool semantic = false;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
   };
   struct Input {
@@ -793,6 +794,7 @@ class YoloClassify {
     int source_cols = 0;
   };
   struct Result {
+    std::vector<uint8_t> semantic_map;
     std::vector<ClassificationScore> topk;
   };
   struct Prediction {

@@ -15,7 +15,7 @@ import tempfile
 from typing import Any, Tuple
 
 
-TASKS = {"detect", "cls", "seg", "pose", "obb"}
+TASKS = {"detect", "cls", "seg", "pose", "obb", "sem"}
 
 
 @dataclass(frozen=True)

@@ -26,6 +26,25 @@ COCO val2017含5,000张图像。检测/分割使用instances标注，姿态使�
 
 ImageNet的named格式每行是`<相对图像路径> <从0开始的类别索引>`。也可以用`--label-file`按模型类别顺序列出synset ID，此时文件名应包含对应`n########`标识。两种标签来源必须且只能选择一种。原X5每行一个标签的验证列表使用`--val-format ordered --val-txt FILE --label-offset -1`，标签行顺序必须对应排序后的图像文件名。已从0编号的标签不要再减1。
 
+### YOLO26 语义分割 FP32 基准
+
+使用 CPU 版 ONNX Runtime、OpenCV 和 NumPy 分别评测原始类别图模型和各平台实际送入编译器的浮点模型。
+后者将 `--model` 指向对应的 `.bpu.onnx`，并指定独立的输出文件。对于 [1, C, 80, 80] 的浮点输出，
+评测器复用板端后处理，逐类双线性插值后再取最大值索引。比较精度前核对 `onnx_output`、
+`model_sha256` 和验证数据解码摘要。
+ADE20K 要求 `images/validation` 和 `annotations/validation` 下有 2000 对 JPEG、PNG。
+Cityscapes 请换用对应模型和 `--dataset cityscapes --root /data/cityscapes`，
+准备 `leftImg8bit/val` 与 `gtFine/val` 下的 500 对图像和原始 labelIds。
+评测将长边缩放到 640，居中填充，忽略 255 和填充区域，按真值中出现的类别计算 mIoU。
+JSON 保存比例、数据与模型摘要及混淆矩阵。每次指定新的输出路径。
+加 `--limit 10` 可在检查完整数据目录后进行抽样。CPU 基准与板端指标分开登记。
+
+```bash
+python3 samples/vision/ultralytics_yolo/evaluator/eval_yolo_sem.py \
+  --dataset ade20k --root /data/ADEChallengeData2016 \
+  --model /models/yolo26n-sem-ade20k.onnx --output ade20k-n-fp32.json
+```
+
 <a id="directory"></a>
 ## 目录结构
 
@@ -39,6 +58,7 @@ evaluator/
 ├── eval_yolo_det.py  # Python 脚本
 ├── eval_yolo_obb.py  # Python 脚本
 ├── eval_yolo_pose.py  # Python 脚本
+├── eval_yolo_sem.py  # 语义分割 ONNX 评测
 └── eval_yolo_seg.py  # Python 脚本
 ```
 

@@ -322,3 +322,11 @@ its target, task, layout, dtype and output head against the selected program.
 The shared `OutputTensorOwner` retains an acquired buffer for cleanup when an
 SDK allocation returns an error with a non-null address, and rejects success
 with a null address.
+
+## YOLO26 semantic segmentation
+
+Pass a 640×640 NV12 model with one FP32 logits output (19 Cityscapes or 150 ADE20K classes). The image is resized with centered padding (114). The output PNG stores zero-based class IDs on the padded 640×640 canvas. Remove the padding before mapping the IDs to the original image with nearest-neighbor interpolation. Benchmark runs include bilinear logit resizing and argmax, and exclude PNG encoding.
+
+```bash
+./build/ultralytics_yolo_cpp --task semseg "$MODEL" "$IMAGE" semantic_ids.png
+```

@@ -190,6 +190,17 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行前自行确认上述绝对路径存在，不能把该参数传给它们。
 
+语义分割转换使用本地 Cityscapes 或 ADE20K 权重，导出环境为 Ultralytics 8.4.153 和 ONNX 1.23.2。
+独立脚本提取步幅为 8 的分类分数，640 输入对应 [1, 19, 80, 80] 或 [1, 150, 80, 80]。
+还原原始类别图时，先对每个通道做半像素坐标双线性插值，再沿通道取 ArgMax。
+这一步仅验证导出。板端支持还需要编译模型和运行验证。
+
+```bash
+yolo export model=/models/yolo26n-sem.pt format=onnx opset=17 imgsz=640 simplify=True device=cpu
+python3 samples/vision/ultralytics_yolo/conversion/yolo26/export_yolo26_sem_bpu.py \
+  --source /models/yolo26n-sem.onnx --output /models/yolo26n-sem.bpu.onnx
+```
+
 所有 YOLO26 任务导出器在导出后都会调用 `yolo26/batch_flex.py`：内部 attention
 `Reshape` 目标允许 PTQ 校准以 batch 8 运行，图的输入输出仍是静态 batch 1。适配器
 只改写可识别的 attention `Reshape` 目标常量，校验 ONNX 后原子写回；没有匹配节点

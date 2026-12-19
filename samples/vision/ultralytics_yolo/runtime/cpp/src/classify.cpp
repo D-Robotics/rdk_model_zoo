@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -38,7 +39,7 @@ namespace {
 // Letterbox (resize_type 1) or plain resize (0), tracking the source
 // mapping. Arithmetic identical to the released classify sample.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, ImageTransform* transform) {
+                         int resize_type, bool semantic, ImageTransform* transform) {
   cv::Mat result;
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h));
@@ -54,8 +55,11 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
   transform->scale_y = transform->scale_x;
   if (transform->scale_x <= 0 || transform->scale_y <= 0)
     throw std::runtime_error("Invalid scale factor");
-  const int new_w = static_cast<int>(image.cols * transform->scale_x);
-  const int new_h = static_cast<int>(image.rows * transform->scale_y);
+  const double ratio = std::min(double(input_h) / image.rows, double(input_w) / image.cols);
+  const int new_w = semantic ? std::min(input_w, int(std::ceil(image.cols * ratio)))
+                             : static_cast<int>(image.cols * transform->scale_x);
+  const int new_h = semantic ? std::min(input_h, int(std::ceil(image.rows * ratio)))
+                             : static_cast<int>(image.rows * transform->scale_y);
   transform->shift_x = (input_w - new_w) / 2;
   transform->shift_y = (input_h - new_h) / 2;
   const int x_other = input_w - new_w - transform->shift_x;
@@ -63,8 +67,71 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
   cv::resize(image, result, cv::Size(new_w, new_h));
   cv::copyMakeBorder(result, result, transform->shift_y, y_other,
                      transform->shift_x, x_other, cv::BORDER_CONSTANT,
-                     cv::Scalar(127, 127, 127));
+                     cv::Scalar::all(semantic ? 114 : 127));
   return result;
+}
+
+// At fixed 8x upsampling each destination pixel is a convex combination
+// of four neighboring logits. A class whose maximum in that cell is below
+// another class's minimum cannot win. Union candidates across a tile and
+// keep one low-resolution pixel of halo for the original bilinear kernel.
+void semantic_argmax(const std::vector<float>& logits, bool chw, int channels,
+                     std::vector<uint8_t>& output) {
+  cv::Mat hwc;
+  if (chw) {
+    cv::transpose(cv::Mat(channels, 6400, CV_32F, const_cast<float*>(logits.data())), hwc);
+  } else {
+    hwc = cv::Mat(6400, channels, CV_32F, const_cast<float*>(logits.data()));
+  }
+  output.assign(640 * 640, 0);
+  cv::Mat labels(640, 640, CV_8U, output.data());
+  cv::parallel_for_(cv::Range(0, 100), [&](const cv::Range& range) {
+    cv::Mat best, scores, mask, plane;
+    for (int tile = range.start; tile < range.end; ++tile) {
+      const int x = (tile % 10) * 8, y = (tile / 10) * 8;
+      const int x0 = std::max(0, x - 1), y0 = std::max(0, y - 1);
+      const int x1 = std::min(80, x + 9), y1 = std::min(80, y + 9);
+      bool candidate[150] = {};
+      for (int row = y0; row < y1 - 1; ++row) {
+        for (int col = x0; col < x1 - 1; ++col) {
+          const float* a = hwc.ptr<float>(row * 80 + col);
+          const float* b = a + 80 * channels;
+          float lower = -std::numeric_limits<float>::infinity();
+          float upper[150];
+          for (int c = 0; c < channels; ++c) {
+            const float lo = std::min(std::min(a[c], a[c + channels]), std::min(b[c], b[c + channels]));
+            lower = std::max(lower, lo);
+            upper[c] = std::max(std::max(a[c], a[c + channels]), std::max(b[c], b[c + channels]));
+          }
+          // Keep near ties even when the two interpolation passes round.
+          lower -= 1e-6f * std::max(1.f, std::abs(lower));
+          for (int c = 0; c < channels; ++c) candidate[c] |= upper[c] >= lower;
+        }
+      }
+      plane.create(y1 - y0, x1 - x0, CV_32F);
+      cv::Mat dst = labels(cv::Rect(x * 8, y * 8, 64, 64));
+      const cv::Rect core((x - x0) * 8, (y - y0) * 8, 64, 64);
+      bool first = true;
+      for (int c = 0; c < channels; ++c) {
+        if (!candidate[c]) continue;
+        for (int row = y0; row < y1; ++row) {
+          float* p = plane.ptr<float>(row - y0);
+          for (int col = x0; col < x1; ++col)
+            p[col - x0] = hwc.ptr<float>(row * 80 + col)[c];
+        }
+        cv::resize(plane, scores, cv::Size(), 8, 8, cv::INTER_LINEAR);
+        if (first) {
+          scores(core).copyTo(best);
+          dst.setTo(c);
+          first = false;
+        } else {
+          cv::compare(scores(core), best, mask, cv::CMP_GT);
+          dst.setTo(c, mask);
+          cv::max(best, scores(core), best);
+        }
+      }
+    }
+  });
 }
 
 }  // namespace
@@ -107,9 +174,25 @@ struct YoloClassify::Impl {
         0)
       throw std::runtime_error("Failed to get output tensor properties");
 
-    plan1000 = bind_classification(output_properties);
-    std::cout << "[INFO] Output: 1000 FLOAT32 logits, class byte stride="
-              << plan1000.class_stride << std::endl;
+    if (cfg.semantic) {
+      if (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1)
+        throw std::invalid_argument("Expected 640x640 letterbox input for semantic segmentation");
+      // The physical plan uses the reported dimension order, including CHW results.
+      dense_plan = bind_float_nhwc(output_properties);
+      const auto& shape = dense_plan.shape;
+      if (shape.h == 80 && shape.w == 80) {
+        channels = shape.c;
+      } else if (shape.w == 80 && shape.c == 80) {
+        channels = shape.h;
+        channels_first = true;
+      }
+      if (channels != 19 && channels != 150)
+        throw std::invalid_argument("Expected 19 or 150 channels of 80x80 semantic logits");
+    } else {
+      vector_plan = bind_classification(output_properties);
+      std::cout << "[INFO] Output: " << 1000 << " FLOAT32 values, byte stride="
+                << vector_plan.class_stride << std::endl;
+    }
 
     if (!input.allocate(model_handle, plan))
       throw std::runtime_error("Failed to allocate model input tensors");
@@ -131,7 +214,10 @@ struct YoloClassify::Impl {
   Nv12Input input;
   OutputTensorOwner output_owner;
   hbDNNTensorProperties output_properties{};
-  ClassificationPlan plan1000{};
+  ClassificationPlan vector_plan{};
+  FloatOutputPlan dense_plan{};
+  bool channels_first = false;
+  int channels = 0;
 };
 
 YoloClassify::YoloClassify(const Config& config)
@@ -153,7 +239,7 @@ YoloClassify::Prepared YoloClassify::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat preprocessed =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, &prepared.transform);
+                       impl_->cfg.resize_type, impl_->cfg.semantic, &prepared.transform);
   // Classification reports text only; no frame is carried through the stages.
   cv::Mat yuv;
   cv::cvtColor(preprocessed, yuv, cv::COLOR_BGR2YUV_I420);
@@ -203,7 +289,7 @@ YoloClassify::RawResult YoloClassify::infer(const Prepared& prepared) {
 
   RawResult raw;
   raw.output_bytes.assign(bytes, bytes + byte_count);
-  raw.plan = impl_->plan1000;
+  raw.plan = impl_->vector_plan;
   raw.model_frame_bgr = prepared.model_frame_bgr;
   raw.transform = prepared.transform;
   raw.source_rows = prepared.source_rows;
@@ -213,6 +299,12 @@ YoloClassify::RawResult YoloClassify::infer(const Prepared& prepared) {
 
 YoloClassify::Result YoloClassify::postprocess(const RawResult& raw) const {
   Result result;
+  if (impl_->cfg.semantic) {
+    const auto logits = copy_float_output(raw.output_bytes.data(), raw.output_bytes.size(),
+                                          impl_->dense_plan);
+    semantic_argmax(logits, impl_->channels_first, impl_->channels, result.semantic_map);
+    return result;
+  }
   result.topk = classification_topk(raw.output_bytes.data(),
                                     raw.output_bytes.size(), raw.plan,
                                     impl_->cfg.topk);
