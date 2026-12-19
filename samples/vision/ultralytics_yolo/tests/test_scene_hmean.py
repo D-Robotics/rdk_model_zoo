@@ -17,7 +17,7 @@ class WordBoxTests(unittest.TestCase):
     def test_paired_annotations(self):
         split = (640, 1, (("words", "labels", 1),))
         with tempfile.TemporaryDirectory() as tmp, patch.dict(metric.SPLITS, {"scene-text": split}):
-            def capture(backend, centers, name="words/1.jpg", digest="a", count=4):
+            def capture(backend, centers, name="words/1.jpg", digest="a", count=4, target="x5"):
                 root = Path(tmp) / backend
                 root.mkdir(exist_ok=True)
                 records = root / "records.jsonl"
@@ -27,7 +27,7 @@ class WordBoxTests(unittest.TestCase):
                 predictions = [[0, 0.5, x, 50, 40, 10, 0] for x in centers]
                 records.write_text(json.dumps(dict(image=name, truth=truth, predictions=predictions)) + "\n")
                 meta = dict(dataset="scene-text", images=1, size=640, conf=0.01, nms=0.7,
-                            max_det=300, records_sha256=metric.file_digest(records), target="x5",
+                            max_det=300, records_sha256=metric.file_digest(records), target=target, model_sha256="test",
                             dataset_sha256=digest, backend=backend)
                 (root / "capture.json").write_text(json.dumps(meta))
                 return root
@@ -40,9 +40,16 @@ class WordBoxTests(unittest.TestCase):
             self.assertEqual(result["combined"]["matched"], 2)
             self.assertEqual(metric.evaluate(board)["combined"]["matched"], 0)
             self.assertEqual(metric.evaluate(board, 0.6, ref)["paired_annotations"]["combined"]["neither"], 4)
-            for change in (dict(name="words/2.jpg"), dict(digest="b"), dict(count=3)):
+            for change in (dict(name="words/2.jpg"), dict(digest="b"), dict(count=3), dict(target="s100")):
                 with self.assertRaises(ValueError):
                     metric.evaluate(board, reference=capture("onnx", [], **change))
+            ref = capture("onnx", [100, 200], target="s100")
+            for target in ("s100", "s100p", "s600"):
+                board = capture("board", [0, 100, 100], target=target)
+                result = metric.evaluate(board, reference=ref)
+                self.assertEqual(result["target"], target)
+                self.assertEqual(result["paired_annotations"]["reference_target"], "s100")
+                self.assertEqual(result["paired_annotations"]["combined"]["both"], 1)
 
     def test_angle_and_equivalent_box(self):
         rotated = [0, 0.8, 50, 50, 10, 40, math.pi / 2]

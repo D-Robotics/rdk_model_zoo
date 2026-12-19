@@ -1947,7 +1947,7 @@ Run the following command on the scoring host for each complete capture.
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
 ```
 
-To compare board and ONNX predictions against the same minimum-area rectangles, use the ONNX capture as the reference. Both captures must use the same target, dataset digest, image order and annotation counts. This mode uses the ONNX labels for both sets of predictions because OpenCV versions can encode rotated rectangles differently. The Hmean describes board predictions against those labels. `paired_annotations` counts labels matched by both runs, by only one run or by neither, overall and per subset. The catalog AP is unchanged.
+To compare board and ONNX predictions against the same minimum-area rectangles, use the ONNX capture as the reference. Both captures must use the same decoder family (X5 or S100/S100P/S600), dataset digest, image order and annotation counts. This mode uses the ONNX labels for both sets of predictions because OpenCV versions can encode rotated rectangles differently. The Hmean describes board predictions against those labels. `paired_annotations` counts labels matched by both runs, by only one run or by neither, overall and per subset. The catalog AP is unchanged.
 
 ```bash
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-board-01 --reference results/text-n-x5-float

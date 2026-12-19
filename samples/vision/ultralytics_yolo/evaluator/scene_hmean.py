@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from ..runtime.python.cli import PLATFORMS
 from .eval_rotated_split import CONF, NMS, SPLITS, file_digest
 
 
@@ -89,8 +90,9 @@ def evaluate(directory, confidence=0.5, reference=None):
     if reference is not None:
         ref, ref_records, _ = _capture(reference)
         if (meta.get("backend") != "board" or ref.get("backend") != "onnx"
-                or not meta.get("dataset_sha256") or not meta.get("target")
-                or any(meta.get(k) != ref.get(k) for k in ("dataset_sha256", "target"))):
+                or not meta.get("dataset_sha256") or meta["dataset_sha256"] != ref.get("dataset_sha256")
+                or meta.get("target") not in PLATFORMS or ref.get("target") not in PLATFORMS
+                or PLATFORMS[meta["target"]].family != PLATFORMS[ref["target"]].family):
             raise ValueError("Expected matching board and ONNX captures")
         paired = {folder: np.zeros(4, dtype=np.int64) for folder in expected}
     totals = {folder: [0, 0, 0] for folder in expected}
@@ -125,6 +127,8 @@ def evaluate(directory, confidence=0.5, reference=None):
     if paired:
         keys = ("neither", "board_only", "onnx_only", "both")
         meta["paired_annotations"] = {
+            "reference_target": ref["target"],
+            "reference_model_sha256": ref["model_sha256"],
             "reference_records_sha256": ref["records_sha256"],
             "annotation_source": "onnx",
             "combined": dict(zip(keys, sum(paired.values()).tolist())),
