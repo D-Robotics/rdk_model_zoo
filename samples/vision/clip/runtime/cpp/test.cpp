@@ -6,6 +6,9 @@ int main() {
   image(cv::Rect(112, 0, 224, 224)).setTo(cv::Scalar(255, 0, 128));
   auto data = retrieval::prepare(image);
   if (data.size() != 150528 || data[0] != 128.f / 255 || data.back() != 1) return 1;
+  auto blt = retrieval::profile("mobileclip_blt");
+  if (blt.width != 512 || blt.interpolation != cv::INTER_LINEAR ||
+      retrieval::prepare(image, blt) != data) return 6;
   auto s4 = retrieval::prepare(image, retrieval::profile("mobileclip2_s4"));
   if (s4.size() != 3 * 256 * 256 ||
       std::abs(s4[128 * 256 + 128] - (128.f / 255 - 0.48145466f) / 0.26862954f) > 1e-6) return 4;

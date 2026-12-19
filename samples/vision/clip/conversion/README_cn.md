@@ -145,3 +145,12 @@ clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
 ```
 
 使用 recipes 中对应的配置文件。文本库按描述 ID 排序，包含 25,014 个单位向量，采用小端 float32。C++ 计时包括图像编码和预计算文本库的前十名检索，不含文本编码。
+
+### MobileCLIP-BLT
+
+该文件的追踪入口只接受文本。重建图像编码器时，将 [Apple 源码](https://github.com/apple/ml-mobileclip/tree/48faa0fea4b08d74188b3841771aca6ff2c92852) 加入 PYTHONPATH，使用 timm 1.0.15 和 open-clip-torch 2.32.0。导出器将完整参数严格加载到 mobileclip_b，并用四条文本对照追踪入口。请单独生成 512 维文本库。mobileclip_blt 使用 OpenCV 双线性短边缩放、224 × 224 中心裁剪及 [0, 1] RGB 输入。X5 图像图使用 opset 11。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
+```

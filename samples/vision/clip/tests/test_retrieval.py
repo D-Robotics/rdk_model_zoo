@@ -30,6 +30,15 @@ class RetrievalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             features(lambda x: x, [row], 2)
 
+    def test_blt_crop_and_rgb_scale(self):
+        import cv2
+        from samples.vision.clip.runtime.python.retrieval_images import image_tensor
+        frame = np.arange(112 * 200 * 3, dtype=np.uint8).reshape(112, 200, 3)
+        resized = cv2.resize(frame, (400, 224), interpolation=cv2.INTER_LINEAR)
+        rgb = resized[:, 88:312, ::-1].astype(np.float32) / 255
+        x = image_tensor(frame, "mobileclip_blt")
+        np.testing.assert_array_equal(x, rgb.transpose(2, 0, 1)[None])
+
     def test_mobile_profiles(self):
         from samples.vision.clip.conversion.export_mobileclip import specification
         from samples.vision.clip.runtime.python.retrieval_images import image_tensor

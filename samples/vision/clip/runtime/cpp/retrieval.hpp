@@ -19,6 +19,7 @@ struct Profile {
 
 inline Profile profile(const std::string& name) {
   if (name == "datacomp_b32") return {224, 512, false, cv::INTER_CUBIC};
+  if (name == "mobileclip_blt") return {224, 512, false, cv::INTER_LINEAR};
   if (name == "mobileclip2_s4") return {256, 768, true, cv::INTER_LINEAR};
   if (name == "mobileclip2_l14") return {224, 768, true, cv::INTER_CUBIC};
   throw std::invalid_argument("Unknown CLIP profile");

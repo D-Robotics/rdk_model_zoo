@@ -115,13 +115,42 @@ def export_graph(model, sample, path, role, opset, packed_qkv):
             torch.onnx.unregister_custom_op_symbolic("aten::unflatten", opset)
 
 
-def export(source, output, image=None, opset=17):
+def blt_encoder(script):
+    """Recover the image branch from the pinned text-only TorchScript entry point."""
+    import mobileclip
+    import torch
+    from samples.vision.clip.runtime.python.simple_tokenizer import PromptTokenizer
+
+    full, _, _ = mobileclip.create_model_and_transforms("mobileclip_b", reparameterize=False)
+    full.load_state_dict(script.state_dict(), strict=True)
+    full.eval()
+    tokens = torch.from_numpy(PromptTokenizer()(["a diagram", "a photo of a dog", "a red car", "a photo of a bird"]))
+    with torch.no_grad():
+        reference = torch.cat([script(row[None]) for row in tokens])
+        torch.testing.assert_close(full.encode_text(tokens, normalize=True), reference, rtol=1e-4, atol=1e-4)
+
+    class ImageEncoder(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.encoder = full.image_encoder
+
+        def forward(self, pixels):
+            return torch.nn.functional.normalize(self.encoder(pixels), dim=-1)
+
+    return ImageEncoder().eval()
+
+
+def export(source, output, image=None, opset=17, blt_image=False):
     import onnxruntime as ort
     import torch
 
     profile, role, width = specification(source.name)
     if digest(source) != SOURCES[source.name] or output.exists():
         raise ValueError("Expected the pinned source and a new output directory")
+    if blt_image:
+        if source.name != "mobileclip_blt.ts":
+            raise ValueError("--blt-image requires mobileclip_blt.ts")
+        role = "image"
     torch.set_num_threads(1)
     if role == "image":
         if image is None:
@@ -135,6 +164,8 @@ def export(source, output, image=None, opset=17):
         prompts = ["a diagram", "a photo of a dog", "a red car", "a photo of a bird"]
         inputs = [row[None] for row in PromptTokenizer()(prompts)]
     model = torch.jit.load(str(source), map_location="cpu").float().eval()
+    if blt_image:
+        model = blt_encoder(model)
     with TemporaryDirectory(dir=output.parent) as temp, torch.no_grad():
         path = Path(temp) / (role + ".onnx")
         expected = [model(torch.from_numpy(x)).numpy() for x in inputs]
@@ -170,4 +201,5 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--opset", choices=(11, 17), type=int, default=17)
     parser.add_argument("--image", type=Path)
+    parser.add_argument("--blt-image", action="store_true", help="Export the embedded MobileCLIP-BLT image encoder")
     export(**vars(parser.parse_args()))

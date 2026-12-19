@@ -160,3 +160,12 @@ clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
 ```
 
 Use the matching recipe in `recipes`. The gallery contains 25,014 unit vectors in caption-ID order as little-endian float32. The C++ timing includes image encoding and top-10 ranking against precomputed captions. It excludes text encoding.
+
+### MobileCLIP-BLT
+
+The traced forward accepts text only. To reconstruct the image encoder, put the [Apple source](https://github.com/apple/ml-mobileclip/tree/48faa0fea4b08d74188b3841771aca6ff2c92852) on PYTHONPATH with timm 1.0.15 and open-clip-torch 2.32.0. The exporter loads the complete state strictly into mobileclip_b and checks four text prompts against the trace. Use a dedicated 512-dimensional gallery. The mobileclip_blt profile uses OpenCV bilinear short-side resize, a 224 × 224 center crop and RGB values in [0, 1]. Use opset 11 for the X5 image graph.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
+```
