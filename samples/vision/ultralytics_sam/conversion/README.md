@@ -11,3 +11,9 @@ ln -s ../tensors/s calibration/image
 python "$src/recipe.py" --platform s100 --export export > config.yaml
 hb_compile --config config.yaml
 ```
+
+## Interactive decoder geometry check
+
+Run `python -m unittest samples.vision.ultralytics_sam.tests.test_interactive_decoder` from the repository root with the export dependencies and Ultralytics 8.4.153. The test compares the native mask head, the one-box wrapper and ONNX Runtime (opsets 11 and 17) using random features and initialized parameters. It checks SAM 2 at 1024 pixels with a 64 × 64 grid and the SAM 3 interactive architecture at 1008 with a 72 × 72 grid.
+
+This check covers only the decoder interface. The release exporter and runtime still target the original 1024-pixel models. [SAM 3 and 3.1 checkpoints](https://docs.ultralytics.com/models/sam-3/) require separate access. Neither checkpoint has been evaluated here. Image encoding, concept prompts and video tracking remain unverified for those models.

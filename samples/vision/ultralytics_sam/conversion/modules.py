@@ -26,6 +26,11 @@ class Decoder(torch.nn.Module):
         self.sam2 = sam2
         prompt = model.sam_prompt_encoder if sam2 else model.prompt_encoder
         self.decoder = model.sam_mask_decoder if sam2 else model.mask_decoder
+        height, width = prompt.input_image_size
+        if height != width or height <= 0:
+            raise ValueError("A square prompt input is required")
+        self.side = float(height)
+        self.grid = tuple(prompt.image_embedding_size)
         self.pe = prompt.pe_layer
         self.register_buffer("positions", prompt.get_dense_pe().detach())
         self.register_buffer("corners", torch.cat([prompt.point_embeddings[i].weight.detach()
@@ -36,11 +41,11 @@ class Decoder(torch.nn.Module):
         self.register_buffer("no_mask", prompt.no_mask_embed.weight.detach().view(1, -1, 1, 1))
 
     def forward(self, box, embedding, *levels):
-        coords = (box.reshape(1, 2, 2) + 0.5) / 1024.0
+        coords = (box.reshape(1, 2, 2) + 0.5) / self.side
         sparse = self.pe._pe_encoding(coords) + self.corners
         if self.sam2:
             sparse = torch.cat([sparse, self.padding], dim=1)
-        dense = self.no_mask.expand(1, -1, 64, 64)
+        dense = self.no_mask.expand(1, -1, *self.grid)
         args = (embedding, self.positions, sparse, dense)
         if self.sam2:
             return self.decoder.predict_masks(*args, repeat_image=False, high_res_features=list(levels))[:2]
