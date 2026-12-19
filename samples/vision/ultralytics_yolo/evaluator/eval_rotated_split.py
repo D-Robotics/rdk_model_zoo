@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import sys
+from itertools import zip_longest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -134,7 +135,33 @@ def file_digest(path):
     return digest.hexdigest()
 
 
-def score(directory):
+def scoring_rows(records, meta, reference=None):
+    """Optionally pair board detections with host annotations in capture order."""
+    if reference is None:
+        with records.open() as stream:
+            yield from map(json.loads, stream)
+        return
+
+    ref = json.loads((reference / "capture.json").read_text())
+    if meta["backend"] != "board" or ref["backend"] != "onnx":
+        raise ValueError("Expected a board capture and an ONNX reference")
+    for key in ("dataset", "dataset_sha256", "images", "size", "target", "conf", "nms", "max_det"):
+        if meta[key] != ref[key]:
+            raise ValueError(f"Reference mismatch for {key}")
+    source = reference / "records.jsonl"
+    if file_digest(source) != ref["records_sha256"]:
+        raise ValueError("Reference records digest mismatch")
+    meta.update(reference_records_sha256=ref["records_sha256"], reference_model_sha256=ref["model_sha256"])
+    with records.open() as board, source.open() as host:
+        for item, expected in zip_longest(map(json.loads, board), map(json.loads, host)):
+            if item is None or expected is None or item["image"] != expected["image"]:
+                raise ValueError("Reference image order or count mismatch")
+            if [r[0] for r in item["truth"]] != [r[0] for r in expected["truth"]]:
+                raise ValueError(f"Reference class sequence mismatch for {item['image']}")
+            yield dict(item, truth=expected["truth"])
+
+
+def score(directory, reference=None):
     import torch
     import ultralytics
     from ultralytics.engine.validator import BaseValidator
@@ -148,19 +175,17 @@ def score(directory):
     validator = SimpleNamespace(iouv=torch.linspace(0.5, 0.95, 10), niou=10)
     seen = set()
     stats = []
-    with records.open() as stream:
-        for line in stream:
-            item = json.loads(line)
-            if item["image"] in seen:
-                raise ValueError("Duplicate image")
-            seen.add(item["image"])
-            gt = torch.tensor(item["truth"], dtype=torch.float32).reshape(-1, 6)
-            det = torch.tensor(item["predictions"], dtype=torch.float32).reshape(-1, 7)
-            correct = torch.zeros((len(det), 10), dtype=torch.bool)
-            if len(gt) and len(det):
-                overlaps = batch_probiou(gt[:, 1:], det[:, 2:])
-                correct = BaseValidator.match_predictions(validator, det[:, 0], gt[:, 0], overlaps)
-            stats.append((correct.numpy(), det[:, 1].numpy(), det[:, 0].numpy(), gt[:, 0].numpy()))
+    for item in scoring_rows(records, meta, reference):
+        if item["image"] in seen:
+            raise ValueError("Duplicate image")
+        seen.add(item["image"])
+        gt = torch.tensor(item["truth"], dtype=torch.float32).reshape(-1, 6)
+        det = torch.tensor(item["predictions"], dtype=torch.float32).reshape(-1, 7)
+        correct = torch.zeros((len(det), 10), dtype=torch.bool)
+        if len(gt) and len(det):
+            overlaps = batch_probiou(gt[:, 1:], det[:, 2:])
+            correct = BaseValidator.match_predictions(validator, det[:, 0], gt[:, 0], overlaps)
+        stats.append((correct.numpy(), det[:, 1].numpy(), det[:, 0].numpy(), gt[:, 0].numpy()))
     if len(seen) != meta["images"] or any(
         sum(name.startswith(prefix + "/") for name in seen) != count for prefix, _, count in splits
     ):
@@ -173,7 +198,8 @@ def score(directory):
                 per_class_ap50=dict(zip(map(str, ids), ap[:, 0].tolist())),
                 metric="Ultralytics OBB ProbIoU", ultralytics_version=ultralytics.__version__)
     payload = json.dumps(meta, indent=2, allow_nan=False)
-    (directory / "metrics.json").write_text(payload + "\n")
+    output = "metrics-reference.json" if reference is not None else "metrics.json"
+    (directory / output).write_text(payload + "\n")
     print(payload)
 
 
@@ -188,9 +214,11 @@ if __name__ == "__main__":
     run.add_argument("--roles", type=Path, help="Explicit role-to-tensor JSON for renamed compiler outputs")
     run.add_argument("--model", type=Path, required=True)
     run.add_argument("--output", type=Path, required=True)
-    commands.add_parser("score").add_argument("directory", type=Path)
+    scoring = commands.add_parser("score")
+    scoring.add_argument("directory", type=Path)
+    scoring.add_argument("--reference", type=Path, help="Use labels from the matching host ONNX capture")
     args = parser.parse_args()
     if args.command == "capture":
         capture(args)
     else:
-        score(args.directory)
+        score(args.directory, args.reference)

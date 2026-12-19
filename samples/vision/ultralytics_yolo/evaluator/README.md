@@ -1916,6 +1916,13 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture 
 python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
 ```
 
+To isolate differences in polygon fitting across platforms, run
+`python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-board --reference results/text-n-x5-float`.
+Use the corresponding ONNX capture for the same target, dataset and settings.
+The scorer checks image order and class sequences, then uses the host labels
+with the original board detections. It writes both record digests to
+`metrics-reference.json` and leaves `metrics.json` unchanged.
+
 For board capture use `--backend board`, the compiled model and a fresh
 directory. If the compiler renames tensors, supply `--roles mapping.json`
 mapping cls, box and angle at strides 8, 16, 32 (e.g. cls_8) to verified

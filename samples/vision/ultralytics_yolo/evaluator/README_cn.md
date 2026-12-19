@@ -1906,6 +1906,12 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split capture 
 python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-float
 ```
 
+若要排查不同平台的多边形拟合差异，可运行
+`python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score results/text-n-x5-board --reference results/text-n-x5-float`。
+请选择相同平台、数据集和评测参数下对应的 ONNX 采集目录。评分器核对图像顺序和逐图类别后，
+用主机标注和原始板端预测复算，将结果和两份记录的摘要写入
+`metrics-reference.json`，保留原有的 `metrics.json`。
+
 板端采集改用 `--backend board`、编译后的模型和新目录。编译器如有重命名，
 使用 `--roles mapping.json` 显式指定三个尺度 8、16、32 上 cls、box、angle
 各角色（例如 cls_8）到实际张量名的对应关系。将 records.jsonl 和 capture.json
