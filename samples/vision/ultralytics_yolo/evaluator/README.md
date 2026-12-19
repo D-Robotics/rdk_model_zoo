@@ -1938,3 +1938,17 @@ a fresh directory on the host. Run the same command there with
 Keep the original board backend and supply the identical compiled model
 and COCO files. Replay checks their hashes and the decompressed predictions
 before writing `metrics.json`. Capture alone provides no AP result.
+
+<a id="open-images-v7-low-memory-scoring"></a>
+### Open Images V7 low-memory scoring
+
+Collect all 41,620 validation images with the [Open Images V7 export and capture procedure](../README.md). On the host, use the original annotation CSVs, model manifest, complete capture directory and Ultralytics 8.4.153.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_open_images score \
+  --root oiv7 --manifest oiv7-n/manifest.json --directory predictions --low-memory
+```
+
+The optional mode preserves image and capture validation, IoU matching, the global confidence ordering (including ties), and Ultralytics AP integration. It writes the same `metrics.json` fields for AP50–95, AP50 and AP75. It accumulates compact per-detection statistics and computes AP one class and IoU threshold at a time. At the full limit of 300 detections per image, the accumulator reserves about 200 MB for prediction statistics, with additional memory for sorting, AP integration, dataset annotations and runtime libraries.
+
+Omit `--low-memory` to use the default Ultralytics DetMetrics scoring path. The option is valid for `score` only. The command scores the full split, including images without detections or labels.

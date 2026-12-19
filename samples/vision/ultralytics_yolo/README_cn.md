@@ -77,6 +77,8 @@ python -m "$module" capture --root oiv7 --manifest oiv7-n/manifest.json --direct
 python -m "$module" score --root oiv7 --manifest oiv7-n/manifest.json --directory predictions
 ```
 
+主机可用内存有限时，可在 score 命令中添加 `--low-memory`。该模式保留所有采集回执校验，采用相同的 Ultralytics 扁平类别 AP，通过紧凑存储匹配结果并逐类别、逐 IoU 阈值计算降低内存峰值。详见[评估指南](evaluator/README_cn.md#open-images-v7-low-memory-scoring)。
+
 <a id="directory"></a>
 ## 目录结构
 

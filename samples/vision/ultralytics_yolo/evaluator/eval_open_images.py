@@ -116,7 +116,8 @@ def capture(root, manifest, model, backend, directory, start, count):
     tmp.rename(path)
 
 
-def score(root, manifest, directory):
+def score(root, manifest, directory, *, low_memory=False):
+    """Score complete captures using the default or compact AP accumulator."""
     import torch
     import ultralytics
     from ultralytics.engine.validator import BaseValidator
@@ -129,7 +130,13 @@ def score(root, manifest, directory):
         for r in csv.DictReader(f):
             gt[r["ImageID"]].append([by_id[r["LabelName"]], *(
                 float(r[k]) for k in ("XMin", "YMin", "XMax", "YMax"))])
-    metrics = DetMetrics(names=dict(enumerate(meta["labels"])))
+    names = dict(enumerate(meta["labels"]))
+    if low_memory:
+        from samples.vision.ultralytics_yolo.evaluator.open_images_metrics import OpenImagesAPAccumulator
+
+        metrics = OpenImagesAPAccumulator(names=names, capacity=COUNT * 300)
+    else:
+        metrics = DetMetrics(names=names)
     validator = BaseValidator.__new__(BaseValidator)
     validator.iouv = torch.linspace(.5, .95, 10)
     dataset = hashlib.sha256((root / BOXES).read_bytes())
@@ -192,12 +199,16 @@ if __name__ == "__main__":
     for key in ("root", "manifest", "directory"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--model", type=Path)
+    parser.add_argument("--low-memory", action="store_true",
+                        help="Use compact AP accumulation for score")
     parser.add_argument("--backend", choices=("onnx", "x5", "s100", "s100p", "s600"), default="onnx")
     parser.add_argument("--start", type=int, default=0)
     parser.add_argument("--count", type=int, default=COUNT)
     args = parser.parse_args()
     if args.action == "score":
-        score(args.root, args.manifest, args.directory)
+        score(args.root, args.manifest, args.directory, low_memory=args.low_memory)
+    elif args.low_memory:
+        parser.error("--low-memory is only supported for score")
     elif args.model:
         capture(args.root, args.manifest, args.model, args.backend, args.directory, args.start, args.count)
     else:

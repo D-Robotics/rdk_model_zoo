@@ -77,6 +77,8 @@ python -m "$module" capture --root oiv7 --manifest oiv7-n/manifest.json --direct
 python -m "$module" score --root oiv7 --manifest oiv7-n/manifest.json --directory predictions
 ```
 
+On hosts with limited available memory, append `--low-memory` to the score command. It preserves all capture checks and the same Ultralytics flat AP, and reduces peak memory by accumulating compact matches and processing one class and IoU threshold at a time. See the [evaluation guide](evaluator/README.md#open-images-v7-low-memory-scoring).
+
 <a id="directory"></a>
 ## Directory structure
 
