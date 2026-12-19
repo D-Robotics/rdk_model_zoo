@@ -194,8 +194,8 @@ def build_mapper_parser(
         help="Directory containing JPG/PNG calibration images (20-50 recommended).",
     )
     parser.add_argument(
-        "--calibration-resize", choices=("stretch", "letterbox"), default="stretch",
-        help="Calibration image geometry; legacy default is stretch.",
+        "--calibration-resize", choices=("stretch", "letterbox", "letterbox-round"), default="stretch",
+        help="Use letterbox-round for YOLOv5 v7 segmentation or letterbox for truncated dimensions.",
     )
     parser.add_argument(
         "--calibration-interpolation", choices=("nearest", "linear"), default="linear",
@@ -383,7 +383,7 @@ def make_conversion_plan(
     calibration_resize = str(getattr(options, "calibration_resize", "stretch"))
     calibration_interpolation = str(getattr(options, "calibration_interpolation", "linear"))
     calibration_pad = int(getattr(options, "calibration_pad", 127))
-    if calibration_resize not in {"stretch", "letterbox"}:
+    if calibration_resize not in {"stretch", "letterbox", "letterbox-round"}:
         raise ValueError(f"unsupported calibration resize: {calibration_resize}")
     if calibration_interpolation not in {"nearest", "linear"}:
         raise ValueError(f"unsupported calibration interpolation: {calibration_interpolation}")
@@ -518,7 +518,11 @@ def prepare_calibration(
         else:
             height, width = tensor.shape[:2]
             scale = min(plan.input.height / height, plan.input.width / width)
-            new_width, new_height = int(width * scale), int(height * scale)
+            if plan.calibration_resize == "letterbox-round":
+                new_width = max(1, round(width * scale))
+                new_height = max(1, round(height * scale))
+            else:
+                new_width, new_height = int(width * scale), int(height * scale)
             tensor = cv2_module.resize(
                 tensor, (new_width, new_height), interpolation=interpolation)
             pad_width = plan.input.width - new_width
