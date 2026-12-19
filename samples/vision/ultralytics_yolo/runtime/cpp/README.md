@@ -349,3 +349,14 @@ done
 ```
 
 Timing starts with two BGR images in memory and ends with decoded 3D boxes. It includes image transforms, transfers, inference, NMS, depth fusion and orientation decoding. Each stream loads its own model and processes 20 warmup pairs and 200 timed pairs per round for three rounds. Report throughput in pairs per second. Record a dual-stream allocation failure if it occurs. Do not extrapolate throughput from one stream.
+
+### Replay a captured pair on a host
+
+From the C++ runtime directory, build with a C++17 compiler. The replay tool uses the same decoder as the benchmark and needs no board SDK.
+
+```bash
+c++ -std=c++17 -O2 -Iinc src/stereo_replay.cpp -o /tmp/stereo_replay
+/tmp/stereo_replay pair.f32 cameras/000001.camera > boxes.txt
+```
+
+Use the exact pair and checkpoint that produced the camera file. Input is one contiguous native-endian FP32 tensor from `stereo_capture` with shape 1 × 84 × 9828. For a 14-channel historical checkpoint, use its own camera file and append `--siamese`. Each line gives class ID, confidence, center x/y/z in metres, length/width/height in metres and yaw in radians. An empty successful result means no boxes. Compare rows in order with the upstream postprocessor on the same tensor. This host check contributes no board timing data.
