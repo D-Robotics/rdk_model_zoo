@@ -193,6 +193,7 @@ class YoloSeg:
             context,
             self.cfg.score_thres if score_thres is None else score_thres,
             self.cfg.nms_thres if nms_thres is None else nms_thres,
+            objects365=getattr(self.cfg, "objects365", False),
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
@@ -254,6 +255,7 @@ class YOLO26SegConfig:
     input_shape: Optional[tuple] = None
     contract: Optional[LTRBSegmentationContract] = None
     anchor_sizes: Optional[list] = None
+    objects365: bool = False
 
 
 class YOLO26Seg(YoloSeg):
@@ -281,7 +283,7 @@ class YOLO26Seg(YoloSeg):
 # Numeric decode: DFL/direct-LTRB instance masks; no model loading, SDK calls or rendering.
 # ====================================================================
 
-def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
+def decode_segmentation(outputs, contract, transform, score_thres, nms_thres, *, objects365=False):
     """Decode validated NHWC floating semantic heads and stride-4 prototypes.
 
     Returns owned float32 boxes/scores, int64 IDs and bool ROI masks. Boxes use DFL or
@@ -319,6 +321,19 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
             raise ValueError(
                 f"Semantic output {name!r} must be finite floating NHWC {shape}."
             )
+    if objects365:
+        from .objects365 import select_objects365
+        if transform.resize_type != 1:
+            raise ValueError("Objects365 segmentation requires letterbox preprocessing")
+        if not direct or contract.classes != 365 or (height, width) != (640, 640):
+            raise ValueError("Expected 640x640 direct Objects365 segmentation")
+        boxes, scores, ids, coefficients = select_objects365(outputs, score_thres, segment=True)
+        xyxy = inverse_boxes(boxes, transform)
+        valid = (xyxy[:, 2:] > xyxy[:, :2]).all(axis=1)
+        masks = _probability_roi_masks(
+            outputs["protos"][0], coefficients[valid], boxes[valid], xyxy[valid], transform
+        )
+        return xyxy[valid], scores[valid], ids[valid], masks
     boxes, scores, ids, coefficients = [], [], [], []
     weights = (
         None
@@ -350,7 +365,9 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
     boxes, scores, ids, coefficients = [
         np.concatenate(parts, axis=0) for parts in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    # Equal quantized scores can represent distinct masks. Match the C++
+    # OpenCV path by retaining the first cell in stride and raster order.
+    keep = post.NMS(boxes, scores, ids, nms_thres, stable=True)
     xyxy = inverse_boxes(boxes[keep], transform)
     masks = _probability_roi_masks(
         outputs["protos"][0], coefficients[keep], boxes[keep], xyxy, transform
@@ -361,6 +378,18 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
         np.array(ids[keep], dtype=np.int64, copy=True),
         masks,
     )
+
+
+def _mask_probabilities(prototype, coefficients):
+    """Yield masks in detection order without materializing every instance at once."""
+    mh, mw, channels = prototype.shape
+    basis = prototype.reshape(-1, channels).T
+    # A 64-instance block at 160 x 160 uses 6.25 MiB per float32 matrix.
+    # Dense scenes at evaluation thresholds can have over 1,000 instances.
+    block_size = 64
+    for start in range(0, len(coefficients), block_size):
+        logits = coefficients[start : start + block_size] @ basis
+        yield from sigmoid(logits).reshape(-1, mh, mw)
 
 
 def _probability_roi_masks(
@@ -381,9 +410,7 @@ def _probability_roi_masks(
     """
     if len(coefficients) == 0:
         return []
-    mh, mw, channels = prototype.shape
-    logits = coefficients @ prototype.reshape(-1, channels).T
-    probabilities = sigmoid(logits).reshape(-1, mh, mw)
+    probabilities = _mask_probabilities(prototype, coefficients)
     ih, iw = transform.model_size
     oh, ow = transform.original_size
     left, top, right, bottom = transform.padding

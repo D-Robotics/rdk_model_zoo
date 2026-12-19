@@ -83,9 +83,11 @@ int main(int argc, char** argv) {
 
     if (options.task == "segment") {
       yolo::YoloSegment::Config config;
+      config.classes = options.classes ? options.classes : 80;
       config.model_path = options.model_path;
       config.score_threshold = options.score_threshold;
       config.nms_threshold = options.nms_threshold;
+      config.max_det = options.max_det;
       config.mask_threshold = 0.5f;
       config.resize_type = options.resize_type;
       yolo::YoloSegment model(config);

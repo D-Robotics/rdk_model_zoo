@@ -147,3 +147,33 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+
+### YOLOv9c/e 实例分割导出与评估
+
+运行 `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg`，
+指定 `--weights`、`--annotation`（instances_val2017.json）、`--test-image` 和新的
+`--output` 目录。X5 使用 `--opset 11`，S100、S100P 和 S600 使用默认的 `--opset 17`。
+YOLOv9e-seg 使用 `--disable-mkldnn`。运行
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg` 时，使用
+`--manifest` 传入导出的 manifest.json，指定 `--root`、`--model` 和独立的
+`--output` 目录。分别用 `--backend onnx` 和目标板的 `--backend`（`x5`、`s100`、`s100p`、`s600`）对比 5000 张图像上的框和掩码 AP。
+
+可选的 `--roles roles.json` 将十个逻辑输出名映射到互不重复的实际张量名。三个步长 8、16、32 各有 `cls_步长`、`box_步长`、`mces_步长`，另有 `protos`，例如将 `cls_8` 映射到 `output0`。省略时，ONNX 使用导出时的逻辑名，板端根据形状绑定。如果形状有歧义，请提供完整映射。
+
+板端内存有限时，在评估命令后加上 `--capture-only`。把输出目录中的
+`capture.json` 和 `records.jsonl` 一起复制到主机的同一目录，运行
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score CAPTURE_DIR --root COCO_ROOT`。
+主机会核对标注、全部 5,000 张图片及预测文件的摘要，再生成 `metrics.json`。
+
+### YOLO26 Objects365v1 实例分割
+
+从仓库根目录执行。支持 n/s/m/l/x 五档预训练权重。X5 使用 opset 11，S100、S100P 和 S600 使用 17。每次使用新目录。该工具显式启用 one-to-one 分支，按权重中的 365 类顺序核对每个尺度的分类分数和边框距离。另核对 32 个掩码系数和原型图。示例图仅验证导出一致性。请使用 Objects365v1 的对应标注评价准确率。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_seg \
+  --weights yolo26n-objv1-seg.pt --opset 11 --image test.jpg --output objv1-seg-n-x5
+```
+
+板端 C++ 使用 `--task segment --classes 365`。Python 使用 `YOLO26SegConfig(model_path=path, platform=resolve_platform("s600"), classes_num=365, objects365=True)`。输入为 640 × 640 等比例填充图。跨尺度保留最高 300 个位置与类别组合，不做 NMS。显示名称请按导出清单中的 `labels` 读取。
+
+从 `samples.vision.ultralytics_yolo.runtime.python.cli` 导入 `resolve_platform`，将 `s600` 替换为目标板名称。

@@ -9,6 +9,8 @@ YOLOv5 is a one-stage, anchor-based object detector: a CSPDarknet backbone with 
 
 Converted profiles `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have independent filenames and exact manifest identities. Defaults remain X5 `n-v7.0` and S `x-672`. New models use 640×640 nearest-neighbor stretch and three NHWC float32 raw heads; new S F32 outputs bypass legacy dequantization. New S profiles bind the Python runtime; the historical C++ S32/672 adapter is incompatible. Board performance, accuracy and execution remain pending.
 
+For YOLOv5 v7.0 instance segmentation (n/s/m/l/x), see the [export and evaluation instructions](conversion/README.md).
+
 <a id="directory"></a>
 ## Directory structure
 

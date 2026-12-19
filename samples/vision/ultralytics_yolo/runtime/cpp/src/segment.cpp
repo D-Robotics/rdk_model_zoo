@@ -33,6 +33,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "objects365.hpp"
 #include "yolo.hpp"
 
 namespace yolo {
@@ -43,9 +44,10 @@ const int kStrides[3] = {8, 16, 32};
 const int kMces = 32;      // mask coefficients
 
 // Letterbox (resize_type 1) or plain resize (0), tracking the source
-// mapping. Arithmetic identical to the released segment sample.
+// mapping for the selected model family.
 cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
-                         int resize_type, ImageTransform* transform) {
+                         int resize_type, bool use_resized_scale,
+                         ImageTransform* transform, bool v7) {
   cv::Mat result;
   if (resize_type == 0) {
     cv::resize(image, result, cv::Size(input_w, input_h));
@@ -56,13 +58,23 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
     return result;
   }
 
+  const double ratio = std::min(static_cast<double>(input_h) / image.rows,
+                                static_cast<double>(input_w) / image.cols);
   transform->scale_x =
       std::min(1.0f * input_h / image.rows, 1.0f * input_w / image.cols);
   transform->scale_y = transform->scale_x;
-  if (transform->scale_x <= 0 || transform->scale_y <= 0)
-    throw std::runtime_error("Invalid scale factor");
-  const int new_w = static_cast<int>(image.cols * transform->scale_x);
-  const int new_h = static_cast<int>(image.rows * transform->scale_y);
+  int new_w = static_cast<int>(image.cols * transform->scale_x);
+  int new_h = static_cast<int>(image.rows * transform->scale_y);
+  if (use_resized_scale) {
+    // Match Python's integer letterbox dimensions and per-axis inverse.
+    new_w = std::clamp(static_cast<int>(image.cols * ratio), 1, input_w);
+    new_h = std::clamp(static_cast<int>(image.rows * ratio), 1, input_h);
+    transform->scale_x = static_cast<float>(new_w) / image.cols;
+    transform->scale_y = static_cast<float>(new_h) / image.rows;
+  } else if (v7) {
+    new_w = std::max(1, cvRound(image.cols * ratio));
+    new_h = std::max(1, cvRound(image.rows * ratio));
+  }
   transform->shift_x = (input_w - new_w) / 2;
   transform->shift_y = (input_h - new_h) / 2;
   const int x_other = input_w - new_w - transform->shift_x;
@@ -70,7 +82,7 @@ cv::Mat preprocess_frame(const cv::Mat& image, int input_h, int input_w,
   cv::resize(image, result, cv::Size(new_w, new_h));
   cv::copyMakeBorder(result, result, transform->shift_y, y_other,
                      transform->shift_x, x_other, cv::BORDER_CONSTANT,
-                     cv::Scalar(127, 127, 127));
+                     cv::Scalar::all(v7 ? 114 : 127));
   return result;
 }
 
@@ -102,7 +114,26 @@ struct YoloSegment::Impl {
     if (plan.protocol == InputProtocol::kUnknown)
       throw std::runtime_error("Unsupported model input: " + protocol_error);
 
-    output_set.bind(model_handle, plan.input_h, plan.input_w, true);
+    int32_t count = 0;
+    if (hbDNNGetOutputCount(&count, model_handle) != 0)
+      throw std::runtime_error("Failed to query segmentation outputs");
+    v7 = count == 4;
+    if (cfg.classes == 365 && !v7 &&
+        (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1))
+      throw std::invalid_argument("Objects365 requires a 640-square letterbox");
+    if (v7) {
+      if (cfg.classes != 80)
+        throw std::invalid_argument("YOLOv5 v7 segmentation requires 80 COCO classes");
+      if (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1)
+        throw std::invalid_argument("YOLOv5 v7 segmentation requires 640-square letterbox");
+      output_set.bind(model_handle, 4, [&](const std::vector<OutputShape>& shapes) {
+        output_set.heads = bind_v7_segmentation(shapes);
+      });
+    } else {
+      output_set.bind(model_handle, plan.input_h, plan.input_w, true, cfg.classes);
+      if (cfg.classes == 365 && !output_set.heads.direct_ltrb)
+        throw std::invalid_argument("Objects365 requires direct LTRB");
+    }
 
     if (!input.allocate(model_handle, plan))
       throw std::runtime_error("Failed to allocate model input tensors");
@@ -116,6 +147,7 @@ struct YoloSegment::Impl {
               << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
+  bool v7 = false;
   Config cfg;
   PackedModelOwner packed_model;
   hbDNNHandle_t model_handle = nullptr;
@@ -131,6 +163,7 @@ YoloSegment::~YoloSegment() = default;
 int YoloSegment::input_h() const { return impl_->plan.input_h; }
 int YoloSegment::input_w() const { return impl_->plan.input_w; }
 bool YoloSegment::direct_ltrb() const { return impl_->output_set.heads.direct_ltrb; }
+bool YoloSegment::is_v7() const { return impl_->v7; }
 
 YoloSegment::Prepared YoloSegment::preprocess(const Input& input) const {
   if (input.source_rows <= 0 || input.source_cols <= 0 ||
@@ -144,7 +177,9 @@ YoloSegment::Prepared YoloSegment::preprocess(const Input& input) const {
   Prepared prepared;
   const cv::Mat preprocessed =
       preprocess_frame(source, impl_->plan.input_h, impl_->plan.input_w,
-                       impl_->cfg.resize_type, &prepared.transform);
+                       impl_->cfg.resize_type,
+                       impl_->cfg.classes == 365,
+                       &prepared.transform, impl_->v7);
   // The segment renderer composites on the model-input frame, so the frame
   // is owned per call and carried through the stages.
   prepared.model_frame_bgr.assign(
@@ -223,7 +258,27 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   const int proto_w = input_w / 4;
   const bool direct_ltrb = raw.heads.direct_ltrb;
 
-  for (int scale = 0; scale < 3; ++scale) {
+  const bool objects365 = impl_->cfg.classes == 365;
+  if (objects365) {
+    Objects365TopK top;
+    for (int scale = 0; scale < 3; ++scale)
+      top.add(raw.outputs[raw.heads.cls[scale]], scale, conf_thres_raw);
+    for (const auto& item : top.take()) {
+      const int stride = kStrides[item.scale];
+      const int grid = 640 / stride;
+      const int cell = item.index / 365;
+      const float* b = raw.outputs[raw.heads.box[item.scale]].data() + 4 * cell;
+      const float* mask = raw.outputs[raw.heads.extra[item.scale]].data() + kMces * cell;
+      const float x = cell % grid + .5f, y = cell / grid + .5f;
+      Working det{(x - b[0]) * stride, (y - b[1]) * stride,
+                  (x + b[2]) * stride, (y + b[3]) * stride,
+                  1.f / (1.f + std::exp(-item.logit)), item.index % 365, {}};
+      det.mask_coeffs.assign(mask, mask + kMces);
+      detections.push_back(std::move(det));
+    }
+  }
+
+  for (int scale = 0; !objects365 && scale < 3; ++scale) {
     const int cls_idx = raw.heads.cls[scale];
     const int box_idx = raw.heads.box[scale];
     const int mce_idx = raw.heads.extra[scale];
@@ -232,6 +287,32 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     const float stride = static_cast<float>(kStrides[scale]);
 
     const float* cls_raw = raw.outputs[cls_idx].data();
+    if (impl_->v7) {
+      constexpr int anchors[3][6] = {{10,13,16,30,33,23}, {30,61,62,45,59,119},
+                                      {116,90,156,198,373,326}};
+      auto logistic = [](float x) { return 1.f / (1.f + std::exp(-x)); };
+      for (int a = 0; a < 3; ++a) {
+        for (int pos = 0; pos < grid * grid; ++pos) {
+          const float* r = cls_raw + (pos * 3 + a) * 117;
+          if (r[4] <= conf_thres_raw) continue;
+          const int id = std::max_element(r + 5, r + 85) - (r + 5);
+          const float obj = logistic(r[4]);
+          const float score = obj * logistic(r[5 + id]);
+          if (!(score > impl_->cfg.score_threshold)) continue;
+          const float x = (2 * logistic(r[0]) - .5f + pos % grid) * stride;
+          const float y = (2 * logistic(r[1]) - .5f + pos / grid) * stride;
+          const float sw = logistic(r[2]), sh = logistic(r[3]);
+          const float hw = 2 * sw * sw * anchors[scale][2 * a];
+          const float hh = 2 * sh * sh * anchors[scale][2 * a + 1];
+          Working w{x - hw, y - hh, x + hw, y + hh, score, id, {}};
+          // YOLOv5 v7.0 non_max_suppression scales x[:, 5:] by objectness,
+          // including the mask coefficients, before slicing the masks.
+          for (int j = 0; j < kMces; ++j) w.mask_coeffs.push_back(obj * r[85 + j]);
+          detections.push_back(std::move(w));
+        }
+      }
+      continue;
+    }
     const float* box_raw = raw.outputs[box_idx].data();
     const float* mce_raw = raw.outputs[mce_idx].data();
 
@@ -268,8 +349,9 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
         const float x2 = cx + ltrb[2] * stride;
         const float y2 = cy + ltrb[3] * stride;
 
-        if (x1 >= 0 && y1 >= 0 && x2 > x1 && y2 > y1 && x2 <= input_w &&
-            y2 <= input_h) {
+        // Preserve the original box for IoU, including partially visible objects.
+        if (x2 > x1 && y2 > y1 && x1 < input_w && y1 < input_h &&
+            x2 > 0 && y2 > 0) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
@@ -287,7 +369,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   std::cout << "[INFO] Detections before NMS: " << detections.size()
             << std::endl;
 
-  // Class-agnostic NMS over every detection.
+  // Python suppresses boxes within each class. Objects365 uses top-k only.
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
   std::vector<int> nms_indices;
@@ -298,9 +380,26 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
                                    det.y2 - det.y1));
     nms_scores.push_back(det.score);
   }
-  if (!nms_boxes.empty()) {
-    cv::dnn::NMSBoxes(nms_boxes, nms_scores, impl_->cfg.score_threshold,
-                      impl_->cfg.nms_threshold, nms_indices);
+  if (!objects365) {
+    for (int cls = 0; cls < kClasses; ++cls) {
+      std::vector<cv::Rect2d> boxes;
+      std::vector<float> scores;
+      std::vector<int> indices, keep;
+      for (size_t i = 0; i < detections.size(); ++i) {
+        if (detections[i].class_id != cls) continue;
+        indices.push_back(static_cast<int>(i));
+        boxes.push_back(nms_boxes[i]);
+        scores.push_back(nms_scores[i]);
+      }
+      if (boxes.empty()) continue;
+      cv::dnn::NMSBoxes(boxes, scores, impl_->cfg.score_threshold, impl_->cfg.nms_threshold, keep);
+      for (int i : keep) nms_indices.push_back(indices[i]);
+    }
+    std::stable_sort(nms_indices.begin(), nms_indices.end(),
+                     [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
+    if (impl_->v7 && nms_indices.size() > 300) nms_indices.resize(300);
+  } else {
+    for (size_t i = 0; i < detections.size(); ++i) nms_indices.push_back(static_cast<int>(i));
   }
   std::cout << "[INFO] Detections after NMS: " << nms_indices.size()
             << std::endl;
@@ -312,14 +411,16 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
   Result result;
   for (int idx : nms_indices) {
+    if (impl_->cfg.max_det > 0 && result.detections.size() >=
+        static_cast<size_t>(impl_->cfg.max_det)) break;
     const Working& det = detections[idx];
     Detection out;
     out.class_id = det.class_id;
     out.score = det.score;
-    out.x1 = det.x1;
-    out.y1 = det.y1;
-    out.x2 = det.x2;
-    out.y2 = det.y2;
+    out.x1 = std::max(0.f, det.x1);
+    out.y1 = std::max(0.f, det.y1);
+    out.x2 = std::min(static_cast<float>(input_w), det.x2);
+    out.y2 = std::min(static_cast<float>(input_h), det.y2);
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
@@ -353,6 +454,12 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
     cv::Mat roi_mask = binary_mask(roi);
+    if (!impl_->v7) {
+      // Python crops probabilities against the float box before returning
+      // the integer ROI. A fractional origin excludes its first column/row.
+      if (x1 < det.x1) roi_mask.col(0).setTo(0);
+      if (y1 < det.y1) roi_mask.row(0).setTo(0);
+    }
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;

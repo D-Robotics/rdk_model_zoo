@@ -355,6 +355,7 @@ yolo::YoloSegment::Config segment_config(const yolo::Options& options) {
   config.model_path = options.model_path;
   config.score_threshold = options.score_threshold;
   config.nms_threshold = options.nms_threshold;
+  config.max_det = options.max_det;
   config.mask_threshold = 0.5f;
   config.resize_type = options.resize_type;
   return config;
@@ -535,11 +536,34 @@ int main() {
     install_input(640, 640);
     fill_segment_outputs();
     run_wrapper_scenario<yolo::YoloSegment>(
-        "segment", image_path, directory + "/segment.json", 2, {}, {
+        "segment", image_path, directory + "/segment.json", 2, {"--max-det", "100"}, {
+            "\"max_det\": 100",
             "\"pipeline_streams\": 2",
             "\"output_kind\": \"instance_masks\"",
             "\"outputs_per_frame\": 1",
             "\"rounds\": 2",
+        }, {}, segment_config, yolo::run_segment_benchmark);
+    expect(model_releases == 2);
+
+    // Four packed YOLOv5 v7 outputs must report their own implementation.
+    output_metadata = {float_map(80, 80, 351), float_map(40, 40, 351),
+                       float_map(20, 20, 351), float_map(160, 160, 32)};
+    fill_outputs = [](hbDNNTensor* outputs, int count) {
+      for (int i = 0; i < count; ++i)
+        std::fill_n(tensor_data(outputs + i),
+                    outputs[i].properties.alignedByteSize / 4, -100.0f);
+      const int head = output_index(outputs, count, 80, 80, 351);
+      float* row = tensor_data(outputs + head) + kAnchor * 351;
+      std::fill_n(row, 4, 0.0f);
+      row[4] = row[10] = 5.0f;
+      std::fill_n(row + 85, 32, 0.0f);
+      const int proto = output_index(outputs, count, 160, 160, 32);
+      std::fill_n(tensor_data(outputs + proto), 160 * 160 * 32, 0.0f);
+    };
+    run_wrapper_scenario<yolo::YoloSegment>(
+        "segment", image_path, directory + "/segment-v7.json", 1, {}, {
+            "\"implementation\": \"native_cpp_yolov5_v7_seg\"",
+            "\"outputs_per_frame\": 1",
         }, {}, segment_config, yolo::run_segment_benchmark);
     expect(model_releases == 2);
 

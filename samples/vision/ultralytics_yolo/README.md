@@ -151,3 +151,35 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+
+### YOLOv9c/e segmentation export and evaluation
+
+Run `python -m samples.vision.ultralytics_yolo.conversion.export_v9_seg` with
+`--weights`, `--annotation` (instances_val2017.json), `--test-image` and a fresh
+`--output`. Use `--opset 11` for X5 and `--opset 17` (default) for S100, S100P and S600.
+Use `--disable-mkldnn` for YOLOv9e-seg. Pass the resulting
+manifest.json to `python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg`
+with `--manifest`, `--model`, `--root`, `--backend onnx` or the target backend (`x5`, `s100`, `s100p`, `s600`)
+and a new `--output` for each run. Compare box and mask AP on all 5000 images.
+
+Optionally pass `--roles roles.json` with a JSON object mapping all ten logical roles to distinct tensor names. Use `cls_S`, `box_S` and `mces_S` for each stride S in 8, 16 and 32, plus `protos`. For example, `cls_8` can map to `output0`. Without the file, ONNX uses the exported role names and the board binds by shape. Supply the complete mapping for ambiguous shapes.
+
+For boards with limited memory, add `--capture-only` to the evaluation command.
+Copy `capture.json` and `records.jsonl` from the output directory to the same
+directory on the host. Run
+`python -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score CAPTURE_DIR --root COCO_ROOT`.
+The host checks the annotations, all 5,000 images and the predictions against
+the captured digests before writing `metrics.json`.
+
+### YOLO26 Objects365v1 instance segmentation
+
+Run from the repository root with n/s/m/l/x pretrained weights. Use opset 11 for X5 or 17 for S100, S100P and S600. Use a fresh output directory. The exporter selects the one-to-one branch explicitly and checks class scores and box distances at every scale using the checkpoint’s 365-class order. It also checks 32 mask coefficients per location and the prototype map. The example image checks export parity only. Use the corresponding Objects365v1 annotations for accuracy evaluation.
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.yolo26.export_objects365_seg \
+  --weights yolo26n-objv1-seg.pt --opset 11 --image test.jpg --output objv1-seg-n-x5
+```
+
+On boards use `--task segment --classes 365` in C++ or `YOLO26SegConfig(model_path=path, platform=resolve_platform("s600"), classes_num=365, objects365=True)` in Python. Use a 640 × 640 letterboxed input. Decoding keeps up to 300 cell/class pairs across scales without NMS. Look up class names in the exported manifest’s `labels` array.
+
+Import `resolve_platform` from `samples.vision.ultralytics_yolo.runtime.python.cli` and replace `s600` with the target board name.

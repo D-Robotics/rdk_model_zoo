@@ -215,7 +215,8 @@ def scale_coords_back(xyxy: np.ndarray,
 def NMS(xyxy: np.ndarray,
         score: np.ndarray,
         cls: np.ndarray,
-        iou_thresh: float = 0.45) -> list:
+        iou_thresh: float = 0.45,
+        *, stable: bool = False) -> list:
     """Perform class-wise Non-Maximum Suppression (NMS).
 
     This function applies Non-Maximum Suppression independently for each
@@ -229,6 +230,7 @@ def NMS(xyxy: np.ndarray,
         score: Confidence scores for each bounding box with shape `(N,)`.
         cls: Class IDs for each bounding box with shape `(N,)`.
         iou_thresh: IoU threshold used to suppress overlapping boxes.
+        stable: Preserve input order on equal scores, matching OpenCV NMS.
 
     Returns:
         A list of indices corresponding to the bounding boxes that are kept
@@ -239,7 +241,10 @@ def NMS(xyxy: np.ndarray,
         idx = np.where(cls == c)[0]
         x1, y1, x2, y2 = xyxy[idx].T
         area = (x2 - x1) * (y2 - y1)
-        order = score[idx].argsort()[::-1]  # Sort by descending score
+        if stable:
+            order = np.argsort(-score[idx], kind="stable")
+        else:
+            order = score[idx].argsort()[::-1]
 
         while order.size > 0:
             i = order[0]
