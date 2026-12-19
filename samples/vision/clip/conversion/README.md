@@ -147,6 +147,8 @@ use the original NumPy directory. Keep the digest manifest outside both director
 
 Use the verified Ultralytics TorchScript files in `mobileclip_sources.json`. The two paired profiles are `mobileclip2_s4` (256 pixels, bilinear) and `mobileclip2_l14` (224 pixels, bicubic). Both use the short side, a center crop, OpenAI RGB normalization and a 768-dimensional embedding. See the [OpenCLIP pretrained configuration](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py). The forward methods in `mobileclip_blt.ts` and `mobileclip2_b.ts` take text tokens and return 512-dimensional vectors. Keep those two files separate from the S4 and L14 galleries.
 
+For the S4 and L14 image encoders, the opset 11 exporter implements scaled dot-product attention with matrix multiplication and a last-axis Softmax. It accepts unmasked inference with default scaling and zero dropout. Before saving the graph, the exporter compares the normalized embedding against TorchScript on the supplied image and its horizontal flip.
+
 Run these commands from the repository root. Use opset 11 for the X5 image export and 17 for S-series images. The text encoder runs on CPU with opset 17. Select the same profile in calibration, evaluation and the C++ ranking command.
 
 ```bash

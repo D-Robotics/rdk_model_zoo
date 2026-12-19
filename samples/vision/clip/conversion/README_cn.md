@@ -132,6 +132,8 @@ X5 的图像编码器使用 opset 11。图像图已包含源模型的 RGB 归一
 
 使用 `mobileclip_sources.json` 固定的 Ultralytics TorchScript 权重。配对模型包括 `mobileclip2_s4`（256 像素、双线性）和 `mobileclip2_l14`（224 像素、双三次）。两者均按短边缩放、中心裁剪，使用 OpenAI RGB 归一化和 768 维特征。参考 [OpenCLIP 预训练模型配置](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py)。`mobileclip_blt.ts` 和 `mobileclip2_b.ts` 的 forward 接收文本，输出 512 维特征，不能使用 S4 或 L14 的文本库。
 
+S4 和 L14 图像编码器导出到 opset 11 时，通过矩阵乘法与末轴 Softmax 实现缩放点积注意力。仅支持无掩码、默认缩放且 dropout 为零的推理。导出器在保存计算图前，使用输入图片及其水平翻转版本，逐项对照 ONNX 与 TorchScript 的归一化特征向量。
+
 在仓库根目录运行。X5 图像编码器导出使用 opset 11，S 系列使用 17，CPU 文本编码器使用 17。校准、评测和 C++ 检索必须使用同一配置。
 
 ```bash

@@ -56,8 +56,32 @@ def text_attention(g, query, key, value, embed, heads, in_w, in_b, out_w, out_b,
     return linear(joined, out_w, out_b), None
 
 
+def image_attention(g, query, key, value, mask, dropout, causal, scale=None, gqa=None):
+    """Express the pinned image encoders' unmasked B,H,N,D attention in opset 11."""
+    import torch
+    from torch.onnx import symbolic_helper as helper
+
+    if (not helper._is_none(mask) or helper._get_const(dropout, "f", "dropout") != 0
+            or helper._get_const(causal, "b", "causal")
+            or (scale is not None and not helper._is_none(scale))
+            or (gqa is not None and helper._get_const(gqa, "b", "gqa"))):
+        raise ValueError("Expected unmasked MobileCLIP2 image attention with default scale")
+    if any(helper._get_tensor_rank(x) != 4 for x in (query, key, value)):
+        raise ValueError("Expected four-dimensional attention tensors")
+    width = helper._get_tensor_dim_size(query, -1)
+    if width is None:
+        index = g.op("Constant", value_t=torch.tensor(-1, dtype=torch.long))
+        width = g.op("Gather", g.op("Shape", query), index, axis_i=0)
+        factor = g.op("Reciprocal", g.op("Sqrt", g.op("Cast", width, to_i=1)))
+    else:
+        factor = g.op("Constant", value_t=torch.tensor(width ** -0.5, dtype=torch.float32))
+    logits = g.op("MatMul", g.op("Mul", query, factor),
+                  g.op("Transpose", key, perm_i=[0, 1, 3, 2]))
+    return g.op("MatMul", g.op("Softmax", logits, axis_i=-1), value)
+
+
 def export_graph(model, sample, path, role, opset, packed_qkv):
-    """Keep the rank of the pinned text encoder's packed attention projection."""
+    """Lower attention for the pinned image and text encoder graphs."""
     import torch
 
     def unflatten(g, value, dim, sizes):
@@ -72,6 +96,9 @@ def export_graph(model, sample, path, role, opset, packed_qkv):
 
     native = role == "text" and any(
         node.kind() == "aten::_native_multi_head_attention" for node in model.inlined_graph.nodes())
+    lower_image = role == "image" and opset == 11
+    if lower_image:
+        torch.onnx.register_custom_op_symbolic("aten::scaled_dot_product_attention", image_attention, opset)
     if native:
         torch.onnx.register_custom_op_symbolic("aten::_native_multi_head_attention", text_attention, opset)
     if packed_qkv:
@@ -80,6 +107,8 @@ def export_graph(model, sample, path, role, opset, packed_qkv):
         torch.onnx.export(model, sample, str(path), input_names=[role],
                           output_names=["features"], opset_version=opset, dynamo=False)
     finally:
+        if lower_image:
+            torch.onnx.unregister_custom_op_symbolic("aten::scaled_dot_product_attention", opset)
         if native:
             torch.onnx.unregister_custom_op_symbolic("aten::_native_multi_head_attention", opset)
         if packed_qkv:
