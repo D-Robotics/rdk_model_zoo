@@ -1904,6 +1904,8 @@ and S targets use OpenCV rotated NMS. Both use 0.01 confidence, 0.70 NMS
 and up to 300 predictions. The result is local single-scale ProbIoU AP,
 not official DOTA test-server AP. Use the full normalized polygon labels.
 
+For a separate S100, S100P or S600 DOTA experiment, append `--classwise-nms` to the `capture` command for both ONNX and board runs. Use new output directories. This applies OpenCV rotated NMS independently to each class, then sorts retained boxes by score before the 300-box limit. The default S-series evaluation groups all classes together. The optional run records `classwise_nms: true` in `capture.json`. Keep its results separate from default C++ benchmarks.
+
 | Dataset | Input | Required image and matching label directories |
 | --- | --- | --- |
 | dota | 1024 | images/val and labels/val (458 jpg/txt pairs) |

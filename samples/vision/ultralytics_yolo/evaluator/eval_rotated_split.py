@@ -66,9 +66,11 @@ def ground_truth(data, width, height, classes, *, dota=False):
     return rows
 
 
-def predictor(model, dataset, target, backend, roles=None):
+def predictor(model, dataset, target, backend, roles=None, classwise_nms=False):
     size, classes, _ = SPLITS[dataset]
     profile = resolve_platform(target)
+    if classwise_nms and (profile.family != "s" or dataset != "dota"):
+        raise ValueError("--classwise-nms is only for S-series DOTA diagnostics")
     default = LTRBOBBContract(classes=classes)
     names = {key: key for key in default.required_roles} if roles is None else roles
     if set(names) != set(default.required_roles) or len(set(names.values())) != 9:
@@ -77,7 +79,8 @@ def predictor(model, dataset, target, backend, roles=None):
     if backend == "board":
         return YOLO26OBB(YOLO26OBBConfig(str(model), platform=profile, classes_num=classes,
                                          input_shape=(size, size), contract=contract,
-                                         score_thres=CONF, nms_thres=NMS)).predict
+                                         score_thres=CONF, nms_thres=NMS,
+                                         classwise_nms=classwise_nms)).predict
     import onnxruntime as ort
 
     options = ort.SessionOptions()
@@ -92,7 +95,7 @@ def predictor(model, dataset, target, backend, roles=None):
         rgb = canvas[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32) / 255
         outputs = session.run(list(names.values()), {image.name: rgb})
         return decode_obb(dict(zip(names, outputs)), contract, transform, CONF, NMS,
-                          platform_family=profile.family)
+                          platform_family=profile.family, classwise_nms=classwise_nms)
 
     return predict
 
@@ -100,7 +103,8 @@ def predictor(model, dataset, target, backend, roles=None):
 def capture(args):
     items = pairs(args.root, args.dataset)
     roles = json.loads(args.roles.read_text()) if args.roles else None
-    predict = predictor(args.model, args.dataset, args.target, args.backend, roles)
+    classwise = getattr(args, "classwise_nms", False)
+    predict = predictor(args.model, args.dataset, args.target, args.backend, roles, classwise)
     args.output.mkdir(parents=True, exist_ok=False)
     size, classes, _ = SPLITS[args.dataset]
     digest = hashlib.sha256()
@@ -124,6 +128,8 @@ def capture(args):
                 size=size, conf=CONF, nms=NMS, max_det=300, dataset_sha256=digest.hexdigest(),
                 model_sha256=hashlib.sha256(args.model.read_bytes()).hexdigest(), roles=roles,
                 records_sha256=file_digest(records))
+    if classwise:
+        meta["classwise_nms"] = True
     (args.output / "capture.json").write_text(json.dumps(meta, indent=2) + "\n")
 
 
@@ -148,6 +154,8 @@ def scoring_rows(records, meta, reference=None):
     for key in ("dataset", "dataset_sha256", "images", "size", "target", "conf", "nms", "max_det"):
         if meta[key] != ref[key]:
             raise ValueError(f"Reference mismatch for {key}")
+    if meta.get("classwise_nms", False) != ref.get("classwise_nms", False):
+        raise ValueError("Reference mismatch for classwise_nms")
     source = reference / "records.jsonl"
     if file_digest(source) != ref["records_sha256"]:
         raise ValueError("Reference records digest mismatch")
@@ -211,6 +219,7 @@ if __name__ == "__main__":
     run.add_argument("--dataset", choices=SPLITS, required=True)
     run.add_argument("--target", choices=("x5", "s100", "s100p", "s600"), required=True)
     run.add_argument("--backend", choices=("board", "onnx"), required=True)
+    run.add_argument("--classwise-nms", action="store_true", help="Run OpenCV NMS per class for S-series DOTA")
     run.add_argument("--roles", type=Path, help="Explicit role-to-tensor JSON for renamed compiler outputs")
     run.add_argument("--model", type=Path, required=True)
     run.add_argument("--output", type=Path, required=True)
