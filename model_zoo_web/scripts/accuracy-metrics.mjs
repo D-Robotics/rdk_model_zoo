@@ -20,7 +20,7 @@ export function accuracyMetricLabels() {
   );
 }
 
-export function accuracyRecords(task, floatAccuracy, runtimeAccuracy, accuracyMetadata = {}) {
+function validatedProfile(task, accuracyMetadata) {
   const canonicalTask = canonicalAccuracyTask(task);
   const profile = accuracyMetricsSchema.tasks[canonicalTask];
   if (!profile) throw new Error(`Unsupported accuracy task: ${task}`);
@@ -31,7 +31,18 @@ export function accuracyRecords(task, floatAccuracy, runtimeAccuracy, accuracyMe
   if (profile.evaluation_scope && evaluationScope !== profile.evaluation_scope.value) {
     throw new Error(`${task} accuracy evaluation_scope must be ${profile.evaluation_scope.value}`);
   }
+  for (const field of ['images', 'instances']) {
+    const expected = profile[`expected_${field}`];
+    if (expected === undefined) continue;
+    if (!Number.isSafeInteger(expected) || expected <= 0 || accuracyMetadata[field] !== expected) {
+      throw new Error(`${task} accuracy ${field} must be ${expected}`);
+    }
+  }
+  return profile;
+}
 
+export function accuracyRecords(task, floatAccuracy, runtimeAccuracy, accuracyMetadata = {}) {
+  const profile = validatedProfile(task, accuracyMetadata);
   const records = [];
   for (const { field, metric } of profile.display) {
     for (const [source, stage] of [[floatAccuracy, 'float'], [runtimeAccuracy, 'quantized']]) {
@@ -98,16 +109,7 @@ export function comparableAccuracyRecords(task, floatAccuracy, runtimeAccuracy, 
 // A board receipt records standalone runtime accuracy. Keep it separate from
 // the float/quantized pair so the detail view cannot infer an accuracy delta.
 export function boardAccuracyRecords(task, boardAccuracy, accuracyMetadata = {}) {
-  const canonicalTask = canonicalAccuracyTask(task);
-  const profile = accuracyMetricsSchema.tasks[canonicalTask];
-  if (!profile) throw new Error(`Unsupported accuracy task: ${task}`);
-  if (profile.dataset && accuracyMetadata.dataset !== profile.dataset) {
-    throw new Error(`${task} accuracy dataset must be ${profile.dataset}`);
-  }
-  if (profile.evaluation_scope && accuracyMetadata.evaluation_scope !== profile.evaluation_scope.value) {
-    throw new Error(`${task} accuracy evaluation_scope must be ${profile.evaluation_scope.value}`);
-  }
-
+  const profile = validatedProfile(task, accuracyMetadata);
   const records = [];
   for (const { field, metric } of profile.display) {
     const value = boardAccuracy?.[field];

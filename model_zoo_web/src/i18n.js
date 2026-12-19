@@ -90,6 +90,7 @@
     '语义分割': 'Semantic segmentation',
     '姿态估计': 'Pose estimation',
     '提示式分割': 'Promptable segmentation',
+    '双目三维目标检测': 'Stereo 3D object detection',
     '深度估计': 'Depth estimation',
     '目标跟踪': 'Object tracking',
     '视觉特征提取': 'Visual embeddings',

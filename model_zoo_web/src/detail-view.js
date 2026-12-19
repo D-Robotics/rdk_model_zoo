@@ -79,6 +79,10 @@
       { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
       { metric: 'dice', zh: 'Dice', en: 'Dice' },
     ],
+    's3d': [
+      { metric: 'stereo-ap3d-50', zh: '三维框平均 AP@0.50', en: 'Mean AP3D@0.50' },
+      { metric: 'stereo-ap3d-70', zh: '三维框平均 AP@0.70', en: 'Mean AP3D@0.70' },
+    ],
     depth: [
       { metric: 'abs-rel', zh: 'AbsRel', en: 'AbsRel' },
       { metric: 'delta-1', zh: 'δ1', en: 'δ1' },

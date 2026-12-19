@@ -373,7 +373,6 @@ const pendingIds = new Set((fullCatalog.models || [])
   .map(record => record.id));
 
 const taskMetadata = {
-  s3d: { id: taskRegistry.tasks.s3d.facet_id, label: taskRegistry.tasks.s3d.label_zh, description: '通过标定后的左右图像检测三维目标框' },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
   classify: { id: 'image-classification', label: '图像分类', description: '图像分类模型' },
@@ -387,6 +386,13 @@ const taskMetadata = {
   depth: { id: 'monocular-depth-estimation', label: '深度估计', description: '单张图像的相对深度估计模型' },
   obb: { id: 'object-detection', label: '旋转框检测', description: '旋转框目标检测模型' },
 };
+
+// Derive labels and facet IDs for registered accuracy profiles without a custom description.
+for (const [key, task] of Object.entries(taskRegistry.tasks)) {
+  if (task.accuracy_profile && !taskMetadata[key]) {
+    taskMetadata[key] = { id: task.facet_id, label: task.label_zh, description: task.label_zh };
+  }
+}
 
 const safeId = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-');
 const displayNames = (record, size, variant = null) => {
@@ -413,6 +419,10 @@ const displayNames = (record, size, variant = null) => {
     const sizeName = size.split('-')
       .map(part => (/^\d/.test(part) ? part : part[0].toUpperCase() + part.slice(1))).join(' ');
     return { model: record.name, variant: `${record.name} ${sizeName}` };
+  }
+  if (task === 's3d') {
+    const name = family.replace(/^yolo/i, 'YOLO');
+    return { model: name + ' Stereo 3D', variant: explicitVariant || name + size + ' Stereo 3D' };
   }
   const familyName = /^yoloe/i.test(family)
     ? family.replace(/^yoloe/i, 'YOLOE')
@@ -599,6 +609,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;

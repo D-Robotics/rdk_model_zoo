@@ -6,6 +6,7 @@
       ['object-detection', '目标检测'], ['image-classification', '图像分类'],
       ['instance-segmentation', '实例分割'], ['semantic-segmentation', '语义分割'],
       ['pose-estimation', '姿态估计'], ['promptable-image-segmentation', '提示式分割'],
+      ['stereo-3d-detection', '双目三维目标检测'],
       ['monocular-depth-estimation', '深度估计'], ['multi-object-tracking', '目标跟踪'],
       ['image-embedding', '视觉特征提取'], ['ocr-text-detection', '文字检测'],
       ['person-reidentification', '行人重识别'],
