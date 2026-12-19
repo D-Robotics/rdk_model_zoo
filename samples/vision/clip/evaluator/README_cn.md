@@ -91,3 +91,16 @@ python -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.
 ```
 
 5,000 张图像和 25,014 条描述分别按 ID 排序，同分时保持候选库原始顺序。计算双向 Recall@1、5、10。以图搜文命中该图任意描述即可，以文搜图需命中所属图片。分词长度限制为 77，截断时保留结束词元。板端选择对应后端和编译后的图像模型。仅在检索评测时，可用 `--cache retrieval-float` 复用同一描述文件和文本模型生成的 CPU 特征。
+
+### MobileCLIP2-B 文本编码器一致性
+
+Ultralytics 的指定版本 `mobileclip2_b.ts` 提供文本入口。在已安装 PyTorch 和 CLIP 分词依赖的主机上生成参考向量，再使用导出的 opset 17 文本模型核对。请在仓库根目录执行，每次使用新的输出目录。
+
+```bash
+python -m samples.vision.clip.evaluator.text_parity reference \
+  --source mobileclip2_b.ts --annotation captions_val2017.json --output text-ref
+python -m samples.vision.clip.evaluator.text_parity check \
+  --model mobileclip2-b/text.onnx --reference text-ref --output text-ort
+```
+
+板端 CPU 验证时，复制参考目录和 ONNX 文件到板卡，使用 ONNX Runtime 执行第二条命令。两端按描述 ID 升序处理全部 25,014 条文本，每条输入包含 77 个词元。程序核对参考文件摘要，并检查输出为有限的 512 维单位向量。实际向量和指标写入输出目录。绝对和相对容差各为 1e-4，任一分量超过两项合计的容差时程序报错。该项仅验证文本向量，图文检索召回率与 BPU 性能另测。
