@@ -631,6 +631,7 @@ class YoloSegment {
     float mask_threshold = 0.5f;
     int classes = 80;
     int resize_type = 1;  // 0 = resize, 1 = letterbox
+    int max_det = 0;  // Zero preserves the model-specific selection.
   };
   struct Input {
     std::vector<uint8_t> bgr;

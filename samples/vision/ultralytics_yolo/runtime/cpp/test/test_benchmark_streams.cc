@@ -355,6 +355,7 @@ yolo::YoloSegment::Config segment_config(const yolo::Options& options) {
   config.model_path = options.model_path;
   config.score_threshold = options.score_threshold;
   config.nms_threshold = options.nms_threshold;
+  config.max_det = options.max_det;
   config.mask_threshold = 0.5f;
   config.resize_type = options.resize_type;
   return config;
@@ -535,7 +536,8 @@ int main() {
     install_input(640, 640);
     fill_segment_outputs();
     run_wrapper_scenario<yolo::YoloSegment>(
-        "segment", image_path, directory + "/segment.json", 2, {}, {
+        "segment", image_path, directory + "/segment.json", 2, {"--max-det", "100"}, {
+            "\"max_det\": 100",
             "\"pipeline_streams\": 2",
             "\"output_kind\": \"instance_masks\"",
             "\"outputs_per_frame\": 1",

@@ -278,6 +278,7 @@ void print_usage(const char* program) {
       << "  --angle-sign VALUE   OBB angle convention (default: 1)\n"
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
+      << "  --max-det N          Limit segmentation outputs before mask reconstruction\n"
       << "  --resize-type 0|1    0=resize, 1=letterbox (default: 1)\n"
       << "  --topk N             Classification Top-K (default: 5)\n"
       << "  --kpt-conf-thres VALUE\n"
@@ -333,6 +334,8 @@ Options parse_options(int argc, char** argv) {
       options.head = next_value(arg);
     } else if (arg == "--score-thres") {
       options.score_threshold = std::stof(next_value(arg));
+    } else if (arg == "--max-det") {
+      options.max_det = parse_positive(next_value(arg), arg);
     } else if (arg == "--nms-thres") {
       options.nms_threshold = std::stof(next_value(arg));
       options.nms_given = true;
@@ -436,6 +439,8 @@ Options parse_options(int argc, char** argv) {
     throw std::runtime_error("--resize-type must be 0 or 1");
   if (options.score_threshold < 0.0f || options.score_threshold > 1.0f)
     throw std::runtime_error("--score-thres must be in [0, 1]");
+  if (options.max_det && options.task != "segment")
+    throw std::invalid_argument("--max-det requires segment");
   if (options.nms_threshold < 0.0f || options.nms_threshold > 1.0f)
     throw std::runtime_error("--nms-thres must be in [0, 1]");
   if (options.kpt_conf_threshold < 0.0f || options.kpt_conf_threshold > 1.0f)
@@ -716,6 +721,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   benchmark.resize_type = options.resize_type;
   benchmark.score_threshold = options.score_threshold;
   benchmark.nms_threshold = options.nms_threshold;
+  benchmark.max_det = options.max_det;
   benchmark.angle_sign = options.angle_sign;
   benchmark.angle_offset_degrees = options.angle_offset_degrees;
   benchmark.regularize_obb = options.regularize_obb;
@@ -773,6 +779,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.score_threshold = parsed.score_threshold;
         config.nms_threshold = parsed.nms_threshold;
+        config.max_det = parsed.max_det;
         config.mask_threshold = 0.5f;
         config.resize_type = parsed.resize_type;
         return config;

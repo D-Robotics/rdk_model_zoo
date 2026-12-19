@@ -551,6 +551,17 @@ void run_v7_segment() {
   cap = true;
   const auto prediction = model.predict(input);
   expect(prediction.result.detections.size() == 300);
+  config.max_det = 100;
+  yolo::YoloSegment limited(config);
+  const auto capped = limited.predict(input);
+  expect(capped.result.detections.size() == 100);
+  for (size_t i = 0; i < capped.result.detections.size(); ++i) {
+    const auto& actual = capped.result.detections[i];
+    const auto& reference = prediction.result.detections[i];
+    expect(actual.class_id == reference.class_id && actual.score == reference.score);
+    expect(actual.mask.x == reference.mask.x && actual.mask.y == reference.mask.y);
+    expect(actual.mask.bytes == reference.mask.bytes);
+  }
   expect(prediction.result.detections[0].class_id == 5);
   expect(prediction.result.detections[1].class_id == 6);
   expect(near_value(prediction.result.detections.back().score,

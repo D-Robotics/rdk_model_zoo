@@ -69,6 +69,7 @@ struct Options {
   int classes = 0;  // obb class channels; 0 keeps the task default (15)
   float score_threshold = 0.25f;
   float nms_threshold = 0.45f;
+  int max_det = 0;
   float kpt_conf_threshold = 0.5f;
   float angle_sign = 1.0f;             // obb angle convention
   float angle_offset_degrees = 0.0f;   // obb angle offset, in degrees
@@ -210,6 +211,7 @@ struct BenchmarkMeta {
   int rounds = 3;
   float score_threshold = 0.25f;
   float nms_threshold = 0.7f;
+  int max_det = 0;
 };
 
 // Benchmark controls derived from Options by the benchmark drivers. The
@@ -228,6 +230,7 @@ struct BenchmarkOptions {
   int classes = 0;
   float score_threshold = 0.25f;
   float nms_threshold = 0.7f;
+  int max_det = 0;
   float angle_sign = 1.0f;
   float angle_offset_degrees = 0.0f;
   bool regularize_obb = true;
@@ -383,6 +386,7 @@ inline bool write_benchmark_json(const std::string& path,
                  ? ""
                  : "  \"nms_threshold\": " +
                        std::to_string(meta.nms_threshold) + ",\n")
+         << (meta.max_det ? "  \"max_det\": " + std::to_string(meta.max_det) + ",\n" : "")
          << "  \"metrics_ms\": {\n";
   benchmark_detail::write_metric(&stream, "preprocess", samples.preprocess,
                                  true);
@@ -566,6 +570,7 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline>& pipelines,
   meta.rounds = options.rounds;
   meta.score_threshold = options.score_threshold;
   meta.nms_threshold = options.nms_threshold;
+  meta.max_det = options.max_det;
   meta.angle_sign = options.angle_sign;
   meta.angle_offset_degrees = options.angle_offset_degrees;
   meta.regularize_obb = options.regularize_obb;

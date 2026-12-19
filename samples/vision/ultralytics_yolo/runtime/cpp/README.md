@@ -291,6 +291,11 @@ classes and probabilities. Check the process return code and inspect the
 output image. Classification IDs index the model's built-in class order.
 Dataset scoring is described in the evaluator guide.
 
+For segmentation E2E measurements, add `--max-det 100` and use the score
+and NMS thresholds from the evaluation protocol. The limit applies before
+mask reconstruction and is recorded as `max_det` in the benchmark JSON.
+Omitting it preserves the model's default selection and full evaluation.
+
 Bounded benchmark, available for every task:
 
 ```bash
