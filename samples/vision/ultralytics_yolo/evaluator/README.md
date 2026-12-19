@@ -1925,4 +1925,4 @@ python evaluator/eval_yolo_s3d.py --siamese --model n17.onnx --root "$KITTI_CHEN
 
 Pass `--siamese` to mapper_stereo.py and capture_yolo_s3d.py as well.
 The 14 channels contain decoded boxes, three class scores, disparity, dimensions, orientation
-and depth. Report legacy metrics separately with dense alignment disabled. Camera export is unavailable.
+and depth. Report legacy metrics separately with dense alignment disabled. Use `--camera-dir` to export the first pair’s camera and inverse letterbox parameters. Append `--siamese` to the C++ stereo_capture command for both raw output and benchmarking.

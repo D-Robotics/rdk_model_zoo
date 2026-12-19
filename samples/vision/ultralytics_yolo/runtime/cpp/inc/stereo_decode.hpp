@@ -14,15 +14,28 @@ namespace stereo {
 struct Calibration {
   double fx, fy, cx, cy, baseline;
   std::array<double, 64> grid;
+  // Historical Siamese predictions use the inverse letterbox transform.
+  bool siamese = false;
+  double scale = 1, pad_x = 0, pad_y = 0;
 };
 
-inline Calibration read_calibration(std::istream &in) {
+inline Calibration read_calibration(std::istream &in, bool siamese = false) {
   Calibration c{};
   in >> c.fx >> c.fy >> c.cx >> c.cy >> c.baseline;
-  for (auto &v : c.grid) in >> v;
+  c.siamese = siamese;
+  if (siamese) {
+    in >> c.scale >> c.pad_x >> c.pad_y;
+    if (c.scale <= 0 || c.pad_x < 0 || c.pad_y < 0 ||
+        !std::isfinite(c.scale + c.pad_x + c.pad_y))
+      throw std::invalid_argument("Invalid Siamese letterbox transform");
+  } else {
+    for (auto &v : c.grid) in >> v;
+  }
   if (!in || c.fx <= 0 || c.fy <= 0 || c.baseline <= 0 ||
       !std::isfinite(c.fx + c.fy + c.cx + c.cy + c.baseline))
     throw std::invalid_argument("Invalid stereo calibration");
+  if (in >> std::ws && !in.eof()) throw std::invalid_argument("Unexpected camera data");
+  if (siamese) return c;
   for (size_t i = 0; i < c.grid.size(); ++i)
     if (!std::isfinite(c.grid[i]) || (i && c.grid[i] <= c.grid[i - 1]))
       throw std::invalid_argument("Invalid checkpoint depth grid");
@@ -54,7 +67,7 @@ inline bool suppress(const Candidate &a, const Candidate &b, float threshold) {
 inline std::vector<Box3D> decode(const float *raw, size_t count, const Calibration &c,
                                  float confidence = 0.001f, float iou = 0.7f) {
   constexpr int anchors = 9828;
-  if (!raw || count != 84 * anchors || !(confidence >= 0 && confidence <= 1) ||
+  if (!raw || count != (c.siamese ? 14 : 84) * anchors || !(confidence >= 0 && confidence <= 1) ||
       !(iou >= 0 && iou <= 1))
     throw std::invalid_argument("Invalid S3D tensor or thresholds");
   std::vector<detail::Candidate> candidates, kept;
@@ -84,6 +97,22 @@ inline std::vector<Box3D> decode(const float *raw, size_t count, const Calibrati
   std::vector<Box3D> boxes;
   for (const auto &a : kept) {
     auto at = [&](int ch) -> double { return raw[ch * anchors + a.index]; };
+    auto dim = [&](int d) {
+      return std::max(.01, mean[a.label][d] + at(8 + d) * sigma[a.label][d]);
+    };
+    if (c.siamese) {
+      const double disparity = 1248 * std::exp(std::max(at(7), -10.0));
+      const double direct = std::exp(std::max(at(13), -10.0));
+      const double z = std::sqrt(c.fx * c.baseline / disparity * direct);
+      const double u = ((a.left + a.right) / 2 - c.pad_x) / c.scale;
+      const double v = ((a.top + a.bottom) / 2 - c.pad_y) / c.scale;
+      const double x = (u - c.cx) * z / c.fx, y = (v - c.cy) * z / c.fy;
+      const double yaw = std::atan2(at(11), at(12)) + std::atan2(x, z);
+      if (!std::isfinite(x + y + z + yaw) || z <= 0)
+        throw std::invalid_argument("Invalid Siamese box");
+      boxes.push_back({a.label, a.score, x, y, z, dim(2), dim(1), dim(0), yaw});
+      continue;
+    }
     double peak = at(17), total = 0, mu = 0, variance = 0;
     for (int j = 1; j < 64; ++j) peak = std::max(peak, at(17 + j));
     double weights[64];
@@ -109,9 +138,6 @@ inline std::vector<Box3D> decode(const float *raw, size_t count, const Calibrati
     double angle = bin * pi + std::atan2(at(13 + 2 * bin), at(14 + 2 * bin));
     angle += std::atan2(x, z);
     angle = std::fmod(angle + 3 * pi, 2 * pi) - pi;
-    auto dim = [&](int d) {
-      return std::max(.01, mean[a.label][d] + at(8 + d) * sigma[a.label][d]);
-    };
     boxes.push_back({a.label, a.score * std::exp(-2.5 * std::sqrt(disp_var)), x, y, z,
                      dim(2), dim(1), dim(0), angle});
   }

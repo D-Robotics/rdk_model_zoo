@@ -34,5 +34,26 @@ int main() {
     stereo::read_calibration(params);
     return 4;
   } catch (const std::invalid_argument &) {}
+  std::istringstream camera("624 624 312 94 0.5 2 0 4");
+  const auto old = stereo::read_calibration(camera, true);
+  data.resize(14 * n);
+  data[11*n] = 1;
+  data[12*n] = 0;
+  data[13*n] = std::log(4.);
+  const auto legacy = stereo::decode(data.data(), data.size(), old);
+  if (legacy.size() != 2 || std::abs(legacy[0].score - .9) > 1e-6 ||
+      std::abs(legacy[0].z - 2) > 1e-6 || std::abs(legacy[0].x - .25) > 1e-6 ||
+      std::abs(legacy[0].y) > 1e-6 ||
+      std::abs(legacy[0].yaw - (std::atan(.125) + std::acos(-1.) / 2)) > 1e-6)
+    return 5;
+  try {
+    run();
+    return 6;
+  } catch (const std::invalid_argument &) {}
+  try {
+    std::istringstream bad("624 624 312 94 0.5 2 0 4 1");
+    stereo::read_calibration(bad, true);
+    return 7;
+  } catch (const std::invalid_argument &) {}
   return 0;
 }

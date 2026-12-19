@@ -30,6 +30,10 @@ class StereoCaptureTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             write_camera(root, "000001", calib, grid)
+            write_camera(root, "legacy", calib, (1.1, 0, 3), siamese=True)
+            np.testing.assert_array_equal(np.loadtxt(root / "legacy.camera"), [*calib.values(), 1.1, 0, 3])
+            with self.assertRaises(ValueError):
+                write_camera(root, "invalid", calib, grid, siamese=True)
             np.testing.assert_array_equal(np.loadtxt(root / "000001.camera"), [*calib.values(), *grid])
             with self.assertRaises(FileExistsError):
                 write_camera(root, "000001", calib, grid)

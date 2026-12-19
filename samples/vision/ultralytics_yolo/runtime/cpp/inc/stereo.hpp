@@ -12,7 +12,8 @@ namespace stereo {
 
 // Keep both views in one six-channel image through both resizes. OpenCV's
 // three-channel fast path can round differently from the upstream transform.
-inline std::array<cv::Mat, 2> canvases(const cv::Mat &left, const cv::Mat &right) {
+inline std::array<cv::Mat, 2> canvases(const cv::Mat &left, const cv::Mat &right,
+                                       bool siamese = false) {
   if (left.empty() || left.type() != CV_8UC3 || right.type() != CV_8UC3 ||
       left.size() != right.size()) {
     throw std::invalid_argument("Expected equal-size BGR stereo views");
@@ -20,12 +21,17 @@ inline std::array<cv::Mat, 2> canvases(const cv::Mat &left, const cv::Mat &right
   constexpr int width = 1248, height = 384;
   cv::Mat views[] = {left, right};
   cv::Mat pair;
-  cv::merge(views, 2, pair);
+
   const double ratio = double(width) / std::max(left.cols, left.rows);
   auto initial = [ratio](int dim) {
     return std::min(1248, static_cast<int>(std::ceil(dim * ratio)));
   };
-  if (ratio != 1.) {
+  if (siamese && ratio != 1.) {
+    for (auto &view : views)
+      cv::resize(view, view, {initial(left.cols), initial(left.rows)}, 0, 0, cv::INTER_LINEAR);
+  }
+  cv::merge(views, 2, pair);
+  if (!siamese && ratio != 1.) {
     cv::resize(pair, pair, {initial(left.cols), initial(left.rows)}, 0, 0, cv::INTER_LINEAR);
   }
   const double scale = std::min({double(height) / pair.rows, double(width) / pair.cols, 1.});

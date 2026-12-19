@@ -1906,4 +1906,4 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 [Ultralytics 历史源码](https://github.com/ultralytics/ultralytics/tree/da65a1caaa0c18f01f08758b189b2c677b760dab)、配置目录和 KITTI Chen 标签缓存。
 X5 使用 opset 11，S100、S100P 和 S600 使用 opset 17。
 转换脚本 mapper_stereo.py、板端采集脚本 capture_yolo_s3d.py 和评测脚本 eval_yolo_s3d.py 都需加 `--siamese`。
-14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。暂不支持导出相机参数。
+14 通道依次包括解码框、三类分数、视差、尺寸、朝向和深度。关闭稠密对齐，单独报告历史版本指标。使用 `--camera-dir` 导出第一对图像的相机参数和缩放补边信息。使用 C++ stereo_capture 采集输出或测速时，在命令末尾追加 `--siamese`。

@@ -50,11 +50,15 @@ def read_capture(path, hashes, previous, channels=84):
         return raw, identity
 
 
-def write_camera(directory, stem, calib, grid):
+def write_camera(directory, stem, calib, grid, *, siamese=False):
     """Export one loader-adjusted camera and the exact log-depth grid for C++."""
     values = np.asarray([calib[k] for k in ("fx", "fy", "cx", "cy", "baseline")], dtype=np.float64)
-    grid = np.asarray(grid, dtype=np.float32)
-    if (grid.shape != (64,) or not np.isfinite(grid).all() or not np.all(np.diff(grid) > 0)
+    grid = np.asarray(grid, dtype=np.float64 if siamese else np.float32)
+    if siamese:
+        valid = grid.shape == (3,) and grid[0] > 0 and np.all(grid[1:] >= 0)
+    else:
+        valid = grid.shape == (64,) and np.all(np.diff(grid) > 0)
+    if (not valid or not np.isfinite(grid).all()
             or not np.isfinite(values).all() or np.any(values[[0, 1, 4]] <= 0)):
         raise ValueError("Invalid S3D calibration or depth grid")
     directory.mkdir(parents=True, exist_ok=True)
@@ -67,8 +71,7 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=
     import torch
     import yaml
     if siamese:
-        if camera_dir is not None:
-            raise ValueError("Legacy stereo3ddet has no S3D camera grid")
+        from ultralytics.models.yolo.stereo3ddet.preprocess import compute_letterbox_params
         from ultralytics.models.yolo.stereo3ddet.val import Stereo3DDetValidator
     else:
         from ultralytics.models.yolo.s3d.val import Stereo3DDetValidator
@@ -123,7 +126,11 @@ def evaluate(model, root, output, split, capture=None, camera_dir=None, siamese=
             digest.update(path.name.encode() + file_hash.digest())
         batch = val.preprocess(batch)
         if camera_dir is not None and i == 0:
-            write_camera(camera_dir, left.stem, batch["calib"][0], grid)
+            if siamese:
+                transform = compute_letterbox_params(*batch["ori_shape"][0], [384, 1248])
+                write_camera(camera_dir, left.stem, batch["calib"][0], transform, siamese=True)
+            else:
+                write_camera(camera_dir, left.stem, batch["calib"][0], grid)
         image = batch["img"].numpy()
         if image.shape != (1, 6, 384, 1248):
             raise ValueError(image.shape)
