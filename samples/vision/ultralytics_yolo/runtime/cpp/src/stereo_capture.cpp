@@ -33,7 +33,7 @@ struct Pipeline {
       throw std::runtime_error("Expected 1248x384 per view");
 
 
-    output.bind(model, 1, [&](const std::vector<yolo::OutputShape> &shapes) {
+    output.bind_stereo(model, [&](const std::vector<yolo::OutputShape> &shapes) {
       const auto &s = shapes.at(0);
       transpose = s.h == 1 && s.w == 9828 && s.c == channels;
       if (!transpose && !(s.h == channels && ((s.w == 9828 && s.c == 1) ||
