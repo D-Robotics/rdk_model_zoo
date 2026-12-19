@@ -394,6 +394,29 @@ void run_segment(int classes) {
   expect(has_zero && has_255);
   expect(mask.bytes[8 * 32 + 8] == 0);
 
+  if (classes == 365) {
+    // A constant positive prototype exposes the fractional left/top border
+    // independently of interpolation. Preserve the integer ROI dimensions.
+    auto raw = raw_first;
+    auto &proto = raw.outputs[raw.heads.prototype];
+    std::fill(proto.begin(), proto.end(), 1.f);
+    float *box = raw.outputs[raw.heads.box[0]].data() + kAnchor * 4;
+    for (int axes = 0; axes < 4; ++axes) {
+      box[0] = (axes & 1) ? 1.9375f : 2.f;  // x1 = 308.5 or 308
+      box[1] = (axes & 2) ? 1.9375f : 2.f;
+      const auto decoded = model.postprocess(raw);
+      expect(decoded.detections.size() == 1);
+      const auto &roi = decoded.detections.front().mask;
+      expect(roi.x == 308 && roi.y == 308 && roi.rows == 32 && roi.cols == 32);
+      for (int y = 0; y < roi.rows; ++y) {
+        for (int x = 0; x < roi.cols; ++x) {
+          const bool outside = ((axes & 1) && x == 0) || ((axes & 2) && y == 0);
+          expect(roi.bytes[y * roi.cols + x] == (outside ? 0 : 255));
+        }
+      }
+    }
+  }
+
   const yolo::YoloSegment::RawResult raw_second = model.infer(prepared);
   const yolo::YoloSegment::Result first_again = model.postprocess(raw_first);
   expect(first_again.detections.size() == 1);

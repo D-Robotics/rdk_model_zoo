@@ -444,6 +444,12 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
     cv::Mat roi_mask = binary_mask(roi);
+    if (objects365) {
+      // Python crops probabilities against the float box before returning
+      // the integer ROI. A fractional origin excludes its first column/row.
+      if (x1 < det.x1) roi_mask.col(0).setTo(0);
+      if (y1 < det.y1) roi_mask.row(0).setTo(0);
+    }
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;
