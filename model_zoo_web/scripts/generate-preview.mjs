@@ -387,6 +387,13 @@ const taskMetadata = {
   obb: { id: 'object-detection', label: '旋转框检测', description: '旋转框目标检测模型' },
 };
 
+// Derive labels and facet IDs for registered accuracy profiles without a custom description.
+for (const [key, task] of Object.entries(taskRegistry.tasks)) {
+  if (task.accuracy_profile && !taskMetadata[key]) {
+    taskMetadata[key] = { id: task.facet_id, label: task.label_zh, description: task.label_zh };
+  }
+}
+
 const safeId = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-');
 const displayNames = (record, size, variant = null) => {
   const { family, task } = record;
@@ -598,6 +605,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;

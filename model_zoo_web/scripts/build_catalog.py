@@ -493,6 +493,12 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
     if expected_images is not None and accuracy["images"] != expected_images:
         raise CatalogError(f"{label}.images must be {expected_images} for {canonical_task}")
 
+    expected_instances = profile.get("expected_instances")
+    if expected_instances is not None:
+        instances = require_positive_int(accuracy.get("instances"), f"{label}.instances")
+        if instances != expected_instances:
+            raise CatalogError(f"{label}.instances must be {expected_instances} for {canonical_task}")
+
     expected_dataset = profile.get("dataset")
     if expected_dataset and accuracy["dataset"] != expected_dataset:
         raise CatalogError(f"{label}.dataset must be {expected_dataset}")
