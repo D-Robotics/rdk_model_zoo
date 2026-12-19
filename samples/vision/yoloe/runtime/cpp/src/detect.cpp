@@ -174,12 +174,27 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
       throw std::invalid_argument("Nonfinite prototype");
   std::vector<RestoredMask> result;
   result.reserve(candidates.size());
+  if (candidates.empty())
+    return result;
+  // Ask OpenCV for the exact INTER_NEAREST sampling coordinates once per
+  // image. Each ROI then reads the same letterboxed pixels as a full resize.
+  auto indices = [](int offset, int length, int output) {
+    cv::Mat source(1, length, CV_16UC1), resized;
+    for (int i = 0; i < length; ++i)
+      source.at<uint16_t>(0, i) = static_cast<uint16_t>(offset + i);
+    cv::resize(source, resized, {output, 1}, 0, 0, cv::INTER_NEAREST);
+    return resized;
+  };
+  const auto cols = indices(geometry.left, geometry.resized_w, geometry.width);
+  const auto rows = indices(geometry.top, geometry.resized_h, geometry.height);
+  const auto *xs = cols.ptr<uint16_t>();
+  const auto *ys = rows.ptr<uint16_t>();
+  cv::Mat raw(160, 160, CV_32FC1), canvas;
   for (const auto &candidate : candidates) {
     auto box = restore_box(candidate.box, geometry);
     for (float value : candidate.coefficients)
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite mask coefficient");
-    cv::Mat raw(160, 160, CV_32FC1);
     for (int y = 0; y < 160; ++y)
       for (int x = 0; x < 160; ++x) {
         float sum = 0;
@@ -190,19 +205,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
           throw std::invalid_argument("Mask combination overflow");
         raw.at<float>(y, x) = sum;
       }
-    cv::Mat canvas, binary(640, 640, CV_8UC1, cv::Scalar(0));
     cv::resize(raw, canvas, {640, 640}, 0, 0, cv::INTER_LINEAR);
-    for (int y = 0; y < 640; ++y)
-      for (int x = 0; x < 640; ++x)
-        binary.at<unsigned char>(y, x) =
-            canvas.at<float>(y, x) > 0 && x >= candidate.box[0] &&
-            x < candidate.box[2] && y >= candidate.box[1] &&
-            y < candidate.box[3];
-    cv::Mat content = binary(cv::Rect(geometry.left, geometry.top,
-                                      geometry.resized_w, geometry.resized_h));
-    cv::Mat full;
-    cv::resize(content, full, {geometry.width, geometry.height}, 0, 0,
-               cv::INTER_NEAREST);
     auto bound = [](float value, int limit) {
       return static_cast<int>(std::clamp(static_cast<double>(value), 0.0,
                                          static_cast<double>(limit)));
@@ -211,8 +214,17 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
     int y1 = bound(box[1], geometry.height),
         y2 = bound(box[3], geometry.height);
     cv::Mat mask(std::max(y2 - y1, 0), std::max(x2 - x1, 0), CV_8UC1);
-    if (x2 > x1 && y2 > y1)
-      mask = full(cv::Rect(x1, y1, x2 - x1, y2 - y1)).clone();
+    for (int y = y1; y < y2 && x1 < x2; ++y) {
+      const int sy = ys[y];
+      const auto *src = canvas.ptr<float>(sy);
+      auto *dst = mask.ptr<uint8_t>(y - y1);
+      const bool inside = sy >= candidate.box[1] && sy < candidate.box[3];
+      for (int x = x1; x < x2; ++x) {
+        const int sx = xs[x];
+        dst[x - x1] = inside && sx >= candidate.box[0] &&
+                      sx < candidate.box[2] && src[sx] > 0;
+      }
+    }
     result.push_back({box, mask});
   }
   return result;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 #include "detect.hpp"
 #include <limits>
+#include <opencv2/imgproc.hpp>
 #include <stdexcept>
 #define EXPECT(v)                                                              \
   do {                                                                         \
@@ -16,7 +17,46 @@ template <class F> void rejects(F fn) {
   }
   EXPECT(bad);
 }
+// Compare the ROI path with full-canvas thresholding and nearest resize.
+void check_e26_roi(int width, int height) {
+  auto g = yoloe::make_geometry(width, height, yoloe::Protocol::E26);
+  std::vector<float> proto(160 * 160 * 32, 0);
+  cv::Mat raw(160, 160, CV_32FC1), canvas;
+  for (int i = 0; i < 160 * 160; ++i)
+    proto[i * 32] = raw.ptr<float>()[i] = float(i % 17 - 8);
+  cv::resize(raw, canvas, {640, 640}, 0, 0, cv::INTER_LINEAR);
+  std::vector<yoloe::RawDetection> items(3);
+  items[0].box = {-1, -1, 650, 650};
+  items[1].box = {124.7f, 211.2f, 511.1f, 425.3f};
+  items[2].box = {319.5f, 319.5f, 323, 324};
+  for (auto &item : items)
+    item.coefficients[0] = 1;
+  auto masks = yoloe::restore_e26_masks(items, proto, g);
+  EXPECT(masks.size() == items.size());
+  for (size_t i = 0; i < items.size(); ++i) {
+    auto b = items[i].box;
+    cv::Mat binary(640, 640, CV_8UC1), full;
+    for (int y = 0; y < 640; ++y)
+      for (int x = 0; x < 640; ++x)
+        binary.at<uint8_t>(y, x) = canvas.at<float>(y, x) > 0 &&
+            x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+    cv::resize(binary(cv::Rect(g.left, g.top, g.resized_w, g.resized_h)),
+               full, {width, height}, 0, 0, cv::INTER_NEAREST);
+    auto box = yoloe::restore_box(b, g);
+    cv::Rect roi{int(box[0]), int(box[1]), int(box[2]) - int(box[0]),
+                 int(box[3]) - int(box[1])};
+    EXPECT(masks[i].box == box);
+    EXPECT(masks[i].mask.size() == roi.size());
+    if (!roi.empty())
+      EXPECT(cv::countNonZero(masks[i].mask != full(roi)) == 0);
+  }
+}
+
 int main() {
+  check_e26_roi(1001, 335);
+  check_e26_roi(337, 999);
+  check_e26_roi(320, 320);
+  check_e26_roi(641, 481);
   cv::Mat black(640, 640, CV_8UC3, cv::Scalar(0, 0, 0));
   EXPECT(yoloe::to_regular_nv12(black).y[0] == 0);
   EXPECT(yoloe::to_nv12(black).y[0] == 16);
