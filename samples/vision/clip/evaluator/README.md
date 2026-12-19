@@ -104,3 +104,10 @@ python -m samples.vision.clip.evaluator.text_parity check \
 ```
 
 For a board CPU check, copy the reference directory and ONNX file to the board and run the second command with ONNX Runtime. Both paths use the same 25,014 caption IDs in ascending order and 77 tokens per input. The checker validates the reference hashes and finite unit vectors of width 512. It writes the actual vectors and a metrics file, then exits with an error if any component exceeds the absolute plus relative tolerance (both 1e-4). This compares text embeddings only. Report image retrieval and accelerator performance separately.
+
+For a board with limited RAM, run the first command below on a host with ONNX installed. It moves large constants into a separate file and verifies byte-exact reconstruction of the original ONNX. Copy the entire packed directory, original model and reference directory to the board. Run the second command from the repository root. This CPU mode disables ONNX Runtime graph optimizations and weight prepacking. It checks the three model file hashes and uses the same inputs and tolerances.
+
+```bash
+python -m samples.vision.clip.evaluator.text_parity pack --model mobileclip2-b/text.onnx --output text-packed
+python -m samples.vision.clip.evaluator.text_parity check --model mobileclip2-b/text.onnx --reference text-ref --external text-packed --output text-ort-packed
+```

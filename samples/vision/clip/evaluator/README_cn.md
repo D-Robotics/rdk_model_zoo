@@ -104,3 +104,10 @@ python -m samples.vision.clip.evaluator.text_parity check \
 ```
 
 板端 CPU 验证时，复制参考目录和 ONNX 文件到板卡，使用 ONNX Runtime 执行第二条命令。两端按描述 ID 升序处理全部 25,014 条文本，每条输入包含 77 个词元。程序核对参考文件摘要，并检查输出为有限的 512 维单位向量。实际向量和指标写入输出目录。绝对和相对容差各为 1e-4，任一分量超过两项合计的容差时程序报错。该项仅验证文本向量，图文检索召回率与 BPU 性能另测。
+
+板卡内存有限时，在安装了 ONNX 的主机执行下方第一条命令。程序将大型常量单独保存，并验证重新合并后的模型与原始 ONNX 逐字节一致。把完整的拆分目录、原始模型和参考目录复制到板端，在仓库根目录执行第二条命令。此 CPU 模式关闭 ONNX Runtime 图优化和权重预打包，校验三个模型文件的摘要，输入和容差保持不变。
+
+```bash
+python -m samples.vision.clip.evaluator.text_parity pack --model mobileclip2-b/text.onnx --output text-packed
+python -m samples.vision.clip.evaluator.text_parity check --model mobileclip2-b/text.onnx --reference text-ref --external text-packed --output text-ort-packed
+```

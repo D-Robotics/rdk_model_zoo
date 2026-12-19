@@ -68,7 +68,50 @@ def reference(source, annotation, output):
     (output / "reference.json").write_text(json.dumps(meta, indent=2) + "\n")
 
 
-def check(model, ref, output):
+def pack(model, output):
+    """Move large constant tensors to external storage and prove byte-exact recovery."""
+    import onnx
+
+    output.mkdir(parents=True, exist_ok=False)
+    graph = output / "external.onnx"
+    proto = onnx.load(model, load_external_data=False)
+    onnx.save_model(proto, graph, save_as_external_data=True, all_tensors_to_one_file=True,
+                    location="weights.bin", size_threshold=4096, convert_attribute=True)
+    del proto
+    restored = onnx.load(graph)
+    tensors = list(restored.graph.initializer)
+    tensors.extend(attr.t for node in restored.graph.node for attr in node.attribute if attr.HasField("t"))
+    for tensor in tensors:
+        if tensor.HasField("data_location") and tensor.data_location == onnx.TensorProto.DEFAULT:
+            tensor.ClearField("data_location")
+    if restored.SerializeToString() != model.read_bytes() or not (output / "weights.bin").is_file():
+        raise ValueError("Expected an inline text model with byte-exact recovery")
+    hashes = {name: digest(output / name) for name in ("external.onnx", "weights.bin")}
+    hashes["model"] = digest(model)
+    (output / "hashes.json").write_text(json.dumps(hashes, indent=2) + "\n")
+
+
+def low_memory(model, directory):
+    import onnxruntime as ort
+
+    hashes = json.loads((directory / "hashes.json").read_text())
+    expected = {name: digest(directory / name) for name in ("external.onnx", "weights.bin")}
+    expected["model"] = digest(model)
+    if expected != hashes:
+        raise ValueError("External model digest mismatch")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    opts.inter_op_num_threads = 1
+    opts.enable_cpu_mem_arena = False
+    opts.enable_mem_pattern = False
+    opts.add_session_config_entry("session.disable_prepacking", "1")
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    session = ort.InferenceSession(str(directory / "external.onnx"), opts, providers=["CPUExecutionProvider"])
+    entry, = session.get_inputs()
+    return (lambda tensor: session.run(None, {entry.name: tensor})[0]), hashes
+
+
+def check(model, ref, output, external=None):
     import onnxruntime
 
     meta = json.loads((ref / "reference.json").read_text())
@@ -78,12 +121,19 @@ def check(model, ref, output):
         if digest(ref / (name + ".npy")) != meta[name]:
             raise ValueError(f"Reference digest mismatch for {name}")
     tokens = np.load(ref / "tokens.npy", allow_pickle=False)
-    expected = np.load(ref / "expected.npy", allow_pickle=False)
+    expected = np.load(ref / "expected.npy", allow_pickle=False, mmap_mode="r")
     validate(expected, COUNT)
     output.mkdir(parents=True, exist_ok=False)
-    actual = encode(predictor(model, "onnx"), tokens)
+    if external is None:
+        actual = encode(predictor(model, "onnx"), tokens)
+    else:
+        predict, hashes = low_memory(model, external)
+        actual = encode(predict, tokens)
+        del predict
     np.save(output / "actual.npy", actual, allow_pickle=False)
     metrics = compare(expected, actual)
+    if external is not None:
+        metrics["external"] = hashes
     metrics.update(reference=meta, backend="onnxruntime-cpu", runtime=onnxruntime.__version__,
                    model=digest(model), actual=digest(output / "actual.npy"))
     (output / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
@@ -97,13 +147,18 @@ if __name__ == "__main__":
     create = commands.add_parser("reference")
     create.add_argument("--source", type=Path, required=True)
     create.add_argument("--annotation", type=Path, required=True)
+    prepare = commands.add_parser("pack")
+    prepare.add_argument("--model", type=Path, required=True)
     verify = commands.add_parser("check")
+    verify.add_argument("--external", type=Path)
     verify.add_argument("--model", type=Path, required=True)
     verify.add_argument("--reference", type=Path, required=True)
-    for command in (create, verify):
+    for command in (create, prepare, verify):
         command.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.action == "reference":
         reference(args.source, args.annotation, args.output)
+    elif args.action == "pack":
+        pack(args.model, args.output)
     else:
-        check(args.model, args.reference, args.output)
+        check(args.model, args.reference, args.output, args.external)
