@@ -109,3 +109,59 @@ S SDK 仅编译图像编码器。登记前逐目标读取完整 HBM ABI、NodeIn
 - `s600 / vit-b32-native-int16-o1-20261103 / text`: [clip_vitb32_text_runtime_20261103.json](recipes/clip_vitb32_text_runtime_20261103.json)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+### DataComp B/32
+
+下载 [Ultralytics DataComp 权重](https://github.com/ultralytics/assets/releases/download/v8.4.0/clip_b32_datacomp.ts)，指定新目录。安装 PyTorch、ONNX、ONNX Runtime、NumPy、OpenCV 和分词依赖后，在仓库根目录运行
+
+```bash
+python -m samples.vision.clip.conversion.export_datacomp \
+  --source clip_b32_datacomp.ts --test-image samples/vision/clip/test_data/dog.jpg \
+  --opset 17 --output datacomp-s
+```
+
+X5 的图像编码器使用 opset 11。图像图已包含源模型的 RGB 归一化，输入为 [0,1] 范围的 RGB NCHW 张量，512 维输出在 CPU 上进行 L2 归一化。文本编码器使用 opset 17，在 CPU 上每次处理一行 77 个 int32 词元。导出检查将 TorchScript 权重转为 float32，在真实图、固定随机图和四条提示词上与 ONNX 对照。请将 verification.json 与两张图一起保存，原有 OpenAI 模型仍独立管理。
+
+使用 `python -m samples.vision.clip.conversion.calibrate_datacomp --training ADEChallengeData2016/images/training --validation val2017 --output calibration/image` 固定随机种子 42，选取 200 张不同训练图，并排除与验证集重复的文件。试验配置 `recipes/datacomp_b32_*.yaml` 读取编译工作目录下的 `export/image.onnx` 和 `calibration/image`。板端验证结果另行记录。
+
+### X5 浮点输入校准
+
+先用 [X5 转换命令](README.md#float-feature-calibration-on-x5) 将 NCHW 数组写成无文件头的 float32 数据。X5 校准目录只挂载输出的二进制文件，摘要清单放在目录外。S100、S100P、S600 继续使用原始 NumPy 文件。
+
+### MobileCLIP 编码器
+
+使用 `mobileclip_sources.json` 固定的 Ultralytics TorchScript 权重。配对模型包括 `mobileclip2_s4`（256 像素、双线性）和 `mobileclip2_l14`（224 像素、双三次）。两者均按短边缩放、中心裁剪，使用 OpenAI RGB 归一化和 768 维特征。参考 [OpenCLIP 预训练模型配置](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py)。`mobileclip_blt.ts` 和 `mobileclip2_b.ts` 的 forward 接收文本，输出 512 维特征，不能使用 S4 或 L14 的文本库。
+
+S4 和 L14 图像编码器导出到 opset 11 时，通过矩阵乘法与末轴 Softmax 实现缩放点积注意力。仅支持无掩码、默认缩放且 dropout 为零的推理。导出器在保存计算图前，使用输入图片及其水平翻转版本，逐项对照 ONNX 与 TorchScript 的归一化特征向量。
+
+在仓库根目录运行。X5 图像编码器导出使用 opset 11，S 系列使用 17，CPU 文本编码器使用 17。校准、评测和 C++ 检索必须使用同一配置。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_image.ts --image test.jpg --output s4-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_text.ts --output s4-text
+python3 -m samples.vision.clip.conversion.calibrate_datacomp --training train --validation val2017 --output calibration/image --profile mobileclip2_s4
+python3 -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json --images val2017 --image-model s4-image/image.onnx --text-model s4-text/text.onnx --profile mobileclip2_s4 --output s4-eval
+clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
+```
+
+使用 recipes 中对应的配置文件。文本库按描述 ID 排序，包含 25,014 个单位向量，采用小端 float32。C++ 计时包括图像编码和预计算文本库的前十名检索，不含文本编码。
+
+### MobileCLIP-BLT
+
+该文件的追踪入口只接受文本。重建图像编码器时，将 [Apple 源码](https://github.com/apple/ml-mobileclip/tree/48faa0fea4b08d74188b3841771aca6ff2c92852) 加入 PYTHONPATH，使用 timm 1.0.15 和 open-clip-torch 2.32.0。导出器将完整参数严格加载到 mobileclip_b，并用四条文本对照追踪入口。请单独生成 512 维文本库。mobileclip_blt 使用 OpenCV 双线性短边缩放、224 × 224 中心裁剪及 [0, 1] RGB 输入。X5 图像图使用 opset 11。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
+```
+
+### MobileCLIP2-B
+
+Ultralytics 的 `mobileclip2_b.ts` 提供文本入口。导出图像编码器时需要另行获取 [Apple 配套权重](https://huggingface.co/apple/MobileCLIP2-B/tree/c61288acd0f82f59f99bc4b8691ba1c2c100597a)，遵守其[许可](https://huggingface.co/apple/MobileCLIP2-B/blob/c61288acd0f82f59f99bc4b8691ba1c2c100597a/LICENSE)，使用上文 BLT 所列 Apple 源码和依赖。导出器校验两个文件的摘要，严格加载 Apple 权重，并用四条提示词对照归一化文本向量，再导出图像编码器。
+
+校准、检索评测和 C++ 排序统一使用 `--profile mobileclip2_b`。图像按短边双线性缩放到 224 像素，中心裁剪 224 × 224，RGB 缩放到 [0, 1]。文本库单独生成，每条向量 512 维。X5 图像使用 opset 11，S 系列使用 17。四份 `recipes/mobileclip2_b_*.yaml` 用于转换，板端结果另行记录。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --mc2b-checkpoint mobileclip2_b.pt --image test.jpg --output mc2b-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --output mc2b-text
+```

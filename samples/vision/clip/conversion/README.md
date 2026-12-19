@@ -117,3 +117,66 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s600 / vit-b32-native-int16-o1-20261103 / text`: [clip_vitb32_text_runtime_20261103.json](recipes/clip_vitb32_text_runtime_20261103.json)
 
 The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+
+### DataComp B/32
+
+Use the [Ultralytics DataComp archive](https://github.com/ultralytics/assets/releases/download/v8.4.0/clip_b32_datacomp.ts) and a new export directory. From the repository root with PyTorch, ONNX, ONNX Runtime, NumPy, OpenCV and the tokenizer requirements installed, run
+
+```bash
+python -m samples.vision.clip.conversion.export_datacomp \
+  --source clip_b32_datacomp.ts --test-image samples/vision/clip/test_data/dog.jpg \
+  --opset 17 --output datacomp-s
+```
+
+Select image opset 11 for X5. The image module includes the source RGB normalization. Feed RGB NCHW in [0,1], then L2-normalize its 512-element output on the CPU. Text stays at opset 17 on CPU, one 77-token int32 row per call. The check compares the TorchScript model promoted to float32 with ONNX on a real image, a seeded image and four prompts. Keep verification.json with the pair. The original OpenAI checkpoint and its published model selection remain separate.
+
+Use `python -m samples.vision.clip.conversion.calibrate_datacomp --training ADEChallengeData2016/images/training --validation val2017 --output calibration/image` for a seed-42 selection of 200 distinct training photos excluding validation bytes. The experimental `recipes/datacomp_b32_*.yaml` profiles expect `export/image.onnx` and `calibration/image` under the compiler working directory. A recipe is not a board validation result.
+
+### Float feature calibration on X5
+
+The X5 hb_mapper reader expects headerless float32 input. Run from the repository root.
+
+```bash
+python3 -m utils.py_utils.x5_calibration npy_dir raw_dir --shape 1 3 224 224 --count 200 > raw-manifest.json
+```
+
+Mount only raw_dir at the recipe calibration path on X5. S100, S100P and S600
+use the original NumPy directory. Keep the digest manifest outside both directories.
+
+### MobileCLIP entry points
+
+Use the verified Ultralytics TorchScript files in `mobileclip_sources.json`. The two paired profiles are `mobileclip2_s4` (256 pixels, bilinear) and `mobileclip2_l14` (224 pixels, bicubic). Both use the short side, a center crop, OpenAI RGB normalization and a 768-dimensional embedding. See the [OpenCLIP pretrained configuration](https://github.com/mlfoundations/open_clip/blob/main/src/open_clip/pretrained.py). The forward methods in `mobileclip_blt.ts` and `mobileclip2_b.ts` take text tokens and return 512-dimensional vectors. Keep those two files separate from the S4 and L14 galleries.
+
+For the S4 and L14 image encoders, the opset 11 exporter implements scaled dot-product attention with matrix multiplication and a last-axis Softmax. It accepts unmasked inference with default scaling and zero dropout. Before saving the graph, the exporter compares the normalized embedding against TorchScript on the supplied image and its horizontal flip.
+
+Run these commands from the repository root. Use opset 11 for the X5 image export and 17 for S-series images. The text encoder runs on CPU with opset 17. Select the same profile in calibration, evaluation and the C++ ranking command.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_image.ts --image test.jpg --output s4-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_s4_text.ts --output s4-text
+python3 -m samples.vision.clip.conversion.calibrate_datacomp --training train --validation val2017 --output calibration/image --profile mobileclip2_s4
+python3 -m samples.vision.clip.evaluator.retrieval --annotation captions_val2017.json --images val2017 --image-model s4-image/image.onnx --text-model s4-text/text.onnx --profile mobileclip2_s4 --output s4-eval
+clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
+```
+
+Use the matching recipe in `recipes`. The gallery contains 25,014 unit vectors in caption-ID order as little-endian float32. The C++ timing includes image encoding and top-10 ranking against precomputed captions. It excludes text encoding.
+
+### MobileCLIP-BLT
+
+The traced forward accepts text only. To reconstruct the image encoder, put the [Apple source](https://github.com/apple/ml-mobileclip/tree/48faa0fea4b08d74188b3841771aca6ff2c92852) on PYTHONPATH with timm 1.0.15 and open-clip-torch 2.32.0. The exporter loads the complete state strictly into mobileclip_b and checks four text prompts against the trace. Use a dedicated 512-dimensional gallery. The mobileclip_blt profile uses OpenCV bilinear short-side resize, a 224 × 224 center crop and RGB values in [0, 1]. Use opset 11 for the X5 image graph.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
+```
+
+### MobileCLIP2-B
+
+The Ultralytics `mobileclip2_b.ts` entry point encodes text only. To add the image branch, use the [Apple checkpoint](https://huggingface.co/apple/MobileCLIP2-B/tree/c61288acd0f82f59f99bc4b8691ba1c2c100597a) under its [license](https://huggingface.co/apple/MobileCLIP2-B/blob/c61288acd0f82f59f99bc4b8691ba1c2c100597a/LICENSE) and the Apple source and dependencies listed for BLT above. The exporter checks both file hashes, loads the Apple weights strictly and compares four normalized text embeddings with the Ultralytics trace before exporting the image branch.
+
+Use `--profile mobileclip2_b` for calibration, retrieval and C++ ranking. Resize the short side to 224 pixels using bilinear interpolation, center crop to 224 × 224 and scale RGB to [0, 1]. Build a separate 512-dimensional text gallery. Use image opset 11 for X5 and 17 for S-series devices. The four `recipes/mobileclip2_b_*.yaml` files are conversion templates. Board results are tracked separately.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --mc2b-checkpoint mobileclip2_b.pt --image test.jpg --output mc2b-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --output mc2b-text
+```
