@@ -776,3 +776,18 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### YOLO-World with frozen COCO classes
+
+Use the official YOLOv8-World or Worldv2 checkpoint with its embedded COCO-80 text features. This produces an image-only graph for a fixed vocabulary. It does not replace the separate offline-vocabulary YOLOWorld sample. Check the asset SHA-256 against the [upstream release](https://github.com/ultralytics/assets/releases/tag/v8.4.0) before loading trusted weights. Tested with Ultralytics 8.4.153.
+
+```bash
+python conversion/export_world.py --weights yolov8s-worldv2.pt --sha256 "$CHECKPOINT_SHA256" \
+  --annotation "$COCO/annotations/instances_val2017.json" --test-image bus.jpg --opset 11 --output worldv2-s.onnx
+```
+
+Use opset 11 for X5 and 17 for S boards. Export checks class order, normalized embeddings, six NHWC outputs and parity with the original PyTorch coordinates and scores on a seeded input and a real image. The rewritten PyTorch graph checks all boxes strictly. For ONNX, the strict check covers boxes reaching 0.001 on either side and all class scores. Background boxes must remain within half a pixel. Record the printed text digest. Evaluate with `evaluator/eval_yolo26_coco.py` from the repository using the same six-output contract, 640-square letterboxing, classwise NMS and the complete COCO validation split. The graph check alone gives no dataset accuracy or board performance.
+
+
+Use `--disable-mkldnn` for l-worldv2 and x-world to reproduce the CPU comparison with unchanged tolerances.
+For `yolov8x-worldv2.pt`, pass `--disable-mkldnn --skip-fuse` together. This keeps the PyTorch reference in evaluation mode with its original convolution and batch normalization layers. ONNX export may still fold constants. Use the same score and coordinate tolerances.

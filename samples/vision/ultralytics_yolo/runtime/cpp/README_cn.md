@@ -126,6 +126,12 @@ runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tm
 runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
 ```
 
+使用固定 COCO 80 类词表、直接输出 LTRB 的 YOLO-World 和 Worldv2 时，请显式指定 `--head world`。该模式等比缩放并补边，在补边后的画布上按类别执行 NMS，再根据取整后实际的横纵缩放比例还原坐标，去除裁剪后面积为零的框。相同分数的框可能与 NumPy 选取顺序不同。报告该模式性能时，请使用同一选项重新测速。
+
+```bash
+runtime/cpp/run.sh --task detect --head world --score-thres 0.001 --nms-thres 0.7 /models/yolov8s-worldv2.hbm test_data/bus.jpg /tmp/world.jpg
+```
+
 <a id="parameters"></a>
 ## 参数
 
@@ -136,7 +142,7 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 | 参数 | 默认值 | 含义 |
 |---|---|---|
 | `--task` | `detect` | 任务运行时：detect、segment、pose、classify 或 obb |
-| `--head` | `auto` | auto/dfl/ltrb，仅 detect |
+| `--head` | `auto` | auto/dfl/ltrb/world，仅 detect |
 | `--score-thres` | `0.25` | 分数阈值（内部按原始 logit 比较） |
 | `--nms-thres` | detect `0.7`，segment/pose `0.45`，obb `0.2` | NMS IoU 阈值 |
 | `--kpt-conf-thres` | `0.5` | 姿态关键点置信度 |

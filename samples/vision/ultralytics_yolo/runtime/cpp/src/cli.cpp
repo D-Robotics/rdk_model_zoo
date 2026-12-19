@@ -267,7 +267,7 @@ void print_usage(const char* program) {
       << "Options:\n"
       << "  --task detect|segment|pose|classify|obb\n"
       << "                       Task runtime to run (default: detect)\n"
-      << "  --head auto|dfl|ltrb\n"
+      << "  --head auto|dfl|world|ltrb\n"
       << "                       Box decode contract (default: auto-detect\n"
       << "                       from output shapes; dfl covers\n"
       << "                       YOLOv5u/v8/v9/yolo11/yolo12/yolov13)\n"
@@ -430,8 +430,11 @@ Options parse_options(int argc, char** argv) {
     options.output_given = true;
   }
 
-  if (options.head != "auto" && options.head != "dfl" && options.head != "ltrb")
-    throw std::runtime_error("--head must be auto, dfl or ltrb");
+  if (options.head != "auto" && options.head != "dfl" && options.head != "world" &&
+      options.head != "ltrb")
+    throw std::runtime_error("--head must be auto, world, dfl or ltrb");
+  if (options.head == "world" && (options.task != "detect" || options.resize_type != 1))
+    throw std::runtime_error("--head world requires detect with letterbox resizing");
   if (options.resize_type != 0 && options.resize_type != 1)
     throw std::runtime_error("--resize-type must be 0 or 1");
   if (options.score_threshold < 0.0f || options.score_threshold > 1.0f)
@@ -741,6 +744,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
                          const YoloDetect::Prediction& validation) {
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
+      options.head == "world" ? "native_cpp_world_ltrb" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_ltrb"
                                 : "native_cpp_yolo_dfl",
       "detections", "in_memory_bgr_to_detections",

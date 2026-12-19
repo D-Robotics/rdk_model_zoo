@@ -58,7 +58,7 @@ struct Options {
   std::string image_path;
   std::string output_path;
   std::string json_path;
-  std::string head = "auto";  // auto | dfl | ltrb
+  std::string head = "auto";  // auto | dfl | world | ltrb
   int resize_type = 1;        // 0 = resize, 1 = letterbox
   int opencv_threads = 0;     // 0 = all online CPUs
   int pipeline_streams = 1;   // 1 | 2
