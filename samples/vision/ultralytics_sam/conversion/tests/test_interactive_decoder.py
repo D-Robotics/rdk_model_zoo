@@ -1,17 +1,17 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 """Test the interactive image decoder interface without a pretrained checkpoint."""
-import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import numpy as np
+import onnxruntime as ort
+import torch
+import ultralytics
 
 
-@unittest.skipUnless(all(importlib.util.find_spec(k) for k in
-                         ("torch", "ultralytics", "onnx", "onnxruntime")), "Requires SAM export dependencies")
 class TestInteractiveDecoder(unittest.TestCase):
     def test_sam3_box(self):
         self.check_decoder(True)
@@ -20,11 +20,7 @@ class TestInteractiveDecoder(unittest.TestCase):
         self.check_decoder(False)
 
     def check_decoder(self, sam3):
-        import onnxruntime as ort
-        import torch
-        import ultralytics
-        if ultralytics.__version__ != "8.4.153":
-            self.skipTest("Uses the Ultralytics 8.4.153 interactive architecture")
+        self.assertEqual(ultralytics.__version__, "8.4.153")
         from ultralytics.models.sam import build_sam3
         from ultralytics.models.sam.build import build_sam2_t
         from samples.vision.ultralytics_sam.conversion.modules import Decoder
