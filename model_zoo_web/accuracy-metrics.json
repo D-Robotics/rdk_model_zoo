@@ -5,6 +5,33 @@
     "segment": "seg"
   },
   "tasks": {
+    "prompt-seg": {
+      "expected_images": 5000,
+      "expected_instances": 36335,
+      "required": ["mean_iou", "iou_at_50"],
+      "dataset": "COCO val2017",
+      "evaluation_scope": {
+        "value": "coco_val2017_single_gt_box_noncrowd",
+        "labels": {
+          "zh": "COCO val2017 · 每个非 crowd 实例一个标注框",
+          "en": "COCO val2017 · One ground-truth box per non-crowd instance"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "mean_iou",
+          "field": "mean_iou",
+          "metric": "box-prompt-mean-iou",
+          "labels": {"zh": "框提示平均 IoU", "en": "Box prompt mean IoU"}
+        },
+        {
+          "receipt_field": "iou_at_50",
+          "field": "iou_at_50",
+          "metric": "box-prompt-iou-at-50",
+          "labels": {"zh": "IoU ≥ 0.50 实例占比", "en": "Instances with IoU ≥ 0.50"}
+        }
+      ]
+    },
     "reid": {
       "required": [
         "rank1",

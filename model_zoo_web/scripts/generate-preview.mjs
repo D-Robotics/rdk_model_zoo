@@ -598,6 +598,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;

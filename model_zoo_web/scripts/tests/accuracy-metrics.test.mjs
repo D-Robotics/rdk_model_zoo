@@ -6,6 +6,7 @@ import {
   accuracyMetricsSchema,
   comparableAccuracyRecords,
   accuracyRecords,
+  boardAccuracyRecords,
 } from '../accuracy-metrics.mjs';
 
 const values = fields => Object.fromEntries(fields.map((field, index) => [field, (index + 1) / 10]));
@@ -20,8 +21,40 @@ test('ReID keeps Rank-1 and retrieval mAP as ratios under the frozen protocol', 
     { ...metadata, evaluation_scope: 'reranked' }), /evaluation_scope/);
 });
 
-test('each YOLO26 task maps its measured fields to float and quantized preview metrics', () => {
+test('single box prompt masks distinguish instance IoU from AP and Dice', () => {
+  const meta = { images: 5000, instances: 36335, dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_single_gt_box_noncrowd' };
+  const scores = { mean_iou: 0.72, iou_at_50: 0.8 };
+  const records = accuracyRecords('prompt-seg', scores, scores, meta);
+  assert.deepEqual(records.map(r => r.metric), [
+    'box-prompt-mean-iou', 'box-prompt-mean-iou', 'box-prompt-iou-at-50', 'box-prompt-iou-at-50',
+  ]);
+  assert.throws(() => accuracyRecords('prompt-seg', scores, { mean_iou: 0.7, dice: 0.8 }, meta), /iou_at_50/);
+  assert.throws(() => accuracyRecords('prompt-seg', scores, scores, { ...meta, evaluation_scope: 'seg' }), /evaluation_scope/);
+});
+
+test('both prompt-seg preview paths require exact COCO image and instance counts', () => {
+  const meta = {
+    dataset: 'COCO val2017', evaluation_scope: 'coco_val2017_single_gt_box_noncrowd',
+    images: 5000, instances: 36335,
+  };
+  const scores = { mean_iou: 0.72, iou_at_50: 0.8 };
+  for (const build of [
+    metadata => accuracyRecords('prompt-seg', scores, scores, metadata),
+    metadata => boardAccuracyRecords('prompt-seg', scores, metadata),
+  ]) {
+    assert.doesNotThrow(() => build(meta));
+    for (const field of ['images', 'instances']) {
+      const count = meta[field];
+      for (const value of [undefined, null, true, String(count), 0, count - 1, count + 1, count + 0.5]) {
+        assert.throws(() => build({ ...meta, [field]: value }), new RegExp(field));
+      }
+    }
+  }
+});
+
+test('each registered task maps its measured fields to float and quantized preview metrics', () => {
   const receiptFields = {
+    'prompt-seg': [['mean_iou', 'mean_iou'], ['iou_at_50', 'iou_at_50']],
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
     pose: [['keypoints/AP', 'keypoints_ap']],
@@ -36,6 +69,8 @@ test('each YOLO26 task maps its measured fields to float and quantized preview m
     const runtime = Object.fromEntries(fields.map(field => [field, float[field] - 0.05]));
     const records = accuracyRecords(task, float, runtime, {
       dataset: profile.dataset,
+      images: profile.expected_images,
+      instances: profile.expected_instances,
       evaluation_scope: profile.evaluation_scope?.value,
     });
 
