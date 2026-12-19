@@ -25,6 +25,14 @@ class WordBoxTests(unittest.TestCase):
         self.assertEqual(result, (1, 2, 1))
         self.assertAlmostEqual(metric.summary(*result)["hmean"], 2 / 3)
 
+    def test_diagnostic_cutoff(self):
+        weak = [0, 0.25, *self.box[1:]]
+        self.assertEqual(metric.counts([self.box], [weak], 0.25), (1, 1, 1))
+        self.assertEqual(metric.counts([self.box], [weak]), (0, 0, 1))
+        for value in (0.009, math.nan, 1.01):
+            with self.assertRaisesRegex(ValueError, "Confidence"):
+                metric.counts([], [], value)
+
     def test_half_overlap_and_empty(self):
         self.assertEqual(metric.counts([self.box], [[0, 0.7, 50, 50, 20, 10, 0]]), (1, 1, 1))
         self.assertEqual(metric.counts([], [self.pred]), (0, 1, 0))
@@ -50,6 +58,10 @@ class WordBoxTests(unittest.TestCase):
                 (root / "capture.json").write_text(json.dumps(meta))
                 if second in items:
                     self.assertAlmostEqual(metric.evaluate(root)["combined"]["hmean"], 2 / 3)
+                    result = metric.evaluate(root, confidence=0.51)
+                    self.assertEqual(result["combined"]["predictions"], 0)
+                    self.assertEqual(result["confidence_threshold"], 0.51)
+                    self.assertEqual(result["polygon_iou_threshold"], 0.5)
                 else:
                     with self.assertRaises(ValueError):
                         metric.evaluate(root)

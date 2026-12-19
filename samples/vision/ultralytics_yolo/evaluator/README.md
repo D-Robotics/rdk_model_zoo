@@ -1947,6 +1947,8 @@ Run the following command on the scoring host for each complete capture.
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
 ```
 
+For a diagnostic replay, append `--confidence 0.25`. The allowed range is 0.01 to 1 inclusive. Use the same cutoff for both captures. Polygon IoU stays at 0.50. This option leaves catalog AP and the default 0.50 Hmean run unchanged.
+
 This local diagnostic uses the minimum-area rectangles saved by the capture
 step. Within each image it processes predictions with confidence at least
 0.50 in descending score order. Each prediction can match one unused label

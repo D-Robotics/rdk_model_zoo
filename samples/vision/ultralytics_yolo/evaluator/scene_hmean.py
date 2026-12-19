@@ -19,10 +19,12 @@ def polygon(box):
     return cv2.boxPoints(((x, y), (w, h), math.degrees(angle)))
 
 
-def counts(truth, predictions):
+def counts(truth, predictions, confidence=0.5):
     """Return matched, predicted, and annotated word counts for one image."""
     if any(len(row) != 6 or row[0] != 0 for row in truth):
         raise ValueError("Expected single-class ground truth")
+    if not CONF <= confidence <= 1.0:
+        raise ValueError(f"Confidence must be between capture threshold {CONF} and 1")
     boxes = [polygon(row[1:]) for row in truth]
     if boxes:
         points = np.asarray(boxes)
@@ -33,7 +35,7 @@ def counts(truth, predictions):
     for row in sorted(predictions, key=lambda r: -r[1]):
         if len(row) != 7 or row[0] != 0 or not 0 <= row[1] <= 1:
             raise ValueError("Invalid scene-text prediction")
-        if row[1] < 0.5:
+        if row[1] < confidence:
             continue
         pred = polygon(row[2:])
         kept += 1
@@ -63,7 +65,7 @@ def summary(matched, kept, labels):
                 hmean=2 * matched / (kept + labels) if kept + labels else 0.0)
 
 
-def evaluate(directory):
+def evaluate(directory, confidence=0.5):
     meta = json.loads((directory / "capture.json").read_text())
     records = directory / "records.jsonl"
     size, _, splits = SPLITS["scene-text"]
@@ -83,11 +85,11 @@ def evaluate(directory):
                 raise ValueError("Unexpected image, duplicate, or too many predictions")
             seen.add(name)
             expected[folder] -= 1
-            for i, value in enumerate(counts(item["truth"], item["predictions"])):
+            for i, value in enumerate(counts(item["truth"], item["predictions"], confidence)):
                 totals[folder][i] += value
     if any(expected.values()):
         raise ValueError("Incomplete scene-text split")
-    return dict(meta, metric="word-box Hmean", confidence_threshold=0.5, polygon_iou_threshold=0.5,
+    return dict(meta, metric="word-box Hmean", confidence_threshold=confidence, polygon_iou_threshold=0.5,
                 combined=summary(*map(sum, zip(*totals.values()))),
                 subsets={key: summary(*values) for key, values in totals.items()})
 
@@ -95,4 +97,7 @@ def evaluate(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
-    print(json.dumps(evaluate(parser.parse_args().capture), indent=2, allow_nan=False))
+    parser.add_argument("--confidence", type=float, default=0.5,
+                        help=f"Diagnostic score cutoff in [{CONF}, 1] (default: 0.5)")
+    args = parser.parse_args()
+    print(json.dumps(evaluate(args.capture, args.confidence), indent=2, allow_nan=False))

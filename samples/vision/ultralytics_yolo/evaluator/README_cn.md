@@ -1935,6 +1935,8 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score re
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
 ```
 
+诊断漏检时可追加 `--confidence 0.25`，取值范围为 0.01 到 1，包含两端。浮点和板端使用同一阈值。多边形 IoU 固定为 0.50，目录 AP 和默认置信度 0.50 的 Hmean 评测保持不变。
+
 此项本地诊断沿用采集时保存的最小外接旋转矩形。每张图中，按置信度从高到低处理分数至少为 0.50 的预测框。
 每个预测框最多匹配一个尚未使用的标注框，选择旋转矩形多边形 IoU 最大且至少为 0.50 的候选。
 全量 Hmean 等于匹配数的两倍除以预测框总数与标注框总数之和，同时分别报告 COCO-Text 和 HierText 的结果。
