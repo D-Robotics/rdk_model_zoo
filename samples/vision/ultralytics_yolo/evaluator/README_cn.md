@@ -1907,6 +1907,11 @@ PYTHONPATH="$YOLO26_S3D_SOURCE" python3 samples/vision/ultralytics_yolo/evaluato
 IoU 最高且不低于 0.50 的框。统计包含所有难度，未匹配目标只计入标注数。
 无匹配时误差为 null。请同时报告匹配覆盖情况，三维检测仍以 AP3D 为主。
 
+`by_depth` 按标注的相机 Z 坐标分组，区间为 [0, 20)、[20, 40)、[40, 60)
+和 60 米及以上，最后一组的 `max_m` 为 null。每组另报 `bias_m`，即已匹配目标
+的预测深度减去标注深度后的均值，正值表示估远。不同模型各自匹配，比较误差时
+请同时核对匹配数。
+
 ### 早期 YOLO26 stereo3ddet-siamese（n/s/m/l）
 
 按[英文示例](README.md#historical-yolo26-stereo3ddet-siamese-nsml)从样例目录执行，使用独立的

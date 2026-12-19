@@ -5,6 +5,7 @@ import argparse
 import ast
 import hashlib
 import json
+from bisect import bisect_right
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -73,6 +74,9 @@ class DepthErrors:
         self.names = dict(names)
         self.counts = {k: 0 for k in names}
         self.errors = {k: [] for k in names}
+        self.boundaries = (20, 40, 60)
+        self.range_counts = [0] * (len(self.boundaries) + 1)
+        self.range_errors = [[] for _ in self.range_counts]
 
     @staticmethod
     def _iou(a, b):
@@ -86,9 +90,10 @@ class DepthErrors:
     def add(self, targets, predictions):
         remaining = {}
         for i, (label, z, box) in enumerate(targets):
-            if not np.isfinite(z) or z <= 0 or box[2] <= box[0] or box[3] <= box[1]:
+            if not np.isfinite([z, *box]).all() or z <= 0 or box[2] <= box[0] or box[3] <= box[1]:
                 raise ValueError("Invalid KITTI depth target")
             self.counts[label] += 1
+            self.range_counts[bisect_right(self.boundaries, z)] += 1
             remaining[i] = (label, z, box)
         for label, score, z, box in sorted(predictions, key=lambda row: -row[1]):
             if not np.isfinite([score, z, *box]).all():
@@ -99,18 +104,27 @@ class DepthErrors:
             overlap, index = max(candidates, default=(0, -1))
             if overlap >= .5:
                 _, actual, _ = remaining.pop(index)
-                error = abs(float(z) - actual)
-                self.errors[label].append((error, error / actual))
+                error = float(z) - float(actual)
+                item = (error, abs(error) / actual)
+                self.errors[label].append(item)
+                self.range_errors[bisect_right(self.boundaries, actual)].append(item)
 
     def report(self):
-        def describe(keys):
-            values = [v for k in keys for v in self.errors[k]]
-            return dict(targets=sum(self.counts[k] for k in keys), matched=len(values),
-                        mae_m=float(np.mean([v[0] for v in values])) if values else None,
+        def describe(count, values):
+            return dict(targets=count, matched=len(values),
+                        mae_m=float(np.mean([abs(v[0]) for v in values])) if values else None,
                         abs_rel=float(np.mean([v[1] for v in values])) if values else None)
 
-        return dict(left_iou=0.5, overall=describe(self.names),
-                    classes={name: describe([k]) for k, name in self.names.items()})
+        ranges = []
+        edges = (0, *self.boundaries, None)
+        for i, values in enumerate(self.range_errors):
+            bias = float(np.mean([v[0] for v in values])) if values else None
+            ranges.append(dict(min_m=edges[i], max_m=edges[i + 1], bias_m=bias,
+                               **describe(self.range_counts[i], values)))
+        all_errors = [v for k in self.names for v in self.errors[k]]
+        return dict(left_iou=0.5, overall=describe(sum(self.counts.values()), all_errors),
+                    classes={name: describe(self.counts[k], self.errors[k]) for k, name in self.names.items()},
+                    by_depth=ranges)
 
     def update(self, batch, boxes):
         from ultralytics.models.yolo.s3d.val import Box3D, _reverse_letterbox_calib, compute_letterbox_params

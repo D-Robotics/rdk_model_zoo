@@ -32,6 +32,29 @@ class DepthErrorsTest(unittest.TestCase):
         self.assertEqual(overall["matched"], 2)
         self.assertEqual(overall["mae_m"], 0)
 
+    def test_ranges_use_target_depth_and_preserve_unmatched_counts(self):
+        box = (0, 0, 1, 1)
+        for z, predicted in [(19, 21), (20, 17), (40, 41), (60, 59), (65, 68)]:
+            self.stats.add([(0, z, box)], [(0, .9, predicted, box)])
+        self.stats.add([(1, 21, box)], [])
+        ranges = self.stats.report()["by_depth"]
+        self.assertEqual([r["min_m"] for r in ranges], [0, 20, 40, 60])
+        self.assertEqual([r["max_m"] for r in ranges], [20, 40, 60, None])
+        self.assertEqual([r["targets"] for r in ranges], [1, 2, 1, 2])
+        self.assertEqual([r["matched"] for r in ranges], [1, 1, 1, 2])
+        self.assertEqual([r["bias_m"] for r in ranges], [2, -3, 1, 1])
+        self.assertEqual(ranges[3]["mae_m"], 2)
+        self.assertAlmostEqual(ranges[3]["abs_rel"], (1 / 60 + 3 / 65) / 2)
+        self.assertAlmostEqual(self.stats.report()["overall"]["mae_m"], 2)
+
+    def test_ranges_with_no_matches(self):
+        self.stats.add([(0, 42, (0, 0, 1, 1))], [])
+        for i, item in enumerate(self.stats.report()["by_depth"]):
+            self.assertEqual(item["targets"], int(i == 2))
+            self.assertEqual(item["matched"], 0)
+            for key in ("bias_m", "mae_m", "abs_rel"):
+                self.assertIsNone(item[key])
+
     def test_invalid_reference_distance(self):
         with self.assertRaises(ValueError):
             self.stats.add([(0, 0, (0, 0, 1, 1))], [])
