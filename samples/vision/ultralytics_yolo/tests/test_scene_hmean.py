@@ -14,6 +14,36 @@ class WordBoxTests(unittest.TestCase):
     box = [0, 50, 50, 40, 10, 0.0]
     pred = [0, 0.5, 50, 50, 40, 10, 0.0]
 
+    def test_paired_annotations(self):
+        split = (640, 1, (("words", "labels", 1),))
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(metric.SPLITS, {"scene-text": split}):
+            def capture(backend, centers, name="words/1.jpg", digest="a", count=4):
+                root = Path(tmp) / backend
+                root.mkdir(exist_ok=True)
+                records = root / "records.jsonl"
+                # Board labels deliberately differ. Both predictions use the ONNX geometry.
+                offset = 1000 if backend == "board" else 0
+                truth = [[0, offset + 100 * i, 50, 40, 10, 0] for i in range(count)]
+                predictions = [[0, 0.5, x, 50, 40, 10, 0] for x in centers]
+                records.write_text(json.dumps(dict(image=name, truth=truth, predictions=predictions)) + "\n")
+                meta = dict(dataset="scene-text", images=1, size=640, conf=0.01, nms=0.7,
+                            max_det=300, records_sha256=metric.file_digest(records), target="x5",
+                            dataset_sha256=digest, backend=backend)
+                (root / "capture.json").write_text(json.dumps(meta))
+                return root
+
+            board = capture("board", [0, 100, 100])
+            ref = capture("onnx", [100, 200])
+            result = metric.evaluate(board, reference=ref)
+            self.assertEqual(result["paired_annotations"]["combined"],
+                             dict(neither=1, board_only=1, onnx_only=1, both=1))
+            self.assertEqual(result["combined"]["matched"], 2)
+            self.assertEqual(metric.evaluate(board)["combined"]["matched"], 0)
+            self.assertEqual(metric.evaluate(board, 0.6, ref)["paired_annotations"]["combined"]["neither"], 4)
+            for change in (dict(name="words/2.jpg"), dict(digest="b"), dict(count=3)):
+                with self.assertRaises(ValueError):
+                    metric.evaluate(board, reference=capture("onnx", [], **change))
+
     def test_angle_and_equivalent_box(self):
         rotated = [0, 0.8, 50, 50, 10, 40, math.pi / 2]
         self.assertEqual(metric.counts([self.box], [rotated]), (1, 1, 1))

@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+from contextlib import nullcontext
 from pathlib import Path
 
 import cv2
@@ -19,8 +20,8 @@ def polygon(box):
     return cv2.boxPoints(((x, y), (w, h), math.degrees(angle)))
 
 
-def counts(truth, predictions, confidence=0.5):
-    """Return matched, predicted, and annotated word counts for one image."""
+def _matches(truth, predictions, confidence):
+    """Return a mask in annotation order and the number of retained predictions."""
     if any(len(row) != 6 or row[0] != 0 for row in truth):
         raise ValueError("Expected single-class ground truth")
     if not CONF <= confidence <= 1.0:
@@ -31,7 +32,7 @@ def counts(truth, predictions, confidence=0.5):
         low, high = points.min(axis=1), points.max(axis=1)
         areas = [cv2.contourArea(box) for box in boxes]
     available = np.ones(len(boxes), dtype=bool)
-    matched = kept = 0
+    kept = 0
     for row in sorted(predictions, key=lambda r: -r[1]):
         if len(row) != 7 or row[0] != 0 or not 0 <= row[1] <= 1:
             raise ValueError("Invalid scene-text prediction")
@@ -53,9 +54,14 @@ def counts(truth, predictions, confidence=0.5):
             if iou > best:
                 best, index = iou, i
         if best >= 0.5:
-            matched += 1
             available[index] = False
-    return matched, kept, len(boxes)
+    return ~available, kept
+
+
+def counts(truth, predictions, confidence=0.5):
+    """Return matched, predicted, and annotated word counts for one image."""
+    mask, kept = _matches(truth, predictions, confidence)
+    return int(mask.sum()), kept, len(mask)
 
 
 def summary(matched, kept, labels):
@@ -65,7 +71,7 @@ def summary(matched, kept, labels):
                 hmean=2 * matched / (kept + labels) if kept + labels else 0.0)
 
 
-def evaluate(directory, confidence=0.5):
+def _capture(directory):
     meta = json.loads((directory / "capture.json").read_text())
     records = directory / "records.jsonl"
     size, _, splits = SPLITS["scene-text"]
@@ -74,9 +80,22 @@ def evaluate(directory, confidence=0.5):
             or meta["size"] != size or meta["conf"] != CONF or meta["nms"] != NMS
             or meta["max_det"] != 300 or meta["records_sha256"] != file_digest(records)):
         raise ValueError("Unexpected scene-text capture protocol or digest")
+    return meta, records, expected
+
+
+def evaluate(directory, confidence=0.5, reference=None):
+    meta, records, expected = _capture(directory)
+    paired = {}
+    if reference is not None:
+        ref, ref_records, _ = _capture(reference)
+        if (meta.get("backend") != "board" or ref.get("backend") != "onnx"
+                or not meta.get("dataset_sha256") or not meta.get("target")
+                or any(meta.get(k) != ref.get(k) for k in ("dataset_sha256", "target"))):
+            raise ValueError("Expected matching board and ONNX captures")
+        paired = {folder: np.zeros(4, dtype=np.int64) for folder in expected}
     totals = {folder: [0, 0, 0] for folder in expected}
     seen = set()
-    with records.open() as stream:
+    with records.open() as stream, (ref_records.open() if paired else nullcontext()) as baseline:
         for line in stream:
             item = json.loads(line)
             name = item["image"]
@@ -85,10 +104,32 @@ def evaluate(directory, confidence=0.5):
                 raise ValueError("Unexpected image, duplicate, or too many predictions")
             seen.add(name)
             expected[folder] -= 1
-            for i, value in enumerate(counts(item["truth"], item["predictions"], confidence)):
+            truth = item["truth"]
+            if paired:
+                other = json.loads(next(baseline, "null"))
+                if (not other or other["image"] != name or len(other["truth"]) != len(truth)
+                        or len(other["predictions"]) > 300):
+                    raise ValueError("Reference images or annotations differ")
+                # OpenCV versions can encode the same rectangle with different angles.
+                truth = other["truth"]
+                prior, _ = _matches(truth, other["predictions"], confidence)
+            hits, kept = _matches(truth, item["predictions"], confidence)
+            if paired:
+                paired[folder] += np.bincount(2 * prior + hits, minlength=4)
+            for i, value in enumerate((int(hits.sum()), kept, len(hits))):
                 totals[folder][i] += value
+        if paired and next(baseline, None) is not None:
+            raise ValueError("Extra reference images")
     if any(expected.values()):
         raise ValueError("Incomplete scene-text split")
+    if paired:
+        keys = ("neither", "board_only", "onnx_only", "both")
+        meta["paired_annotations"] = {
+            "reference_records_sha256": ref["records_sha256"],
+            "annotation_source": "onnx",
+            "combined": dict(zip(keys, sum(paired.values()).tolist())),
+            "subsets": {k: dict(zip(keys, v.tolist())) for k, v in paired.items()},
+        }
     return dict(meta, metric="word-box Hmean", confidence_threshold=confidence, polygon_iou_threshold=0.5,
                 combined=summary(*map(sum, zip(*totals.values()))),
                 subsets={key: summary(*values) for key, values in totals.items()})
@@ -99,5 +140,6 @@ if __name__ == "__main__":
     parser.add_argument("capture", type=Path)
     parser.add_argument("--confidence", type=float, default=0.5,
                         help=f"Diagnostic score cutoff in [{CONF}, 1] (default: 0.5)")
+    parser.add_argument("--reference", type=Path, help="Use this ONNX capture for both annotations and comparison")
     args = parser.parse_args()
-    print(json.dumps(evaluate(args.capture, args.confidence), indent=2, allow_nan=False))
+    print(json.dumps(evaluate(args.capture, args.confidence, args.reference), indent=2, allow_nan=False))

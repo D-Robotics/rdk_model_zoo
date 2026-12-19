@@ -1947,6 +1947,12 @@ Run the following command on the scoring host for each complete capture.
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
 ```
 
+To compare board and ONNX predictions against the same minimum-area rectangles, use the ONNX capture as the reference. Both captures must use the same target, dataset digest, image order and annotation counts. This mode uses the ONNX labels for both sets of predictions because OpenCV versions can encode rotated rectangles differently. The Hmean describes board predictions against those labels. `paired_annotations` counts labels matched by both runs, by only one run or by neither, overall and per subset. The catalog AP is unchanged.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-board-01 --reference results/text-n-x5-float
+```
+
 For a diagnostic replay, append `--confidence 0.25`. The allowed range is 0.01 to 1 inclusive. Use the same cutoff for both captures. Polygon IoU stays at 0.50. This option leaves catalog AP and the default 0.50 Hmean run unchanged.
 
 This local diagnostic uses the minimum-area rectangles saved by the capture

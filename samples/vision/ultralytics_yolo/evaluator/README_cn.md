@@ -1935,6 +1935,12 @@ python3 -m samples.vision.ultralytics_yolo.evaluator.eval_rotated_split score re
 python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-x5-float
 ```
 
+逐框对比时，两份采集结果须使用相同的目标平台、数据集摘要、图像顺序和逐图标注数量。不同版本的 OpenCV 可能用不同角度表示同一个旋转框，因此该模式对两组预测统一使用 ONNX 采集的标注。Hmean 表示板端预测在这组标注上的得分。`paired_annotations` 按全量和子集分别统计两端都命中、仅板端命中、仅 ONNX 命中和两端都漏检的标注数。目录中的 AP 保持不变。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.scene_hmean results/text-n-board-01 --reference results/text-n-x5-float
+```
+
 诊断漏检时可追加 `--confidence 0.25`，取值范围为 0.01 到 1，包含两端。浮点和板端使用同一阈值。多边形 IoU 固定为 0.50，目录 AP 和默认置信度 0.50 的 Hmean 评测保持不变。
 
 此项本地诊断沿用采集时保存的最小外接旋转矩形。每张图中，按置信度从高到低处理分数至少为 0.50 的预测框。
