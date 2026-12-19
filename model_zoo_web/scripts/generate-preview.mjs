@@ -373,7 +373,6 @@ const pendingIds = new Set((fullCatalog.models || [])
   .map(record => record.id));
 
 const taskMetadata = {
-  'scene-text': { id: taskRegistry.tasks['scene-text'].facet_id, label: taskRegistry.tasks['scene-text'].label_zh, description: '图像中的旋转文字框检测' },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
   classify: { id: 'image-classification', label: '图像分类', description: '图像分类模型' },
@@ -387,6 +386,13 @@ const taskMetadata = {
   depth: { id: 'monocular-depth-estimation', label: '深度估计', description: '单张图像的相对深度估计模型' },
   obb: { id: 'object-detection', label: '旋转框检测', description: '旋转框目标检测模型' },
 };
+
+// Derive labels and facet IDs for registered accuracy profiles without a custom description.
+for (const [key, task] of Object.entries(taskRegistry.tasks)) {
+  if (task.accuracy_profile && !taskMetadata[key]) {
+    taskMetadata[key] = { id: task.facet_id, label: task.label_zh, description: task.label_zh };
+  }
+}
 
 const safeId = (...parts) => parts.join('-').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-');
 const displayNames = (record, size, variant = null) => {
@@ -419,7 +425,7 @@ const displayNames = (record, size, variant = null) => {
     : family.replace(/^yolo/i, 'YOLO');
   // Spell tasks the way Ultralytics names them ("YOLO26 Classify",
   // "YOLO26 Segment") and keep acronyms whole: "YOLO26 OBB", not "Obb".
-  const taskName = { detect: 'Detect', cls: 'Classify', seg: 'Segment', obb: 'OBB' }[task] || task[0].toUpperCase() + task.slice(1);
+  const taskName = { detect: 'Detect', cls: 'Classify', seg: 'Segment', obb: 'OBB', 'scene-text': 'Scene Text' }[task] || task[0].toUpperCase() + task.slice(1);
   const yoloeSeries = /^yoloe(\d+)$/i.exec(family);
   const variantFamily = yoloeSeries && size.startsWith(yoloeSeries[1]) ? 'YOLOE' : familyName;
   return {
@@ -599,6 +605,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;

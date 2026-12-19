@@ -5,32 +5,6 @@
     "segment": "seg"
   },
   "tasks": {
-    "scene-text": {
-      "expected_images": 6651,
-      "required": ["map_50", "map_50_95"],
-      "dataset": "COCO-Text + HierText val",
-      "evaluation_scope": {
-        "value": "scene_text_val_6651_probiou",
-        "labels": {
-          "zh": "场景文字验证集 · 6651 张 · ProbIoU",
-          "en": "Scene text validation · 6651 images · ProbIoU"
-        }
-      },
-      "display": [
-        {
-          "receipt_field": "map_50",
-          "field": "map_50",
-          "metric": "scene-text-ap50",
-          "labels": {"zh": "文字框 AP50", "en": "Text box AP50"}
-        },
-        {
-          "receipt_field": "map_50_95",
-          "field": "map_50_95",
-          "metric": "scene-text-ap50-95",
-          "labels": {"zh": "文字框 AP50–95", "en": "Text box AP50–95"}
-        }
-      ]
-    },
     "reid": {
       "required": [
         "rank1",
@@ -61,6 +35,41 @@
           "labels": {
             "zh": "检索 mAP",
             "en": "Retrieval mAP"
+          }
+        }
+      ]
+    },
+    "scene-text": {
+      "expected_images": 6651,
+      "required": [
+        "map_50",
+        "map_50_95"
+      ],
+      "dataset": "COCO-Text + HierText val",
+      "evaluation_scope": {
+        "value": "scene_text_val_6651_probiou",
+        "labels": {
+          "zh": "场景文字验证集 · 6651 张 · ProbIoU",
+          "en": "Scene text validation · 6651 images · ProbIoU"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "map_50",
+          "field": "map_50",
+          "metric": "scene-text-ap50",
+          "labels": {
+            "zh": "文字框 AP50",
+            "en": "Text box AP50"
+          }
+        },
+        {
+          "receipt_field": "map_50_95",
+          "field": "map_50_95",
+          "metric": "scene-text-ap50-95",
+          "labels": {
+            "zh": "文字框 AP50–95",
+            "en": "Text box AP50–95"
           }
         }
       ]
