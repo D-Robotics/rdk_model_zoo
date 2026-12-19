@@ -350,3 +350,28 @@ For each tensor the exporter checks all 40 class decisions and the reconstructed
 probabilities before writing the graph and SHA-256 manifest to a new directory.
 Use logits only for greedy decoding. Apply Softmax before interpreting confidence.
 Repeat full board accuracy and performance measurements for the new artifact.
+
+### X5 PP-OCRv6 Medium logits calibration
+
+To reproduce the 100 inputs from the IIIT5K training crops, run these commands at the repository root before export.
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration --role rec --images "$IIIT5K/train" --output calibration --count 100
+python3 -m utils.py_utils.x5_calibration calibration raw_dir --shape 1 3 48 320 --count 100 > raw-manifest.json
+```
+
+For greedy CTC on X5 use [the logits recipe](recipes/ppocrv6-medium-rec-logits-x5.yaml)
+with the verified `logits/model.onnx` above. In a fresh compiler directory
+mount that file as `model.onnx` and the headerless 100-crop directory as
+`calibration/`. Copy the recipe into the directory and run the following
+command in the X5 toolchain.
+
+```bash
+hb_mapper makertbin --config ppocrv6-medium-rec-logits-x5.yaml --model-type onnx
+```
+
+Keep `max_percentile: 1.0` for this recipe. With identical logits and the
+same 100 IIIT5K training crops, exact matches on the 3,000 test words
+increased from 912 at 0.9999 to 1,505 at 1.0. The matching FP32 replay
+scored 1,508. These results apply to this graph and calibration set.
+The separate Softmax recipe retains its original settings.

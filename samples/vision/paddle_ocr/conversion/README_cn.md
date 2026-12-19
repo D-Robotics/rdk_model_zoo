@@ -315,3 +315,26 @@ python -m samples.vision.paddle_ocr.conversion.ctc_logits --source model.onnx --
 
 沿用原图归一化后的 float32 NCHW 校准张量。脚本逐样本比对 40 个时间步的类别和还原后的概率，全部通过后才将模型与 SHA-256 清单写入新目录。
 logits 仅供贪心解码，计算置信度前须恢复 Softmax。新制品需重新测量全量板端精度与性能。
+
+### X5 PP-OCRv6 Medium logits 校准
+
+在导出前，从仓库根目录运行以下命令，用 IIIT5K 训练集文字图复现本次校准输入。
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration --role rec --images "$IIIT5K/train" --output calibration --count 100
+python3 -m utils.py_utils.x5_calibration calibration raw_dir --shape 1 3 48 320 --count 100 > raw-manifest.json
+```
+
+X5 贪心 CTC 使用 [logits 配置](recipes/ppocrv6-medium-rec-logits-x5.yaml)。
+在独立的编译目录中，把上一步已校验的 `logits/model.onnx` 挂载为
+`model.onnx`，把 100 张文字裁剪图生成的无文件头浮点数据目录挂载为
+`calibration/`。将配置文件复制到编译目录，在 X5 工具链中运行以下命令。
+
+```bash
+hb_mapper makertbin --config ppocrv6-medium-rec-logits-x5.yaml --model-type onnx
+```
+
+本配置使用 `max_percentile: 1.0`。固定 logits 图和 100 张 IIIT5K 训练图后，
+在 3,000 张测试图上，整词正确数从百分位 0.9999 的 912 增加到 1.0 的 1,505。
+同输入 FP32 回放正确数为 1,508。结果仅适用于本图和本次校准集。
+原 Softmax 配置保持不变。
