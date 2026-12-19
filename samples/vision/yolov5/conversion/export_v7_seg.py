@@ -70,6 +70,7 @@ def export(source, weights, image, output):
     cases = [torch.from_numpy(padded[:, :, ::-1].copy()).permute(2, 0, 1)[None].float() / 255,
              torch.rand(1, 3, 640, 640, generator=torch.Generator().manual_seed(7))]
     names = ["pred_8", "pred_16", "pred_32", "proto"]
+    output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp, torch.no_grad(), torch.backends.mkldnn.flags(enabled=False):
         refs = []
         for x in cases:

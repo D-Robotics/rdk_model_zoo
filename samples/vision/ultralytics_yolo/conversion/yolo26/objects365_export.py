@@ -129,6 +129,7 @@ def main(task, pins, forward):
     for flag in ('weights', 'image', 'output'):
         parser.add_argument('--' + flag, type=Path, required=True)
     parser.add_argument('--opset', type=int, choices=(11, 17), required=True)
+    args = parser.parse_args()
     import torch
     torch.backends.mkldnn.enabled = False
-    convert(**vars(parser.parse_args()), task=task, pins=pins, forward=forward)
+    convert(**vars(args), task=task, pins=pins, forward=forward)

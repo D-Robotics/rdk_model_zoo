@@ -21,6 +21,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "objects365.hpp"
 #include "yolo.hpp"
 
 namespace {
@@ -409,6 +410,120 @@ void run_segment(int classes) {
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
 }
 
+void run_objects365_topk() {
+  yolo::Objects365TopK top;
+  // Same cell, two classes and a scale tie. Use reverse insertion order
+  // to ensure ranking does not depend on the order in which scales arrive.
+  std::vector<float> scores(365, -10.0f);
+  scores[5] = scores[364] = 4.0f;
+  top.add(scores, 2, 0.0f);
+  top.add(scores, 0, 0.0f);
+  top.add({5.0f, 0.0f}, 1, 0.0f);
+  const auto selected = top.take();
+  expect(selected.size() == 5);
+  expect(selected[0].scale == 1 && selected[0].index == 0);
+  expect(selected[1].scale == 0 && selected[1].index == 5);
+  expect(selected[2].scale == 0 && selected[2].index == 364);
+  expect(selected[3].scale == 2 && selected[3].index == 5);
+  expect(selected[4].scale == 2 && selected[4].index == 364);
+
+  top.add(std::vector<float>(400, 1.0f), 2, 0.0f);
+  top.add(std::vector<float>(400, 1.0f), 1, 0.0f);
+  top.add({2.0f}, 0, 0.0f);
+  const auto capped = top.take();
+  expect(capped.size() == 300);
+  expect(capped[0].scale == 0 && capped[0].logit == 2.0f);
+  for (int i = 1; i < 300; ++i)
+    expect(capped[i].scale == 1 && capped[i].index == i - 1);
+  expect(top.take().empty());
+}
+
+void run_v7_segment() {
+  install_input(640, 640);
+  // Intentionally not in scale order.
+  output_metadata = {float_map(160, 160, 32), float_map(40, 40, 351),
+                     float_map(80, 80, 351), float_map(20, 20, 351)};
+  yolo::YoloSegment::Config config;
+  config.model_path = "v7-segment-fixture.bin";
+  for (int invalid_classes : {15, 365}) {
+    config.classes = invalid_classes;
+    bool rejected = false;
+    try {
+      yolo::YoloSegment model(config);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    expect(rejected);
+  }
+  config.classes = 80;
+  config.mask_threshold = 0.7f;
+  yolo::YoloSegment model(config);
+  expect(model.is_v7() && !model.direct_ltrb());
+  const yolo::YoloSegment::Input input{constant_bgr(101, 200), 101, 200};
+  const auto prepared = model.preprocess(input);
+  expect(prepared.transform.shift_y == 158);
+  expect(prepared.transform.shift_x == 0);
+  expect(near_value(prepared.transform.scale_x, 3.2));
+  expect(prepared.model_frame_bgr[0] == 114);
+  // Rounded height 323, with asymmetric padding of 158 and 159.
+  expect(prepared.model_frame_bgr[158 * 640 * 3] == 60);
+  expect(prepared.model_frame_bgr[480 * 640 * 3] == 60);
+  expect(prepared.model_frame_bgr[481 * 640 * 3] == 114);
+
+  bool cap = false;
+  fill_outputs = [&](hbDNNTensor *outputs, int count) {
+    fill_negative(outputs, count);
+    float *head = tensor_data(outputs + output_index(outputs, count, 80, 80, 351));
+    float *proto = tensor_data(outputs + output_index(outputs, count, 160, 160, 32));
+    for (int i = 0; i < 160 * 160; ++i) proto[i * 32] = 1.0f;
+    auto logit = [](float p) { return std::log(p / (1.0f - p)); };
+    auto candidate = [&](int cell, int anchor, int label, float score,
+                         float anchor_w, float anchor_h) {
+      float *row = head + (cell * 3 + anchor) * 117;
+      row[0] = row[1] = 0.0f;
+      row[2] = logit(0.5f * std::sqrt(10.0f / anchor_w));
+      row[3] = logit(0.5f * std::sqrt(13.0f / anchor_h));
+      row[4] = logit(score);
+      row[5 + label] = 10.0f;
+      std::fill(row + 85, row + 117, 0.0f);
+      row[85] = 1.0f;
+    };
+    candidate(kAnchor, 0, 5, 0.8f, 10, 13);
+    candidate(kAnchor, 1, 5, 0.7f, 16, 30);
+    candidate(kAnchor, 2, 6, 0.6f, 33, 23);
+    if (cap) {
+      // Add 300 disjoint boxes with scores below the two retained boxes.
+      for (int i = 0; i < 300; ++i)
+        candidate((i / 30 + 1) * 2 * 80 + (i % 30 + 1) * 2,
+                  0, 5, 0.5f, 10, 13);
+    }
+  };
+  const auto first = model.postprocess(model.infer(prepared));
+  expect(first.detections.size() == 2);
+  for (int i = 0; i < 2; ++i) {
+    const auto& det = first.detections[i];
+    expect(det.class_id == 5 + i);
+    expect(near_value(det.x1, 319.0));
+    expect(near_value(det.x2, 329.0));
+    expect(near_value(det.y1, 317.5));
+    expect(near_value(det.y2, 330.5));
+    const float obj = i == 0 ? 0.8f : 0.6f;
+    expect(near_value(det.score, obj / (1.0 + std::exp(-10.0))));
+    expect(!det.mask.bytes.empty());
+    // Objectness scales the coefficient: sigmoid(0.8) < 0.7, whereas
+    // sigmoid(1.0) > 0.7. This catches loss of the upstream scaling.
+    expect(std::all_of(det.mask.bytes.begin(), det.mask.bytes.end(),
+                       [](uint8_t v) { return v == 0; }));
+  }
+  cap = true;
+  const auto prediction = model.predict(input);
+  expect(prediction.result.detections.size() == 300);
+  expect(prediction.result.detections[0].class_id == 5);
+  expect(prediction.result.detections[1].class_id == 6);
+  expect(near_value(prediction.result.detections.back().score,
+                    0.5 / (1.0 + std::exp(-10.0))));
+}
+
 void run_pose() {
   install_input(640, 640);
   install_stride_outputs(1, 51, false);
@@ -649,6 +764,8 @@ int main() {
     run_detect();
     run_segment(80);
     run_segment(365);
+    run_objects365_topk();
+    run_v7_segment();
     run_pose();
     run_classify();
     run_obb();

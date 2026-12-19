@@ -693,6 +693,7 @@ class YoloSegment {
   int input_h() const;
   int input_w() const;
   bool direct_ltrb() const;
+  bool is_v7() const;
 
   Prepared preprocess(const Input& input) const;
   RawResult infer(const Prepared& prepared);

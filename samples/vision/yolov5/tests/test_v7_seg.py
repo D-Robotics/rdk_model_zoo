@@ -1,8 +1,12 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
 import numpy as np
 
+from samples.vision.yolov5.evaluator.eval_v7_seg import predictor
 from samples.vision.yolov5.runtime.python.segmentation import decode, letterbox
 
 
@@ -40,3 +44,49 @@ class PackedSegmentation(unittest.TestCase):
         self.assertEqual(geo, (0, 160, 640, 319, 640, 319))
         self.assertTrue((image[:160] == 114).all())
         self.assertTrue((image[479:] == 114).all())
+
+    def test_invalid_decode_parameters(self):
+        for frame in (None, np.empty((0, 1, 3), np.uint8), np.zeros((1, 1, 3)), np.zeros((2, 2), np.uint8)):
+            with self.assertRaises(ValueError):
+                letterbox(frame)
+        for geometry in ((), (0, 0, 0, 640, 640, 640), (1, 0, 640, 640, 640, 640)):
+            with self.assertRaises(ValueError):
+                decode(self.outputs, geometry)
+        for field in ("score", "nms"):
+            for value in (-.01, 1.01, np.nan, True):
+                with self.assertRaisesRegex(ValueError, field):
+                    decode(self.outputs, self.geometry, **{field: value})
+
+    @patch("utils.py_utils.runtime.RuntimeSession")
+    def test_standalone_board_inputs(self, session_type):
+        frame = np.zeros((320, 640, 3), np.uint8)
+        for target in ("x5", "s100", "s100p", "s600"):
+            with self.subTest(target=target):
+                shapes = ({"image": (1, 3, 640, 640)} if target == "x5" else
+                          {"uv": (1, 320, 320, 2), "y": (1, 640, 640, 1)})
+                session = session_type.return_value
+                session.reset_mock()
+                session.runtime = SimpleNamespace(
+                    model_names=["seg"], input_names={"seg": list(shapes)},
+                    input_shapes={"seg": shapes}, input_dtypes={"seg": dict.fromkeys(shapes, "uint8")},
+                )
+                session.run.return_value = {"seg": self.outputs}
+                predict = predictor(SimpleNamespace(backend=target, model="artifact"))
+                session_type.assert_called_with("artifact", target=target)
+                session.load.assert_called_once_with()
+                self.assertEqual(predict(frame)[0].shape, (0, 4))
+                session.run.assert_called_once()
+                inputs = session.run.call_args.args[0]["seg"]
+                self.assertEqual(set(inputs), set(shapes))
+                for name, tensor in inputs.items():
+                    self.assertEqual(tensor.dtype, np.uint8)
+                    self.assertEqual(tensor.shape, (614400,) if target == "x5" else shapes[name])
+
+    @patch("utils.py_utils.runtime.RuntimeSession")
+    def test_invalid_board_model_count(self, session_type):
+        session = session_type.return_value
+        for names in ([], ["a", "b"]):
+            session.runtime = SimpleNamespace(model_names=names)
+            with self.assertRaisesRegex(ValueError, "standalone"):
+                predictor(SimpleNamespace(backend="s600", model="artifact"))
+        session.run.assert_not_called()

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Evaluate fixed YOLOE prompts or closed-set YOLOv9 segmentation on COCO val2017."""
+"""Evaluate YOLOv5 v7.0 instance segmentation on COCO val2017."""
 import argparse
 import hashlib
 import json
@@ -41,9 +41,9 @@ def predictor(args):
         from utils.py_utils.runtime import RuntimeSession
         session = RuntimeSession(args.model, target=args.backend)
         session.load()
-        meta = RuntimeMetadata.from_runtime(session.runtime)
-        if len(meta.model_names) != 1:
+        if len(getattr(session.runtime, "model_names", ()) or ()) != 1:
             raise ValueError("Expected a standalone model")
+        meta = RuntimeMetadata.from_runtime(session.runtime)
         binding = bind_nv12_inputs(resolve_platform(args.backend), meta.model_name, meta.input_names,
                                    meta.input_shapes, meta.input_dtypes, input_shape_override=(640, 640))
 

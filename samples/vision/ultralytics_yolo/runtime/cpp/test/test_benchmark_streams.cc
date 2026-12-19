@@ -543,6 +543,28 @@ int main() {
         }, {}, segment_config, yolo::run_segment_benchmark);
     expect(model_releases == 2);
 
+    // Four packed YOLOv5 v7 outputs must report their own implementation.
+    output_metadata = {float_map(80, 80, 351), float_map(40, 40, 351),
+                       float_map(20, 20, 351), float_map(160, 160, 32)};
+    fill_outputs = [](hbDNNTensor* outputs, int count) {
+      for (int i = 0; i < count; ++i)
+        std::fill_n(tensor_data(outputs + i),
+                    outputs[i].properties.alignedByteSize / 4, -100.0f);
+      const int head = output_index(outputs, count, 80, 80, 351);
+      float* row = tensor_data(outputs + head) + kAnchor * 351;
+      std::fill_n(row, 4, 0.0f);
+      row[4] = row[10] = 5.0f;
+      std::fill_n(row + 85, 32, 0.0f);
+      const int proto = output_index(outputs, count, 160, 160, 32);
+      std::fill_n(tensor_data(outputs + proto), 160 * 160 * 32, 0.0f);
+    };
+    run_wrapper_scenario<yolo::YoloSegment>(
+        "segment", image_path, directory + "/segment-v7.json", 1, {}, {
+            "\"implementation\": \"native_cpp_yolov5_v7_seg\"",
+            "\"outputs_per_frame\": 1",
+        }, {}, segment_config, yolo::run_segment_benchmark);
+    expect(model_releases == 2);
+
     // Pose wrapper: one skeleton detection per frame.
     install_stride_outputs(1, 51, false);
     install_input(640, 640);

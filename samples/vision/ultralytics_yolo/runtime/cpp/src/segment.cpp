@@ -110,9 +110,12 @@ struct YoloSegment::Impl {
     if (hbDNNGetOutputCount(&count, model_handle) != 0)
       throw std::runtime_error("Failed to query segmentation outputs");
     v7 = count == 4;
-    if (cfg.classes == 365 && (v7 || plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1))
+    if (cfg.classes == 365 && !v7 &&
+        (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1))
       throw std::invalid_argument("Objects365 requires a 640-square letterbox");
     if (v7) {
+      if (cfg.classes != 80)
+        throw std::invalid_argument("YOLOv5 v7 segmentation requires 80 COCO classes");
       if (plan.input_h != 640 || plan.input_w != 640 || cfg.resize_type != 1)
         throw std::invalid_argument("YOLOv5 v7 segmentation requires 640-square letterbox");
       output_set.bind(model_handle, 4, [&](const std::vector<OutputShape>& shapes) {
@@ -152,6 +155,7 @@ YoloSegment::~YoloSegment() = default;
 int YoloSegment::input_h() const { return impl_->plan.input_h; }
 int YoloSegment::input_w() const { return impl_->plan.input_w; }
 bool YoloSegment::direct_ltrb() const { return impl_->output_set.heads.direct_ltrb; }
+bool YoloSegment::is_v7() const { return impl_->v7; }
 
 YoloSegment::Prepared YoloSegment::preprocess(const Input& input) const {
   if (input.source_rows <= 0 || input.source_cols <= 0 ||
@@ -291,6 +295,8 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
           const float hw = 2 * sw * sw * anchors[scale][2 * a];
           const float hh = 2 * sh * sh * anchors[scale][2 * a + 1];
           Working w{x - hw, y - hh, x + hw, y + hh, score, id, {}};
+          // YOLOv5 v7.0 non_max_suppression scales x[:, 5:] by objectness,
+          // including the mask coefficients, before slicing the masks.
           for (int j = 0; j < kMces; ++j) w.mask_coeffs.push_back(obj * r[85 + j]);
           detections.push_back(std::move(w));
         }

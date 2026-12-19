@@ -69,6 +69,9 @@ class Objects365Contract(unittest.TestCase):
         cfg = YOLO26SegConfig("unused", classes_num=365, objects365=True)
         model = YOLO26Seg(cfg, runner=runner)
         boxes, scores, labels, masks = model.postprocess(out, 640, 640)
+        stretch = YOLO26SegConfig("unused", classes_num=365, objects365=True, resize_type=0)
+        with self.assertRaisesRegex(ValueError, "letterbox"):
+            YOLO26Seg(stretch, runner=runner).postprocess(out, 640, 640)
         self.assertEqual(len(masks), 2)
         np.testing.assert_array_equal(masks[0], masks[1])
         self.assertTrue(masks[0].any())

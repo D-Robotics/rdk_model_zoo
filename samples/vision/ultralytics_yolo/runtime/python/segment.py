@@ -323,6 +323,8 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres, *,
             )
     if objects365:
         from .objects365 import select_objects365
+        if transform.resize_type != 1:
+            raise ValueError("Objects365 segmentation requires letterbox preprocessing")
         if not direct or contract.classes != 365 or (height, width) != (640, 640):
             raise ValueError("Expected 640x640 direct Objects365 segmentation")
         boxes, scores, ids, coefficients = select_objects365(outputs, score_thres, segment=True)

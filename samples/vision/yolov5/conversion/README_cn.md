@@ -565,3 +565,5 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg --model seg-n/model.onnx 
 ```
 
 使用 opset 11、640 方形输入、等比居中填充 114、RGB 除以 255、NV12 板端输入及浮点 NHWC 输出。三个尺度各有三个 117 通道锚框，第四路是 160×160×32 掩码原型。板端使用编译产物和原清单，将 --backend 改为 x5、s100、s100p 或 s600，加 --capture-only。将结果目录复制到主机后运行 `python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score DIRECTORY --root coco`。Ultralytics C++ 使用 --task segment --score-thres 0.001 --nms-thres 0.6 --resize-type 1。v7 按类别执行 NMS，每张最多保留 300 个实例。
+
+`runtime/python/segmentation.py` 是纯数值模块。它提供等比例填充、输出绑定与 ROI 掩码解码，不负责加载模型、调用 SDK 或写文件。请使用上面的 `eval_v7_seg` 入口运行推理。板端制品须为单模型，X5 使用打包 NV12，S 系列使用独立 Y/UV 平面。

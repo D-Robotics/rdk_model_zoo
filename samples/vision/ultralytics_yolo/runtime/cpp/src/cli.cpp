@@ -763,6 +763,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
   return run_task_benchmark(
       options, source, main_model, validation.result.detections.size(),
       options.classes == 365 ? "native_cpp_objv1_seg_one2one" :
+      main_model->is_v7() ? "native_cpp_yolov5_v7_seg" :
       main_model->direct_ltrb() ? "native_cpp_yolo26_seg_ltrb"
                                 : "native_cpp_yolo_seg_dfl",
       "instance_masks", "in_memory_bgr_to_instance_masks",

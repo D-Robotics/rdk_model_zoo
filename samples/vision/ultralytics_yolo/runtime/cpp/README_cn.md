@@ -45,7 +45,7 @@ S100/S100P/S600 使用 split Y/UV `.hbm` 输入。每个板端目标构建一次
 |---|---|---|
 | detect | YOLO26 四通道 LTRB；YOLO11 系 64 通道 DFL | 支持显式指定 head |
 | pose | DFL/LTRB 框及对应关键点编码 | 功能参考 |
-| segment | DFL/LTRB 框及掩码系数/原型 | 功能参考 |
+| segment | COCO DFL/LTRB、YOLOv5 v7 打包检测头、YOLO26 Objects365 直接 LTRB | 功能参考 |
 | classify | 单个未量化 FLOAT32 1000 logits 向量 | 按步长取 Top-5，无结果图 |
 | obb | YOLO26 直接 LTRB 框加逐单元角度，九个输出 | 方形 stride-32 输入，DOTA 类别（默认 15） |
 
@@ -141,7 +141,7 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 | `--nms-thres` | detect `0.7`，segment/pose `0.45`，obb `0.2` | NMS IoU 阈值 |
 | `--kpt-conf-thres` | `0.5` | 姿态关键点置信度 |
 | `--topk` | `5` | 分类 Top-K |
-| `--classes` | `15` | OBB 类别通道数 |
+| `--classes` | `15`（OBB）、`80`（segment） | OBB 类别通道数；分割支持 COCO 80 类或 Objects365 365 类 |
 | `--angle-sign` | `1` | OBB 角度符号约定 |
 | `--angle-offset` | `0` | OBB 角度偏移（度） |
 | `--no-regularize` | `false` | 保留未正则化的 OBB 框 |
@@ -212,7 +212,7 @@ Python 分类默认 stretch。C++ 侧传 `--resize-type 0` 即可切换为 stret
 <a id="pose-segment-output-contract"></a>
 ## 姿态与分割输出契约
 
-两者要求输入为边长可被 32 整除的方形、batch=1、未量化 FLOAT32 NHWC 输出。
+标准姿态与分割检测头要求输入为边长可被 32 整除的方形、batch=1、未量化 FLOAT32 NHWC 输出。
 按空间形状和通道数匹配角色，不依赖 SDK 输出顺序：stride 8/16/32 各有分类
 （姿态 1 类、分割 80 类）、框（4 通道直接 LTRB 或 64 通道 DFL）、附加信息
 （姿态 51 个关键点值、分割 32 个掩码系数）。三个尺度必须使用同一框编码。
@@ -226,10 +226,22 @@ Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python
 资源。DFL 和直接距离数学位于 `inc/yolo.hpp`（`decode_box_dfl`、
 `decode_box_ltrb`）；关键点公式、NMS 和绘图策略与上文描述一致。
 
-分割和姿态会丢弃越过模型输入边界的框。分割采用不区分类别的 NMS，输出的是
+标准 COCO 分割和姿态检测头会丢弃越过模型输入边界的框。标准 COCO 分割采用不区分类别的 NMS。分割输出的是
 **模型输入尺寸**的三联图（框、
 彩色掩码、叠加图），总宽为 `3 * input_width`。姿态按其缩放/填充运算
 在原图绘制。结果图保存失败会非零退出。
+
+YOLOv5 v7 分割使用四个 FLOAT32 NHWC 输出：stride 8/16/32 网格各有 351 个通道
+（三个 anchor，每个 117 个值），另有一个 160×160×32 原型。要求 `--classes 80`、
+640×640 输入和 `--resize-type 1`（letterbox，填充值为 114）。解码时使用
+objectness 加权得分和掩码系数，按类别执行 NMS 并最多保留 300 个检测结果。
+benchmark 实现标识为 `native_cpp_yolov5_v7_seg`。
+
+YOLO26 Objects365 分割要求 `--classes 365`、640×640 输入和 `--resize-type 1`。
+十输出检测头在每个尺度使用 365 个分类通道、4 个直接 LTRB 框通道、32 个掩码
+系数及 NHWC 原型。在所有尺度的网格/类别对中全局选取分数最高的 300 个结果，
+无需 NMS，同一网格可保留多个类别。上述运行时契约描述支持的导出格式，
+板端制品仍需验证。
 
 <a id="obb-output-contract"></a>
 ## 旋转框输出契约

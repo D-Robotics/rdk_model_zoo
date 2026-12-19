@@ -46,7 +46,7 @@ target; the same source compiles against both stacks.
 |---|---|---|
 | detect | YOLO26 four-channel LTRB; YOLO11-family 64-channel DFL | Explicit head selection |
 | pose | DFL/LTRB boxes and corresponding keypoint encoding | Functional reference |
-| segment | DFL/LTRB boxes and mask coefficients/prototypes | Functional reference |
+| segment | COCO DFL/LTRB, YOLOv5 v7 packed heads, YOLO26 Objects365 direct-LTRB | Functional reference |
 | classify | One unquantized FLOAT32 vector of 1000 logits | Stride-aware Top-5, no result image |
 | obb | YOLO26 direct-LTRB boxes plus a per-cell angle, nine outputs | Square stride-32 input, DOTA classes (default 15) |
 
@@ -149,7 +149,7 @@ Detect/pose/segment draw a result image; classify prints Top-K only.
 | `--nms-thres` | `0.7` detect, `0.45` segment/pose, `0.2` obb | NMS IoU threshold |
 | `--kpt-conf-thres` | `0.5` | Pose keypoint confidence |
 | `--topk` | `5` | Classification Top-K |
-| `--classes` | `15` | OBB class channels |
+| `--classes` | `15` (OBB), `80` (segment) | OBB class channels; segment supports 80 COCO or 365 Objects365 classes |
 | `--angle-sign` | `1` | OBB angle sign convention |
 | `--angle-offset` | `0` | OBB angle offset in degrees |
 | `--no-regularize` | `false` | Keep OBB boxes unregularized |
@@ -221,7 +221,7 @@ Python classification on S and Python YOLO26 use stretch. Pass
 <a id="pose-segment-output-contract"></a>
 ## Pose and segmentation output contract
 
-Both tasks require square input dimensions divisible by 32, batch one and
+The standard pose and segmentation heads require square input dimensions divisible by 32, batch one and
 unquantized FLOAT32 NHWC outputs. Roles are matched by spatial shape and
 channels, not output enumeration: strides 8/16/32 each contain classes
 (pose 1, segment 80), boxes (4 direct LTRB or 64 DFL) and extras (pose 51
@@ -240,11 +240,27 @@ DFL and direct-distance decode math lives in `inc/yolo.hpp`
 (`decode_box_dfl`, `decode_box_ltrb`); the keypoint equations, NMS and
 rendering policies follow the behavior described above.
 
-Both tasks discard boxes crossing the model-input boundary. Segment uses
-class-agnostic NMS and renders a **model-input-sized** three-panel image
+The standard COCO segmentation and pose heads discard boxes crossing the
+model-input boundary. Standard COCO segmentation uses class-agnostic NMS.
+Segment renders a **model-input-sized** three-panel image
 (detections, colored mask, combined), with total width `3 * input_width`. Pose
 renders on the original image using its resize/padding arithmetic. A failed
 image save produces a nonzero exit.
+
+YOLOv5 v7 segmentation uses four FLOAT32 NHWC outputs: 351 channels per
+stride-8/16/32 grid (three anchors, each with 117 values) and a
+160-by-160-by-32 prototype. It requires `--classes 80`, 640-by-640 input
+and `--resize-type 1` (letterbox with padding 114). It decodes anchor boxes
+with objectness-weighted scores and mask coefficients, then applies class-wise
+NMS and retains at most 300 detections. Its benchmark implementation is
+`native_cpp_yolov5_v7_seg`.
+
+YOLO26 Objects365 segmentation uses `--classes 365`, 640-by-640 input and
+`--resize-type 1`. The ten-output head uses 365 class channels per scale,
+four direct LTRB box channels, 32 mask coefficients and the NHWC prototype.
+It selects the highest 300 cell/class pairs globally across all scales without
+NMS; multiple classes from one cell may be retained. These runtime contracts
+describe supported exports and do not establish board-artifact validation.
 
 <a id="obb-output-contract"></a>
 ## Oriented-box output contract

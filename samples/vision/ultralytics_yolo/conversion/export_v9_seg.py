@@ -9,7 +9,6 @@ from tempfile import TemporaryDirectory
 from types import MethodType
 
 import cv2
-import numpy as np
 import onnxruntime as ort
 import torch
 from ultralytics import YOLO
@@ -57,7 +56,10 @@ def convert(weights, annotation, test_image, output):
             or head.stride.tolist() != [8, 16, 32] or head.nm != 32
             or labels != [model.names[i] for i in range(80)]):
         raise ValueError("Unexpected YOLOv9 COCO model")
-    rgb = cv2.cvtColor(cv2.resize(cv2.imread(str(test_image)), (640, 640)), cv2.COLOR_BGR2RGB)
+    bgr = cv2.imread(str(test_image))
+    if bgr is None:
+        raise ValueError("Unreadable test image")
+    rgb = cv2.cvtColor(cv2.resize(bgr, (640, 640)), cv2.COLOR_BGR2RGB)
     image = torch.from_numpy(rgb).permute(2, 0, 1).contiguous().float()[None] / 255
     cases = []
     for x in (torch.rand(image.shape, generator=torch.Generator().manual_seed(9)), image):
@@ -72,6 +74,7 @@ def convert(weights, annotation, test_image, output):
     head.forward = MethodType(segment, head)
     kinds = ["cls", "box", "mces"]
     names = [f"{k}_{s}" for s in (8, 16, 32) for k in kinds] + ["protos"]
+    output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         path = Path(tmp) / "model.onnx"
         torch.onnx.export(model, image, str(path), input_names=["images"], output_names=names,
