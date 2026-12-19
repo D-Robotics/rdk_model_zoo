@@ -199,8 +199,8 @@ class LTRBBindingTests(unittest.TestCase):
 
     def test_classification_threshold_uses_declared_domain(self):
         raw_threshold = np.float32(-np.log(1.0 / 0.25 - 1.0))
-        raw_below = np.nextafter(raw_threshold, -np.inf)
-        raw_above = np.nextafter(raw_threshold, np.inf)
+        raw_below = np.nextafter(raw_threshold, -np.inf, dtype=np.float32)
+        raw_above = np.nextafter(raw_threshold, np.inf, dtype=np.float32)
 
         def outputs_for(value):
             outputs = {}
@@ -229,7 +229,7 @@ class LTRBBindingTests(unittest.TestCase):
         probabilities = DFLDetectionContract(
             classes=1, reg_bins=1, strides=(8, 16, 32),
             classification="probabilities", nms="classwise")
-        probability_below = np.nextafter(np.float32(0.25), -np.inf)
+        probability_below = np.nextafter(np.float32(0.25), -np.inf, dtype=np.float32)
         probability_outputs = outputs_for(0.0)
         for stride in probabilities.strides:
             probability_outputs[f"cls_{stride}"].fill(0.0)
