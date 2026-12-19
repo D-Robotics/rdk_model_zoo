@@ -31,6 +31,8 @@
     'asr':          { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
   };
 
+  TASK_MAP['语义分割'] = TASK_MAP['semantic-segmentation'] = TASK_MAP.semseg;
+
   const DOMAINS = [
     { id: 'vision',     zh: '计算机视觉', en: 'Computer Vision', color: '#2563eb' },
     { id: 'llm',        zh: '大语言模型', en: 'LLM',             color: '#7c3aed' },
