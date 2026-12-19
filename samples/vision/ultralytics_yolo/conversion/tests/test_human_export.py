@@ -33,3 +33,32 @@ class HumanExportTest(unittest.TestCase):
         self.assertEqual(x.shape, (1, 3, 640, 640))
         np.testing.assert_allclose(x[0, :, 159, 0], 114 / 255)
         np.testing.assert_allclose(x[0, :, 160, 0], [1, 127 / 255, 0])
+
+    def test_calibration_matches_rounded_letterbox(self):
+        from samples.vision.ultralytics_yolo.conversion.prepare_human_calibration import generate
+
+        cv2, np = export_human.cv2, export_human.np
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            frame = np.full((9, 17, 3), [10, 32, 254], np.uint8)
+            self.assertTrue(cv2.imwrite(str(root / "a.png"), frame))
+            generate(root, root / "cal")
+            image = cv2.imread(str(root / "cal/images/00000.png"))
+            np.testing.assert_array_equal(image[149, 0], [114] * 3)
+            np.testing.assert_array_equal(image[150, 0], frame[0, 0])
+            np.testing.assert_array_equal(image[488, 0], frame[0, 0])
+            np.testing.assert_array_equal(image[489, 0], [114] * 3)
+            with self.assertRaises(FileExistsError):
+                generate(root, root / "cal")
+
+    def test_calibration_rejects_partial_inputs(self):
+        from samples.vision.ultralytics_yolo.conversion.prepare_human_calibration import generate
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in (None, "broken.jpg"):
+                if name:
+                    (root / name).write_bytes(b"invalid")
+                with self.assertRaises(ValueError):
+                    generate(root, root / "cal")
+                self.assertFalse((root / "cal").exists())
