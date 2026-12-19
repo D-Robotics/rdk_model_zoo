@@ -9,6 +9,9 @@ int main() {
   auto blt = retrieval::profile("mobileclip_blt");
   if (blt.width != 512 || blt.interpolation != cv::INTER_LINEAR ||
       retrieval::prepare(image, blt) != data) return 6;
+  auto mc2b = retrieval::profile("mobileclip2_b");
+  if (mc2b.width != 512 || mc2b.interpolation != cv::INTER_LINEAR ||
+      retrieval::prepare(image, mc2b) != data) return 7;
   auto s4 = retrieval::prepare(image, retrieval::profile("mobileclip2_s4"));
   if (s4.size() != 3 * 256 * 256 ||
       std::abs(s4[128 * 256 + 128] - (128.f / 255 - 0.48145466f) / 0.26862954f) > 1e-6) return 4;

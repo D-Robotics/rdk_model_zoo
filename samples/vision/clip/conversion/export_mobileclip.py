@@ -115,14 +115,36 @@ def export_graph(model, sample, path, role, opset, packed_qkv):
             torch.onnx.unregister_custom_op_symbolic("aten::unflatten", opset)
 
 
-def blt_encoder(script):
-    """Recover the image branch from the pinned text-only TorchScript entry point."""
+MC2B_CHECKPOINT = "144b1344f5f01f08af8be1077f0db5eec95bf0fd1e349c1e9ca6102724448486"
+
+
+def image_source(name, blt_image, mc2b_checkpoint):
+    if mc2b_checkpoint is not None:
+        if blt_image or name != "mobileclip2_b.ts":
+            raise ValueError("--mc2b-checkpoint requires mobileclip2_b.ts alone")
+        if digest(mc2b_checkpoint) != MC2B_CHECKPOINT:
+            raise ValueError("Unexpected Apple MobileCLIP2-B checkpoint")
+        return True
+    if blt_image and name != "mobileclip_blt.ts":
+        raise ValueError("--blt-image requires mobileclip_blt.ts")
+    return blt_image
+
+
+def paired_encoder(script, checkpoint):
+    """Verify the text branch before exporting the corresponding image encoder."""
     import mobileclip
     import torch
     from samples.vision.clip.runtime.python.simple_tokenizer import PromptTokenizer
 
     full, _, _ = mobileclip.create_model_and_transforms("mobileclip_b", reparameterize=False)
-    full.load_state_dict(script.state_dict(), strict=True)
+    if checkpoint is None:
+        full.load_state_dict(script.state_dict(), strict=True)
+    else:
+        from mobileclip.modules.common.mobileone import reparameterize_model
+        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        full.load_state_dict(state, strict=True)
+        del state
+        full = reparameterize_model(full.eval())
     full.eval()
     tokens = torch.from_numpy(PromptTokenizer()(["a diagram", "a photo of a dog", "a red car", "a photo of a bird"]))
     with torch.no_grad():
@@ -140,16 +162,15 @@ def blt_encoder(script):
     return ImageEncoder().eval()
 
 
-def export(source, output, image=None, opset=17, blt_image=False):
+def export(source, output, image=None, opset=17, blt_image=False, mc2b_checkpoint=None):
     import onnxruntime as ort
     import torch
 
     profile, role, width = specification(source.name)
     if digest(source) != SOURCES[source.name] or output.exists():
         raise ValueError("Expected the pinned source and a new output directory")
-    if blt_image:
-        if source.name != "mobileclip_blt.ts":
-            raise ValueError("--blt-image requires mobileclip_blt.ts")
+    paired = image_source(source.name, blt_image, mc2b_checkpoint)
+    if paired:
         role = "image"
     torch.set_num_threads(1)
     if role == "image":
@@ -164,13 +185,13 @@ def export(source, output, image=None, opset=17, blt_image=False):
         prompts = ["a diagram", "a photo of a dog", "a red car", "a photo of a bird"]
         inputs = [row[None] for row in PromptTokenizer()(prompts)]
     model = torch.jit.load(str(source), map_location="cpu").float().eval()
-    if blt_image:
-        model = blt_encoder(model)
+    if paired:
+        model = paired_encoder(model, mc2b_checkpoint)
     with TemporaryDirectory(dir=output.parent) as temp, torch.no_grad():
         path = Path(temp) / (role + ".onnx")
         expected = [model(torch.from_numpy(x)).numpy() for x in inputs]
         export_graph(model, torch.from_numpy(inputs[0]), path, role, opset,
-                     source.name == "mobileclip2_b.ts")
+                     role == "text" and source.name == "mobileclip2_b.ts")
         del model
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 1
@@ -187,6 +208,8 @@ def export(source, output, image=None, opset=17, blt_image=False):
                       input_shape=list(inputs[0].shape), width=width, sha256=digest(path), max_abs=errors)
         if role == "image":
             report["image_sha256"] = digest(image)
+            if mc2b_checkpoint is not None:
+                report["image_checkpoint_sha256"] = MC2B_CHECKPOINT
         else:
             report["prompts"] = prompts
         output.mkdir()
@@ -202,4 +225,5 @@ if __name__ == "__main__":
     parser.add_argument("--opset", choices=(11, 17), type=int, default=17)
     parser.add_argument("--image", type=Path)
     parser.add_argument("--blt-image", action="store_true", help="Export the embedded MobileCLIP-BLT image encoder")
+    parser.add_argument("--mc2b-checkpoint", type=Path, help="Apple MobileCLIP2-B image and text checkpoint")
     export(**vars(parser.parse_args()))

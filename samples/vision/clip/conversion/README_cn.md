@@ -154,3 +154,14 @@ clip_rank --profile mobileclip2_s4 model.hbm test.jpg texts.f32
 python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
 python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
 ```
+
+### MobileCLIP2-B
+
+Ultralytics 的 `mobileclip2_b.ts` 提供文本入口。导出图像编码器时需要另行获取 [Apple 配套权重](https://huggingface.co/apple/MobileCLIP2-B/tree/c61288acd0f82f59f99bc4b8691ba1c2c100597a)，遵守其[许可](https://huggingface.co/apple/MobileCLIP2-B/blob/c61288acd0f82f59f99bc4b8691ba1c2c100597a/LICENSE)，使用上文 BLT 所列 Apple 源码和依赖。导出器校验两个文件的摘要，严格加载 Apple 权重，并用四条提示词对照归一化文本向量，再导出图像编码器。
+
+校准、检索评测和 C++ 排序统一使用 `--profile mobileclip2_b`。图像按短边双线性缩放到 224 像素，中心裁剪 224 × 224，RGB 缩放到 [0, 1]。文本库单独生成，每条向量 512 维。X5 图像使用 opset 11，S 系列使用 17。四份 `recipes/mobileclip2_b_*.yaml` 用于转换，板端结果另行记录。
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --mc2b-checkpoint mobileclip2_b.pt --image test.jpg --output mc2b-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --output mc2b-text
+```

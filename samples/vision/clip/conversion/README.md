@@ -169,3 +169,14 @@ The traced forward accepts text only. To reconstruct the image encoder, put the 
 python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --blt-image --image test.jpg --output blt-image --opset 17
 python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip_blt.ts --output blt-text
 ```
+
+### MobileCLIP2-B
+
+The Ultralytics `mobileclip2_b.ts` entry point encodes text only. To add the image branch, use the [Apple checkpoint](https://huggingface.co/apple/MobileCLIP2-B/tree/c61288acd0f82f59f99bc4b8691ba1c2c100597a) under its [license](https://huggingface.co/apple/MobileCLIP2-B/blob/c61288acd0f82f59f99bc4b8691ba1c2c100597a/LICENSE) and the Apple source and dependencies listed for BLT above. The exporter checks both file hashes, loads the Apple weights strictly and compares four normalized text embeddings with the Ultralytics trace before exporting the image branch.
+
+Use `--profile mobileclip2_b` for calibration, retrieval and C++ ranking. Resize the short side to 224 pixels using bilinear interpolation, center crop to 224 × 224 and scale RGB to [0, 1]. Build a separate 512-dimensional text gallery. Use image opset 11 for X5 and 17 for S-series devices. The four `recipes/mobileclip2_b_*.yaml` files are conversion templates. Board results are tracked separately.
+
+```bash
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --mc2b-checkpoint mobileclip2_b.pt --image test.jpg --output mc2b-image --opset 17
+python3 -m samples.vision.clip.conversion.export_mobileclip --source mobileclip2_b.ts --output mc2b-text
+```
