@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -680,6 +681,93 @@ Protocol model_protocol(const SdkModel &model) {
 }
 } // namespace
 
+namespace {
+struct HeadPlan {
+  yolo::OutputShape shape;
+  yolo::FloatOutputPlan floating{};
+  size_t row = 0, cell = 0, required = 0;
+  std::vector<float> scales;
+};
+
+HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
+  HeadPlan plan;
+#ifdef YOLO_DNN_STACK_UCP
+  if (allow_scale && p.quantiType == SCALE) {
+    const auto *dim = p.validShape.dimensionSize;
+    if (p.validShape.numDimensions != 4 || dim[0] != 1 || dim[1] <= 0 ||
+        dim[2] <= 0 || dim[3] <= 0 || dim[3] > 4585 || p.alignedByteSize <= 0)
+      throw std::invalid_argument("Invalid YOLOE SCALE shape");
+    plan.shape = {dim[1], dim[2], dim[3]};
+    const bool proto = dim[1] == 160;
+    const int width = proto ? 1 : 4;
+    if (p.tensorType != (proto ? HB_DNN_TENSOR_TYPE_S8 : HB_DNN_TENSOR_TYPE_S32) ||
+        p.stride[3] != width || p.stride[2] < width * dim[3] ||
+        p.stride[1] <= 0 || p.stride[0] <= 0)
+      throw std::invalid_argument("Invalid YOLOE integer layout");
+    plan.cell = p.stride[2];
+    plan.row = p.stride[1];
+    const size_t bytes = p.alignedByteSize;
+    const size_t line = yolo::checked_span(plan.cell, dim[2] - 1,
+                                           width * dim[3], bytes);
+    plan.required = yolo::checked_span(plan.row, dim[1] - 1, line, bytes);
+    if (plan.row < line || size_t(p.stride[0]) < plan.required)
+      throw std::invalid_argument("Overlapping YOLOE strides");
+    const auto &q = p.scale;
+    if (!q.scaleData || (q.scaleLen != 1 &&
+        (q.scaleLen != dim[3] || p.quantizeAxis != 3)) ||
+        (q.zeroPointLen && (!q.zeroPointData ||
+          (q.zeroPointLen != 1 && q.zeroPointLen != dim[3]))))
+      throw std::invalid_argument("Invalid YOLOE scale metadata");
+    for (int i = 0; i < q.zeroPointLen; ++i)
+      if (q.zeroPointData[i] != 0)
+        throw std::invalid_argument("Expected symmetric YOLOE quantization");
+    for (int c = 0; c < dim[3]; ++c) {
+      float scale = q.scaleData[q.scaleLen == 1 ? 0 : c];
+      if (!std::isfinite(scale) || scale <= 0)
+        throw std::invalid_argument("Invalid YOLOE scale");
+      plan.scales.push_back(scale);
+    }
+    return plan;
+  }
+#else
+  (void)allow_scale;
+#endif
+  plan.floating = yolo::bind_float_nhwc(p);
+  plan.shape = plan.floating.shape;
+  return plan;
+}
+
+template <class T>
+std::vector<float> unpack(const void *data, const HeadPlan &plan) {
+  const auto &s = plan.shape;
+  std::vector<float> result(size_t(s.h) * s.w * s.c);
+  auto dst = result.begin();
+  for (int y = 0; y < s.h; ++y)
+    for (int x = 0; x < s.w; ++x) {
+      const auto *src = static_cast<const uint8_t *>(data) +
+                        y * plan.row + x * plan.cell;
+      for (int c = 0; c < s.c; ++c) {
+        T value;
+        std::memcpy(&value, src + c * sizeof(T), sizeof(T));
+        float decoded = value * plan.scales[c];
+        if (!std::isfinite(decoded))
+          throw std::invalid_argument("Nonfinite YOLOE output");
+        *dst++ = decoded;
+      }
+    }
+  return result;
+}
+
+std::vector<float> copy_head(const void *data, size_t bytes, const HeadPlan &plan) {
+  if (plan.scales.empty())
+    return yolo::copy_float_output(data, bytes, plan.floating);
+  if (!data || bytes < plan.required)
+    throw std::invalid_argument("Missing or short YOLOE output");
+  return plan.shape.h == 160 ? unpack<int8_t>(data, plan)
+                             : unpack<int32_t>(data, plan);
+}
+} // namespace
+
 struct SdkRunner::Impl {
   Protocol family;
   bool full_range = false;
@@ -687,7 +775,7 @@ struct SdkRunner::Impl {
   hbDNNHandle_t model = nullptr;
   yolo::InputPlan plan;
   yolo::Nv12Input input;
-  yolo::TaskOutputs output;
+  yolo::BasicTaskOutputs<HeadPlan> output;
   std::array<int, 10> roles{};
 };
 SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
@@ -725,11 +813,13 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
       impl_->plan.input_w != 640)
     throw std::invalid_argument("Expected target-specific 640x640 NV12: " +
                                 error);
-  impl_->output.bind(
+  const bool allow_scale = !spec.local_float && impl_->family == Protocol::E26 &&
+                           (spec.target == "s100" || spec.target == "s100p");
+  impl_->output.bind_with(
       impl_->model, 10, [&](const std::vector<yolo::OutputShape> &shapes) {
         impl_->roles =
             bind_heads(shapes, impl_->family == Protocol::E11 ? 64 : 4);
-      });
+      }, [&](const hbDNNTensorProperties &p) { return plan_head(p, allow_scale); });
   if (!impl_->input.allocate(impl_->model, impl_->plan))
     throw std::runtime_error("Cannot allocate YOLOE input");
   impl_->output.allocate();
@@ -745,7 +835,7 @@ Heads SdkRunner::infer(const Nv12Input &input) {
   checked(yolo::infer_sync(impl_->output.tensors(), impl_->input.tensors(),
                            impl_->input.input_count(), impl_->model),
           "Inference");
-  auto physical = impl_->output.read();
+  auto physical = impl_->output.read_with(copy_head);
   Heads result;
   for (size_t i = 0; i < result.size(); ++i)
     result[i] = std::move(physical.at(impl_->roles[i]));

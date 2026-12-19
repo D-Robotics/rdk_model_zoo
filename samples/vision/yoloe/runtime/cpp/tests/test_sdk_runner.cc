@@ -101,6 +101,17 @@ int test_infer(void **task, hbDNNTensor *output, hbDNNTensor *input) {
     return fail_infer;
   for (size_t i = 0; i < outs.size(); ++i) {
     auto *values = static_cast<float *>(YOLO_SYS_MEM(output[i])->virAddr);
+    if (outs[i].quantiType == SCALE) {
+      if (outs[i].tensorType == HB_DNN_TENSOR_TYPE_S8) {
+        reinterpret_cast<int8_t *>(values)[0] = -8;
+      } else {
+        auto *v = reinterpret_cast<int32_t *>(values);
+        v[0] = -2;
+        v[1] = 4;
+        v[outs[i].stride[2] / 4] = 6;
+      }
+      continue;
+    }
     values[0] = nan_output ? std::numeric_limits<float>::quiet_NaN()
                            : float(i + 1 + generation);
   }
@@ -185,6 +196,45 @@ int main(int argc, char **argv) {
   auto gate = [&](const yoloe::SdkModel &s) {
     expect(s.path == path && models == 0);
   };
+#ifdef YOLO_DNN_STACK_UCP
+  std::vector<float> scales(4585, 0.5f);
+  scales[1] = 0.25f;
+  auto quantized = [&]() {
+    setup(true);
+    for (auto &p : outs) {
+      bool proto = p.validShape.dimensionSize[1] == 160;
+      p.tensorType = proto ? HB_DNN_TENSOR_TYPE_S8 : HB_DNN_TENSOR_TYPE_S32;
+      p.quantiType = SCALE;
+      p.quantizeAxis = 3;
+      p.scale = {proto ? 1 : p.validShape.dimensionSize[3], scales.data(), 0, nullptr};
+      if (proto)
+        for (auto &stride : p.stride)
+          stride /= 4;
+    }
+  };
+  quantized();
+  {
+    yoloe::SdkRunner runner(spec, gate);
+    yoloe::Nv12Input input;
+    input.y.assign(640 * 640, 82);
+    input.uv.assign(640 * 320, 128);
+    auto heads = runner.infer(input);
+    expect(heads[0][0] == -1 && heads[0][1] == 1 && heads[0][4585] == 3);
+    expect(heads[9][0] == -4);
+  }
+  for (int fault = 0; fault < 6; ++fault) {
+    quantized();
+    auto invalid = spec;
+    if (fault == 0) outs.back().quantizeAxis = 1;
+    if (fault == 1) outs.back().scale.scaleData = nullptr;
+    if (fault == 2) outs.back().alignedByteSize = 100;
+    if (fault == 3) outs[0].tensorType = HB_DNN_TENSOR_TYPE_S32;
+    if (fault == 4) invalid.local_float = true;
+    if (fault == 5) outs.back().stride[2] = 4;
+    rejects([&] { yoloe::SdkRunner runner(invalid, gate); });
+    expect(allocated == 0);
+  }
+#endif
   setup(e26);
   {
     yoloe::SdkRunner runner(spec, gate);

@@ -293,15 +293,20 @@ def main(argv=None):
             "processes": [],
             "status": "prepared",
         }
+        native = selection.published_float or selection.local_float or (
+            selection.target in ("s100", "s100p")
+            and selection.variant.startswith("26")
+            and selection.asset.sha256 is not None
+        )
         if args.dry_run:
             record["status"] = (
                 "requires local floating-output conversion"
-                if not (selection.published_float or selection.local_float)
+                if not native
                 else "metadata validation required"
             )
             print(json.dumps(record, indent=2))
             return 0
-        if not selection.published_float and not selection.local_float:
+        if not native:
             raise ValueError(
                 "Published S YOLOE outputs are quantized; prepare and identify a local floating-output model first"
             )

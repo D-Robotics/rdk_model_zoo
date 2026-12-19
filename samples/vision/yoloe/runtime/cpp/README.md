@@ -32,11 +32,11 @@ cpp/
 | Target | Variants / default | Model requirement | Support |
 | --- | --- | --- | --- |
 | X5 | 11s/m/l; default 11s | Locally converted floating-output model meeting the NHWC output contract, with explicit SHA-256 | supported |
-| S100 | 11s, 26n/s/m/l/x; default 11s | Locally converted floating-output HBM with explicit SHA-256 | supported |
-| S100P | 26n/s/m/l/x; default 26n | Locally converted floating-output HBM with explicit SHA-256 | supported |
+| S100 | 11s, 26n/s/m/l/x; default 11s | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
+| S100P | 26n/s/m/l/x; default 26n | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
 | S600 | None | No published route; explicitly rejected | not-supported |
 
-Published artifacts run through the [Python runtime](../python/README.md) on their matching targets: the published X5 11s/m/l BINs fail this entry's output binding (`Task output requires NHWC aligned geometry.`), and the published S HBMs have quantized outputs. This entry runs locally converted models whose ten outputs are unquantized FLOAT32 NHWC — prepare them with the [conversion workflow](../../conversion/README.md), record their SHA-256. The 16 publication identities remain the model-selection keys; for a locally converted model the identity names its architecture reference.
+S100 and S100P accept catalog YOLOE-26 PF HBMs. The launcher verifies the catalog SHA-256. Try `bash run.sh --target s100p --variant 26n --build`. Use the [Python runtime](../python/README.md) for published X5 11s/m/l and S100 11s. Local conversions still require ten unquantized FLOAT32 NHWC outputs.
 
 ## Select, build and run
 
@@ -55,8 +55,7 @@ A dry-run requires an explicit target. Its `executed`, `downloaded` and `runtime
 On an X5 with its matching SDK and C++ dependencies, the published 11s/m/l
 BINs are rejected by this entry's output binding, so running them stays with
 the Python runtime (`python3 samples/vision/yoloe/runtime/python/main.py
---target x5 --variant 11s`). The native entry binds only models whose ten
-outputs are unquantized FLOAT32 NHWC, so on X5 — as on S — first run the
+--target x5 --variant 11s`). For a local FLOAT32 NHWC model, run the
 conversion workflow and take the expected digest from its recorded evidence.
 Replace both placeholders below with the actual artifact path and its 64
 hexadecimal SHA-256 digits, using the matching target and variant:
@@ -144,7 +143,7 @@ Float reads reuse Ultralytics' shared vocabulary header `inc/yolo.hpp`: `nhwc_fl
 | Mask coefficients | Same spatial shapes, 32 channels |
 | Prototype | One `[1,160,160,32]` tensor |
 
-The caller explicitly selects E11 (64 box channels) or E26 (4); an incompatible family, missing/duplicate role, wrong vocabulary width or extra output is rejected. SDK ownership reuses the Ultralytics shared DNN backend (`inc/backend.hpp` + `src/backend.cpp`): `PackedModelOwner`, `Nv12Input`, `TaskOutputs` and the stack-portable synchronous inference; semantic YOLOE roles are validated before allocation. Quantized outputs are rejected, not manually dequantized. The existing [conversion guide](../../conversion/README.md) describes preparing float output models; prepare the matching float-output S HBM before native execution.
+The caller explicitly selects E11 (64 box channels) or E26 (4); an incompatible family, missing/duplicate role, wrong vocabulary width or extra output is rejected. SDK ownership reuses the Ultralytics shared DNN backend (`inc/backend.hpp` + `src/backend.cpp`): `PackedModelOwner`, `Nv12Input`, `TaskOutputs` and the stack-portable synchronous inference; semantic YOLOE roles are validated before allocation. For published S100 and S100P E26, the adapter reads symmetric SCALE INT32 heads and INT8 prototypes using physical strides and validated scalar or per-channel scales.
 
 <a id="dependencies"></a>
 ## Dependencies
@@ -166,7 +165,7 @@ The output is `libyoloe_core.a`. Add this directory with CMake `add_subdirectory
 <a id="run"></a>
 ## Run
 
-Prepare a floating-output model for the selected board and use the `run.sh` commands under “Select, build and run” above. X5, S100 and S100P require a locally converted model with ten unquantized FLOAT32 NHWC outputs and its SHA-256. Read the reports, image and ROI masks from the output directory; fields are described in the results section.
+Run the matching catalog or local float model as shown above. Read the reports, image and ROI masks from the output directory.
 
 <a id="parameters"></a>
 ## Candidate decoding
@@ -217,7 +216,7 @@ The decode/geometry functions expose pure interfaces and own no SDK resources. `
 allocations. `SdkModel` contains `path`, `target` and `variant`. Allowed pairs are
 X5 E11s/m/l, S100 E11s/E26n/s/m/l/x and S100P E26n/s/m/l/x; the compiled SDK stack
 must match. It checks a nonempty file, one named model, target-specific 640×640
-NV12 input and ten finite, unquantized FLOAT32 NHWC output roles. Output order
+NV12 input and ten finite, FLOAT32 NHWC roles after SDK conversion. Output order
 may vary; returned vectors always use the semantic order above. No SDK buffer
 escapes the adapter. Destruction frees outputs, inputs, then the packed model;
 failed construction also releases anything already acquired. Inference uploads
@@ -232,7 +231,7 @@ runs before any SDK call; throwing stops construction.  The built-in
 byte verification. The launcher selects the publication or
 custom float file before invoking the executable with its verified digest.
 
-Call `make_preflight(expected_model_sha256, label_path)` with the prepared model’s 64-digit SHA-256 and fixed ordered PF vocabulary. It checks local board identity, model existence and checksum, and vocabulary. `SdkRunner` checks the target, variant, SDK stack and tensor contract. For S targets, first prepare a compatible floating-output HBM using the conversion guide and save its conversion records.
+Call `make_preflight(expected_model_sha256, label_path)` with the prepared model’s 64-digit SHA-256 and fixed ordered PF vocabulary. It checks local board identity, model existence and checksum, and vocabulary. `SdkRunner` checks the target, variant, SDK stack and tensor contract. For local S models, first prepare a compatible floating-output HBM using the conversion guide and save its conversion records.
 
 The second complete API example shows the preflight-gated native path; the
 task constructs and owns its board adapter:

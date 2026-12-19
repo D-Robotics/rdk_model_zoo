@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <type_traits>
 #include <limits>
 #include <string>
 
@@ -297,12 +298,13 @@ inline FloatOutputPlan bind_float_nhwc(const hbDNNTensorProperties& p) {
 // Owns every acquired allocation. Bind before allocate; results are copied
 // after successful inference/cache invalidation so decoders see compact finite
 // NHWC.
-class TaskOutputs {
+template <class Plan>
+class BasicTaskOutputs {
  public:
-  TaskOutputs() = default;
-  TaskOutputs(const TaskOutputs&) = delete;
-  TaskOutputs& operator=(const TaskOutputs&) = delete;
-  ~TaskOutputs() {
+  BasicTaskOutputs() = default;
+  BasicTaskOutputs(const BasicTaskOutputs&) = delete;
+  BasicTaskOutputs& operator=(const BasicTaskOutputs&) = delete;
+  ~BasicTaskOutputs() {
     for (size_t i = 0; i < tensors_.size(); ++i)
       if (allocated_[i]) YOLO_SYS_FREE(YOLO_SYS_MEM(tensors_[i]));
   }
@@ -315,6 +317,12 @@ class TaskOutputs {
   // FLOAT32/stride/capacity ownership stays shared across model families.
   void bind(hbDNNHandle_t model, int expected_count,
             const std::function<void(const std::vector<OutputShape>&)>& validate) {
+    bind_with(model, expected_count, validate, bind_float_nhwc);
+  }
+  template <class Binder>
+  void bind_with(hbDNNHandle_t model, int expected_count,
+                 const std::function<void(const std::vector<OutputShape>&)>& validate,
+                 Binder bind_plan) {
     if (!validate || expected_count <= 0 || expected_count > 64)
       throw std::invalid_argument("Provide bounded output count and semantic validator.");
     if (!tensors_.empty())
@@ -330,7 +338,7 @@ class TaskOutputs {
       std::memset(&tensors_[i], 0, sizeof(hbDNNTensor));
       check(hbDNNGetOutputTensorProperties(&tensors_[i].properties, model, i),
             "Cannot query output descriptor.");
-      plans_.push_back(bind_float_nhwc(tensors_[i].properties));
+      plans_.push_back(bind_plan(tensors_[i].properties));
       shapes.push_back(plans_.back().shape);
     }
     validate(shapes);
@@ -349,7 +357,9 @@ class TaskOutputs {
     }
   }
   hbDNNTensor* tensors() { return tensors_.data(); }
-  std::vector<std::vector<float>> read() {
+  std::vector<std::vector<float>> read() { return read_with(copy_float_output); }
+  template <class Copier>
+  std::vector<std::vector<float>> read_with(Copier copy_plan) {
     if (!bound_) throw std::invalid_argument("Task outputs are not bound.");
     std::vector<std::vector<float>> result;
     for (size_t i = 0; i < tensors_.size(); ++i) {
@@ -358,7 +368,7 @@ class TaskOutputs {
       check(YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensors_[i]),
                            HB_SYS_MEM_CACHE_INVALIDATE),
             "Cannot invalidate task output cache.");
-      result.push_back(copy_float_output(
+      result.push_back(copy_plan(
           YOLO_SYS_MEM(tensors_[i])->virAddr,
           static_cast<size_t>(tensors_[i].properties.alignedByteSize),
           plans_[i]));
@@ -372,6 +382,7 @@ class TaskOutputs {
   // inference; they never leave a model call, and RawResult stays an owned
   // copy. read() is unchanged.
   std::vector<TensorView> views() {
+    static_assert(std::is_same<Plan, FloatOutputPlan>::value, "Only FLOAT32 supports views");
     if (!bound_) throw std::invalid_argument("Task outputs are not bound.");
     std::vector<TensorView> result;
     for (size_t i = 0; i < tensors_.size(); ++i) {
@@ -402,8 +413,10 @@ class TaskOutputs {
   bool bound_ = false;
   std::vector<hbDNNTensor> tensors_;
   std::vector<bool> allocated_;
-  std::vector<FloatOutputPlan> plans_;
+  std::vector<Plan> plans_;
 };
+
+using TaskOutputs = BasicTaskOutputs<FloatOutputPlan>;
 
 inline ClassificationPlan bind_classification(const hbDNNTensorProperties& p) {
   const int rank=p.validShape.numDimensions;

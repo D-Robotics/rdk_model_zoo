@@ -32,11 +32,11 @@ cpp/
 | 目标 | 变体 / 默认值 | 模型前提 | 支持 |
 | --- | --- | --- | --- |
 | X5 | 11s/m/l；默认 11s | 自行转换、满足 NHWC 输出契约的浮点输出模型，显式提供 SHA-256 | 支持 |
-| S100 | 11s、26n/s/m/l/x；默认 11s | 自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
-| S100P | 26n/s/m/l/x；默认 26n | 自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S100 | 11s、26n/s/m/l/x；默认 11s | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S100P | 26n/s/m/l/x；默认 26n | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
 | S600 | 无 | 无发布路线，显式拒绝 | 不支持 |
 
-已发布制品请在匹配板卡上通过 [Python 运行时](../python/README_cn.md)运行：X5 已发布 11s/m/l BIN 无法通过本入口的输出绑定（`Task output requires NHWC aligned geometry.`），S 已发布 HBM 的输出为量化数据。本入口运行自行转换、十个输出均为未量化 FLOAT32 NHWC 的模型——请通过[转换流程](../../conversion/README_cn.md)准备并记录其 SHA-256。16 个发布身份仍是模型选择键；本地转换模型的发布身份即其架构参考。
+S100 和 S100P 可直接使用目录内 YOLOE-26 免提示 HBM，启动器校验 SHA-256。示例为 `bash run.sh --target s100p --variant 26n --build`。X5 已发布 11s/m/l BIN 和 S100 已发布 11s 请使用 [Python 运行时](../python/README_cn.md)。本地转换模型仍需十个未量化 FLOAT32 NHWC 输出。
 
 ## 选择、构建与运行
 
@@ -55,8 +55,8 @@ Dry-run 必须显式指定目标板卡，`executed`、`downloaded`、`runtime_me
 在具备匹配 SDK 和 C++ 依赖的 X5 上，已发布的 11s/m/l BIN 无法通过本入口的
 输出绑定，运行这些制品请使用 Python 运行时（`python3
 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s`）。
-本原生入口只绑定十个输出均为未量化 FLOAT32 NHWC 的模型，因此在 X5——与
-S 一样——先执行转换流程并保留记录，使用转换记录中的预期摘要。将下面两个
+以下是使用本地 FLOAT32 NHWC 模型的步骤。
+先执行转换流程并保留记录，使用转换记录中的预期摘要。将下面两个
 占位符换为真实制品路径及其 64 位十六进制 SHA-256，并使用匹配的 target 与
 variant：
 
@@ -143,7 +143,7 @@ outputs/yoloe_cpp_x5_11s_run1/
 | 掩码系数 | 相同空间形状，32 通道 |
 | Prototype | 单个 `[1,160,160,32]` 张量 |
 
-调用者明确选择 E11（框通道 64）或 E26（框通道 4）；家族不符、缺失/重复角色、错误词表宽度及额外输出均拒绝。SDK 管理复用 Ultralytics 共享 DNN 后端（`inc/backend.hpp` + `src/backend.cpp`）提供的 `PackedModelOwner`、`Nv12Input`、`TaskOutputs` 及跨栈可移植的同步推理；YOLOE 语义角色在分配前校验，量化输出直接拒绝，不在后处理手动反量化。[转换说明](../../conversion/README_cn.md)给出浮点输出模型的准备方法；S 浮点 HBM 按转换说明生成。
+调用者明确选择 E11（框通道 64）或 E26（框通道 4）；家族不符、缺失/重复角色、错误词表宽度及额外输出均拒绝。SDK 管理复用 Ultralytics 共享 DNN 后端（`inc/backend.hpp` + `src/backend.cpp`）提供的 `PackedModelOwner`、`Nv12Input`、`TaskOutputs` 及跨栈可移植的同步推理；YOLOE 语义角色在分配前校验。S100 和 S100P 的 26 系列发布版支持对称 SCALE 量化。SDK 适配层按物理步长读取 INT32 检测头及 INT8 原型，校验标量或逐通道尺度并还原为浮点数。
 
 <a id="dependencies"></a>
 ## 依赖
@@ -165,7 +165,7 @@ cmake --build /tmp/yoloe-stage-core --parallel 4
 <a id="run"></a>
 ## 运行
 
-准备与目标匹配的浮点输出模型，按上方“选择、构建与运行”中的 `run.sh` 命令运行。X5、S100 和 S100P 均需自行转换模型，提供十个未量化 FLOAT32 NHWC 输出及模型 SHA-256。运行后读取输出目录中的报告、图片和 ROI 掩码；具体字段见结果说明。
+按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和 ROI 掩码。
 
 <a id="parameters"></a>
 ## 候选解码
@@ -216,7 +216,7 @@ yoloe::Result process_image(yoloe::Config config,
 `SdkModel` 包含 `path`、`target`、`variant`；允许 X5 E11s/m/l、S100
 E11s/E26n/s/m/l/x、S100P E26n/s/m/l/x，且必须与编译使用的 SDK 栈一致。
 它检查非空模型文件、唯一具名模型、目标对应的 640×640 NV12 输入，以及十个
-有限、无量化 FLOAT32 NHWC 输出角色。物理输出顺序可以不同，返回向量始终遵循
+经 SDK 适配层还原的有限 FLOAT32 NHWC 输出角色。物理输出顺序可以不同，返回向量始终遵循
 上面的语义顺序，不暴露 SDK 缓冲区。析构顺序为输出、输入、模型；构造失败也会
 释放已获取资源。推理直接上传 Y/UV、清理输入 cache、提交/等待/释放任务，随后
 使输出 cache 可读并复制输出；不做解码或绘图。
@@ -226,7 +226,7 @@ E11s/E26n/s/m/l/x、S100P E26n/s/m/l/x，且必须与编译使用的 SDK 栈一�
 SDK 调用执行，抛异常即停止构造。内置 `make_preflight(expected_model_sha256, label_path)` 已提供本机身份和字节核验；
 启动器先选择发布制品或本地浮点文件，再将核验后的摘要传给可执行程序。
 
-调用 `make_preflight(expected_model_sha256, label_path)`，传入已准备模型的 64 位 SHA-256 和固定顺序的 PF 词表。它检查本机板卡、模型文件和摘要，以及词表。`SdkRunner` 检查目标、变体、SDK 栈和张量协议。S 目标需先按转换指南准备兼容的浮点输出 HBM，并保存转换记录。
+调用 `make_preflight(expected_model_sha256, label_path)`，传入已准备模型的 64 位 SHA-256 和固定顺序的 PF 词表。它检查本机板卡、模型文件和摘要，以及词表。`SdkRunner` 检查目标、变体、SDK 栈和张量协议。本地转换时需先按转换指南准备兼容的浮点输出 HBM，并保存转换记录。
 
 第二个完整 API 示例展示带预检的原生路径；task 自行构造并持有板端适配器：
 

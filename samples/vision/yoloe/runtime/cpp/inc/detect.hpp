@@ -191,9 +191,7 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs,
 
 // Semantic order: (class, box, coefficients) at strides 8/16/32, prototype.
 // Physical output order is deliberately not part of the contract. This only
-// binds logical roles; use nhwc_float_plan/copy_float_output at the SDK
-// boundary to require unquantized FLOAT32 and validate physical
-// strides/allocation.
+// binds logical roles. The SDK validates strides, capacity and dtype.
 std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
                                int box_channels);
 

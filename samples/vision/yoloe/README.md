@@ -40,11 +40,11 @@ Checkpoint export, conversion preparation and evaluation workflows are documente
 | 11s-native-20261102 | converted; board not tested | not-supported | not-supported | not-supported | float heads | float heads |
 | 11s | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
 | 11m / 11l | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
-| 26n/s/m/l/x | not-supported | supported (Python)* | supported (Python)* | not-supported | S published* | float-output model only† |
+| 26n/s/m/l/x | not-supported | supported* | supported* | not-supported | S published* | S catalog or local float† |
 
 * Python supports the published S11 mixed float32/int32/int16 outputs and S26 int32/int8 outputs. Integer heads require valid runtime SCALE metadata; postprocess dequantizes them before running the same logit/sigmoid decode as the float heads. Optional local float models require an explicit SHA-256. S100 11m and 11l are published artifacts and have no latency row in this repository. S600 has no published YOLOE model.
 
-† The C++ runtime binds only unquantized FLOAT32 NHWC outputs and runs locally converted floating-output models with an explicit SHA-256. Published artifacts — the X5 11s/m/l BINs and the S quantized HBMs — run with the Python runtime. See the [C++ runtime](runtime/cpp/README.md).
+† The [C++ runtime](runtime/cpp/README.md) accepts S100/S100P catalog YOLOE-26 INT32/INT8 symmetric SCALE outputs. Local conversions require unquantized FLOAT32 NHWC outputs and an explicit SHA-256. Use Python for published X5 and S11 artifacts.
 
 Checkpoint export and calibration/configuration preparation are provided under [conversion](conversion/README.md). The board results below were measured with the published artifacts; a locally converted float model is measured after its own compile.
 
