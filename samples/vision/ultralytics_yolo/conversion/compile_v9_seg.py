@@ -24,7 +24,9 @@ def compile_model(args):
                for stride in (8, 16, 32)
                for kind, channels in (("cls", 80), ("box", 4), ("mces", 32))}
     outputs["protos"] = (1, 160, 160, 32)
-    compile_export(args, manifest, outputs, resize="letterbox", pad=127)
+    use_max = args.platform == "x5" and variant == "yolov9e-seg"
+    compile_export(args, manifest, outputs, resize="letterbox", pad=127,
+                   max_calibration=use_max)
 
 
 if __name__ == "__main__":

@@ -580,7 +580,7 @@ python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
   --output seg-n-x5
 ```
 
-每个目标使用独立输出目录，将 `x5` 替换为 `s100`、`s100p` 或 `s600`。编译前核对 5000 张验证图片与校准训练图片的文件名及 SHA-256，确保无交集。X5 编译入口根据权重 SHA-256 为 YOLOv5n-Seg 选择最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。其余变体及平台使用自动校准。各配方均使用全部校准图片、2 个编译任务和 latency 模式，工具链参数见下表。
+每个目标使用独立输出目录，将 `x5` 替换为 `s100`、`s100p` 或 `s600`。编译前核对 5000 张验证图片与校准训练图片的文件名及 SHA-256，确保无交集。X5 编译入口根据权重 SHA-256 为 YOLOv5n-Seg 和 YOLOv5x-Seg 选择最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。其余变体及平台使用自动校准。各配方均使用全部校准图片、2 个编译任务和 latency 模式，工具链参数见下表。
 
 | 目标 | March | 编译器 | 优化级别 |
 |---|---|---|---|

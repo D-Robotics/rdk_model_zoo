@@ -6,13 +6,39 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from samples.vision.ultralytics_yolo.conversion import export_v9_seg, segmentation_ptq as ptq, workflow
+from samples.vision.ultralytics_yolo.conversion import (
+    compile_v9_seg, export_v9_seg, segmentation_ptq as ptq, workflow,
+)
 
 
 class SegmentationConversion(unittest.TestCase):
     def test_unknown_opset_before_io(self):
         with self.assertRaisesRegex(ValueError, "opset"):
             export_v9_seg.convert(None, None, None, None, opset=12)
+
+    def test_calibration_is_selected_by_verified_checkpoint_and_platform(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            onnx = root / "model.onnx"
+            onnx.write_bytes(b"fixture")
+            for platform in ("x5", "s100", "s100p", "s600"):
+                for name, digest in export_v9_seg.WEIGHTS.items():
+                    args = ptq.build_parser().parse_args([
+                        "--platform", platform, "--onnx", str(onnx),
+                        "--manifest", str(root / "manifest.json"), "--cal-images", "train",
+                        "--val-images", "val", "--output", str(root / platform / name)])
+                    args.manifest.write_text(json.dumps(dict(
+                        variant=name, mode="closed-set", checkpoint_sha256=digest,
+                        opset=11 if platform == "x5" else 17, onnx_sha256=ptq.digest(onnx))))
+                    with self.subTest(platform=platform, name=name), patch.object(
+                            ptq, "verify_onnx"), patch.object(
+                            ptq, "validate_calibration", return_value={}), patch.object(
+                            ptq.subprocess, "run", side_effect=InterruptedError) as run:
+                        with self.assertRaises(InterruptedError):
+                            compile_v9_seg.compile_model(args)
+                        run.assert_called_once()
+                        expected = platform == "x5" and name == "yolov9e-seg"
+                        self.assertEqual("--max-calibration" in run.call_args.args[0], expected)
 
     def test_mapper_recipes(self):
         cases = [(target, False) for target in ("x5", "s100", "s100p", "s600")]

@@ -487,7 +487,7 @@ python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
   --annotation /data/coco/annotations/instances_val2017.json
 ```
 
-In the target OpenExplore container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY.
+In the target OpenExplore container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY. YOLOv9e-Seg on X5 uses maximum calibration (`calibration_type: max`, `max_percentile: 1.0`). YOLOv9c-Seg on X5 and both variants on S targets use automatic calibration.
 
 | Platform | Opset | March | Compiler |
 |---|---|---|---|

@@ -434,7 +434,7 @@ python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
   --annotation /data/coco/annotations/instances_val2017.json
 ```
 
-在目标 OpenExplore 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。
+在目标 OpenExplore 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。X5 上的 YOLOv9e-Seg 使用最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。X5 上的 YOLOv9c-Seg 及 S 系列上的两个变体均使用自动校准。
 
 | Platform | Opset | March | Compiler |
 |---|---|---|---|

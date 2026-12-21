@@ -195,7 +195,7 @@ int main() {
     float* proto = tensor_data(outputs + output_index(outputs,count,160,160,32));
     std::fill(proto,proto+160*160*32,1.F);
   };
-  yolov5::YoloV5Segment model({YOLOV5_TARGET_NAME,"fixture",.25F,.45F,100});
+  yolov5::YoloV5Segment model({YOLOV5_TARGET_NAME,"fixture"});
   yolov5::Yolov5::Input input{constant_bgr(320,640),640,320};
   auto prepared=model.preprocess(input);
   expect(prepared.geometry.top==160 && prepared.geometry.width==640);
@@ -218,6 +218,53 @@ int main() {
   const float scale=1.6F;
   const float half_height=(scale*scale)*23.F/2.F;
   expect(rounded.size()==1 && rounded[0].box.y1==36.F-half_height);
+  // 323 * 640 / 643 rounds to 321, leaving 159 rows above and 160 below.
+  const auto odd = model.preprocess({constant_bgr(323,643),643,323});
+  expect(odd.geometry.width == 640 && odd.geometry.height == 321);
+  expect(odd.geometry.left == 0 && odd.geometry.top == 159);
+  cv::Mat gray;
+  cv::cvtColor(cv::Mat(2,2,CV_8UC3,cv::Scalar::all(114)), gray, cv::COLOR_BGR2YUV_I420);
+  for (int row : {0, 158, 480, 639}) {
+    expect(odd.y[row*640] == gray.data[0]);
+    expect(odd.uv[(row/2)*640] == 128 && odd.uv[(row/2)*640+1] == 128);
+  }
+  expect(odd.y[159*640] != gray.data[0] && odd.y[479*640] != gray.data[0]);
+
+  auto& head = raw.outputs[0];
+  std::fill(head.begin(), head.end(), -100.F);
+  auto candidate = [&](int x, int y, int a, int cls, float score) {
+    float* p = head.data() + (y*80+x)*351 + a*117;
+    std::fill(p, p+117, 0.F);
+    p[4] = score;
+    p[5+cls] = 8.F;
+    return p;
+  };
+  // Nine large boxes centered one stride apart overlap the best box.
+  for (int y = 39; y <= 41; ++y) {
+    for (int x = 39; x <= 41; ++x) {
+      auto* p = candidate(x, y, 0, 3, x == 40 && y == 40 ? 8.F : 4.F);
+      p[2] = p[3] = 5.F;
+    }
+  }
+  auto dense = model.postprocess(raw);
+  expect(dense.size() == 1 && dense[0].box.class_id == 3);
+  expect(near_value((dense[0].box.x1 + dense[0].box.x2)/2, 324));
+  auto* other = candidate(40, 40, 1, 7, 6.F);
+  other[2] = 1.3F;
+  other[3] = .6F;
+  auto mixed = model.postprocess(raw);
+  expect(mixed.size() == 2 && mixed[0].box.class_id == 3 && mixed[1].box.class_id == 7);
+
+  // 320 disjoint boxes with strictly decreasing scores in row-major order.
+  std::fill(head.begin(), head.end(), -100.F);
+  for (int i = 0; i < 320; ++i)
+    candidate(2 + 3*(i%20), 2 + 3*(i/20), 0, 3, 5.F - i*.01F);
+  const auto limited = model.postprocess(raw);
+  expect(limited.size() == 100 && limited.back().box.y1 == 14*8+4-6.5F);
+  yolov5::YoloV5Segment extended({YOLOV5_TARGET_NAME,"fixture",.25F,.45F,300});
+  const auto expanded = extended.postprocess(raw);
+  expect(expanded.size() == 300 && expanded.back().box.y1 == 44*8+4-6.5F);
+
   const auto folder = std::filesystem::temp_directory_path() /
                       (std::string("v5-segment-test-") + YOLOV5_TARGET_NAME);
   std::filesystem::create_directories(folder);

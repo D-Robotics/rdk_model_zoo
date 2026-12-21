@@ -6,6 +6,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+from samples.vision.ultralytics_yolo.conversion import segmentation_ptq as ptq
 from samples.vision.yolov5.conversion import compile_v7_seg, export_v7_seg
 
 
@@ -37,21 +38,27 @@ class ConversionTest(unittest.TestCase):
 
     def test_calibration_is_selected_by_verified_checkpoint_and_platform(self):
         with TemporaryDirectory() as tmp:
-            manifest = Path(tmp) / "manifest.json"
+            root = Path(tmp)
+            onnx = root / "model.onnx"
+            onnx.write_bytes(b"fixture")
             for platform in ("x5", "s100", "s100p", "s600"):
-                args = compile_v7_seg.build_parser().parse_args([
-                    "--platform", platform, "--onnx", "model.onnx",
-                    "--manifest", str(manifest), "--cal-images", "train",
-                    "--val-images", "val", "--output", "compiled"])
                 for name, digest in export_v7_seg.CHECKPOINTS.items():
-                    manifest.write_text(json.dumps(dict(
-                        source_commit=export_v7_seg.COMMIT, checkpoint_sha256=digest)))
+                    args = ptq.build_parser().parse_args([
+                        "--platform", platform, "--onnx", str(onnx),
+                        "--manifest", str(root / "manifest.json"), "--cal-images", "train",
+                        "--val-images", "val", "--output", str(root / platform / name)])
+                    args.manifest.write_text(json.dumps(dict(
+                        source_commit=export_v7_seg.COMMIT, checkpoint_sha256=digest,
+                        opset=11 if platform == "x5" else 17, onnx_sha256=ptq.digest(onnx))))
                     with self.subTest(platform=platform, name=name), patch.object(
-                            compile_v7_seg, "compile_export") as compile_export:
-                        compile_v7_seg.compile_model(args)
-                        compile_export.assert_called_once()
-                        self.assertEqual(compile_export.call_args.kwargs["max_calibration"],
-                                         platform == "x5" and name == "yolov5n-seg.pt")
+                            ptq, "verify_onnx"), patch.object(
+                            ptq, "validate_calibration", return_value={}), patch.object(
+                            ptq.subprocess, "run", side_effect=InterruptedError) as run:
+                        with self.assertRaises(InterruptedError):
+                            compile_v7_seg.compile_model(args)
+                        run.assert_called_once()
+                        expected = platform == "x5" and name in ("yolov5n-seg.pt", "yolov5x-seg.pt")
+                        self.assertEqual("--max-calibration" in run.call_args.args[0], expected)
 
     def test_parser_accepts_all_boards(self):
         for platform in ("x5", "s100", "s100p", "s600"):

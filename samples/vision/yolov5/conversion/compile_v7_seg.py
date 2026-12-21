@@ -22,9 +22,9 @@ def compile_model(args):
     outputs = {f"pred_{stride}": (1, 640 // stride, 640 // stride, 351)
                for stride in (8, 16, 32)}
     outputs["proto"] = (1, 160, 160, 32)
-    # The automatic X5 recipe loses over five AP points on the nano checkpoint.
     use_max = (args.platform == "x5"
-               and manifest["checkpoint_sha256"] == CHECKPOINTS["yolov5n-seg.pt"])
+               and manifest["checkpoint_sha256"] in {
+                   CHECKPOINTS["yolov5n-seg.pt"], CHECKPOINTS["yolov5x-seg.pt"]})
     compile_export(args, manifest, outputs, resize="letterbox-round", pad=114,
                    max_calibration=use_max)
 

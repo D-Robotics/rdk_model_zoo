@@ -580,7 +580,7 @@ python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
   --output seg-n-x5
 ```
 
-Use a separate output per target and replace `x5` with `s100`, `s100p` or `s600`. Calibration checks the 5000 validation images against the training image filenames and SHA-256 before compilation. For YOLOv5n-Seg on X5, the compiler entry point selects `calibration_type: max` and `max_percentile: 1.0` by checkpoint SHA-256. Other variants and targets use automatic calibration. All recipes use the complete calibration input, two compiler jobs, latency mode and the following settings:
+Use a separate output per target and replace `x5` with `s100`, `s100p` or `s600`. Calibration checks the 5000 validation images against the training image filenames and SHA-256 before compilation. For YOLOv5n-Seg and YOLOv5x-Seg on X5, the compiler entry point selects `calibration_type: max` and `max_percentile: 1.0` by checkpoint SHA-256. Other variants and targets use automatic calibration. All recipes use the complete calibration input, two compiler jobs, latency mode and the following settings:
 
 | Target | March | Compiler | Optimization |
 |---|---|---|---|
