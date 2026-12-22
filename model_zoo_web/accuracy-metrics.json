@@ -78,6 +78,23 @@
         }
       ]
     },
+    "semseg": {
+      "required": ["miou", "pixel_accuracy"],
+      "display": [
+        {
+          "receipt_field": "miou",
+          "field": "miou",
+          "metric": "semantic-mean-iou",
+          "labels": {"zh": "平均交并比 mIoU", "en": "Mean IoU"}
+        },
+        {
+          "receipt_field": "pixel_accuracy",
+          "field": "pixel_accuracy",
+          "metric": "semantic-pixel-accuracy",
+          "labels": {"zh": "像素准确率", "en": "Pixel accuracy"}
+        }
+      ]
+    },
     "seg": {
       "required": ["box_ap", "mask_ap"],
       "display": [

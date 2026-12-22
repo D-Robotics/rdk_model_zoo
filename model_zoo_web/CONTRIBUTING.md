@@ -306,12 +306,14 @@ variants:
   | --- | --- | --- |
   | Cls | `top1`、`top5` | `top1`、`top5` |
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
+  | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
+- `semseg` 使用完整验证集，标明 ADE20K、Cityscapes 或 VOC 及其版本。浮点与板端须使用相同的类别映射、忽略标签和缩放还原方式。mIoU 和像素准确率均填 0 到 1 的比值。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
   `evaluation_scope` 为 `market1501_single_query_l2_no_rerank`。检索 mAP 与检测 AP 使用各自字段。
 

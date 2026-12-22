@@ -24,6 +24,7 @@ test('each YOLO26 task maps its measured fields to float and quantized preview m
   const receiptFields = {
     cls: [['top1', 'top1'], ['top5', 'top5']],
     seg: [['bbox/AP', 'box_ap'], ['segm/AP', 'mask_ap']],
+    semseg: [['miou', 'miou'], ['pixel_accuracy', 'pixel_accuracy']],
     pose: [['keypoints/AP', 'keypoints_ap']],
     obb: [['mAP50', 'map_50']],
   };

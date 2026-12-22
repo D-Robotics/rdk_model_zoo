@@ -76,8 +76,8 @@
     pose: [{ metric: 'keypoints-all-map-50-95', zh: '关键点 AP50–95', en: 'Keypoint AP50–95' }],
     obb: [{ metric: 'obb-map-50', zh: '旋转框 mAP50', en: 'Oriented box mAP50' }],
     semseg: [
-      { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
-      { metric: 'pixel-accuracy', zh: '像素准确率', en: 'Pixel accuracy' },
+      { metric: 'semantic-mean-iou', zh: '平均交并比 mIoU', en: 'Mean IoU' },
+      { metric: 'semantic-pixel-accuracy', zh: '像素准确率', en: 'Pixel accuracy' },
     ],
     'prompt-seg': [
       { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
@@ -163,6 +163,10 @@
       { metric: 'kws-accuracy', zh: '唤醒准确率', en: 'Spotting accuracy' },
       { metric: 'false-alarm-rate', zh: '误唤醒率', en: 'False alarm rate' },
     ],
+  };
+  const pendingAccuracyMetricAliases = {
+    'semantic-mean-iou': ['miou'],
+    'semantic-pixel-accuracy': ['pixel-accuracy'],
   };
   const byteSize = value => {
     const bytes = Number(value);
@@ -736,7 +740,8 @@
         return pendingText(record);
       };
       const accuracyTiles = tileSpecs.map(spec => {
-        const rows = accuracyRows.filter(row => row.metric === spec.metric);
+        const acceptedMetrics = [spec.metric, ...(pendingAccuracyMetricAliases[spec.metric] || [])];
+        const rows = accuracyRows.filter(row => acceptedMetrics.includes(row.metric));
         const find = stage => rows.find(row => row.model_stage === stage);
         const reference = find('float');
         const quantized = find('quantized');
