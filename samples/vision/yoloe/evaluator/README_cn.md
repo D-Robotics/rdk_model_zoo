@@ -13,7 +13,7 @@
 使用独立验证集，格式为包含 `images`、`categories`、`annotations` 的 COCO 实例标注。图片需要整数 `id`、相对路径 `file_name`、`width`、`height`；类别需要整数 `id` 和 `name`。框/掩码计分需要有效的实例框、分割标注、面积和 crowd 标记。只导出预测时，可以提供 annotations 为空的图片/类别清单。数据准备参考统一的 [COCO](../../../../datasets/coco/README_cn.md) 指南；数据集不随本仓库提供。
 [COCO-80 映射](mapping.coco80.json)为每个 COCO 类别指定一个 PF 类别。69 个名称精确匹配，其余 11 个使用显式别名，包括 suitcase → luggage、cell phone → smartphone、dining table → dinning table。此映射用于本仓库的成对比较，不能直接等同于上游开放词表指标。全量对比时两端使用相同的映射和 `--score-thres 0.001`，省略 `--limit`。
 
-S 系列 YOLOE-11 的 Lanczos 掩码按非零值转为前景，整数框某个维度为零时裁掉临时缓冲区在该维度保留的一个像素。原始框和分数保留。该处理只用于评测，其他尺寸不符仍报错。
+S 系列 YOLOE-11 和 v8 保留整数 ROI 的零尺寸轴和二值掩码。评测旧版输出时，裁掉零尺寸轴多出的一个缓冲像素，并将 Lanczos 非零值视为前景。其他尺寸不符仍报错，原始框和分数保持不变。
 
 
 PF 类别 ID **不是 COCO category ID**。必须提供经过检查的映射，以固定 [4585 类词表](../test_data/classes.names)为依据，同时核对源/目标名称。[mapping.example.json](mapping.example.json) 演示 person（PF 2163 → COCO 1）和 chair（PF 821 → COCO 62）；它只有两个类别，**不是完整 COCO-80 映射**。请按自己的标注类别扩展或替换：

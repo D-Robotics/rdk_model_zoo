@@ -24,9 +24,8 @@ def visible_s11_masks(boxes, masks):
     for box, mask in zip(boxes, masks, strict=True):
         x1, y1, x2, y2 = map(int, box)
         h, w = y2 - y1, x2 - x1
-        # resize_masks_to_boxes allocates at least one pixel even for padding-only
-        # detections. Preserve the detection while excluding invisible pixels.
-        if h < 0 or w < 0 or mask.shape != (max(h, 1), max(w, 1)):
+        # Older runtimes allocated a one-pixel scratch axis for empty ROIs.
+        if h < 0 or w < 0 or mask.shape not in ((h, w), (max(h, 1), max(w, 1))):
             raise ValueError("Unexpected S11 prototype crop geometry")
         if mask.dtype != np.uint8 or (mask > 2).any():
             raise ValueError("Unexpected S11 Lanczos mask values")

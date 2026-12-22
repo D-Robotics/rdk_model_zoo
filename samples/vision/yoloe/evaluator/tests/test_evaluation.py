@@ -280,6 +280,11 @@ class EvaluationTests(unittest.TestCase):
         boxes = np.array([[2, 8, 5, 8], [1.1, 2, 1.7, 4], [0, 0, 2, 1]], np.float32)
         raw = [np.ones((1, 3), np.uint8), np.ones((2, 1), np.uint8), np.array([[0, 2]], np.uint8)]
         visible = visible_s11_masks(boxes, raw)
+        binary = [np.empty((0, 3), np.uint8), np.empty((2, 0), np.uint8), np.array([[0, 1]], np.uint8)]
+        for actual, expected in zip(visible_s11_masks(boxes, binary), visible, strict=True):
+            np.testing.assert_array_equal(actual, expected)
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes[:1], [np.empty((0, 4), np.uint8)])
         result = Result(boxes, np.full(3, .8), np.full(3, 2163), visible, "roi")
         b, masks, dropped = serialize_predictions(result, 7, (8, 10), {2163: 1})
         self.assertEqual((len(b), dropped), (3, 0))
