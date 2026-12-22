@@ -2,8 +2,11 @@ English | [简体中文](README_cn.md)
 
 # YOLOE test data
 
+The same PF vocabulary applies to v8s/m/l, 11s/m/l and 26n/s/m/l/x. Use `--no-save` to skip result files during normal inference.
+
 | File | Description |
 | --- | --- |
+| `banner_input_dog_20261103.png` | Example input |
 | `office_desk.jpg` | Example input image |
 | `classes.names` | 4585 classes in model class-ID order |
 | `source_s11_result_figure.jpg` | Example result of the S100 quantized YOLOE-11s PF model over `office_desk.jpg` |

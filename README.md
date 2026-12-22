@@ -161,7 +161,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Object Detection | FCOS | X5 | [`samples/vision/fcos`](./samples/vision/fcos) |
 | Object Detection | YOLOv5 | X5/S100/S600 | [`samples/vision/yolov5`](./samples/vision/yolov5) |
 | Multi-Task Vision | Ultralytics YOLO (`YOLOv5u–YOLO26`) | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
-| Prompt-Free Segmentation | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
+| Prompt-Free Segmentation | YOLOE | X5/S100/S100P/S600 | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | Open-Vocabulary Detection | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
 | Open-Vocabulary Camouflaged Object Detection | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | Point Cloud Segmentation | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |

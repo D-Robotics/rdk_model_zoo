@@ -31,14 +31,15 @@ def _padding_transform():
     )
 
 
-def _outputs_with_one_anchor(classes=3):
-    """Ten semantic heads with exactly one confidently selected stride-8 anchor.
+def _outputs_with_one_anchor(classes=3, stride=32):
+    """Ten semantic heads with exactly one confidently selected anchor.
 
     The classification logit is high only for class 0 at anchor (0, 0); box
     distributions are uniform zeros, which decodes through the DFL expectation
     to a box extending past the letterbox padding into negative coordinates.
     """
     heads = {}
+    selected = f"cls_{stride}"
     for stride in (8, 16, 32):
         grid = 640 // stride
         cls = np.full((1, grid, grid, classes), -10.0, np.float32)
@@ -47,7 +48,7 @@ def _outputs_with_one_anchor(classes=3):
         heads[f"cls_{stride}"] = cls
         heads[f"box_{stride}"] = box
         heads[f"mces_{stride}"] = mces
-    heads["cls_8"][0, 0, 0, 0] = 5.0
+    heads[selected][0, 0, 0, 0] = 5.0
     heads["protos"] = np.ones((1, 160, 160, 32), np.float32)
     return heads
 
@@ -75,11 +76,18 @@ class MaskCropParityTests(unittest.TestCase):
                 nms_thres=0.7,
                 do_morph=False,
             )
-        # The decoded stride-8 box starts left of the padding boundary; the
+        # The decoded stride-32 box starts left of the padding boundary; the
         # source semantics pass that raw box to the prototype crop.
         self.assertLess(float(seen["boxes"][0][0]), 0.0)
         self.assertEqual(len(masks), 1)
         self.assertGreater(masks[0].size, 0)
+
+    def test_padding_only_anchor_is_removed(self):
+        contract = SimpleNamespace(strides=(8, 16, 32), classes=3, mces_num=32, reg_bins=16)
+        values = yoloe_runtime.decode_s11(
+            _outputs_with_one_anchor(stride=8), contract, _padding_transform(), .25, .7, do_morph=False
+        )
+        self.assertEqual([len(field) for field in values], [0, 0, 0, 0])
 
     def test_resize_output_keeps_source_values_without_renormalization(self):
         # With uniform prototypes and a zero coefficient the decoded mask is

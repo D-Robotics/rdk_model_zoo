@@ -2,6 +2,8 @@
 
 # YOLOE PF 模型转换
 
+X5 使用 `--opset 11`，S 系列使用 `--opset 17`。11 档 PF 均按变体校验内置 SHA-256。自定义权重用 `--weights-sha256` 指定可信摘要。示例摘要来自 `UPSTREAM_NOTICE.md`，11s 为实测摘要。准备时加 `--validation-images /work/val2017`，校准图与验证图 SHA-256 重合即终止。
+
 <a id="source-model"></a>
 ## 源模型
 
@@ -16,6 +18,10 @@
 conversion/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
+├── recipes/
+├── tests/
+├── converted.json
+├── converted_targets_20261103.json
 ├── calibration.py  # Python 脚本
 ├── configuration.py  # Python 脚本
 ├── contract.py  # Python 脚本
@@ -36,7 +42,7 @@ conversion/
 | s100 | 26n、26s、26m、26l、26x | nash-e | `hb_compile` | NPY RGB float32，0..1 |
 | s100p | 26n、26s、26m、26l、26x | nash-m | `hb_compile` | NPY RGB float32，0..1 |
 
-ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。拒绝 S600、X5 E26、S100P E11，不自动回退到其他平台。准备入口支持全部 14 种目标/变体组合。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
+ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。上表列出默认路线。开发未发布的组合时，请显式使用下方的本地图模式。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
 
 通用 OE 资源：[OE 环境文档](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) 与[工具链下载](https://toolchain.d-robotics.cc/)。
 
@@ -64,16 +70,18 @@ python3 samples/vision/yoloe/conversion/prepare.py --help
 python3 -m pip install -r samples/vision/yoloe/conversion/requirements-export.txt
 python3 samples/vision/yoloe/conversion/export.py --help
 python3 samples/vision/yoloe/conversion/export.py \
+  --opset 11 --weights-sha256 292bdf157a9ec7315f34b567cb93467c5043cd1889a1cc18abbfdeb88d7a948d \
   --weights /work/checkpoints/yoloe-11s-seg-pf.pt --variant 11s \
   --output-dir /work/export11s --test-image samples/vision/yoloe/test_data/office_desk.jpg
 python3 samples/vision/yoloe/conversion/export.py \
+  --opset 17 --weights-sha256 ae805a9ac11c85214588b32da8248d68a516e1d071465e1e86a03cbfadb66ba7 \
   --weights /work/checkpoints/yoloe-26n-seg-pf.pt --variant 26n \
   --output-dir /work/export26n --test-image samples/vision/yoloe/test_data/office_desk.jpg
 ```
 
-`--weights`、`--variant`、`--output-dir` 必填；支持 11s/m/l、26n/s/m/l/x 八种变体。`--threads` 默认 2，必须为正整数。不传 `--test-image` 时使用 seed 0 的 CPU 随机输入；建议提供图片，让对照结果更有实际意义。不隐式下载权重或编译，拒绝复用已有输出目录。导出失败非零退出（已处理的输入/校验错误为 2）；开始准备后产生的失败会在 `export.json` 留下阶段状态，不写成成功。
+`--weights`、`--variant`、`--output-dir` 必填；支持 v8s/m/l、11s/m/l、26n/s/m/l/x 共 11 种变体。`--threads` 默认 2，必须为正整数。不传 `--test-image` 时使用 seed 0 的 CPU 随机输入；建议提供图片，让对照结果更有实际意义。不隐式下载权重或编译，拒绝复用已有输出目录。导出失败非零退出（已处理的输入/校验错误为 2），失败时不会发布部分文件。
 
-E11 使用源 cv2/cv3/cv5 分支、DFL16 和 opset 11；E26 使用 one2one 分支、直接 LTRB 和 opset 17。Linear 词表权重以等价 1×1 卷积执行，不替换权重参数；已有词表卷积直接保留。原始头返回全部 anchor 和十个 NHWC 张量，不做 proposal 筛选。骨干网络的层连接和 `model.<index>` 节点名保留，供 X5 attention 配置识别。
+v8 和 E11 使用 cv2/cv3/cv5 分支与 DFL16，E26 使用 one2one 分支和直接 LTRB。默认 opset 分别为 11 和 17。S 系列的 v8/E11 需用 `--opset 17` 重新导出。Linear 词表权重以等价 1×1 卷积执行，不替换权重参数；已有词表卷积直接保留。原始头返回全部 anchor 和十个 NHWC 张量，不做 proposal 筛选。骨干网络的层连接和 `model.<index>` 节点名保留，供 X5 attention 配置识别。
 
 两类模型都先将全部原始 anchor、Top-K 前的解码张量和原型与上游静态 PF 头比较（rtol/atol 1e-4），再检查 ONNX 图，并将十个 ONNX Runtime CPU 输出与 PyTorch 比较（rtol/atol 2e-3）。比较时设置 `ORT_DISABLE_ALL`，在关闭 CPU 融合的条件下检查导出图。生成 `yoloe_<variant>_seg_pf.onnx`、`yoloe_<variant>_seg_pf.names`、`export.json`；记录包含权重、输入、ONNX、词表哈希、依赖版本、逐输出最大绝对误差和 `status=float_checked`。导出与平台无关、不写入硬件 march；march 由后续按目标准备与编译步骤选择。
 
@@ -106,7 +114,7 @@ E26 还要求选中的 `(anchor, class)` 集合与上游完全一致，再按这
 
 几何处理与运行时共用：E11 按截断后的缩放尺寸 letterbox、填充 127；E26 对缩放尺寸四舍五入、填充 114。均从 BGR 转 RGB、HWC 转 NCHW。工具链要求的范围与格式不同：
 
-- **X5：** `.rgb` 为无文件头的 float32 原始二进制，范围 0..255。`preprocess_on=False`、`norm_type=data_scale`、`scale_value=1/255` 描述 Mapper 融合归一化的方式，见 [X5 校准规则](https://developer.d-robotics.cc/oe_x5_doc/cn/oe_mapper/source/ptq/ptq_usage/prepare_calibration_data.html)。
+- **X5：** `.bin` 为无文件头的 float32 原始二进制，范围 0..255。`preprocess_on=False`、`norm_type=data_scale`、`scale_value=1/255` 描述 Mapper 融合归一化的方式，见 [X5 校准规则](https://developer.d-robotics.cc/oe_x5_doc/cn/oe_mapper/source/ptq/ptq_usage/prepare_calibration_data.html)。
 - **S：** `.npy` 保存与原浮点模型一致的 0..1 float32。运行时 NV12 图像仍需要 `scale_value=1/255`；校准 NPY 和运行时图片是不同输入阶段，不是重复归一化，见 [S 校准规则](https://developer.d-robotics.cc/oe_s_doc/guide/ptq/ptq_usage/prepare_data)。
 
 ```bash
@@ -118,7 +126,7 @@ python3 samples/vision/yoloe/conversion/prepare.py \
   --sample-count 100 --output-dir /work/yoloe26n-s100-config
 ```
 
-该命令只做准备，报告 `status=config_only`，不调用编译器。E11 改用对应导出的 ONNX/names，选择 `--variant 11s --target x5` 或 `s100`，其他尺寸按表选择。每次调用都要求新的输出目录，后续加编译也不能复用旧目录；失败产生的部分目录保留供排查。
+该命令只做准备，报告 `status=config_only`，不调用编译器。E11 改用对应导出的 ONNX/names，选择 `--variant 11s --target x5` 或 `s100`，其他尺寸按表选择。每次调用都要求新的输出目录，后续加编译也不能复用旧目录；准备失败时清理临时目录。
 
 <a id="compile"></a>
 ## 编译
@@ -229,3 +237,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### 本地 PF 图转换
+
+使用 `--local-graph` 可为 X5、S100、S100P、S600 准备 YOLOE-v8 s/m/l、YOLOE-11 s/m/l 或 YOLOE-26 n/s/m/l/x 的转换配置。该模式校验图和固定的 4,585 类词表，保留空的 `source_asset_id`，不注册下载项。请在仓库根目录运行。以下示例使用已核验的本地导出文件。
+
+```bash
+python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx
+python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
+```
+
+X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S 系列可直接使用 E26 的 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。

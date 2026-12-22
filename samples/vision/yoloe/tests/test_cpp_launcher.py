@@ -57,7 +57,21 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertIn("--model-sha256", record["command"])
 
-    def test_published_s_outputs_rejected_before_build(self):
+    def test_published_s26_keeps_catalog_digest(self):
+        for target in ("s100", "s100p"):
+            for size in "nsmlx":
+                variant = "26" + size
+                rc, output, err = self.invoke(
+                    ["--target", target, "--variant", variant, "--dry-run"]
+                )
+                self.assertEqual(rc, 0, err)
+                record = json.loads(output)
+                asset = launcher.resolve_selection(target, variant=variant).asset
+                self.assertEqual(record["status"], "metadata validation required")
+                self.assertIn(asset.sha256, record["command"])
+                self.assertNotIn("--local-float", record["command"])
+
+    def test_published_s11_outputs_rejected_before_build(self):
         with patch.object(launcher.subprocess, "run") as run:
             rc, _, err = self.invoke(
                 ["--target", "s100", "--build", "--output", str(self.output)]
@@ -112,6 +126,14 @@ class LauncherTests(unittest.TestCase):
         return subprocess.CompletedProcess(
             argv, 0, "native stdout\n", "native stderr\n"
         )
+
+    def test_no_save_has_no_launch_records(self):
+        with patch.object(launcher, "require_execution_target", return_value="s100p"), patch.object(
+            launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
+            self.assertEqual(self.invoke(self.args + ["--no-save"])[0], 0)
+        self.assertIn("--no-save", run.call_args.args[0])
+        self.assertFalse(self.output.exists())
 
     def test_success_retains_exact_invocation_logs_and_digests(self):
         with patch.object(

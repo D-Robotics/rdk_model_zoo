@@ -161,7 +161,7 @@ python3 main.py \
 | 目标检测 | FCOS | X5 | [`samples/vision/fcos`](./samples/vision/fcos) |
 | 目标检测 | YOLOv5 | X5/S100/S600 | [`samples/vision/yolov5`](./samples/vision/yolov5) |
 | 视觉多任务 | Ultralytics YOLO（`YOLOv5u–YOLO26`） | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
-| 免提示实例分割 | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
+| 免提示实例分割 | YOLOE | X5/S100/S100P/S600 | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | 开放词表目标检测 | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
 | 开放词汇伪装目标检测 | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | 点云分割 | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |

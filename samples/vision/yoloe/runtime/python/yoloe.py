@@ -71,7 +71,7 @@ def bgr_to_regular_nv12_planes(pixels):
     """Match X5 1.2.8 RGB2NV12Transformer's raw-float32 calibration path.
 
     Full-range coefficients, top-left UV sampling and uint8 truncation are
-    specific to the converted 11s artifact; legacy assets retain OpenCV I420.
+    used for converted 11s, X5 v8 and X5 E26. Legacy assets retain OpenCV I420.
     """
     if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8
             or pixels.ndim != 3 or pixels.shape[2] != 3
@@ -100,7 +100,7 @@ def validate_selection(selection):
     current = resolve_selection(
         selection.target,
         variant=selection.variant,
-        asset_id=selection.asset.reference,
+        asset_id=selection.source_asset_id,
         model_path=selection.model_path,
         local_float_sha256=selection.local_float_sha256,
     )
@@ -118,7 +118,7 @@ def runtime_selection(selection):
         contract=contract,
         input_shape=(640, 640),
         family="yoloe",
-        artifact_id=selection.asset.reference,
+        artifact_id=selection.source_asset_id,
     )
 
 def build_runner(selection, *, runtime_loader=None):
@@ -394,7 +394,8 @@ class YOLOE:
         else:
             pixels, context = resize_with_transform(image, (640, 640), self.cfg.resize_type)
         convert = (bgr_to_regular_nv12_planes
-                   if self.selection.variant == "11s-native-20261102"
+                   if (self.selection.variant == "11s-native-20261102" or
+                       (self.selection.packed_nv12 and self.selection.variant.startswith(("26", "v8"))))
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
         return Prepared(self.runner.prepare_input(y, uv), context)
@@ -460,18 +461,28 @@ def decode_result(semantic, contract, selection, cfg, context):
         boxes, scores, ids, coefficients = decode_candidates(
             ordered, cfg.score_thres, cfg.max_det, cfg.single_label
         )
-        boxes, masks = restore_masks(
-            boxes, coefficients, semantic["protos"][0], context
+        boxes, masks, keep = restore_masks(
+            boxes, coefficients, semantic["protos"][0], context, return_indices=True
         )
-        return Result(boxes, scores, ids, masks, "roi")
+        return Result(boxes, scores[keep], ids[keep], masks, "roi")
     nms = 0.7 if cfg.nms_thres is None else cfg.nms_thres
-    if selection.target == "x5":
+    if selection.packed_nv12:
         values = decode_x5(semantic, contract, context, cfg.score_thres, nms)
         return Result(*values, "full")
     values = decode_s11(
         semantic, contract, context, cfg.score_thres, nms, do_morph=cfg.do_morph
     )
     return Result(*values, "roi")
+
+
+def _visible_dfl(boxes, scores, ids, threshold, transform):
+    """Apply the E11/v8 cap after class-wise NMS, then discard padding-only boxes."""
+    keep = np.asarray(post.NMS(boxes, scores, ids, threshold), dtype=np.intp)
+    if len(keep) > Config.max_det:
+        keep = keep[np.argsort(-scores[keep], kind="stable")[:Config.max_det]]
+    restored = inverse_boxes(boxes[keep], transform)
+    valid = np.all(restored[:, 2:] > restored[:, :2], axis=1)
+    return keep[valid], restored[valid]
 
 
 def decode_x5(outputs, contract, context, score_thres, nms_thres):
@@ -506,7 +517,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
     boxes, scores, ids, coefficients = [
         np.concatenate(x, axis=0) for x in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    keep, restored = _visible_dfl(boxes, scores, ids, nms_thres, context)
     boxes, scores, ids, coefficients = [
         x[keep] for x in (boxes, scores, ids, coefficients)
     ]
@@ -529,7 +540,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
         content = padded[top : top + rh, left : left + rw]
         masks.append(cv2.resize(content, (w, h), interpolation=cv2.INTER_LINEAR) > 0.5)
     return (
-        inverse_boxes(boxes, context),
+        restored,
         np.array(scores, dtype=np.float32, copy=True),
         np.array(ids, dtype=np.int64, copy=True),
         np.array(masks, dtype=bool).reshape(-1, h, w),
@@ -581,7 +592,7 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
     boxes, scores, ids, coefficients = [
         np.concatenate(x, axis=0) for x in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    keep, xyxy = _visible_dfl(boxes, scores, ids, nms_thres, transform)
     proto = outputs["protos"][0]
     masks = post.decode_masks(
         coefficients[keep],
@@ -593,7 +604,6 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
         proto.shape[0],
         mask_thresh=0.5,
     )
-    xyxy = inverse_boxes(boxes[keep], transform)
     oh, ow = transform.original_size
     masks = post.resize_masks_to_boxes(masks, xyxy, ow, oh, do_morph=do_morph)
     return (

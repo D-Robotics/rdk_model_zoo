@@ -2,6 +2,8 @@
 
 # YOLOE PF 实例分割
 
+本地浮点模型支持 X5、S100、S100P、S600 共 11 档 PF。变体包括 v8s/m/l、11s/m/l、26n/s/m/l/x。下表区分原有发布路线与本地验证。
+
 <a id="overview"></a>
 ## 概述
 
@@ -25,6 +27,7 @@ yoloe/
 ├── evaluator/  # 评估程序与指标
 ├── model/  # 模型文件与下载脚本
 ├── runtime/  # 推理程序
+├── tests/
 ├── test_data/  # 示例输入
 ├── README.md  # 英文说明
 └── README_cn.md  # 中文说明
@@ -37,14 +40,15 @@ yoloe/
 
 | 变体 | x5 | s100 | s100p | s600 | Python | C++ |
 | --- | --- | --- | --- | --- | --- | --- |
+| v8s/m/l | 本地 | 本地 | 本地 | 本地 | 浮点 | 浮点 |
 | 11s-native-20261102 | 已转换；未板测 | 不支持 | 不支持 | 不支持 | 浮点头 | 浮点头 |
 | 11s | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
 | 11m / 11l | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
-| 26n/s/m/l/x | 不支持 | 支持（Python）* | 支持（Python）* | 不支持 | S 发布制品* | 仅浮点输出模型† |
+| 26n/s/m/l/x | 不支持 | 支持* | 支持* | 不支持 | S 发布制品* | S 发布版或本地浮点输出† |
 
-* Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。S600 没有发布 YOLOE 模型。
+* Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。新增 S600 组合需指定本地路径。
 
-† C++ 运行时只绑定未量化 FLOAT32 NHWC 输出，仅运行显式提供 SHA-256 的本地转换浮点输出模型。已发布制品——X5 11s/m/l BIN 与 S 量化 HBM——请使用 Python 运行时运行。详见 [C++ 运行时](runtime/cpp/README_cn.md)。
+† S100 和 S100P 的 [C++ 运行时](runtime/cpp/README_cn.md)支持 YOLOE-26 发布版 INT32/INT8 对称 SCALE 输出。本地转换模型仍须提供 SHA-256 和未量化 FLOAT32 NHWC 输出。X5 和 S11 的发布版请使用 Python。
 
 权重导出与校准/配置准备工作见[转换说明](conversion/README_cn.md)。下方板测数据使用已发布制品测得；本地浮点路线在自行编译后另行测量。
 

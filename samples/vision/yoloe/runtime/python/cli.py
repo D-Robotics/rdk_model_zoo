@@ -48,19 +48,31 @@ if _converted_path.exists():
 
 @dataclass(frozen=True)
 class Selection:
+    """Concrete target and pinned local or published PF asset."""
     target: str
     variant: str
-    asset: Asset
+    asset: Asset | None
     model_path: Path
     local_float_sha256: str | None = None
+
+    @property
+    def packed_nv12(self):
+        """Select the packed input ABI after resolving the platform."""
+        from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
+
+        return resolve_platform(resolve_target(self.target)).is_packed_input
 
     @property
     def local_float(self):
         return self.local_float_sha256 is not None
 
     @property
+    def source_asset_id(self):
+        return self.asset.reference if self.asset is not None else None
+
+    @property
     def published_float(self):
-        return self.target == "x5" or self.asset.filename in CONVERTED_S
+        return self.asset is not None and (self.packed_nv12 or self.asset.filename in CONVERTED_S)
 
 
 def list_models(target=None):
@@ -106,6 +118,7 @@ def resolve_selection(
 ):
     """No implicit downloads or local-file trust; a custom float file needs its digest."""
     concrete = resolve_target(target)
+    explicit_variant = variant
     rows = list_models(concrete)
     if asset_id is not None:
         rows = tuple(row for row in rows if row[2].reference == asset_id)
@@ -113,6 +126,12 @@ def resolve_selection(
         variant = variant or DEFAULTS.get(concrete)
     if variant is not None:
         rows = tuple(row for row in rows if row[1] == variant)
+    if (not rows and asset_id is None and explicit_variant in
+            ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
+            and concrete in ("x5", "s100", "s100p", "s600")
+            and model_path is not None and local_float_sha256 is not None):
+        # No publication is implied by a private conversion.
+        rows = ((concrete, explicit_variant, None),)
     if len(rows) != 1:
         raise ValueError(
             f"No unique YOLOE asset for target={concrete}, variant={variant}, asset_id={asset_id}."
@@ -140,37 +159,40 @@ def resolve_selection(
 
 
 def build_parser():
+    """Build a host-safe CLI for inference and manifest inspection."""
     p = argparse.ArgumentParser(
-        description="YOLOE-11/26 prompt-free segmentation with native float or SCALE-quantized outputs."
+        description="YOLOE-v8/11/26 prompt-free segmentation with native float or SCALE-quantized outputs."
     )
     p.add_argument(
-        "--target", choices=("auto", "x5", "s100", "s100p", "s600"), default="auto"
+        "--target", type=str, help="Board target or auto-detection.", choices=("auto", "x5", "s100", "s100p", "s600"), default="auto"
     )
     p.add_argument(
-        "--variant",
+        "--variant", type=str,
         default=None,
-        help="11s/m/l, 26n/s/m/l/x, or x5 11s-native-20261102; defaults unchanged.",
+        help="v8s/m/l, 11s/m/l, 26n/s/m/l/x, or x5 11s-native-20261102; defaults unchanged.",
     )
     p.add_argument(
-        "--asset-id", default=None, help="Exact original publication identity."
+        "--asset-id", type=str, default=None, help="Exact original publication identity."
     )
-    p.add_argument("--model-path", default=None)
+    p.add_argument("--model-path", type=str, default=None, help="Local model file.")
     p.add_argument(
-        "--local-float-sha256",
+        "--local-float-sha256", type=str,
         default=None,
         help="SHA-256 of your separately converted floating-output model; requires --model-path.",
     )
-    p.add_argument("--test-img", default=str(SAMPLE_DIR / "test_data/office_desk.jpg"))
-    p.add_argument("--label-file", default=str(SAMPLE_DIR / "test_data/classes.names"))
-    p.add_argument("--img-save-path", default=str(SAMPLE_DIR / "test_data/result.jpg"))
-    p.add_argument("--score-thres", type=float, default=0.25)
+    p.add_argument("--test-img", type=str, help="Input image.", default=str(SAMPLE_DIR / "test_data/office_desk.jpg"))
+    p.add_argument("--label-file", type=str, help="Ordered PF vocabulary.", default=str(SAMPLE_DIR / "test_data/classes.names"))
+    p.add_argument("--no-save", dest="save_result", action="store_false", default=True,
+                   help="Run inference without writing the annotated image.")
+    p.add_argument("--img-save-path", type=str, help="Annotated image destination.", default=str(SAMPLE_DIR / "test_data/result.jpg"))
+    p.add_argument("--score-thres", type=float, default=0.25, help="Minimum confidence.")
     p.add_argument(
         "--nms-thres",
         type=float,
         default=None,
         help="YOLOE-11 default .7; forbidden for 26.",
     )
-    p.add_argument("--resize-type", type=int, choices=(0, 1), default=1)
+    p.add_argument("--resize-type", type=int, choices=(0, 1), default=1, help="0 stretch, 1 letterbox.")
     p.add_argument(
         "--no-morph",
         action="store_true",
@@ -185,11 +207,11 @@ def build_parser():
         action="store_true",
         help="YOLOE-26 only; permit multiple classes per anchor.",
     )
-    p.add_argument("--priority", type=int, default=0)
-    p.add_argument("--bpu-cores", type=int, nargs="+", default=[0])
+    p.add_argument("--priority", type=int, default=0, help="Scheduling priority 0..255.")
+    p.add_argument("--bpu-cores", type=int, nargs="+", default=[0], help="BPU core IDs.")
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--list-models", action="store_true")
-    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--list-models", action="store_true", default=False, help="List catalog assets.")
+    mode.add_argument("--dry-run", action="store_true", default=False, help="Inspect selection without inference.")
     return p
 
 
@@ -221,7 +243,7 @@ def run_dry_run(selection, config) -> int:
             {
                 "target": selection.target,
                 "variant": selection.variant,
-                "source_asset_id": selection.asset.reference,
+                "source_asset_id": selection.source_asset_id,
                 "model_path": str(selection.model_path),
                 "published_float": selection.published_float,
                 "local_float_sha256": selection.local_float_sha256,
@@ -258,7 +280,7 @@ def print_result_report(result, selection, args) -> None:
                 "class_ids": result.class_ids.tolist(),
                 "scores": result.scores.tolist(),
                 "mask_layout": result.mask_layout,
-                "image_saved": str(Path(args.img_save_path).expanduser()),
+                "image_saved": str(Path(args.img_save_path).expanduser()) if args.save_result else None,
             },
             indent=2,
         )
@@ -267,6 +289,7 @@ def print_result_report(result, selection, args) -> None:
 
 @dataclass(frozen=True)
 class Config:
+    """Decode and resize policy for one PF model."""
     score_thres: float = 0.25
     nms_thres: float | None = None
     resize_type: int = 1
@@ -276,6 +299,7 @@ class Config:
 
 
 def validate_config(selection, cfg):
+    """Reject incompatible family and geometry options before inference."""
     if not np.isfinite(cfg.score_thres) or not 0 < cfg.score_thres < 1:
         raise ValueError("score_thres must be finite and strictly between 0 and 1.")
     if cfg.resize_type not in (0, 1) or not isinstance(cfg.do_morph, bool):
@@ -301,7 +325,7 @@ def validate_config(selection, cfg):
             not np.isfinite(cfg.nms_thres) or not 0 <= cfg.nms_thres <= 1
         ):
             raise ValueError("nms_thres must be finite in [0,1].")
-        if selection.target == "x5" and cfg.do_morph:
+        if selection.packed_nv12 and cfg.do_morph:
             raise ValueError("Morphology applies only to S YOLOE-11 ROI masks.")
 
 

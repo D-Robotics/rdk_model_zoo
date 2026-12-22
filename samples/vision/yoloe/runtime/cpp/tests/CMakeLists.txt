@@ -6,6 +6,7 @@ option(YOLOE_TEST_OPENCV "Build real OpenCV image/mask tests" OFF)
 option(YOLOE_SANITIZERS "Instrument test code with ASan and UBSan" ON)
 get_filename_component(YOLO_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../ultralytics_yolo/runtime/cpp" ABSOLUTE)
 get_filename_component(RDK_SHARED_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../utils/c_utils" ABSOLUTE)
+find_package(Threads REQUIRED)
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 # Host-testable model core. Geometry/decode tests live in the same model
 # translation unit as the OpenCV-backed preparation code, so they link the
@@ -16,6 +17,9 @@ if(NOT TARGET yoloe_core)
   target_link_libraries(yoloe_core PUBLIC ${OpenCV_LIBS})
 endif()
 enable_testing()
+add_executable(test_instances test_instances.cc)
+target_link_libraries(test_instances PRIVATE yoloe_core Threads::Threads)
+add_test(NAME instances COMMAND test_instances)
 foreach(name float_heads e11_decode e26_decode geometry)
   add_executable(test_${name} test_${name}.cc)
   target_link_libraries(test_${name} PRIVATE yoloe_core)
@@ -67,22 +71,19 @@ if(YOLOE_TEST_OPENCV)
   add_executable(yoloe_cli_fixture ../src/main.cpp ../src/cli.cpp cli_fixture_runner.cpp)
   target_include_directories(yoloe_cli_fixture PRIVATE "${RDK_SHARED_CPP}")
   target_compile_definitions(yoloe_cli_fixture PRIVATE YOLOE_HOST_FIXTURE=1)
-  target_link_libraries(yoloe_cli_fixture PRIVATE yoloe_core)
+  target_link_libraries(yoloe_cli_fixture PRIVATE yoloe_core Threads::Threads)
   add_test(NAME cli_fixture_help COMMAND yoloe_cli_fixture --help)
   add_executable(mask_probe mask_probe.cc)
   target_include_directories(mask_probe PRIVATE ../inc ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(mask_probe PRIVATE yoloe_core ${OpenCV_LIBS})
-  # Under ASan on macOS an executable that loads libtbb only transitively
-  # through libopencv_core aborts at process exit inside
-  # tbb::detail::r1::__TBBInitOnce::~__TBBInitOnce; a minimal empty main
-  # linked against OpenCV core alone reproduces it. Linking the same real TBB
-  # (standard CMake CONFIG lookup of the dependency OpenCV was built against)
-  # directly into every OpenCV-linked test executable keeps ASan+UBSan enabled.
-  # Linux and OpenCV-off builds never take this branch and gain no dependency.
-  if(YOLOE_SANITIZERS AND APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    find_package(TBB CONFIG REQUIRED)
-    foreach(tgt test_image_ops test_pipeline input_probe test_sdk_runner_x5
-                   test_sdk_runner_ucp test_cli_io yoloe_cli_fixture mask_probe)
+endif()
+# OpenCV core loads TBB even in the geometry and preflight tests. On macOS
+# ASan needs a direct dependency for safe TBB teardown at process exit.
+if(YOLOE_SANITIZERS AND APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  find_package(TBB CONFIG REQUIRED)
+  target_link_libraries(yoloe_core PUBLIC TBB::tbb)
+  if(YOLOE_TEST_OPENCV)
+    foreach(tgt test_sdk_runner_x5 test_sdk_runner_ucp test_cli_io)
       target_link_libraries(${tgt} PRIVATE TBB::tbb)
     endforeach()
   endif()

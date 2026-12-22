@@ -6,6 +6,7 @@ from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryFile
 from time import perf_counter
 import json
 import platform
@@ -20,16 +21,58 @@ from samples.vision.yoloe.evaluator.results import (
 
 
 def write_json(path, value):
-    path.write_text(
-        json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    """Write a finite, UTF-8 JSON document."""
+    with path.open("w", encoding="utf-8") as output:
+        json.dump(value, output, indent=2, ensure_ascii=False, allow_nan=False)
+        output.write("\n")
+
+
+def check_output(output_dir):
+    """Probe the destination before loading the SDK or running inference."""
+    path = Path(output_dir).expanduser()
+    if path.exists() or path.is_symlink():
+        raise FileExistsError("Use a new evaluation output directory.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryFile(dir=path.parent) as probe:
+        probe.write(b"ok")
+        probe.flush()
+
+
+class _Predictions:
+    """Append one image at a time and publish a valid JSON array on completion."""
+
+    def __init__(self, root, task, stream):
+        self.path = root / f"{task}-predictions.json"
+        self.rows = None if stream else []
+        self.started = False
+        if stream:
+            self.path.write_text("[")
+
+    def extend(self, batch):
+        if self.rows is not None:
+            self.rows.extend(batch)
+        elif batch:
+            payload = json.dumps(batch, allow_nan=False)[1:-1]
+            with self.path.open("a") as file:
+                file.write(("," if self.started else "") + payload)
+            self.started = True
+
+    def finish(self, partial=False):
+        if self.rows is None:
+            with self.path.open("a") as file:
+                file.write("]\n")
+        else:
+            write_json(self.path, self.rows)
+        if partial:
+            self.path.rename(self.path.with_suffix(".partial.json"))
+        return self.path if self.rows is None else self.rows
 
 
 def evaluate_dataset(
-    dataset, mapping, predictor, output_dir, *, predictions_only=False
+    dataset, mapping, predictor, output_dir, *, predictions_only=False, low_memory=False
 ):
     """Fail on unreadable/mismatched images; no filtering of difficult images or categories."""
+    check_output(output_dir)
     root = Path(output_dir).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=False)
     try:
@@ -61,8 +104,9 @@ def evaluate_dataset(
         },
         "timing_scope": "per-image wall time includes preprocessing, forward, postprocessing and COCO/RLE encoding; excludes image/JSON file I/O and is not BPU-only latency",
     }
-    boxes = []
-    masks = []
+    boxes = _Predictions(root, "bbox", low_memory)
+    masks = _Predictions(root, "segm", low_memory)
+    report["low_memory"] = low_memory
     try:
         write_json(root / "annotations.json", dataset.document)
         write_json(root / "category-map.json", mapping.document)
@@ -108,8 +152,7 @@ def evaluate_dataset(
                 }
                 stream.write(json.dumps(record, allow_nan=False) + "\n")
                 stream.flush()
-        write_json(root / "bbox-predictions.json", boxes)
-        write_json(root / "segm-predictions.json", masks)
+        bbox_data, mask_data = boxes.finish(), masks.finish()
         report["prediction_sha256"] = {
             name: sha256_file(root / name)
             for name in ("bbox-predictions.json", "segm-predictions.json")
@@ -128,8 +171,8 @@ def evaluate_dataset(
             with (root / "metrics.log").open("w") as log, redirect_stdout(log):
                 report["metrics"] = score_predictions(
                     root / "annotations.json",
-                    boxes,
-                    masks,
+                    bbox_data,
+                    mask_data,
                     report["selected_image_ids"],
                     report["category_ids"],
                 )
@@ -144,8 +187,8 @@ def evaluate_dataset(
     except Exception as error:
         report.update(status="failed", error=f"{type(error).__name__}: {error}")
         if report["processed_images"] != len(dataset.images):
-            write_json(root / "bbox-predictions.partial.json", boxes)
-            write_json(root / "segm-predictions.partial.json", masks)
+            boxes.finish(partial=True)
+            masks.finish(partial=True)
             report["partial_predictions"] = [
                 "bbox-predictions.partial.json",
                 "segm-predictions.partial.json",

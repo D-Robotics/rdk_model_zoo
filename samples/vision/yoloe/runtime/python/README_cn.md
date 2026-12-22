@@ -2,7 +2,9 @@
 
 # YOLOE Python 运行时
 
-新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
+普通推理加 `--no-save` 可跳过结果文件。X5 本地 v8s/m/l 和 26 系列使用全范围 NV12，历史 11s/m/l 沿用 I420 转换。S 系列保持分离的 Y 和 UV 输入。
+
+新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md#converted-x5-11s-2026-11-02)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
 
 <a id="overview"></a>
 ## Python 推理
@@ -49,19 +51,20 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m --
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--target` | str | `auto` | 执行目标；auto 读取本地身份 |
-| `--variant` | str | `null` | 11s/m/l 或 26n/s/m/l/x；按目标推导缺省 |
+| `--variant` | str | `null` | v8s/m/l、11s/m/l 或 26n/s/m/l/x；按目标推导缺省 |
 | `--asset-id` | str | `null` | 精确源发布 ID |
 | `--model-path` | str | `null` | 原发布文件或另行转换浮点文件 |
 | `--local-float-sha256` | str | `null` | 本地浮点转换文件哈希；必须配合路径 |
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | 输入 BGR 图片 |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | 哈希固定的 4585 类词表 |
+| `--no-save` | flag | `true` | 默认保存，指定此参数关闭保存 |
 | `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | 叠加框与掩码的输出图片 |
 | `--score-thres` | float | `0.25` | 严格大于此 sigmoid 概率 |
 | `--nms-thres` | float | `null` | 11 缺省 0.7；26 禁止设置 |
 | `--resize-type` | int | `1` | 11：0 拉伸/1 letterbox；26 只允许 1 |
 | `--no-morph` | flag | `false` | 关闭 S11 命令行默认的形态学开运算 |
 | `--no-contour` | flag | `false` | 关闭掩码轮廓线 |
-| `--max-det` | int | `300` | 26 的最大候选数 1..8400；11 不应用截断 |
+| `--max-det` | int | `300` | 26 的最大候选数 1..8400；11/v8 在 NMS 后最多保留 300 个框 |
 | `--multi-label` | flag | `false` | 仅 26，允许同一 anchor 多类别 |
 | `--priority` | int | `0` | 调度优先级 0..255 |
 | `--bpu-cores` | int | `[0]` | 非负 BPU 核编号；合法板端范围由 SDK 判断 |
@@ -150,3 +153,7 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### 本地转换验证
+
+可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 v8s/m/l、11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。
