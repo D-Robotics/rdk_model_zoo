@@ -125,8 +125,8 @@ def variant(entry, receipt, stage, board_url):
         ),
         description="先检测手掌，再为每只手预测 21 个关键点及左右手类别。请下载同一平台的两个模型。推理耗时与吞吐量对应所选模型，端到端耗时为双手整条流程。精度仅来自 3 张回归图。",
         descriptionEn="Detect palms, then estimate 21 landmarks and handedness per hand. Download both stages for the same board. Inference and throughput refer to the selected stage. End-to-end covers two hands. Accuracy is limited to three regression images.",
-        coverImage=f"assets/models/hand-{target}.svg",
-        coverLabel="C++ · " + target.upper(),
+        coverImage="assets/models/hand-x5.svg",
+        coverLabel="C++ · X5",
         assets=[
             dict(
                 filename=graph["name"],
@@ -143,7 +143,7 @@ def variant(entry, receipt, stage, board_url):
         ),
         benchmark=benchmark(graph, receipt),
         downloadCommand=(
-            'O="${O:-$HOME/rdk-models/hand_landmark}"\n'
+            'O="${O:-$HOME/rdk-models/hand_landmark/v2}"\n'
             + entry["quickstart"]["download"]
             + '\ntest -e "$O/hand.jpg" || curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"'
         ),
@@ -155,6 +155,19 @@ def variant(entry, receipt, stage, board_url):
         ),
     )
     return model
+
+
+def check_pair(receipt):
+    """Keep the regression and performance figures tied to the downloaded graphs."""
+    target = receipt["platform"]
+    pair = [receipt["graphs"][stage] for stage in ("palm", "landmark")]
+    if receipt["metrics"][target]["models"] != [g["sha256"] for g in pair]:
+        raise ValueError("Mismatched regression pair")
+    for graph in pair:
+        if [(r["threads"], r["frames"]) for r in graph["runs"]] != [(1, 500), (2, 500)]:
+            raise ValueError("Incomplete runtime measurements")
+    if [(r["streams"], r["frames"]) for r in receipt["cpp"]] != [(1, 100), (2, 200)]:
+        raise ValueError("Incomplete pipeline measurements")
 
 
 def render(entries, root, output):
@@ -180,6 +193,7 @@ def render(entries, root, output):
         data = json.loads(checked(report, verified[url]))
         if data["platform"] != target or len(downloads) != 2:
             raise ValueError("Wrong board receipt")
+        check_pair(data)
         for stage in ("palm", "landmark"):
             graph = data["graphs"][stage]
             model = graph["url"]
@@ -205,7 +219,8 @@ def render(entries, root, output):
         photo = base64.b64encode(
             checked(root / "hand.jpg", data["image_sha256"])
         ).decode()
-        (output / f"hand-{target}.svg").write_text(cover(photo, hands))
+        if target == "x5":
+            (output / "hand-x5.svg").write_text(cover(photo, hands))
     return models
 
 

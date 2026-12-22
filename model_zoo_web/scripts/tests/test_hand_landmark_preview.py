@@ -69,3 +69,27 @@ class HandReviewTest(unittest.TestCase):
         self.assertEqual(pair["throughputFps"], 240)
         self.assertEqual(result["accuracy"][-1]["unit"], "px")
         self.assertEqual(result["accuracy"][-1]["value"], 3.2)
+
+    def test_requires_matched_pair_and_complete_measurements(self):
+        graphs = {
+            stage: dict(sha256=stage, runs=[dict(threads=n, frames=500) for n in (1, 2)])
+            for stage in ("palm", "landmark")
+        }
+        models = ["palm", "landmark"]
+        data = dict(
+            platform="x5",
+            graphs=graphs,
+            metrics={"x5": {"models": models}},
+            cpp=[dict(streams=n, frames=n * 100) for n in (1, 2)],
+        )
+        review.check_pair(data)
+        models.reverse()
+        with self.assertRaisesRegex(ValueError, "regression pair"):
+            review.check_pair(data)
+        models.reverse()
+        data["cpp"][1]["frames"] = 100
+        with self.assertRaisesRegex(ValueError, "pipeline"):
+            review.check_pair(data)
+        graphs["palm"]["runs"].pop()
+        with self.assertRaisesRegex(ValueError, "runtime"):
+            review.check_pair(data)
