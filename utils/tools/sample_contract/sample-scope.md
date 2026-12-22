@@ -69,3 +69,4 @@ scope.
 | vision | yolov5 |
 | vision | yoloworld |
 | vision | sddf |
+| vision | dstereo |

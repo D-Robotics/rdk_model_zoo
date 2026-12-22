@@ -110,7 +110,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 
 | Domain | Count | Representative Models | Entry |
 | :--- | :---: | :--- | :--- |
-| **Vision** | 50 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
+| **Vision** | 51 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
 | **LLM / VLM** | 5 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B, Qwen3.5-0.8B (X5) | [`samples/llm/`](./samples/llm) |
 | **Speech** | 3 | ASR (Wav2Vec2 / XLSR53), Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
@@ -156,6 +156,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Promptable Segmentation | MobileSAM | X5/S100/S100P/S600 | [`samples/vision/mobile_sam`](./samples/vision/mobile_sam) |
 | Monocular Depth Estimation | Depth Anything V2 | S100 | [`samples/vision/depth_anything_v2`](./samples/vision/depth_anything_v2) |
 | Monocular Depth Estimation | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
+| Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | Semantic Segmentation | UNet ResNet Family | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | Semantic Segmentation | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -210,7 +211,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # Keyword spotting
 │   │   └── paraformer/          # Paraformer speech recognition
 │   ├── vla/                     # Upstream VLA integrations (ACT / Pi0, pinned submodules)
-│   └── vision/                  # 50 computer vision & multimodal samples
+│   └── vision/                  # 51 computer vision & multimodal samples
 │       ├── 3dresnet/            # Video action classification
 │       ├── bytetrack/           # Multi-object tracking
 │       ├── clip/                # Image-text multimodal matching
@@ -218,6 +219,7 @@ rdk_model_zoo/
 │       ├── depth_anything_v2/   # Monocular depth estimation
 │       ├── diffusiondrive/      # End-to-end driving planning
 │       ├── dinov2/              # Vision feature encoder
+│       ├── dstereo/             # Stereo depth estimation
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
 │       ├── efficientformer/     # Image classification

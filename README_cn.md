@@ -110,7 +110,7 @@ python3 main.py \
 
 | 领域 | 数量 | 代表模型 | 索引入口 |
 | :--- | :---: | :--- | :--- |
-| **计算机视觉** | 50 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
+| **计算机视觉** | 51 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
 | **大语言模型** | 5 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B、Qwen3.5-0.8B（X5） | [`samples/llm/`](./samples/llm) |
 | **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
@@ -156,6 +156,7 @@ python3 main.py \
 | 提示式图像分割 | MobileSAM | X5/S100/S100P/S600 | [`samples/vision/mobile_sam`](./samples/vision/mobile_sam) |
 | 单目深度估计 | Depth Anything V2 | S100 | [`samples/vision/depth_anything_v2`](./samples/vision/depth_anything_v2) |
 | 单目深度估计 | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
+| 双目深度估计 | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | 语义分割 | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | 语义分割 | UNet ResNet 系列 | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | 语义分割 | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -210,7 +211,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # 关键词检测
 │   │   └── paraformer/          # Paraformer 语音识别
 │   ├── vla/                     # 上游 VLA 集成（ACT / Pi0，固定 Git 子模块）
-│   └── vision/                  # 50 个计算机视觉与多模态示例
+│   └── vision/                  # 51 个计算机视觉与多模态示例
 │       ├── 3dresnet/            # 视频动作分类
 │       ├── bytetrack/           # 多目标跟踪
 │       ├── clip/                # 图文多模态匹配
@@ -218,6 +219,7 @@ rdk_model_zoo/
 │       ├── depth_anything_v2/   # 单目深度估计
 │       ├── diffusiondrive/      # 端到端规划驾驶
 │       ├── dinov2/              # 视觉特征编码
+│       ├── dstereo/             # 双目深度估计
 │       ├── edgenext/            # 图像分类
 │       ├── efficient_sam/       # 提示式图像分割
 │       ├── efficientformer/     # 图像分类

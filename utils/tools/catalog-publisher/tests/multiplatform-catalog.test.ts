@@ -152,11 +152,46 @@ describe("multi-platform variant catalog", () => {
     // 901 variants, 760 benchmark rows.
     // Explicit retirement/retention checks below guard more than these totals.
     // SDDF publishes three mixed-precision X5 BINs (S, M, L) directly on OSS.
-    expect(catalog.models).toHaveLength(62);
-    expect(variants).toHaveLength(906);
+    // DStereo publishes one X5 BIN and four S HBMs (S100 x2, S600 x2) as
+    // download-only variants with no benchmark rows: 63 families, 911 variants
+    // and 760 benchmark rows.
+    expect(catalog.models).toHaveLength(63);
+    expect(variants).toHaveLength(911);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
+
+    const dstereo = catalog.models.find((model) => model.id === "dstereo");
+    expect(dstereo?.availability).toBe("download");
+    expect(dstereo?.download_scripts).toEqual(["samples/vision/dstereo/model/download.sh"]);
+    expect(dstereo?.assets).toHaveLength(5);
+    expect(dstereo?.variants).toHaveLength(5);
+    expect(dstereo?.benchmarks).toEqual([]);
+    expect(dstereo?.platforms?.map((platform) => platform.platform)).toEqual(["x5", "s"]);
+    const dstereoVariants = dstereo?.variants ?? [];
+    expect(dstereoVariants.filter((variant) => variant.hardware === "x5")).toHaveLength(1);
+    expect(dstereoVariants.filter((variant) => variant.hardware === "s100")).toHaveLength(2);
+    expect(dstereoVariants.filter((variant) => variant.hardware === "s600")).toHaveLength(2);
+    expect(dstereoVariants.filter((variant) => variant.hardware === "s100p")).toHaveLength(0);
+    expect(dstereoVariants.some((variant) => /v3\.2/i.test(`${variant.id} ${variant.name}`))).toBe(false);
+    for (const variant of dstereoVariants) {
+      for (const asset of variant.assets) {
+        expect(asset.url).toBeTruthy();
+        expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/);
+      }
+    }
+    const x5Dstereo = dstereo?.platforms?.find((platform) => platform.platform === "x5");
+    const sDstereo = dstereo?.platforms?.find((platform) => platform.platform === "s");
+    expect(x5Dstereo?.availability).toBe("download");
+    expect(x5Dstereo?.download_scripts).toEqual(["samples/vision/dstereo/model/download.sh"]);
+    expect(x5Dstereo?.assets).toHaveLength(1);
+    expect(x5Dstereo?.variants).toHaveLength(1);
+    expect(x5Dstereo?.benchmarks).toEqual([]);
+    expect(sDstereo?.availability).toBe("download");
+    expect(sDstereo?.download_scripts).toEqual(["samples/vision/dstereo/model/download.sh"]);
+    expect(sDstereo?.assets).toHaveLength(4);
+    expect(sDstereo?.variants).toHaveLength(4);
+    expect(sDstereo?.benchmarks).toEqual([]);
   });
 
   it("retires duplicate S YOLO sources while retaining distinct YOLO capabilities", async () => {
@@ -261,9 +296,11 @@ describe("multi-platform variant catalog", () => {
     // 197 since ConvNeXt Nano, Pico, and Femto joined the existing Atto bin.
     // 199 since the converted ConvNeXt Atto D2 BIN and the OSNet x1.0 X5 BIN joined
     // on 2026-11-02. 251 after the later converted X5 batch added 52 bins;
-    // 252 after the 2026-11-05 ResNet archive build.
+    // 252 after the 2026-11-05 ResNet archive build; 256 after DStereo published
+    // its X5 v2.7 BIN together with the other reviewed additions.
     expect(new Set(x5Entries).size).toBe(x5Entries.length);
-    expect(x5Entries).toHaveLength(255);
+    expect(x5Entries).toHaveLength(256);
+    expect(x5Entries).toContain("dstereo:DStereoV2.7_int16.bin");
     expect(x5Entries).toContain("sddf:sddf-s-sf-glu-bpu.bin");
     expect(x5Entries).toContain("sddf:sddf-m-sf-glu-bpu.bin");
     expect(x5Entries).toContain("sddf:sddf-l-sf-glu-bpu.bin");

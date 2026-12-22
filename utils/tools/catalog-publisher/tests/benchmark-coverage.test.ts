@@ -23,7 +23,10 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // On 2026-12-16 SDDF joined with three X5 mixed-precision BIN assets on OSS and no X5 rows in
 // docs/release/x5/benchmarks.yaml: the audited sample-directory count gains one (38) and stays
 // without published X5 benchmark rows.
-const EXPECTED_MODEL_COUNT = 38;
+// DStereo publishes five downloadable official artifacts (one X5 BIN and four S HBMs),
+// resolving an otherwise unmeasured X5 sample directory: the audited sample-directory
+// count gains one (39) and the directory stays in the unmeasured set guarded below.
+const EXPECTED_MODEL_COUNT = 39;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -33,6 +36,7 @@ const EXPECTED_ACCURACY_METRIC_COUNT = 440;
 const EXPECTED_MODEL_PATHS = new Map([
   ["clip", "samples/vision/clip"],
   ["convnext", "samples/vision/convnext"],
+  ["dstereo", "samples/vision/dstereo"],
   ["edgenext", "samples/vision/edgenext"],
   ["efficient_sam", "samples/vision/efficient_sam"],
   ["efficientformer", "samples/vision/efficientformer"],
@@ -72,6 +76,7 @@ const EXPECTED_MODEL_PATHS = new Map([
 ]);
 const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "clip",
+  "dstereo",
   "fasterrcnn",
   "osnet",
   "sddf",
@@ -194,6 +199,29 @@ describe("audited benchmark coverage", () => {
     expect(expectedPaths.filter((path) => !measuredPaths.has(path)).sort()).toEqual(
       [...EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS].map((id) => EXPECTED_MODEL_PATHS.get(id)!).sort()
     );
+  });
+
+  it("publishes the five downloadable dstereo variants without X5 benchmark rows", async () => {
+    const catalog = await buildRepositoryCatalog();
+    const dstereo = catalog.models.find((model) => model.id === "dstereo");
+    expect(dstereo?.availability).toBe("download");
+    expect(dstereo?.download_scripts).toEqual(["samples/vision/dstereo/model/download.sh"]);
+    expect(dstereo?.assets).toHaveLength(5);
+    expect(dstereo?.variants).toHaveLength(5);
+    expect(dstereo?.benchmarks).toEqual([]);
+    const variants = dstereo?.variants ?? [];
+    expect(variants.filter((variant) => variant.hardware === "x5")).toHaveLength(1);
+    expect(variants.filter((variant) => variant.hardware === "s100")).toHaveLength(2);
+    expect(variants.filter((variant) => variant.hardware === "s600")).toHaveLength(2);
+    expect(variants.filter((variant) => variant.hardware === "s100p")).toEqual([]);
+    expect(variants.some((variant) => /v3\.2/i.test(`${variant.id} ${variant.name}`))).toBe(false);
+    for (const asset of dstereo?.assets ?? []) {
+      expect(asset.url).toMatch(
+        /^https:\/\/model-zoo-web\.oss-cn-beijing\.aliyuncs\.com\/rdk_(x5|s100|s600)\/dstereo\//,
+      );
+      expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/);
+    }
+    expect(dstereo?.platforms?.map((platform) => platform.platform)).toEqual(["x5", "s"]);
   });
 
   it("keeps benchmark identifiers and semantic evidence unique", async () => {
