@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[4]
 LABELS = ROOT / "samples/vision/yoloe/test_data/classes.names"
 
 
-def graph(path, variant="26n", integer=False):
+def graph(path, variant="26n", integer=False, opset=17):
     import onnx
     from onnx import helper, TensorProto
 
@@ -67,7 +67,7 @@ def graph(path, variant="26n", integer=False):
                 for n, s in outputs
             ],
         ),
-        opset_imports=[helper.make_opsetid("", 17)],
+        opset_imports=[helper.make_opsetid("", opset)],
     )
     onnx.checker.check_model(model)
     onnx.save(model, path)
@@ -166,8 +166,16 @@ class ConversionTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.prepare()
 
+    def test_x5_rejects_newer_opsets_before_staging(self):
+        for opset in (12, 17):
+            with self.subTest(opset=opset):
+                graph(self.onnx, opset=opset)
+                with self.assertRaisesRegex(ValueError, "X5.*opset"):
+                    self.prepare(target="x5", local_graph=True)
+                self.assertFalse((self.root / "out").exists())
+
     def test_x5_raw_file_and_source_softmax_override(self):
-        graph(self.onnx, "11s")
+        graph(self.onnx, "11s", opset=11)
         report = self.prepare(target="x5", variant="11s")
         import yaml
 
@@ -190,6 +198,7 @@ class ConversionTests(unittest.TestCase):
         import yaml
         for board, march in (("x5", "bayes-e"), ("s100", "nash-e"), ("s100p", "nash-m"), ("s600", "nash-p")):
             with self.subTest(board=board):
+                graph(self.onnx, opset=11 if board == "x5" else 17)
                 dest = self.root / board
                 report = self.prepare(target=board, local_graph=True, output_dir=dest)
                 self.assertIsNone(report["source_asset_id"])
@@ -318,7 +327,7 @@ class ConversionTests(unittest.TestCase):
         import yaml
 
         for target, variant, asset in list_models():
-            graph(self.onnx, variant)
+            graph(self.onnx, variant, opset=11 if target == "x5" else 17)
             directory = self.root / (target + "-" + variant)
             status = self.prepare(
                 target=target, variant=variant, output_dir=directory, sample_count=1

@@ -182,7 +182,7 @@ def build_parser():
     )
     p.add_argument("--test-img", type=str, help="Input image.", default=str(SAMPLE_DIR / "test_data/office_desk.jpg"))
     p.add_argument("--label-file", type=str, help="Ordered PF vocabulary.", default=str(SAMPLE_DIR / "test_data/classes.names"))
-    p.add_argument("--no-save", dest="save_result", action="store_false", default=True,
+    p.add_argument("--no-save", action="store_true", default=False,
                    help="Run inference without writing the annotated image.")
     p.add_argument("--img-save-path", type=str, help="Annotated image destination.", default=str(SAMPLE_DIR / "test_data/result.jpg"))
     p.add_argument("--score-thres", type=float, default=0.25, help="Minimum confidence.")
@@ -280,7 +280,7 @@ def print_result_report(result, selection, args) -> None:
                 "class_ids": result.class_ids.tolist(),
                 "scores": result.scores.tolist(),
                 "mask_layout": result.mask_layout,
-                "image_saved": str(Path(args.img_save_path).expanduser()) if args.save_result else None,
+                "image_saved": str(Path(args.img_save_path).expanduser()) if not args.no_save else None,
             },
             indent=2,
         )

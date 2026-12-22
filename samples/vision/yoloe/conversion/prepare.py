@@ -102,6 +102,8 @@ def prepare_conversion(
     source = Path(onnx_path).expanduser().resolve()
     names = Path(names_path).expanduser().resolve()
     graph = inspect_graph(source, names, selection.variant)
+    if selection.target == "x5" and graph["opset"] > 11:
+        raise ValueError(f"X5 requires ONNX opset <= 11, got {graph['opset']}")
     paths = select_images(images, sample_count)
     executable = None
     if compile_model:

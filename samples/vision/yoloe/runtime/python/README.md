@@ -57,7 +57,7 @@ Success is rc=0 with JSON detection count/classes/scores/result path; errors ret
 | `--local-float-sha256` | str | `null` | Local float conversion digest; requires model path |
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | Input image decoded as BGR |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | Hash-pinned ordered 4585-class vocabulary |
-| `--no-save` | flag | `true` | Saving is enabled by default. This flag disables it. |
+| `--no-save` | flag | `false` | Saving is enabled by default. This flag disables it. |
 | `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | Output image with boxes and masks |
 | `--score-thres` | float | `0.25` | Strict sigmoid confidence threshold |
 | `--nms-thres` | float | `null` | 11 default 0.7; forbidden for 26 |

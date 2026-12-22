@@ -475,9 +475,30 @@ def decode_result(semantic, contract, selection, cfg, context):
     return Result(*values, "roi")
 
 
+def _nms_dfl(boxes, scores, ids, threshold):
+    """Match C++ nms_e11 class order, stable score ties and strict suppression."""
+    boxes = np.asarray(boxes, dtype=np.float32)
+    threshold = np.float32(threshold)
+    x1, y1, x2, y2 = boxes.T
+    areas = (x2 - x1) * (y2 - y1)
+    keep = []
+    for label in np.unique(ids):
+        indices = np.flatnonzero(ids == label)
+        order = indices[np.argsort(-scores[indices], kind="stable")]
+        while order.size:
+            i, rest = order[0], order[1:]
+            keep.append(i)
+            width = np.minimum(x2[i], x2[rest]) - np.maximum(x1[i], x1[rest])
+            height = np.minimum(y2[i], y2[rest]) - np.maximum(y1[i], y1[rest])
+            intersection = np.maximum(width, 0) * np.maximum(height, 0)
+            iou = intersection / (areas[i] + areas[rest] - intersection + 1e-9)
+            order = rest[iou <= threshold]
+    return np.asarray(keep, dtype=np.intp)
+
+
 def _visible_dfl(boxes, scores, ids, threshold, transform):
     """Apply the E11/v8 cap after class-wise NMS, then discard padding-only boxes."""
-    keep = np.asarray(post.NMS(boxes, scores, ids, threshold), dtype=np.intp)
+    keep = _nms_dfl(boxes, scores, ids, threshold)
     if len(keep) > Config.max_det:
         keep = keep[np.argsort(-scores[keep], kind="stable")[:Config.max_det]]
     restored = inverse_boxes(boxes[keep], transform)
@@ -493,7 +514,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
         contract: Bound YOLOE-11 contract supplying the box channel count.
         context: ImageTransform of this call; supplies padding and sizes.
         score_thres: Score gate applied to objectness*class scores.
-        nms_thres: Class-agnostic NMS IoU threshold.
+        nms_thres: Classwise NMS IoU threshold.
 
     Returns:
         Tuple of boxes (N,4) float32, scores (N,) float32, class ids (N,)

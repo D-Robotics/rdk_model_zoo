@@ -2,7 +2,7 @@
 
 # YOLOE 模型制品
 
-v8s/m/l PF 使用本地浮点模型。通过运行入口传入 `--model-path` 和可信的 `--local-float-sha256`。下载脚本只处理清单内制品。
+v8s/m/l、11s/m/l 和 26n/s/m/l/x PF 均可通过 `--local-graph` 准备本地浮点输出转换。通过运行入口传入 `--model-path` 和可信的 `--local-float-sha256`。下载脚本只处理清单内制品。
 
 <a id="artifacts"></a>
 ## 制品

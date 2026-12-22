@@ -34,12 +34,12 @@ cpp/
 
 | 目标 | 变体 / 默认值 | 模型前提 | 支持 |
 | --- | --- | --- | --- |
-| X5 | 11s/m/l；默认 11s | 自行转换、满足 NHWC 输出契约的浮点输出模型，显式提供 SHA-256 | 支持 |
-| S100 | 11s、26n/s/m/l/x；默认 11s | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
-| S100P | 26n/s/m/l/x；默认 26n | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
-| S600 | 显式指定变体 | 本地浮点 HBM 与 SHA-256 | 本地验证 |
+| X5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 11s | 自行转换、满足 NHWC 输出契约的浮点输出模型，显式提供 SHA-256 | 支持 |
+| S100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 11s | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S100P | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 26n | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；显式指定变体 | 本地浮点 HBM 与 SHA-256 | 本地验证 |
 
-S100 和 S100P 可直接使用目录内 YOLOE-26 免提示 HBM，启动器校验 SHA-256。示例为 `bash run.sh --target s100p --variant 26n --build`。X5 已发布 11s/m/l BIN 和 S100 已发布 11s 请使用 [Python 运行时](../python/README_cn.md)。本地转换模型仍需十个未量化 FLOAT32 NHWC 输出。
+S100 和 S100P 可直接使用目录内 YOLOE-26 免提示 HBM，启动器校验 SHA-256。示例为 `bash run.sh --target s100p --variant 26n --build`。X5 已发布 11s/m/l BIN 和 S100 已发布 11s/m/l 请使用 [Python 运行时](../python/README_cn.md)。本地转换模型仍需十个未量化 FLOAT32 NHWC 输出。
 
 ## 选择、构建与运行
 

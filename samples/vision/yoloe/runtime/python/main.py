@@ -64,7 +64,7 @@ def main(argv=None):
         model = YOLOE(selection, config)
         model.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
         result = model.predict(image)
-        if args.save_result:
+        if not args.no_save:
             save_result(
                 args.img_save_path, image, result, labels, contours=not args.no_contour
             )

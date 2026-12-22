@@ -40,11 +40,15 @@ conversion/
 | `--target` | `--variant` | March | Compiler | Calibration |
 | --- | --- | --- | --- | --- |
 | x5 | 11s, 11m, 11l | bayes-e | `hb_mapper makertbin` | raw RGB float32, 0..255 |
-| s100 | 11s | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
+| s100 | 11s/m/l | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
 | s100 | 26n, 26s, 26m, 26l, 26x | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
 | s100p | 26n, 26s, 26m, 26l, 26x | nash-m | `hb_compile` | NPY RGB float32, 0..1 |
+| x5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | bayes-e | `hb_mapper makertbin` | raw RGB float32, 0..255 |
+| s100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
+| s100p | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-m | `hb_compile` | NPY RGB float32, 0..1 |
+| s600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-p | `hb_compile` | NPY RGB float32, 0..1 |
 
-All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. The table describes the default routes. Use local graph mode below for unpublished combinations. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
+All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. Rows marked `--local-graph` prepare local float outputs independently of the catalog. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
 
 General OE resources: [OE environment documentation](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) and [toolchain download](https://toolchain.d-robotics.cc/).
 
@@ -158,7 +162,7 @@ docker run --rm -it --shm-size=2g \
   registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
 ```
 
-| Policy | X5 E11 | S E11 | S E26 |
+| Policy | X5 v8 / E11 / E26 | S v8 / E11 | S E26 |
 | --- | --- | --- | --- |
 | Calibration | default | default, Softmax int8 | KL, all-node int8 |
 | Compile | latency, O3, core 1, jobs 4 | latency, O2, core 1, jobs 15, advice 1 | latency, O2, core 1, jobs 4 |
@@ -250,4 +254,4 @@ python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yo
 python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
 ```
 
-X5 uses opset 11 and raw RGB float32 calibration data in the 0 to 255 range. S boards can use the E26 opset 17 graph with NPY values in the 0 to 1 range. Both use padding value 114 for E26. Pass `--compile` in the corresponding OE environment and verify the resulting artifact on the board separately.
+X5 uses opset 11 and raw RGB float32 calibration data in the 0 to 255 range. S100, S100P and S600 use opset 17 for E26, E11 and v8 with NPY values in the 0 to 1 range. Both use padding value 114 for E26. Pass `--compile` in the corresponding OE environment and verify the resulting artifact on the board separately.

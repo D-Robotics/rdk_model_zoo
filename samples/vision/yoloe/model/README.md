@@ -2,7 +2,7 @@ English | [简体中文](README_cn.md)
 
 # YOLOE model artifacts
 
-For v8s/m/l PF, pass the local float model with `--model-path` and a trusted `--local-float-sha256`. The downloader handles catalog assets only.
+Use `--local-graph` to prepare local float-output conversions for v8s/m/l, 11s/m/l and 26n/s/m/l/x PF. Pass the compiled model with `--model-path` and a trusted `--local-float-sha256`. The downloader handles catalog assets only.
 
 <a id="artifacts"></a>
 ## Artifacts

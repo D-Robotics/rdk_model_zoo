@@ -254,6 +254,15 @@ class RuntimeTests(unittest.TestCase):
             self.assertFalse(len(top.predict(np.zeros((32, 640, 3), np.uint8)).boxes))
         self.assertEqual(len(result.masks), 1)
 
+    def test_dfl_ties_and_exact_iou_boundary(self):
+        from samples.vision.yoloe.runtime.python.yoloe import _visible_dfl
+        from samples.vision.ultralytics_yolo.runtime.python.detect import resize_with_transform
+
+        _, transform = resize_with_transform(np.zeros((640, 640, 3), np.uint8), (640, 640), 1)
+        boxes = np.array([[0, 0, 3, 2], [0, 0, 3, 2], [1, 0, 4, 2]], np.float32)
+        keep, _ = _visible_dfl(boxes, np.ones(3), np.zeros(3), .5, transform)
+        np.testing.assert_array_equal(keep, [0, 2])
+
     def test_dfl_limit_after_nms(self):
         from samples.vision.yoloe.runtime.python.yoloe import _visible_dfl
         from samples.vision.ultralytics_yolo.runtime.python.detect import resize_with_transform
@@ -264,6 +273,9 @@ class RuntimeTests(unittest.TestCase):
         keep, visible = _visible_dfl(boxes, ids / 301, ids, .7, transform)
         np.testing.assert_array_equal(keep, ids[:0:-1])
         self.assertEqual(visible.shape, (300, 4))
+
+        keep, _ = _visible_dfl(boxes, np.ones(301), np.zeros(301), 1., transform)
+        np.testing.assert_array_equal(keep, ids[:300])
 
     def test_sdk_scale_and_invalid_metadata(self):
         selection = resolve_selection("s100", variant="26n")
@@ -309,11 +321,14 @@ class RuntimeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "exactly one"):
                     YOLOE(selection)
 
-    def test_no_save_skips_image_writer(self):
+    def test_save_by_default_and_no_save_skips_image_writer(self):
         from samples.vision.yoloe.runtime.python import main
         with patch.object(main, "save_result") as save, patch.object(main, "print_result_report"), patch(
             "samples.vision.yoloe.runtime.python.yoloe.YOLOE"
         ):
+            self.assertEqual(main.main(["--target", "x5"]), 0)
+            save.assert_called_once()
+            save.reset_mock()
             self.assertEqual(main.main(["--target", "x5", "--no-save"]), 0)
         save.assert_not_called()
 

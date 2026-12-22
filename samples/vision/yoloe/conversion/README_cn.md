@@ -38,11 +38,15 @@ conversion/
 | `--target` | `--variant` | March | 编译器 | 校准数据 |
 | --- | --- | --- | --- | --- |
 | x5 | 11s、11m、11l | bayes-e | `hb_mapper makertbin` | RGB float32 原始二进制，0..255 |
-| s100 | 11s | nash-e | `hb_compile` | NPY RGB float32，0..1 |
+| s100 | 11s/m/l | nash-e | `hb_compile` | NPY RGB float32，0..1 |
 | s100 | 26n、26s、26m、26l、26x | nash-e | `hb_compile` | NPY RGB float32，0..1 |
 | s100p | 26n、26s、26m、26l、26x | nash-m | `hb_compile` | NPY RGB float32，0..1 |
+| x5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | bayes-e | `hb_mapper makertbin` | RGB float32 原始二进制，0..255 |
+| s100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-e | `hb_compile` | NPY RGB float32，0..1 |
+| s100p | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-m | `hb_compile` | NPY RGB float32，0..1 |
+| s600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-p | `hb_compile` | NPY RGB float32，0..1 |
 
-ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。上表列出默认路线。开发未发布的组合时，请显式使用下方的本地图模式。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
+ONNX 输入固定为 `[1,3,640,640]` RGB float32，运行时输入为 NV12。标有 `--local-graph` 的行表示独立于发布清单的本地浮点输出路线。X5 配方提供 11s YAML，并说明 11l 需增加第二个 attention 配置；应用到真实模型仍需实际编译验证。各路线的工具链版本：S E26 配方使用经过验证的 OE 3.7.0 CPU 容器；S E11 量化路线要求 D-Robotics OpenExplorer >= 3.0.31、Ultralytics >= 8.3.0；浮点导出路线的依赖固定在 `requirements-export.txt` 中。
 
 通用 OE 资源：[OE 环境文档](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) 与[工具链下载](https://toolchain.d-robotics.cc/)。
 
@@ -155,7 +159,7 @@ docker run --rm -it --shm-size=2g \
   registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
 ```
 
-| 策略 | X5 E11 | S E11 | S E26 |
+| 策略 | X5 v8 / E11 / E26 | S v8 / E11 | S E26 |
 | --- | --- | --- | --- |
 | 校准 | default | default，Softmax int8 | KL，全部节点 int8 |
 | 编译 | latency、O3、core 1、jobs 4 | latency、O2、core 1、jobs 15、advice 1 | latency、O2、core 1、jobs 4 |
@@ -247,4 +251,4 @@ python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yo
 python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
 ```
 
-X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S 系列可直接使用 E26 的 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。
+X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S100、S100P、S600 上的 E26、E11 和 v8 均使用 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。

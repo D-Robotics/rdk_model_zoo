@@ -2,7 +2,7 @@ English | [简体中文](README_cn.md)
 
 # YOLOE PF instance segmentation
 
-Local float models cover all 11 PF variants on X5, S100, S100P and S600. The table distinguishes original catalog routes from local verification. Variants include v8s/m/l, 11s/m/l, 26n/s/m/l/x.
+Local conversion with float outputs covers 44 combinations of 11 PF variants and four boards (X5, S100, S100P and S600). The table marks historical catalog assets separately. Conversion coverage does not imply board validation.
 
 <a id="overview"></a>
 ## Overview
@@ -41,10 +41,9 @@ Checkpoint export, conversion preparation and evaluation workflows are documente
 | Variant | x5 | s100 | s100p | s600 | Python | C++ |
 | --- | --- | --- | --- | --- | --- | --- |
 | v8s/m/l | local | local | local | local | float | float |
-| 11s-native-20261102 | converted; board not tested | not-supported | not-supported | not-supported | float heads | float heads |
-| 11s | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
-| 11m / 11l | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
-| 26n/s/m/l/x | not-supported | supported* | supported* | not-supported | S published* | S catalog or local float† |
+| 11s-native-20261102 | converted, board untested | — | — | — | float heads | float heads |
+| 11s/m/l | catalog + local | catalog + local | local | local | catalog and local* | local float only† |
+| 26n/s/m/l/x | local | catalog + local | catalog + local | local | catalog and local* | S catalog or local float† |
 
 * Python supports the published S11 mixed float32/int32/int16 outputs and S26 int32/int8 outputs. Integer heads require valid runtime SCALE metadata; postprocess dequantizes them before running the same logit/sigmoid decode as the float heads. Optional local float models require an explicit SHA-256. S100 11m and 11l are published artifacts and have no latency row in this repository. Use explicit local paths for new S600 profiles.
 

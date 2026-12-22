@@ -57,7 +57,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m --
 | `--local-float-sha256` | str | `null` | 本地浮点转换文件哈希；必须配合路径 |
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | 输入 BGR 图片 |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | 哈希固定的 4585 类词表 |
-| `--no-save` | flag | `true` | 默认保存，指定此参数关闭保存 |
+| `--no-save` | flag | `false` | 默认保存，指定此参数关闭保存 |
 | `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | 叠加框与掩码的输出图片 |
 | `--score-thres` | float | `0.25` | 严格大于此 sigmoid 概率 |
 | `--nms-thres` | float | `null` | 11 缺省 0.7；26 禁止设置 |

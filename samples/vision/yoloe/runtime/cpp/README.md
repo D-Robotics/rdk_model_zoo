@@ -34,12 +34,12 @@ cpp/
 
 | Target | Variants / default | Model requirement | Support |
 | --- | --- | --- | --- |
-| X5 | 11s/m/l; default 11s | Locally converted floating-output model meeting the NHWC output contract, with explicit SHA-256 | supported |
-| S100 | 11s, 26n/s/m/l/x; default 11s | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
-| S100P | 26n/s/m/l/x; default 26n | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
-| S600 | Explicit variant | Local float HBM with SHA-256 | local only |
+| X5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 11s | Locally converted floating-output model meeting the NHWC output contract, with explicit SHA-256 | supported |
+| S100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 11s | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
+| S100P | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 26n | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
+| S600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, explicit variant | Local float HBM with SHA-256 | local only |
 
-S100 and S100P accept catalog YOLOE-26 PF HBMs. The launcher verifies the catalog SHA-256. Try `bash run.sh --target s100p --variant 26n --build`. Use the [Python runtime](../python/README.md) for published X5 11s/m/l and S100 11s. Local conversions still require ten unquantized FLOAT32 NHWC outputs.
+S100 and S100P accept catalog YOLOE-26 PF HBMs. The launcher verifies the catalog SHA-256. Try `bash run.sh --target s100p --variant 26n --build`. Use the [Python runtime](../python/README.md) for published X5 11s/m/l and S100 11s/m/l. Local conversions still require ten unquantized FLOAT32 NHWC outputs.
 
 ## Select, build and run
 
