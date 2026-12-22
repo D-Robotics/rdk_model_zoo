@@ -15,7 +15,7 @@
 <a id="support-matrix"></a>
 ## 目标组合
 
-四组制品均须自行编译，路径相对于 `$O`。暂无 OSS 模型或板端基准数据。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，尚未完成大规模精度评测。
 
 | 目标 | OE / march | 手掌 | 关键点 | 运行时 |
 | --- | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ finally:
 END
 ```
 
-以下命令从仓库根目录执行。在主机按[转换指南](conversion/README_cn.md)导出并编译两个模型，按下列路径转存到板卡。以 X5 为例，在板端执行。
+在板端仓库根目录执行。下载器依赖 PyYAML，校验两份 SHA-256，已有文件不覆盖。自行编译时跳过下载步骤。以下以 X5 为例。
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -64,6 +64,7 @@ S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
 echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
 test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
 python3 -m json.tool "$O/result/hands.json"

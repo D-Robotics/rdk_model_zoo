@@ -15,7 +15,7 @@ This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapip
 <a id="support-matrix"></a>
 ## Supported configurations
 
-All pairs require local compilation. Use the matching target directory under `$O`. No OSS models or board benchmarks are available.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. Large-scale accuracy remains unverified.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Use a matching RDK Ubuntu 22.04 or 24.04 image with Python 3.10+, NumPy, OpenCV 
 <a id="quickstart"></a>
 ## Quick start
 
-Run from the repository root.For a host-only FP32 run, use Python 3.11 in a virtual environment.
+Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -56,7 +56,7 @@ finally:
 END
 ```
 
-Run from the repository root.On the host, export and compile the pair using the [conversion guide](conversion/README.md). Copy both files to the board, preserving the paths below. For X5, run the following on the board.
+Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -64,6 +64,7 @@ S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
 echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
 test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
 python3 -m json.tool "$O/result/hands.json"

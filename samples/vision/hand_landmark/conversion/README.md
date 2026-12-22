@@ -25,7 +25,7 @@ The [MediaPipe v1 archive](UPSTREAM_NOTICE.md) contains two float16 TFLite model
 <a id="export"></a>
 ## Static ONNX
 
-Run from the repository root.For a host-only FP32 run, use Python 3.11 in a virtual environment.
+Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -78,7 +78,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## Outputs
 
-All pairs require local compilation. Use the matching target directory under `$O`. No OSS models or board benchmarks are available.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. Large-scale accuracy remains unverified.
 
 X5 uses `palm_11.onnx` and `landmark_11.onnx`. S uses `palm_17.onnx` and `landmark_17.onnx`. Final paths are in the target table.
 

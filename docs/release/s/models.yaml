@@ -13,12 +13,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 57
-  download_script_count: 51
-  asset_count: 650
-  downloadable_asset_count: 635
+  sample_count: 58
+  download_script_count: 52
+  asset_count: 656
+  downloadable_asset_count: 641
   manual_asset_count: 15
-  sha256_recorded_count: 502
+  sha256_recorded_count: 508
   sha256_unrecorded_count: 148
   benchmark_count: 470
   performance_metric_count: 2032
@@ -836,6 +836,41 @@ models:
         format: hbm
         url: https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_s600/mobilenetv4/mobilenetv4_conv_large_nashp_256x256_nv12.hbm
         sha256: b46b194684b9d3e91789109729077e4919883328eb54af832a274a6b7d03abd7
+  - id: hand_landmark
+    name: MediaPipe Hand Landmarker
+    tasks:
+    - palm-detection
+    - hand-landmark
+    sample_path: samples/vision/hand_landmark
+    download_scripts:
+    - samples/vision/hand_landmark/model/download.py
+    availability: download
+    notes: Use the matching palm and landmark pair. Single-scene calibration. See model/README.md for board measurements and evaluation limits.
+    assets:
+    - filename: s100/mediapipe_palm_s100_v1_46e6974a7798.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_palm_s100_v1_46e6974a7798.hbm
+      sha256: 46e6974a77986cf28b62017259a4841744b03f4434a96ce35618b657618b1617
+    - filename: s100/mediapipe_landmark_s100_v1_cdc1c09d9d4a.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_landmark_s100_v1_cdc1c09d9d4a.hbm
+      sha256: cdc1c09d9d4a8fbfe523f36cf99df174c5dab0c527dbd770de31c23fc50b1f5f
+    - filename: s100p/mediapipe_palm_s100p_v1_c3b526057b39.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v1_c3b526057b39.hbm
+      sha256: c3b526057b39d91f734fa37d2619ff7c1f3239a96309b1a33aa5864b07a0fb28
+    - filename: s100p/mediapipe_landmark_s100p_v1_7058c763bd52.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v1_7058c763bd52.hbm
+      sha256: 7058c763bd522d547f8541e1a5f511b58b410a204588db5ba04669fde1282f97
+    - filename: s600/mediapipe_palm_s600_v1_150c8ecb718e.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_palm_s600_v1_150c8ecb718e.hbm
+      sha256: 150c8ecb718e5868c140ced762a24ee5271709793545858da4790ac438d729ad
+    - filename: s600/mediapipe_landmark_s600_v1_62153dfe8865.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_landmark_s600_v1_62153dfe8865.hbm
+      sha256: 62153dfe88657bec08e6cbc6c004c1ddea6eddbeccd6426ebbe0dc789ba45140
   - id: paddle_ocr
     name: PaddleOCR
     tasks:

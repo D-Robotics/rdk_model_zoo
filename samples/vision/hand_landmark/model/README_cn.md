@@ -5,7 +5,7 @@
 <a id="artifacts"></a>
 ## 制品
 
-四组制品均须自行编译，路径相对于 `$O`。暂无 OSS 模型或板端基准数据。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，尚未完成大规模精度评测。
 
 | 目标 | OE / march | 手掌 | 关键点 | 运行时 |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 <a id="preparation"></a>
 ## 准备步骤
 
-以下命令从仓库根目录执行。在主机按[转换指南](../conversion/README_cn.md)导出并编译两个模型，按下列路径转存到板卡。以 X5 为例，在板端执行。
+在板端仓库根目录执行。下载器依赖 PyYAML，校验两份 SHA-256，已有文件不覆盖。自行编译时跳过下载步骤。以下以 X5 为例。
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -30,6 +30,7 @@ S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
 echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
 test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
 python3 -m json.tool "$O/result/hands.json"
@@ -48,7 +49,7 @@ python3 -m json.tool "$O/result/hands.json"
 <a id="formats-checksums"></a>
 ## 校验值
 
-本地 BIN/HBM 无发布校验值。传输前记录两个哈希，在板端复核。 `sha256: null (unknown)`
+公开制品的 SHA-256 来自发布清单。下表链接至原始 OE 报告与板测记录。
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
@@ -56,4 +57,20 @@ S=samples/vision/hand_landmark
 cd "$O/x5"
 sha256sum palm/palm.bin landmark/landmark.bin > SHA256SUMS
 sha256sum -c SHA256SUMS
+```
+
+双手图，C++ 单路平均延迟和双路总吞吐。各路预热 10 帧、测量 100 帧，不计解码与绘图。
+
+| RDK | ms | FPS | OE |
+|---|---:|---:|---|
+| [X5](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_777ae2ac0c75_94a3256166c9/v1/board.json) | 20.53 | 108.03 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v1_777ae2ac0c75/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v1_94a3256166c9/v1/oe_report.html) |
+| [S100](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_46e6974a7798_cdc1c09d9d4a/v1/board.json) | 10.12 | 192.68 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v1_46e6974a7798/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v1_cdc1c09d9d4a/v1/oe_report.html) |
+| [S100P](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_c3b526057b39_7058c763bd52/v1/board.json) | 8.44 | 223.84 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v1_c3b526057b39/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v1_7058c763bd52/v1/oe_report.html) |
+| [S600](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_150c8ecb718e_62153dfe8865/v1/board.json) | 5.41 | 340.64 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v1_150c8ecb718e/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v1_62153dfe8865/v1/oe_report.html) |
+
+```bash
+python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
+python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O"
+python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O"
+python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O"
 ```

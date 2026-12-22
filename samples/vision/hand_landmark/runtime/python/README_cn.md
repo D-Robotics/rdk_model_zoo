@@ -24,7 +24,7 @@ python3 -c "import cv2, numpy, hbm_runtime"
 <a id="usage"></a>
 ## 使用
 
-按[转换指南](../../conversion/README_cn.md)编译两个制品，按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。模型尚未发布，须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
+按[转换指南](../../conversion/README_cn.md)编译两个制品，按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。可按[下载说明](../../model/README_cn.md)获取双模型。须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs

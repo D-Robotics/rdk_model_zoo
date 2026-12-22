@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Input
 
-Use a readable JPEG or PNG. Download the MediaPipe example below or provide your own image. Run from the repository root.On the host, export and compile the pair using the [conversion guide](../conversion/README.md). Copy both files to the board, preserving the paths below. For X5, run the following on the board.
+Use a readable JPEG or PNG. Download the MediaPipe example below or provide your own image. Run from the repository root. On the host, export and compile the pair using the [conversion guide](../conversion/README.md). Copy both files to the board, preserving the paths below. For X5, run the following on the board.
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs

@@ -15,7 +15,7 @@ This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapip
 <a id="supported-boards"></a>
 ## Targets
 
-All pairs require local compilation. Use the matching target directory under `$O`. No OSS models or board benchmarks are available.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. Large-scale accuracy remains unverified.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ cmake --build "$O/build/x5" -j2
 <a id="run"></a>
 ## Run
 
-Model paths and image are explicit because there is no published pair. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
+See the [download instructions](../../model/README.md). Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
 
 ```bash
 mkdir -p "$O"

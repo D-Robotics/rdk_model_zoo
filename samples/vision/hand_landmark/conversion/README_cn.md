@@ -78,7 +78,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## 产物
 
-四组制品均须自行编译，路径相对于 `$O`。暂无 OSS 模型或板端基准数据。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，尚未完成大规模精度评测。
 
 X5 使用 `palm_11.onnx` 和 `landmark_11.onnx`，S 使用 `palm_17.onnx` 和 `landmark_17.onnx`。最终路径见板卡表。
 

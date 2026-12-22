@@ -24,7 +24,7 @@ python3 -c "import cv2, numpy, hbm_runtime"
 <a id="usage"></a>
 ## Usage
 
-Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root.Model paths and image are explicit because there is no published pair. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
+Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. See the [download instructions](../../model/README.md). Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
 
 ```bash
 O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs

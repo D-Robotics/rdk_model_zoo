@@ -16,12 +16,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 41
-  download_script_count: 43
-  asset_count: 256
-  downloadable_asset_count: 255
+  sample_count: 42
+  download_script_count: 44
+  asset_count: 258
+  downloadable_asset_count: 257
   manual_asset_count: 1
-  sha256_recorded_count: 153
+  sha256_recorded_count: 155
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -879,6 +879,25 @@ models:
     source_revision: sha256:7c22235f0925deba15d4d63e53afcb654c47055bbcd98f56e393ab2584007ed8
     license: Apache-2.0
   notes: The legacy default remains manual; the independent converted photographic-portrait asset has its own public URL and verified SHA-256.
+- id: hand_landmark
+  name: MediaPipe Hand Landmarker
+  tasks:
+  - palm-detection
+  - hand-landmark
+  sample_path: samples/vision/hand_landmark
+  download_scripts:
+  - samples/vision/hand_landmark/model/download.py
+  availability: download
+  notes: Use the matching palm and landmark pair. Single-scene calibration. See model/README.md for board measurements and evaluation limits.
+  assets:
+  - filename: mediapipe_palm_x5_v1_777ae2ac0c75.bin
+    format: bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5_v1_777ae2ac0c75.bin
+    sha256: 777ae2ac0c75f0cc090ccdb1b234e0af39032f0dd3dce8c4edd5023f41fa55ef
+  - filename: mediapipe_landmark_x5_v1_94a3256166c9.bin
+    format: bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5_v1_94a3256166c9.bin
+    sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
 - id: paddleocr
   name: PaddleOCR
   tasks:
