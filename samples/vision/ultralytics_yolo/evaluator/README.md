@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Ultralytics YOLO evaluation
 
 
-Evaluate a compiled model using the same task implementations as [the Python runtime](../runtime/python/README.md). Detection, instance segmentation and pose use COCO metrics; classification uses ImageNet Top-1/Top-5. YOLO26 OBB exports predictions only. This directory does not download models or datasets, compile models, or measure BPU-only latency.
+Evaluate a compiled model using the same task implementations as [the Python runtime](../runtime/python/README.md). Detection, instance segmentation and pose use COCO metrics; classification uses ImageNet Top-1/Top-5. `eval_yolo_obb.py` exports predictions only. This directory does not download models or datasets, compile models, or measure BPU-only latency.
 
 <a id="dataset"></a>
 ## Prepare the dataset
@@ -39,7 +39,25 @@ evaluator/
 ├── eval_yolo_det.py  # Python script
 ├── eval_yolo_obb.py  # Python script
 ├── eval_yolo_pose.py  # Python script
-└── eval_yolo_seg.py  # Python script
+├── eval_yolo_seg.py  # Python script
+├── eval_yolo26_coco.py
+├── eval_rotated_split.py
+└── ltrb_predictor.py
+```
+
+### Separate capture and scoring
+
+Run from the repository root. COCO requires the full val2017 split and pycocotools. ONNX uses ONNX Runtime on CPU. For COCO on a board, replace `--backend onnx` with the platform name and supply the compiled model. For rotated boxes use `--backend board` with the matching `--target`. Install PyTorch and Ultralytics on the scoring host. Capture to a new directory and transfer the entire directory when moving between machines.
+
+DOTA requires 458 JPG files in `images/val` and matching normalized polygon TXT files in `labels/val`. The rotated ONNX example assumes semantic output names. For renamed outputs pass a role-to-tensor JSON file via `--roles`. Segmentation evaluators can call `ltrb_predictor.predictor(args, classes=80)` with model, size, backend and a roles path or None.
+
+```bash
+sample=samples/vision/ultralytics_yolo
+python3 "$sample/evaluator/eval_yolo26_coco.py" capture --root /data/coco --model /models/detect.onnx --backend onnx --output-dir coco-run
+python3 "$sample/evaluator/eval_yolo26_coco.py" score coco-run --root /data/coco
+python3 "$sample/evaluator/eval_rotated_split.py" capture --dataset dota --root /data/dota --target s100 --backend onnx --model /models/obb.onnx --output obb-run
+python3 "$sample/evaluator/eval_rotated_split.py" score obb-run
+python3 -m unittest discover -s "$sample/tests/integration"
 ```
 
 <a id="environment"></a>
