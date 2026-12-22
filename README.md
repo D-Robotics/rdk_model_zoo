@@ -158,6 +158,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Monocular Depth Estimation | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
 | Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | Semantic Segmentation | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
+| Top-down Pose Estimation | RTMPose (manual build) | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | Semantic Segmentation | UNet ResNet Family | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | Semantic Segmentation | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -221,6 +222,7 @@ rdk_model_zoo/
 │       ├── diffusiondrive/      # End-to-end driving planning
 │       ├── dinov2/              # Vision feature encoder
 │       ├── dstereo/             # Stereo depth estimation
+│       ├── rtmpose/             # Top-down Pose Estimation
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
 │       ├── efficientformer/     # Image classification
