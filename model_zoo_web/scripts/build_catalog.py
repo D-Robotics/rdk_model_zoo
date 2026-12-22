@@ -994,8 +994,57 @@ def _validate_host_float_hero(entry: dict[str, Any], label: str, revision: str) 
         raise CatalogError(f"{label} segmentation record must say masks were drawn")
 
 
+def _validate_board_panel(record, entry, label, revision, text_of):
+    """Bind a stereo comparison to documented board output and the pinned image pair."""
+    path = _hero_asset_path(entry.get("predictions_source"), label, ".json")
+    receipt = require_mapping(json.loads((ROOT / path).read_text()), label)
+    expected = {
+        "schema_version": 2, "kind": "board-disparity-panel", "source": record["source"],
+        "commit": revision, "input": entry["input"], "runtime": "display-composition",
+        "documented_in": f"{record['sample_path']}/README.md", "dataset_accuracy": "not-run",
+    }
+    if (record["task"] != "depth" or entry.get("commit") != revision
+            or entry.get("inference_receipt_version") != 2
+            or any(receipt.get(key) != value for key, value in expected.items())):
+        raise CatalogError(f"{label} inconsistent board panel provenance")
+    documentation = text_of(receipt["documented_in"], label)
+    for key in ("board", "variant", "model_file"):
+        _require_in_text(require_string(receipt.get(key), label), documentation, label)
+    platform = require_string(receipt.get("platform"), f"{label}.platform")
+    if receipt["board"].split("-", 1)[0] != platform:
+        raise CatalogError(f"{label} board does not match platform {platform}")
+    if not any(item["platform"] == platform
+               and item["filename"] == receipt["model_file"]
+               and item["url"] == receipt.get("model_url")
+               and item.get("sha256") == receipt.get("checkpoint_sha256")
+               and item.get("sha256") for item in record.get("documented_downloads", [])):
+        raise CatalogError(f"{label} board model must match a documented download")
+    # DStereo artifacts spell the v3.1 variant as V3.1.0.
+    variant = receipt["variant"]
+    version = re.search(r"V(\d+\.\d+)(?:\.0)?_", receipt["model_file"])
+    if not version or variant != f"v{version.group(1)}":
+        raise CatalogError(f"{label} model_file does not match variant {variant}")
+    expected_images = {
+        "input": "left.png",
+        "right_input": "right.png",
+        "result": f"result_{platform}_{variant.replace('.', '_')}.png",
+    }
+    files = require_mapping(receipt.get("files"), label)
+    images = {"banner.webp": (ROOT / entry["file"]).read_bytes()}
+    for role, filename in expected_images.items():
+        image = validate_evidence_path(receipt.get(role), f"{label}.{role}", revision)
+        if image != f"{record['sample_path']}/test_data/{filename}":
+            raise CatalogError(f"{label}.{role} expected {filename}, got {image}")
+        _require_in_text(image[len(record["sample_path"]) + 1:], documentation, label)
+        images[image] = subprocess.check_output(["git", "show", f"{revision}:{image}"], cwd=ROOT)
+    for name, data in images.items():
+        identity = require_mapping(files.get(name), label)
+        if identity.get("size_bytes") != len(data) or identity.get("sha256") != hashlib.sha256(data).hexdigest():
+            raise CatalogError(f"{label} board panel identity mismatch for {name}")
+
+
 def _validate_hero_visual(record: dict[str, Any], relative_source: str, revision: str, text_of) -> None:
-    """A pending hero is a host float render or a crop/quote taken from a pinned file."""
+    """A pending hero is a host float render, board panel or crop/quote taken from a pinned file."""
     label = f"{relative_source}.hero_visual"
     entry = require_mapping(record.get("hero_visual"), label)
     allowed = {
@@ -1023,8 +1072,11 @@ def _validate_hero_visual(record: dict[str, Any], relative_source: str, revision
         return
     if runtime != "display-composition":
         raise CatalogError(f"{label}.runtime must be display-composition or host-float-reference")
+    if kind == "depth-panel":
+        _validate_board_panel(record, entry, label, revision, text_of)
+        return
     if kind not in {"classification-panel", "result-crop"}:
-        raise CatalogError(f"{label}.kind must be classification-panel or result-crop")
+        raise CatalogError(f"{label}.kind must be classification-panel, depth-panel or result-crop")
     source = validate_evidence_path(entry.get("predictions_source"), f"{label}.predictions_source", revision)
     if kind == "result-crop":
         if source != image:

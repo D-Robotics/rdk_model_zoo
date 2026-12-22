@@ -1,0 +1,240 @@
+schema_version: 1
+registration: pending
+id: dstereo/dstereo/depth
+name: DStereo
+domain: vision
+source: dstereo
+family: dstereo
+task: depth
+provider: D-Robotics
+description:
+  zh: DStereo 是地瓜机器人自研的双目深度估计算法。它从已极线校正的左右图像估计原图分辨率的稠密视差。提供相机焦距和双目基线后，可将视差转换为以米为单位的深度。
+  en: DStereo, developed by D-Robotics, estimates dense disparity at the original resolution from a rectified stereo pair. With the calibrated focal length and stereo baseline, it converts disparity to depth in metres.
+sample_path: samples/vision/dstereo
+sample_revision: ce6f7b09a5d86256b855bf0386093bc54f0b3476
+upstream:
+- kind: repository
+  name: D-Robotics/hobot_stereonet
+  url: https://github.com/D-Robotics/hobot_stereonet
+  source: samples/vision/dstereo/README.md
+supported_platforms:
+- platform: x5
+  evidence: docs/release/x5/models.yaml
+- platform: s100
+  evidence: docs/release/s/models.yaml
+- platform: s600
+  evidence: docs/release/s/models.yaml
+manifest_tasks:
+- stereo-depth-estimation
+inputs:
+- platform: x5
+  source: samples/vision/dstereo/README.md
+  source_id: DStereoV2.7_int16.bin
+  shape: 640×352
+  format: NV12
+- platform: s100
+  source: samples/vision/dstereo/README.md
+  source_id: S100_DStereoV2.4_416x640.hbm
+  shape: 640×416
+  format: NV12
+- platform: s100
+  source: samples/vision/dstereo/README.md
+  source_id: S100_DStereoV3.1.0_320x576_mix.hbm
+  shape: 504×280
+  format: NV12
+- platform: s600
+  source: samples/vision/dstereo/README.md
+  source_id: S600_DStereoV2.4_640x416.hbm
+  shape: 640×416
+  format: NV12
+- platform: s600
+  source: samples/vision/dstereo/README.md
+  source_id: S600_DStereoV3.1.0_352x640.hbm
+  shape: 560×308
+  format: NV12
+usage:
+- source: samples/vision/dstereo/README.md
+  lines:
+  - bash samples/vision/dstereo/model/download.sh --target s100 --variant v3.1
+  - python3 samples/vision/dstereo/runtime/python/main.py --target s100 --variant v3.1 \
+  - '  --output-dir dstereo-results \'
+  - '  --fx 507.53142614849384 --baseline 0.06554171017544054'
+documented_downloads:
+- platform: x5
+  filename: DStereoV2.7_int16.bin
+  format: bin
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/dstereo/DStereoV2.7_int16.bin
+  sha256: 4b9f4c54cdf5440339f3cdba6a5fc6d7e22634e718ed475d8459706fa7cc21f4
+  source: docs/release/x5/models.yaml
+- platform: s100
+  filename: S100_DStereoV2.4_416x640.hbm
+  format: hbm
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV2.4_416x640.hbm
+  sha256: 03c3736073d93a06179ff43c655f2804c5f952144e6c67bf18931fb2868c8214
+  source: docs/release/s/models.yaml
+- platform: s100
+  filename: S100_DStereoV3.1.0_320x576_mix.hbm
+  format: hbm
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV3.1.0_320x576_mix.hbm
+  sha256: 059e85714888775cc1bb5f198cbac71d9c809eb1cc8a2823aba5257f2595cd78
+  source: docs/release/s/models.yaml
+- platform: s600
+  filename: S600_DStereoV2.4_640x416.hbm
+  format: hbm
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV2.4_640x416.hbm
+  sha256: d92acf8fe0bd90f5057b6eb1452f5507da979d19e3bd8d28f01604fd5689450c
+  source: docs/release/s/models.yaml
+- platform: s600
+  filename: S600_DStereoV3.1.0_352x640.hbm
+  format: hbm
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV3.1.0_352x640.hbm
+  sha256: 41d41d4015dc4ff5c045f01c1c436d3dcb9ff7b85b5019e79a8707c10ffffc88
+  source: docs/release/s/models.yaml
+sourced_benchmarks:
+- platform: x5
+  id: DStereoV2.7_int16.bin
+  variant: v2.7
+  metric: latency
+  value: 161.89
+  unit: ms
+  statistic: median
+  condition: Python
+  source: samples/vision/dstereo/README.md
+- platform: x5
+  id: DStereoV2.7_int16.bin
+  variant: v2.7
+  metric: latency
+  value: 114.71
+  unit: ms
+  statistic: median
+  condition: C++
+  source: samples/vision/dstereo/README.md
+- platform: x5
+  id: DStereoV2.7_int16.bin
+  variant: v2.7
+  metric: latency
+  value: 65.025
+  unit: ms
+  statistic: average
+  condition: single-threaded `hrt_model_exec perf`
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV2.4_416x640.hbm
+  variant: v2.4
+  metric: latency
+  value: 37.56
+  unit: ms
+  statistic: median
+  condition: Python
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV2.4_416x640.hbm
+  variant: v2.4
+  metric: latency
+  value: 28.8
+  unit: ms
+  statistic: median
+  condition: C++
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV2.4_416x640.hbm
+  variant: v2.4
+  metric: latency
+  value: 14.157
+  unit: ms
+  statistic: average
+  condition: single-threaded `hrt_model_exec perf`
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV3.1.0_320x576_mix.hbm
+  variant: v3.1
+  metric: latency
+  value: 98.41
+  unit: ms
+  statistic: median
+  condition: Python
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV3.1.0_320x576_mix.hbm
+  variant: v3.1
+  metric: latency
+  value: 96.34
+  unit: ms
+  statistic: median
+  condition: C++
+  source: samples/vision/dstereo/README.md
+- platform: s100
+  id: S100_DStereoV3.1.0_320x576_mix.hbm
+  variant: v3.1
+  metric: latency
+  value: 89.647
+  unit: ms
+  statistic: average
+  condition: single-threaded `hrt_model_exec perf`
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV2.4_640x416.hbm
+  variant: v2.4
+  metric: latency
+  value: 15.51
+  unit: ms
+  statistic: median
+  condition: Python
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV2.4_640x416.hbm
+  variant: v2.4
+  metric: latency
+  value: 17.53
+  unit: ms
+  statistic: median
+  condition: C++
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV2.4_640x416.hbm
+  variant: v2.4
+  metric: latency
+  value: 6.208
+  unit: ms
+  statistic: average
+  condition: single-threaded `hrt_model_exec perf`
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV3.1.0_352x640.hbm
+  variant: v3.1
+  metric: latency
+  value: 69.44
+  unit: ms
+  statistic: median
+  condition: Python
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV3.1.0_352x640.hbm
+  variant: v3.1
+  metric: latency
+  value: 68.03
+  unit: ms
+  statistic: median
+  condition: C++
+  source: samples/vision/dstereo/README.md
+- platform: s600
+  id: S600_DStereoV3.1.0_352x640.hbm
+  variant: v3.1
+  metric: latency
+  value: 63.198
+  unit: ms
+  statistic: average
+  condition: single-threaded `hrt_model_exec perf`
+  source: samples/vision/dstereo/README.md
+example_image:
+  path: samples/vision/dstereo/test_data/left.png
+  source: samples/vision/dstereo/test_data/left.png
+hero_visual:
+  file: model_zoo_web/release/assets/pending-heroes/dstereo-board-20261222.webp
+  kind: depth-panel
+  inference_receipt_version: 2
+  input: samples/vision/dstereo/test_data/left.png
+  predictions_source: model_zoo_web/release/assets/pending-heroes/dstereo-board-20261222.json
+  runtime: display-composition
+  commit: ce6f7b09a5d86256b855bf0386093bc54f0b3476
+  note: Matching centre crops of the rectified left image and S600 v3.1 board disparity (Turbo), not metric depth.

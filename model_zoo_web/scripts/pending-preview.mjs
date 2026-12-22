@@ -546,7 +546,11 @@ function buildPendingModels(records, { officialRepositoryUrl, taskRegistry, safe
     const configIsSpecific = new Map();
     for (const [platform, downloads] of platformDownloads) {
       const platformGroups = groups.filter(group => group.platform === platform);
-      const matched = new Map(platformGroups.map(group => [group, namedSubset(downloads, group.label, record.name)]));
+      const matched = new Map(platformGroups.map(group => {
+        // A benchmark keyed by the artifact filename identifies the exact variant.
+        const exact = downloads.filter(item => item.filename && group.rows.some(row => row.id === item.filename));
+        return [group, exact.length ? exact : namedSubset(downloads, group.label, record.name)];
+      }));
       const covered = new Set([...matched.values()].flat().map(item => item.url));
       const complete = [...matched.values()].some(list => list.length)
         && downloads.every(item => covered.has(item.url) || isCommonDownload(item));
