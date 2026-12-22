@@ -16,8 +16,8 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 42
-  download_script_count: 44
+  sample_count: 43
+  download_script_count: 45
   asset_count: 258
   downloadable_asset_count: 257
   manual_asset_count: 1
@@ -1675,6 +1675,15 @@ models:
     format: bin
     url: https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_x5/yolo26_depth/yolo26x_depth_bayese_768x768_nv12.bin
     sha256: 61798227fb7e0772a739b483ae5b5acd58a8e785dd7fd9aec5dcac7db0903d91
+- id: yolo26_semseg
+  name: YOLO26 SemSeg
+  tasks:
+  - semantic-segmentation
+  sample_path: samples/vision/yolo26_semseg
+  download_scripts:
+  - samples/vision/yolo26_semseg/model/download_model.sh
+  availability: manual
+  assets: []
 - id: yolov5
   name: YOLOv5
   tasks:

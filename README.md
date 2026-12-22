@@ -158,6 +158,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Monocular Depth Estimation | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
 | Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | Hand Landmarks | MediaPipe Hands (manual) | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
+| Semantic Segmentation | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | Semantic Segmentation | UNet ResNet Family | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | Semantic Segmentation | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -259,6 +260,7 @@ rdk_model_zoo/
 │       ├── vargconvnet/         # Image classification
 │       ├── vit/                 # Image classification
 │       ├── yolo26_depth/        # Monocular depth estimation
+│       ├── yolo26_semseg/       # Semantic Segmentation
 │       ├── yoloe/               # Prompt-free instance segmentation
 │       ├── yolov5/              # Object detection and v7.0 instance segmentation
 │       └── yoloworld/           # Open-vocabulary object detection
