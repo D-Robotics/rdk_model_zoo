@@ -162,11 +162,11 @@ docker run --rm -it --shm-size=2g \
 | 策略 | X5 v8 / E11 / E26 | S v8 / E11 | S E26 |
 | --- | --- | --- | --- |
 | 校准 | default | default，Softmax int8 | KL，全部节点 int8 |
-| 编译 | latency、O3、core 1、jobs 4 | latency、O2、core 1、jobs 15、advice 1 | latency、O2、core 1、jobs 4 |
-| Padding | pyramid 输入 | 输入/输出无 padding | 输入无 padding，允许输出 padding |
+| 编译 | latency、O3、core 1、jobs 4 | latency、O2、core 1、jobs 4 | latency、O2、core 1、jobs 4 |
+| Padding | pyramid 输入 | 输入无 padding，允许输出 padding | 输入无 padding，允许输出 padding |
 | 删除输出节点请求 | 无 | 无 | 无 |
 
-X5 只为真实 ONNX 中存在的节点添加 int16 attention 配置：所有 E11 尺寸使用 `/model.10/m/m.0/attn/Softmax`，11l 另需 `/model.10/m/m.1/attn/Softmax`。每个缺失节点都会在 `source attention node absent:...` 警告中单独列出。请使用与目标网络匹配的节点配置。S E11 量化配方 `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` 的设置为：NV12 运行时输入、`scale_value 0.003921568627451`、默认校准加 softmax-int8 的 `quant_config`、latency/O2、`jobs: 15`、`advice: 1`、输入/输出无 padding；其生效的 `remove_node_name` 名单沿用 v8 头部编号（`/model.23/...`），而 YOLOE-11 的头在 `/model.22/...` 下，这些删除名与 11 系列图不匹配。本浮点路线直接不请求删除。相关选项删除边界算子的含义见 [S 模型修改规则](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify)。不删除表达浮点输出意图，最终仍须读取编译制品的真实元数据。
+X5 只为真实 ONNX 中存在的节点添加 int16 attention 配置：所有 E11 尺寸使用 `/model.10/m/m.0/attn/Softmax`，11l 另需 `/model.10/m/m.1/attn/Softmax`。每个缺失节点都会在 `source attention node absent:...` 警告中单独列出。请使用与目标网络匹配的节点配置。上游 S E11 量化配方 `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` 的设置为：NV12 运行时输入、`scale_value 0.003921568627451`、默认校准加 softmax-int8 的 `quant_config`、latency/O2、`jobs: 15`、`advice: 1`、输入/输出无 padding；其生效的 `remove_node_name` 名单沿用 v8 头部编号（`/model.23/...`），而 YOLOE-11 的头在 `/model.22/...` 下，这些删除名与 11 系列图不匹配。本浮点路线使用 4 个编译任务，允许输出 padding，省略 advice 和输出删除配置。相关选项删除边界算子的含义见 [S 模型修改规则](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify)。不删除表达浮点输出意图，最终仍须读取编译制品的真实元数据。
 
 <a id="validation"></a>
 ## 验证

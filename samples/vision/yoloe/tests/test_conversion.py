@@ -320,6 +320,14 @@ class ConversionTests(unittest.TestCase):
                 self.assertEqual(yaml.safe_load(encoded), config)
                 self.assertEqual(config["model_parameters"]["march"], march)
                 self.assertIn(variant, config["model_parameters"]["output_model_file_prefix"])
+                if target != "x5" and variant.startswith(("11", "v8")):
+                    compiler = config["compiler_parameters"]
+                    self.assertEqual(compiler["jobs"], 4)
+                    self.assertEqual(compiler["optimize_level"], "O2")
+                    self.assertNotIn("advice", compiler)
+                    self.assertIs(compiler["extra_params"]["output_no_padding"], False)
+                    self.assertIs(compiler["extra_params"]["input_no_padding"], True)
+                    self.assertNotIn("remove_node_name", config["model_parameters"])
 
     def test_all_fourteen_target_variants_produce_reviewable_configs(self):
         from samples.vision.yoloe.runtime.python.cli import list_models

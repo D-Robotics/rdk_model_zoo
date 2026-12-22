@@ -165,11 +165,11 @@ docker run --rm -it --shm-size=2g \
 | Policy | X5 v8 / E11 / E26 | S v8 / E11 | S E26 |
 | --- | --- | --- | --- |
 | Calibration | default | default, Softmax int8 | KL, all-node int8 |
-| Compile | latency, O3, core 1, jobs 4 | latency, O2, core 1, jobs 15, advice 1 | latency, O2, core 1, jobs 4 |
-| Padding | pyramid input | input/output no-padding | input no-padding, output padding permitted |
+| Compile | latency, O3, core 1, jobs 4 | latency, O2, core 1, jobs 4 | latency, O2, core 1, jobs 4 |
+| Padding | pyramid input | input no-padding, output padding permitted | input no-padding, output padding permitted |
 | Output-removal requests | none | none | none |
 
-The X5 int16 attention override is added only for actual ONNX nodes: `/model.10/m/m.0/attn/Softmax` for all E11 sizes and additionally `/model.10/m/m.1/attn/Softmax` for 11l. Each missing expected node is named in a `source attention node absent:...` warning. Use the override only with the matching graph node. The S E11 quantized recipe `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` uses NV12 runtime input with `scale_value 0.003921568627451`, default calibration with a softmax-int8 `quant_config`, latency/O2, `jobs: 15`, `advice: 1`, and input/output no-padding; its active `remove_node_name` list uses the v8 head numbering (`/model.23/...`) while YOLOE-11 heads live under `/model.22/...`, so those removal names do not match an 11-series graph. The float route omits removal entirely. [S model modification rules](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify) explain how those options remove boundary operators. Omission expresses float-output intent; final compiler metadata must still verify it.
+The X5 int16 attention override is added only for actual ONNX nodes: `/model.10/m/m.0/attn/Softmax` for all E11 sizes and additionally `/model.10/m/m.1/attn/Softmax` for 11l. Each missing expected node is named in a `source attention node absent:...` warning. Use the override only with the matching graph node. The upstream S E11 quantized recipe `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` uses NV12 runtime input with `scale_value 0.003921568627451`, default calibration with a softmax-int8 `quant_config`, latency/O2, `jobs: 15`, `advice: 1`, and input/output no-padding; its active `remove_node_name` list uses the v8 head numbering (`/model.23/...`) while YOLOE-11 heads live under `/model.22/...`, so those removal names do not match an 11-series graph. The float route uses four jobs, permits output padding and omits both advice and output removal. [S model modification rules](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify) explain how those options remove boundary operators. Omission expresses float-output intent; final compiler metadata must still verify it.
 
 <a id="validation"></a>
 ## Validation
