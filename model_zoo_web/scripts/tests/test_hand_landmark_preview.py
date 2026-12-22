@@ -32,7 +32,7 @@ class HandReviewTest(unittest.TestCase):
             )
             data.write_text(payload)
             with self.assertRaisesRegex(ValueError, "isolated"):
-                review.attach(folder, {}, {}, "", "")
+                review.render([], folder, folder)
             self.assertEqual(data.read_text(), payload)
 
     def test_cover_projects_both_hands(self):
@@ -44,3 +44,28 @@ class HandReviewTest(unittest.TestCase):
         self.assertEqual(svg.count("<circle "), 42)
         self.assertEqual(svg.count("<polyline "), 12)
         self.assertIn('cx="20.00" cy="40.00"', svg)
+
+    def test_stage_runtime_and_pair_metrics_keep_their_scopes(self):
+        graph = {"runs": [dict(threads=2, latency_ms=1.25, fps=1100)]}
+        scores = {"metrics": {"PCK@0.2": 1, "AUC": 0.9, "EPE_px": 3.2}}
+        receipt = {
+            "platform": "s600",
+            "cpp": [
+                dict(
+                    streams=2,
+                    fps=240,
+                    **{
+                        k: {"mean": v}
+                        for k, v in zip(("pre", "infer", "post", "total"), (2, 4, 1, 7))
+                    }
+                )
+            ],
+            "metrics": {"onnx": scores, "s600": scores},
+        }
+        result = review.benchmark(graph, receipt)
+        self.assertEqual(result["performance"][0]["value"], 1.25)
+        pair = result["endToEnd"][0]
+        self.assertEqual(pair["metrics"]["endToEnd"]["value"], 7)
+        self.assertEqual(pair["throughputFps"], 240)
+        self.assertEqual(result["accuracy"][-1]["unit"], "px")
+        self.assertEqual(result["accuracy"][-1]["value"], 3.2)

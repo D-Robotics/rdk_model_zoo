@@ -11,11 +11,9 @@ export MODEL_ZOO_SAMPLE_REF=7a97c1780b0cfa131ff0007d662e255e5e41c12e
 test ! -e data/vision/hand_landmark
 cp -r candidates/vision/hand_landmark data/vision/
 npm run build:catalog
-node scripts/generate-preview.mjs --review-pending hand_landmark/mediapipe_hands/hand-landmark
-python3 scripts/hand_landmark_preview.py --receipts "$O/web" --boards "$O/boards" \
-  --image "$O/hand.jpg" --output "$O/web/index.html" --review-dir dist-pending-review
+node scripts/generate-preview.mjs --review-pending hand_landmark/mediapipe_hands/hand-landmark "$O"
 ```
 
-在浏览器中打开 `dist-pending-review/index.html#model/hand-landmark-mediapipe-hands-hand-landmark-x5-model`。仅查看交互页时，省略 `--review-dir`，直接打开输出的 HTML。此页展示预先计算的 C++ 结果，无实时推理。中英文、并发条件、目标板及叠加显示均可切换。
+打开 `dist-pending-review/index.html#model/hand-landmark-mediapipe-hands-hand-landmark-x5-model-palm`。页面复用全站目录、详情、下载弹窗和中英文切换。Palm 192 与 Landmark 224 分别对应各自的文件、单图 Runtime 和 OE 报告。端到端与回归精度来自同一对模型。开发资源中的运行及转换说明来自固定的 Sample 提交，模型仓库指向上游 MediaPipe。
 
-`--receipts` 目录下的 `readback.json` 记录匿名回读的 URL、字节数和 SHA-256，`staged/assets/rdk_<target>/hand_landmark/pair_*/v1/board.json` 是对应的板测记录。每块板的 `run1/cpp-full/hands.json` 和原图按记录的摘要核验。仅在本地生成带预测结果的封面，发布前需审核图片授权。公开下载仅使用原始模型和配套文件，预览不改变发布状态。
+`$O/web/readback.json` 记录匿名回读的 URL、字节数和 SHA-256。`$O/web/staged/assets/rdk_<target>/hand_landmark/pair_*/v1/board.json` 是对应的板测记录。生成器按记录核验 `$O/boards/<target>/run1/cpp-full/hands.json` 和 `$O/hand.jpg`，封面仅供本地验收。正式构建不包含候选模型。发布前需完成图片授权审核和独立数据集评测。

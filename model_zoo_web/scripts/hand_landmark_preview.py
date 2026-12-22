@@ -1,15 +1,13 @@
-"""Build an offline review page from verified board receipts and landmark predictions."""
+"""Prepare native Model Zoo entries from verified board receipts and landmark predictions."""
 
 import argparse
 import base64
 import hashlib
 import json
-import re
+import sys
 from pathlib import Path
 
-import yaml
-
-ROOT = Path(__file__).resolve().parents[1]
+CATALOG_ID = "hand_landmark/mediapipe_hands/hand-landmark"
 BASE = "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/"
 
 
@@ -57,63 +55,130 @@ def cover(photo, hands):
     return "".join(svg) + "</svg>"
 
 
-def attach(directory, record, results, photo, page):
-    """Only enrich the isolated local preview. Never write to the release build."""
-    path = directory / "data.js"
-    prefix = "window.MODEL_DATA = "
-    catalog = json.loads(
-        path.read_text().removeprefix(prefix).rstrip().removesuffix(";")
+def benchmark(graph, receipt):
+    """The first two tiles describe one graph. End-to-end and accuracy cover the pair."""
+    runtime = [
+        dict(metric=metric, concurrency=run["threads"], value=run[field], unit=unit)
+        for run in graph["runs"]
+        for metric, field, unit in (
+            ("latency", "latency_ms", "ms"),
+            ("throughput", "fps", "FPS"),
+        )
+    ]
+    pipeline = [
+        dict(
+            timing=dict(pipelineStreams=r["streams"]),
+            throughputFps=r["fps"],
+            metrics={
+                name: dict(value=r[key]["mean"])
+                for name, key in (
+                    ("endToEnd", "total"),
+                    ("preprocess", "pre"),
+                    ("runtime", "infer"),
+                    ("postprocess", "post"),
+                )
+            },
+        )
+        for r in receipt["cpp"]
+    ]
+    accuracy = [
+        dict(
+            metric=label,
+            unit=unit,
+            model_stage=stage,
+            value=receipt["metrics"][source]["metrics"][key],
+        )
+        for key, label, unit in (
+            ("PCK@0.2", "PCK@0.2 (%)", "ratio"),
+            ("AUC", "AUC 0–0.2 (%)", "ratio"),
+            ("EPE_px", "EPE (px)", "px"),
+        )
+        for source, stage in (("onnx", "float"), (receipt["platform"], "quantized"))
+    ]
+    return dict(
+        performance=runtime, endToEnd=pipeline, accuracy=accuracy, documentation=True
     )
-    if (
-        directory.resolve().name != "dist-pending-review"
-        or catalog["catalog"]["status"] != "pending-review"
-    ):
+
+
+def variant(entry, receipt, stage, board_url):
+    target = receipt["platform"]
+    graph = receipt["graphs"][stage]
+    size = 192 if stage == "palm" else 224
+    ext = "bin" if target == "x5" else "hbm"
+    sample = "samples/vision/hand_landmark"
+    model = dict(entry)
+    model.update(
+        id=entry["id"] + "-" + stage,
+        variantName=f"{stage.title()} {size}",
+        modelSize=stage,
+        samplePath=sample,
+        sample=f"{CATALOG_ID}/{stage}",
+        shape=f"{size} × {size} · NV12",
+        source=entry["upstream"][0]["url"],
+        documents=dict(
+            runtime="docs/hand_landmark/runtime_cn.md",
+            conversion="docs/hand_landmark/conversion_cn.md",
+        ),
+        documentsEn=dict(
+            runtime="docs/hand_landmark/runtime.md",
+            conversion="docs/hand_landmark/conversion.md",
+        ),
+        description="先检测手掌，再为每只手预测 21 个关键点及左右手类别。请下载同一平台的两个模型。推理耗时与吞吐量对应所选模型，端到端耗时为双手整条流程。精度仅来自 3 张回归图。",
+        descriptionEn="Detect palms, then estimate 21 landmarks and handedness per hand. Download both stages for the same board. Inference and throughput refer to the selected stage. End-to-end covers two hands. Accuracy is limited to three regression images.",
+        coverImage=f"assets/models/hand-{target}.svg",
+        coverLabel="C++ · " + target.upper(),
+        assets=[
+            dict(
+                filename=graph["name"],
+                url=graph["url"],
+                sizeBytes=graph["size_bytes"],
+                sha256=graph["sha256"],
+                format=ext,
+            )
+        ],
+        reportSourceUrl=graph["report"],
+        checksumsUrl=graph["checksums"],
+        accuracyEvaluation=dict(
+            report_url=board_url, dataset="MediaPipe · regression", images=3
+        ),
+        benchmark=benchmark(graph, receipt),
+        downloadCommand=(
+            'O="${O:-$HOME/rdk-models/hand_landmark}"\n'
+            + entry["quickstart"]["download"]
+            + '\ntest -e "$O/hand.jpg" || curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"'
+        ),
+        runtimeCommand=(
+            f"bash {sample}/runtime/python/run.sh --target {target} "
+            f'--palm-model "$O/{target}/palm/palm.{ext}" '
+            f'--landmark-model "$O/{target}/landmark/landmark.{ext}" '
+            '--image "$O/hand.jpg" --output-dir "$O/result"'
+        ),
+    )
+    return model
+
+
+def render(entries, root, output):
+    if output.resolve().parts[-3:] != ("dist-pending-review", "assets", "models"):
         raise ValueError("Expected an isolated pending review")
-    entries = [m for m in catalog["models"] if m["catalogId"] == record["id"]]
-    if len(entries) != 4 or {m["releasePlatform"].lower() for m in entries} != set(
-        results
-    ):
-        raise ValueError("Expected four platform entries")
-    for m in entries:
-        t = m["releasePlatform"].lower()
-        result = results[t]
-        graphs = list(result["graphs"].values())
-        if not m["dataPending"] or {g["sha256"] for g in graphs} != {
-            d["sha256"] for d in m["documentedDownloads"]
-        }:
-            raise ValueError("Candidate download mismatch")
-        m["localReview"] = dict(graphs=graphs, cpp=result["cpp"], board=result["board"])
-        m["coverImage"] = f"hand-{t}.svg"
-        m["coverLabel"] = "C++ · " + t.upper()
-        (directory / m["coverImage"]).write_text(cover(photo, result["hands"]))
-    (directory / "hand-landmark.html").write_text(page)
-    payload = prefix + json.dumps(catalog, ensure_ascii=False, indent=2) + ";\n"
-    path.write_text(payload)
-    index = directory / "index.html"
-    version = hashlib.sha256(payload.encode()).hexdigest()[:10]
-    index.write_text(
-        re.sub(r"data\.js\?v=[a-f0-9]+", "data.js?v=" + version, index.read_text())
-    )
-
-
-def render(receipts, boards, image, review_dir=None):
-    candidate = (
-        ROOT / "candidates/vision/hand_landmark/mediapipe_hands/hand-landmark.yaml"
-    )
-    record = yaml.safe_load(candidate.read_text())
-    downloads = {item["url"]: item["sha256"] for item in record["documented_downloads"]}
+    targets = {"x5", "s100", "s100p", "s600"}
+    if len(entries) != 4 or {e["releasePlatform"].lower() for e in entries} != targets:
+        raise ValueError("Expected four board records")
     verified = {
         r["url"]: r["sha256"]
-        for r in json.loads((receipts / "readback.json").read_text())
+        for r in json.loads((root / "web/readback.json").read_bytes())
     }
-    results = {}
-    for item in record["supported_platforms"]:
-        target = item["platform"]
+    models = []
+    for entry in entries:
+        if entry["catalogId"] != CATALOG_ID or not entry["dataPending"]:
+            raise ValueError("Expected the pending hand landmark record")
+        target = entry["releasePlatform"].lower()
+        downloads = {d["url"]: d["sha256"] for d in entry["documentedDownloads"]}
         prefix = f"assets/rdk_{target}/hand_landmark"
-        (report,) = (receipts / "staged" / prefix).glob("pair_*/v1/board.json")
-        url = BASE + report.relative_to(receipts / "staged").as_posix()
+        staged = root / "web/staged"
+        (report,) = (staged / prefix).glob("pair_*/v1/board.json")
+        url = BASE + report.relative_to(staged).as_posix()
         data = json.loads(checked(report, verified[url]))
-        if data["platform"] != target:
+        if data["platform"] != target or len(downloads) != 2:
             raise ValueError("Wrong board receipt")
         for stage in ("palm", "landmark"):
             graph = data["graphs"][stage]
@@ -132,33 +197,25 @@ def render(receipts, boards, image, review_dir=None):
                     or graph[link] not in verified
                 ):
                     raise ValueError("Unverified companion")
-        predictions = boards / target / "run1/cpp-full/hands.json"
+            models.append(variant(entry, data, stage, url))
+        predictions = root / "boards" / target / "run1/cpp-full/hands.json"
         hands = json.loads(checked(predictions, data["equivalence"]["full"]["cpp"]))
-        if len(hands) != 2 or any(len(hand["landmarks"]) != 21 for hand in hands):
+        if len(hands) != 2 or any(len(h["landmarks"]) != 21 for h in hands):
             raise ValueError("Expected two 21-point hands")
-        photo = base64.b64encode(checked(image, data["image_sha256"])).decode()
-        results[target] = dict(
-            board=url,
-            hands=hands,
-            graphs=data["graphs"],
-            cpp=data["cpp"],
-            metrics=data["metrics"],
-        )
-    template = Path(__file__).with_suffix(".html").read_text()
-    serialized = json.dumps(results, allow_nan=False).replace("<", r"\u003c")
-    page = template.replace("__RESULTS__", serialized).replace("__PHOTO__", photo)
-
-    if review_dir:
-        attach(review_dir, record, results, photo, page)
-    return page
+        photo = base64.b64encode(
+            checked(root / "hand.jpg", data["image_sha256"])
+        ).decode()
+        (output / f"hand-{target}.svg").write_text(cover(photo, hands))
+    return models
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ["receipts", "boards", "image", "output"]:
-        parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--review-dir", type=Path)
+    parser.add_argument("--evidence-root", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
-    args.output.write_text(
-        render(args.receipts, args.boards, args.image, args.review_dir)
+    json.dump(
+        render(json.load(sys.stdin), args.evidence_root, args.output_dir),
+        sys.stdout,
+        allow_nan=False,
     )

@@ -25,10 +25,11 @@ const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(scriptRoot, '..');
 const args = process.argv.slice(2);
 const pendingReview = args[0] === '--review-pending';
-if (pendingReview && (args.length !== 2 || !args[1])) {
-  throw new Error('--review-pending requires exactly one pending catalog id');
+if (pendingReview && (args.length !== 3 || !args[1] || !args[2])) {
+  throw new Error('--review-pending requires the pending catalog id and evidence root');
 }
 const reviewId = pendingReview ? args[1] : null;
+const evidenceRoot = pendingReview ? resolve(args[2]) : null;
 if (pendingReview) args.length = 0;
 // --local-candidate overlays an unpublished draft onto the released catalog;
 // it is not a snapshot candidate preview.
@@ -379,7 +380,7 @@ const pendingIds = new Set((fullCatalog.models || [])
   .filter(record => record.registration === 'pending' && !record.variants?.length)
   .map(record => record.id));
 
-if (pendingReview && !pendingIds.has(reviewId)) {
+if (pendingReview && (reviewId !== 'hand_landmark/mediapipe_hands/hand-landmark' || !pendingIds.has(reviewId))) {
   throw new Error('Unknown or non-pending catalog id: ' + reviewId);
 }
 
@@ -879,7 +880,20 @@ if (pendingReview) {
   const records = fullCatalog.models.filter(record => record.id === reviewId);
   const entries = buildPendingModels(records, { officialRepositoryUrl, taskRegistry, safeId });
   if (!entries.length) throw new Error('No preview entries for ' + reviewId);
-  models.unshift(...entries);
+  const reviewed = JSON.parse(execFileSync('python3', [
+    resolve(scriptRoot, 'hand_landmark_preview.py'), '--evidence-root', evidenceRoot,
+    '--output-dir', assetsRoot,
+  ], { input: JSON.stringify(entries), encoding: 'utf8' }));
+  const docs = resolve(outputRoot, 'docs', 'hand_landmark');
+  await mkdir(docs, { recursive: true });
+  const [record] = records;
+  for (const [name, folder] of [['runtime', 'runtime/python'], ['conversion', 'conversion']]) {
+    for (const suffix of ['', '_cn']) {
+      const source = record.sample_revision + ':' + record.sample_path + '/' + folder + '/README' + suffix + '.md';
+      await writeFile(resolve(docs, name + suffix + '.md'), execFileSync('git', ['show', source]));
+    }
+  }
+  models.unshift(...reviewed);
 }
 
 const platformNames = [...new Set(models.flatMap(model => model.platforms))];
