@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { loadInferenceTaskBanners } from './task-banner-assets.mjs';
 import { loadFamilyInferenceBanners } from './family-banner-assets.mjs';
 import { applyReviewedCovers } from './reviewed-cover-assets.mjs';
+import { applyLocalResearch } from './hand-research.mjs';
 import { buildPendingModels } from './pending-preview.mjs';
 import { isPublishedDownloadSource } from './model-download-policy.mjs';
 import { runtimeInputProperties } from './runtime-input-properties.mjs';
@@ -892,6 +893,9 @@ if (pendingReview) {
       const source = record.sample_revision + ':' + record.sample_path + '/' + folder + '/README' + suffix + '.md';
       await writeFile(resolve(docs, name + suffix + '.md'), execFileSync('git', ['show', source]));
     }
+  }
+  if (process.env.MODEL_ZOO_HAND_RESEARCH === '1') {
+    await applyLocalResearch(reviewed, resolve(evidenceRoot, 'evaluation'), docs);
   }
   models.unshift(...reviewed);
 }

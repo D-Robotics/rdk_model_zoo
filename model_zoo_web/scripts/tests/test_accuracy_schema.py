@@ -26,6 +26,16 @@ class AccuracySchemaTest(unittest.TestCase):
             with self.subTest(task=task):
                 build_catalog.validate_accuracy(accuracy, task, "fixture.accuracy")
 
+    def test_hand_error_uses_pixels(self):
+        task = "hand-landmark"
+        stage = dict.fromkeys(build_catalog.ACCURACY_SCHEMA["tasks"][task]["required"], 0.5)
+        stage["epe_px"] = 8.5
+        record = dict(dataset="fixture", task=task, images=100, float_onnx=stage, runtime=stage)
+        build_catalog.validate_accuracy(record, task, task)
+        stage["epe_px"] = -0.1
+        with self.assertRaisesRegex(build_catalog.CatalogError, "nonnegative pixels"):
+            build_catalog.validate_accuracy(record, task, task)
+
     def test_aliases_use_the_canonical_task_profile(self):
         for alias, canonical in build_catalog.ACCURACY_SCHEMA["task_aliases"].items():
             profile = build_catalog.ACCURACY_SCHEMA["tasks"][canonical]

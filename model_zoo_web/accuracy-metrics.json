@@ -5,6 +5,17 @@
     "segment": "seg"
   },
   "tasks": {
+    "hand-landmark": {
+      "required": ["pck_02", "auc_02", "epe_px", "detection_rate", "pck_01", "pck_005"],
+      "display": [
+        {"receipt_field":"PCK@0.2","field":"pck_02","metric":"hand-pck-02","labels":{"zh":"PCK@0.2 (%)","en":"PCK@0.2 (%)"}},
+        {"receipt_field":"AUC","field":"auc_02","metric":"hand-auc-02","labels":{"zh":"AUC 0–0.2 (%)","en":"AUC 0–0.2 (%)"}},
+        {"receipt_field":"EPE_px","field":"epe_px","metric":"hand-epe","unit":"px","labels":{"zh":"EPE (px)","en":"EPE (px)"}},
+        {"receipt_field":"detection_rate","field":"detection_rate","metric":"hand-detection-rate","labels":{"zh":"检出率 (%)","en":"Detection rate (%)"}},
+        {"receipt_field":"PCK@0.1","field":"pck_01","metric":"hand-pck-01","labels":{"zh":"PCK@0.1 (%)","en":"PCK@0.1 (%)"}},
+        {"receipt_field":"PCK@0.05","field":"pck_005","metric":"hand-pck-005","labels":{"zh":"PCK@0.05 (%)","en":"PCK@0.05 (%)"}}
+      ]
+    },
     "reid": {
       "required": [
         "rank1",

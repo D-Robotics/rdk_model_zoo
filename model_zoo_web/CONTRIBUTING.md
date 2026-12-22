@@ -299,7 +299,7 @@ variants:
 - 同时记录浮点基线和板端 Runtime 结果。
 - 浮点基线必须说明真实模型阶段，例如导出的 FP32 ONNX，不能笼统写成原模型。
 - COCO Detect 至少记录 mAP50-95、mAP50 和 mAP75。
-- `accuracy-metrics.json` 是 Catalog 校验、预览序列化和详情页标签共用的任务指标表；精度统一用 `[0, 1]` 比例记录。
+- `accuracy-metrics.json` 是 Catalog 校验、预览序列化和详情页标签共用的任务指标表；比例指标记录为 `[0, 1]`，标记为 `unit: px` 的像素误差使用非负有限数值。
 - 浮点评测和板端评测 receipt 到 Web `accuracy` 字段的映射如下；存在有效同集对比证据时，分别填入 `float_onnx` 与 `runtime`，不从单独的板端结果推导浮点值：
 
   | 任务 | receipt 指标 | Web 字段 |
