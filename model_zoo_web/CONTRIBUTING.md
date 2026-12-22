@@ -43,7 +43,7 @@ S600 文本、视觉语言、语音识别配置使用 `status: official`，不�
 原生 Sample 固定到已推送的完整提交；运行复用官方 `basic_sample` 或 `asr_demo`，SDK 源码、
 头文件、库和可执行文件不随 Sample 分发。加速配置保留草稿模型、embedding 和 token 映射绑定。
 上游 HF revision 未由官方包提供时保留 null，以 SDK 发布版本和完整包 SHA256 固定来源。
-仅允许该合同指定的官方 S600 OSS ZIP 地址，不放宽其他模型的 Archive 下载约束。
+仅允许该合同指定的官方 S600 OSS ZIP 地址，不放宽其他模型的 Web OSS 下载约束。
 
 官方性能从 `evaluator/official_benchmarks.json` 读取，保留来源、条件及内存统计口径。
 网页可以展示官方单请求 TTFT、Decode 和运行内存；并发选择器仅列出已记录的单路。
@@ -59,7 +59,7 @@ Eagle3/DFlash 的生成速度保留官方区间，不能取上限作为单值；
 模型必须满足以下条件后，才能将平台状态标记为 `released`：
 
 - `samples/` 中存在可复现的转换、评测和板端运行入口。
-- 已生成目标平台可部署模型，并上传到稳定的 OSS 或 Archive 路径。
+- 已生成目标平台可部署模型，并上传到经过校验的 Web OSS 路径。
 - 已完成目标数据集全量精度测试，不使用少量图片结果代替正式精度。
 - 已完成 Runtime 单路和 2 路并发测试。
 - 已完成 C++ 端到端单路和 2 路流水线测试。
@@ -125,17 +125,18 @@ E2E 记录的 BPU/CPU 频率、governor 和温度须在每次运行前后从 sys
 - AccessKey、Secret、临时签名 URL 或其他凭据。
 
 `status: official` 的 Gemma 和上述 OELLM 配置使用合同中固定的官方 OSS ZIP。
-其他公开模型下载统一使用已核验的 Archive 地址；`released` 和 `converted` 条目都遵守
-这一要求。迁移时先核对 Archive 文件大小与已登记 SHA-256，再修改下载地址。
-构建器和网站发布校验只为上述已核验的官方合同接受指定 OSS 地址。发布清单和 OE 报告统一放在
-Archive 的 Web 资产区，按平台、Sample 和模型文件名区分：
+其余 `released` 和 `converted` 模型统一使用 Web OSS 桶
+`https://model-zoo-web.oss-cn-beijing.aliyuncs.com/`。历史 Archive 地址仅供旧记录溯源。
+切换下载链接前，先用匿名 HTTPS 完整回读 OSS 对象，核对字节数和 SHA-256。
+下图中的 `v1` 表示首版附属数据。相同模型补充测量时递增 `metadata_revision`，
+保留旧目录。模型字节发生变化时应使用新文件名。
 
 ```text
-rdk_model_zoo_web/
+model-zoo-web/
 ├── rdk_<platform>/<source>/
 │   ├── <deployment-model>.bin|hbm
 │   └── SHA256SUMS                  # 只登记本目录的模型
-└── assets/rdk_<platform>/<source>/<model-stem>/
+└── assets/rdk_<platform>/<source>/<model-stem>/v1/
     ├── release.json                # 更新资产位置的派生清单
     ├── release.source.json         # 原始冻结清单，字节不变
     ├── oe_report.html              # 原始完整报告，字节不变
@@ -148,22 +149,22 @@ rdk_model_zoo_web/
 
 Workbench 的原始冻结发布包及历史 OSS 上传回执仍使用 `models/` 层级：
 `https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/...`。
-Archive 按服务器已有的板卡 / Sample 目录存放：
+Web OSS 按板卡与 Sample 存放模型：
 `https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_<platform>/<source>/<filename>`，
-例如 `rdk_x5/osnet/osnet_x1_0_bayes_e_256x128_rgb.bin`。Archive 不增加 `models/`、
-重复的来源/系列或任务/规格目录；任务与规格仍在 Catalog 字段和模型文件名中登记。
+例如 `rdk_x5/osnet/osnet_x1_0_bayes_e_256x128_rgb.bin`。Web OSS 模型路径省略 `models/` 层级。
+任务和规格在 Catalog 字段和模型文件名中登记。
 `model-stem` 为模型文件名去掉最后一个扩展名。所有附属链接必须指向同一个
-`https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_<platform>/<source>/<model-stem>/`
-目录。Git 的 `release/reports/` 保留轻量 OE 数据，供站点构建直接使用；公开副本字节一致。
+`https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_<platform>/<source>/<model-stem>/v<metadata_revision>/`
+目录。已有无版本目录继续有效。Git 的 `release/reports/` 保留轻量 OE 数据，供站点构建直接使用；公开副本字节一致。
 
 派生 `release.json` 只改模型及附属文件的位置字段，并增加
 `provenance.asset_publication` 记录原始清单与校验清单身份。原始状态、源码版本、
 许可证和实测结果不变；原始清单完整保存在 `release.source.json`。
 校验时将模型与四个附属文件下载到同一个本地目录，再执行 `sha256sum -c SHA256SUMS`。
-不要在服务器 assets 目录里假设旁边有模型文件。
+模型文件和配套资产分别回读。
 
 迁移期间保留仍被线上引用的 OSS 对象。历史 OSS 同目录清单仍可读取，新登记采用
-Archive assets 布局；Archive 模型目录不再存放 release/OE。首次上传不覆盖内容不同的同名文件；登记前须
+Web OSS 的 `assets/` 布局。首次上传不覆盖内容不同的同名文件；登记前须
 完整回读校验，并通过匿名 HTTPS 下载核对字节数和 SHA-256。上传不代表 Git 或网站部署已获授权。
 
 ## 4. Catalog YAML
@@ -213,13 +214,13 @@ variants:
           march: bayes-e
           runtime_input: nv12
           url: https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/<source>/<series>/<task>/<size>/<platform>/<file>.bin
-          release_manifest_url: <archive-assets-directory>/release.json
-          checksums_url: <archive-assets-directory>/SHA256SUMS
+          release_manifest_url: <oss-assets-directory>/release.json
+          checksums_url: <oss-assets-directory>/SHA256SUMS
           size_bytes: <integer>
           sha256: <64 lowercase hexadecimal characters>
         reports:
-          oe_conversion_url: <archive-assets-directory>/oe_report.html
-          oe_data_url: <archive-assets-directory>/oe_report_data.json
+          oe_conversion_url: <oss-assets-directory>/oe_report.html
+          oe_data_url: <oss-assets-directory>/oe_report_data.json
         accuracy:
           dataset: <dataset name>
           task: <evaluation task>
@@ -286,7 +287,7 @@ variants:
 - Source 输入和 Runtime 输入必须分开记录，例如 `NCHW float32 RGB` 与
   `NV12 runtime` 不能混写成一个输入格式。
 - 模型参数量使用整数，GFLOPs 使用对应输入尺寸下的真实值。
-- OSS 或 Archive URL 必须是无查询参数的稳定 HTTPS 地址。
+- 公开 OSS URL 必须是无查询参数的稳定 HTTPS 地址。
 - Web 构建不会下载模型重新计算 SHA256；Catalog 中的 SHA256 用于制品身份和
   OE 数据关联，只做格式与一致性检查，且不会显示在网页上。
 - `released_at` 使用实际发布日期，不填写未来日期。
@@ -316,6 +317,19 @@ variants:
 - `semseg` 使用完整验证集，标明 ADE20K、Cityscapes 或 VOC 及其版本。浮点与板端须使用相同的类别映射、忽略标签和缩放还原方式。mIoU 和像素准确率均填 0 到 1 的比值。
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
   `evaluation_scope` 为 `market1501_single_query_l2_no_rerank`。检索 mAP 与检测 AP 使用各自字段。
+
+### COCO-WholeBody 标注框姿态评测
+
+`pose` 的默认精度字段保持为 `keypoints_ap`。使用 COCO-WholeBody v1.0 验证集的标注框时，
+按 `evaluation_scope` 选择指标。两个阶段均填写 0 到 1 的比值。
+
+| evaluation_scope | 指标 |
+| --- | --- |
+| `coco_wholebody_gt_body` | `keypoints_ap` |
+| `coco_wholebody_gt_hand` | `keypoints_lefthand_ap` 和 `keypoints_righthand_ap` |
+| `coco_wholebody_gt_wholebody` | `keypoints_wholebody_ap` |
+
+按任务约定记录 `thresholds.max_ap_drop`，左右手逐项判断。说明标注框来源、评测图像数和校准重合范围。
 
 ### Runtime 性能
 
@@ -372,7 +386,7 @@ variants:
 
 OE 报告要求：
 
-- 原始 `oe_report.html` 存放在 OSS，通过新页面打开，不提交到 Git。
+- 原始 `oe_report.html` 在 Web OSS 提供下载。默认域名可能强制下载 HTML，站内预览读取轻量 JSON。
 - 结构化 `oe_report_data.json` 可作为发布构建输入，用于站内报告展示。
 - 结构化报告中的制品身份必须与 Catalog 中的平台制品一致。
 - 不使用空链接、`#` 或伪造报告页面。

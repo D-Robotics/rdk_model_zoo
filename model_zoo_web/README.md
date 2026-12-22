@@ -31,7 +31,7 @@ They are counted separately from locally verified `released` models and remain o
 
 - `samples/` owns conversion, evaluation, and runtime code.
 - `model_zoo_web/data/` owns website metadata for released sample models.
-- Archive serves deployment models, release manifests, checksums, and complete OE reports.
+- Web OSS serves deployment models, release manifests, checksums, and complete OE reports.
 
 Catalog records use this layout:
 
@@ -45,17 +45,16 @@ architecture only. Deployment formats, model statistics, accuracy, and
 performance remain in their dedicated release fields.
 
 Official Gemma and registered OELLM profiles use the verified SDK OSS ZIP URLs recorded in their Sample manifests.
-Other public deployment models use the verified Archive platform and sample directory:
+Other public deployment models use the verified Web OSS platform and sample directory:
 
 ```text
 https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_<platform>/<source>/<artifact>
 ```
 
-Release manifests and OE reports use the model-specific Archive `assets/`
+Release manifests and OE reports use the model-specific Web OSS `assets/`
 directory described in [CONTRIBUTING.md](CONTRIBUTING.md). Preserve the model's
 SHA-256, size, source versions, and original publication receipts when changing
-its download location. Public catalog and website validation accept the scoped official SDK OSS contract;
-other OSS model downloads remain rejected, while historical packages stay readable for receipt validation.
+its download location. The official SDK profiles use their scoped exception. Historical Archive links remain available for provenance only.
 
 Build dates, repository commits, and toolchain versions belong in release
 metadata rather than the object path.
@@ -116,7 +115,7 @@ exact commit. Adding a new converted profile may advance `sample_revision`
 without relabeling an existing cover or its predictions.
 
 The model-detail view links an OE conversion report only when the imported
-release record supplies a reviewed public Archive URL. Missing reports keep the
+release record supplies a reviewed public Web OSS URL. Missing reports keep the
 non-interactive placeholder; do not add an empty `href`, a fake `#` target, or
 a link to local report payloads.
 
@@ -154,7 +153,7 @@ stage breakdown. Maximum-performance end-to-end records use every online CPU
 thread and must state the CPU governor and CPU/BPU frequencies explicitly.
 
 Compiled models, conversion outputs, and complete OE reports must not be
-committed here. Their stable Archive URLs and checksums are supplied through the
+committed here. Their stable Web OSS URLs and checksums are supplied through the
 reviewed catalog-generation step.
 
 ## Ask AI
