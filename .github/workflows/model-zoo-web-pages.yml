@@ -43,7 +43,9 @@ jobs:
           fi
 
       - name: Fetch pinned YOLO26 SemSeg sample from PR 222
-        run: git fetch --no-tags origin e8a619f2e65e7d6b983131023fa25e1604f726c6
+        run: |
+          git cat-file -e e8a619f2e65e7d6b983131023fa25e1604f726c6^{commit} || git fetch --no-tags origin refs/pull/222/head
+          git cat-file -e e8a619f2e65e7d6b983131023fa25e1604f726c6^{commit}
 
       - name: Set up Python
         uses: actions/setup-python@v5
