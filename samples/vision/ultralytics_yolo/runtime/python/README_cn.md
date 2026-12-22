@@ -19,6 +19,7 @@ python/
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── obb.py  # 旋转框任务与旋转 NMS 解码
 ├── pose.py  # 姿态任务与关键点解码
+├── rdk_bundle.py  # X5 Ultralytics format="rdk" 导出目录加载与可选 tail.onnx 解码
 ├── run.sh  # 定位 Python 入口并转发参数
 └── segment.py  # 分割任务与掩码解码
 ```
@@ -37,7 +38,13 @@ python/
 Manifest 制品然后退出。
 
 板端系统镜像需要 Python 3、NumPy、OpenCV、SciPy 以及匹配的
-`hbm_runtime`。模型文件和测试图片必须可由当前用户读取。推理前准备与所选板卡和变体匹配的模型。
+`hbm_runtime`。解析 `metadata.yaml`（包括主机 `--dry-run` 校验与在 RDK X5
+板端运行 Ultralytics RDK bundle）需要 **PyYAML**。模型文件和测试图片必须
+可由当前用户读取。推理前准备与所选板卡和变体匹配的模型。
+
+在 RDK X5 上通过 `--model-path <model>_rdk_model/` 运行 Ultralytics 官方
+`format="rdk"` 导出目录时，`detect`/`seg`/`pose`/`obb` 另需 `onnxruntime`
+（CPU）以执行 `tail.onnx`，`cls` 无需 `onnxruntime`。
 
 <a id="usage"></a>
 ## 最短检测命令
@@ -86,8 +93,11 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 
 `--family`、`--model-size` 选择 Manifest 中的组合；省略尺寸使用该家族和
 平台的默认值。`--asset-id` 接受 `--list-models` 打印的精确
-`group:sample:filename` 引用。`--model-path` 直接选择本地制品且不会下载；
-自定义文件名应同时指定 `--family`，以便选择正确的解码器。
+`group:sample:filename` 引用。`--model-path` 直接选择本地制品，不会下载。
+对于自定义单文件 `.bin` 或 `.hbm`，如果无法从文件名识别模型系列，默认回退至
+`yolo11`。建议显式传入 `--family`，以选择与模型匹配的解码协议。
+对于 Ultralytics RDK bundle 目录（`--model-path <model>_rdk_model/`），
+任务与解码模式由 `metadata.yaml` 决定，不依赖 `--family`。
 
 常见任务名是 `detect`、`seg`、`pose`、`cls`、`obb`，但需以所选家族是否
 发布该任务为准。YOLOv8/YOLO11 检测使用三层 DFL logits（`reg=16`）；
@@ -115,15 +125,15 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `--platform` / `--target` | str | `null` | 自动检测；auto/x5/s100/s100p/s600。准备流程可指定目标，实际推理必须匹配本机。 |
-| `--task` | str | `detect` | detect/seg/pose/cls/obb；可用范围取决于系列。 |
-| `--family` | str | `null` | 识别本地文件名中的系列，否则 yolo11；显式系列冲突会拒绝。 |
+| `--task` | str | `detect` | detect/seg/pose/cls/obb，可用范围取决于系列。RDK bundle 省略此项时从 `metadata.yaml` 推断任务。 |
+| `--family` | str | `null` | 对于单文件 `.bin` 或 `.hbm`，从文件名推断模型系列，无法识别时默认回退至 `yolo11`。自定义模型建议显式传入 `--family`。若指定值与文件名识别结果冲突，命令会报错。RDK bundle 目录的任务与解码模式由 `metadata.yaml` 决定，不依赖 `--family`。 |
 | `--model-size` | str | `null` | 使用发布清单中的系列/任务默认尺度，见模型说明。 |
 | `--direct-ltrb` | flag | `false` | 仅适用于手动准备的 YOLOv9c/e 分割模型。 |
-| `--model-path` | str | `null` | 显式编译文件路径，不自动下载。 |
+| `--model-path` | str | `null` | 本地编译的 `.bin`/`.hbm`，或 RDK X5 上的 Ultralytics `format="rdk"` 导出目录、其中的 `metadata.yaml` 或与其同级的 `<model>.bin`。显式路径不会触发下载。 |
 | `--asset-id` | str | `null` | 精确 group:sample:filename 引用，约束清单选择。 |
 | `--input-shape` | HxW | `null` | 仅在缺少运行时尺寸元数据时指定 H×W。 |
 | `--test-img` | str | `samples/vision/ultralytics_yolo/test_data/bus.jpg` | 由 OpenCV 读取的 BGR 图片。 |
-| `--label-file` | str | `null` | 官方默认：detect/seg 用 COCO，pose 用单一 `person` 标签，cls 用 ImageNet，obb 用 DOTA。显式 `--model-path` 视为自定义模型：不给本项时，绘制/打印类别的路径显示类别 ID（pose 绘制仍为分数/关键点，不含类别文字）；给出时标签数必须等于已绑定模型类别数（支持 json 字典/列表与逐行格式）。 |
+| `--label-file` | str | `null` | 官方发布的默认模型使用内置默认标签：detect/seg 用 COCO，pose 用单一 `person`，cls 用 ImageNet，obb 用 DOTA。显式传入本地单文件 `.bin`/`.hbm` 自定义模型且未提供本项时仅显示类别 ID（pose 绘制仍为分数/关键点，不含类别文字）。Ultralytics RDK bundle 目录未提供本项时自动读取 `metadata.yaml` 中的 `names`；显式传入 `--label-file` 仍优先。给出时标签数必须等于已绑定模型类别数（支持 json 字典/列表与逐行格式）。 |
 | `--img-save-path` | str | `result.jpg` | detect/seg/pose/obb 绘制结果，相对调用目录；cls 不写图片。 |
 | `--score-thres` | float | `0.25` | 检测置信度过滤，分类不使用。 |
 | `--nms-thres` | float | `null` | 随目标/任务解析；X5 检测 0.70，S 检测 0.45；S YOLOv10 检测无 NMS。 |
@@ -156,6 +166,54 @@ bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --
   --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
+
+<a id="rdk-bundle"></a>
+## Ultralytics format="rdk" 导出目录（RDK X5）
+
+在 RDK X5 上，`--model-path` 也接受 Ultralytics 官方 `format="rdk"` 或
+Ultralytics Platform 导出目录。仅支持 `--platform x5`，S100/S100P/S600
+会明确报错拒绝。支持 `detect`、`seg`、`pose`、`obb`、`cls` 五类任务
+（`semantic`/`depth` 不在本 sample 范围）。同时支持原始预测 + 外部 NMS
+（新版元数据顶层 `end2end: false` 或旧版 `args.nms: null`）与 NMS-free
+end2end 输出（`end2end: true` 或旧版 `args.nms: false`，如 YOLO26）。
+`cls` 直接对已 Softmax 的概率取 Top-K（不二次 Softmax），且无需
+`onnxruntime`。
+
+解析 `metadata.yaml` 在主机 `--dry-run` 校验与 RDK X5 板端运行 bundle 时
+都需要 **PyYAML**。板端运行 bundle 时，`detect`/`seg`/`pose`/`obb` 需
+`onnxruntime`（CPU）以执行 `tail.onnx`，`cls` 无需 `onnxruntime`。
+
+将 `<model>_rdk_model/` 目录、其中的 `metadata.yaml` 或与它同级的
+`<model>.bin` 传给 `--model-path`。传目录或 `metadata.yaml` 时，目录内必须恰有
+一个 `.bin`。显式传入 `.bin` 时只加载指定文件，文件缺失会报错。
+
+省略 `--task` 时，CLI 从 `metadata.yaml` 推断任务（`segment` 对应 `seg`，
+`classify` 对应 `cls`）。显式指定的任务与元数据不符时会报错。
+单独拷出的 `.bin` 若没有同级 `metadata.yaml`，会走原生 NHWC 绑定路径，
+该路径不兼容 Ultralytics RDK 导出格式。
+
+未传 `--label-file` 时自动读取 `metadata.yaml` 中的 `names`；显式传入
+`--label-file` 仍优先并校验类别数。导出目录路径与 `--direct-ltrb`、
+`--asset-id` 互斥；`--input-shape`、`--classes-num` 若传入不得与
+`metadata.yaml` 冲突。
+
+```bash
+# Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
+python samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
+python samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \
+  --test-img samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --img-save-path /tmp/yolo26n-rdk-bundle.jpg
+```
+
+库调用可使用 `inspect_rdk_bundle` 在不加载任一运行时的情况下校验本地导出，
+并通过 `RdkBundleModel` 与 `RdkBundleConfig` 复用相同的
+preprocess/infer/postprocess 阶段并返回原生任务结果。
 
 <a id="results"></a>
 ## 输出结果

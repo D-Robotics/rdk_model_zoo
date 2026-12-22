@@ -44,9 +44,6 @@ if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 from utils.py_utils.platforms import resolve_target, require_execution_target
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
-    BoardRuntimeUnavailableError,
-)
 from samples.vision.ultralytics_yolo.runtime.python.cli import (
     UnsupportedAssetError,
     build_parser,  # the contract checker imports it from main
@@ -111,13 +108,19 @@ def main(argv=None) -> int:
         print(f"[Ready] {plan['path']}")
         return 0
 
+    from samples.vision.ultralytics_yolo.runtime.python.backend import BoardRuntimeUnavailableError
+
     # An explicit local model path marks a custom (self-trained) run; keep
     # that choice before args.model_path is normalized to the plan path so
     # labels never fall back to official sets for custom models.
     custom_model = bool(plan.get('explicit'))
     args.model_path = plan['path']
+    model = None
     try:
         labels = load_labels(args, args.task, custom_model=custom_model)
+
+        if plan.get('bundle') and not args.label_file:
+            labels = list(plan['bundle'].names)
 
         # The readable flow itself: construct the dispatched task model,
         # run one prediction, present the result.
@@ -137,6 +140,9 @@ def main(argv=None) -> int:
     except (BoardRuntimeUnavailableError, UnsupportedAssetError, ValueError, OSError) as exc:
         print(f"[Error] {exc}", file=sys.stderr)
         return 2
+    finally:
+        if plan.get('bundle') and model is not None:
+            model.close()
 
 
 if __name__ == "__main__":
