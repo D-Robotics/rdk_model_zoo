@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="dataset"></a>
 ## Dataset
 
-The source supplies `test_data/bus.jpg` for X5 and `test_data/kite.jpg` for S, plus `coco_classes.names`; there is no labeled benchmark harness in this sample. The evaluator compares one complete two-implementation run on the same image, target, artifact, and thresholds. It is a consistency evidence tool, not an mAP evaluator.
+The source supplies `test_data/bus.jpg` for X5 and `test_data/kite.jpg` for S, plus `coco_classes.names`; The detection evaluator compares two implementations on the same image, target, artifact, and thresholds. Instance segmentation evaluation uses [COCO val2017](https://cocodataset.org/#download), all 5000 images and instances_val2017.json.
 
 <a id="directory"></a>
 ## Directory structure
@@ -16,6 +16,7 @@ evaluator/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── compare.py  # Python script
+├── eval_v7_seg.py  # Full COCO segmentation evaluation
 └── source_reference.py  # Python script
 ```
 
@@ -129,6 +130,23 @@ hash or threshold mismatch fails nonzero with the gathered evidence
 preserved; a native failure can never pass as empty arrays. These native
 comparison steps execute on the real boards (build guidance:
 `runtime/cpp/README.md`).
+
+### YOLOv5 v7.0 instance segmentation
+
+Prepare `coco/val2017/` and `coco/annotations/instances_val2017.json` from the official COCO dataset. Install NumPy, OpenCV and pycocotools. Install ONNX Runtime for floating-point inference, or the board SDK for compiled inference. Use the manifest from the [exporter](../conversion/README.md#export).
+
+```bash
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend onnx --root coco --model seg-n/model.onnx \
+  --manifest seg-n/manifest.json --output fp-n
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend s100 --root coco --model samples/vision/yolov5/model/s100/yolov5n-seg.hbm \
+  --manifest seg-n/manifest.json --output board-n --capture-only
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score board-n --root coco
+```
+
+Use x5, s100, s100p or s600 for the prepared target artifact. On S100, use `--capture-only` and transfer the capture directory to a host with the same validation images and annotations. Capture writes streaming `records.jsonl` and `capture.json` with dataset, model and prediction SHA-256. Scoring evaluates each COCO class separately, then combines the COCO metrics into `metrics.json` and writes `classes.csv`. The full evaluation uses confidence 0.001, class-wise NMS 0.6 and up to 300 predictions per image; COCO AP uses its standard 100-detection metric. Record OpenCV and ONNX Runtime versions alongside baseline comparisons.
+
 
 <a id="metrics"></a>
 ## Metrics

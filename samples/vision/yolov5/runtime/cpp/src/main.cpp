@@ -8,6 +8,7 @@
 // failed run (a failure record is written when --dump-dir is set).
 
 #include "cli.hpp"
+#include "segment.hpp"
 #include "detect.hpp"
 
 #include <iostream>
@@ -22,6 +23,19 @@ int main(int argc, char** argv) {
   try {
     if (yolov5::parse_options(argc, argv, &options)) return 0;
 
+    if (options.task == "segment") {
+      yolov5::SourceImage source(options);
+      yolov5::YoloV5Segment model({options.target, options.model_path,
+                                  options.score_threshold, options.nms_threshold,
+                                  options.max_det});
+      const yolov5::Yolov5::Input input{source.bgr(), source.cols(), source.rows()};
+      const auto result = model.predict(input);
+      if (options.benchmark) {
+        const int benchmark_status = yolov5::benchmark_segment(options, input, model, result.size());
+        if (benchmark_status != 0) return benchmark_status;
+      }
+      return yolov5::report_segment(options, result, source);
+    }
     yolov5::Yolov5::Config config;
     config.target = options.target;
     config.model_path = options.model_path;
@@ -45,7 +59,7 @@ int main(int argc, char** argv) {
     std::cerr << "yolov5_cpp: " << failure << "\n";
     status = 2;
   }
-  if (status != 0 && !options.dump_dir.empty()) {
+  if (status != 0 && options.save_result && options.task == "detect" && !options.dump_dir.empty()) {
     yolov5::write_failure_record(options, failure, status);
   }
   return status;

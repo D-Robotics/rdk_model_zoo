@@ -17,7 +17,6 @@ import math
 from pathlib import Path
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from utils.py_utils.assets import Asset, list_assets
 from utils.py_utils.platforms import resolve_target
@@ -35,6 +34,8 @@ ANCHORS = (10,13,16,30,33,23,30,61,62,45,59,119,116,90,156,198,373,326)
 
 SAMPLE_DIR = Path(__file__).resolve().parents[2]
 
+
+SEGMENT_VARIANTS = tuple(f"{size}-v7.0" for size in "nsmlx")
 
 X5_VARIANTS = ('n-v7.0','s-v2.0','m-v2.0','l-v2.0','x-v2.0','s-v7.0','m-v7.0','l-v7.0','x-v7.0')
 CONVERTED_VARIANTS = ('s-v2.0-native-20261102', 'n-v7.0-native-20261102')
@@ -167,16 +168,19 @@ def build_parser() -> argparse.ArgumentParser:
         listing/dry-run modes.
     """
     parser = argparse.ArgumentParser(description="YOLOv5 customer CLI: explicit model preparation, inference and rendering.")
+    parser.add_argument('--task', choices=('detect', 'segment', 'seg'), default='detect')
+    parser.add_argument('--max-det', type=int, default=None, help='Segmentation maximum instances (effective default: 100).')
+    parser.add_argument('--no-save', action='store_true', help='Skip writing the annotated image.')
     parser.add_argument('--target', choices=('auto', 'x5', 's100', 's100p', 's600'), default='auto')
-    parser.add_argument('--variant', help='Historical X5 n/s/m/l/x-v7.0 or s/m/l/x-v2.0; S x-672. Converted: s-v2.0-native-20261102 / n-v7.0-native-20261102. Defaults stay n-v7.0 / x-672.')
-    parser.add_argument('--asset-id')
-    parser.add_argument('--model-path')
+    parser.add_argument('--variant', help='Detection: historical X5 n/s/m/l/x-v7.0 or s/m/l/x-v2.0; S x-672; converted native profiles. Segmentation: n/s/m/l/x-v7.0 (default n-v7.0).')
+    parser.add_argument('--asset-id', help='Exact published detection asset reference; omit for manual segmentation.')
+    parser.add_argument('--model-path', help='Prepared model path; segmentation accepts a custom local artifact.')
     parser.add_argument('--test-img', help='Default X5 bus.jpg; S kite.jpg from sample test_data.')
     parser.add_argument('--label-file', default=str(SAMPLE_DIR / 'test_data/coco_classes.names'))
     parser.add_argument('--img-save-path', default=str(SAMPLE_DIR / 'test_data/result_unified.jpg'))
     parser.add_argument('--score-thres', type=float, default=.25)
     parser.add_argument('--nms-thres', type=float, default=.45)
-    parser.add_argument('--resize-type', type=int, choices=(0, 1), default=None, help='Omitted: X5 stretch(0), S letterbox(1).')
+    parser.add_argument('--resize-type', type=int, choices=(0, 1), default=None, help='Detection: X5 stretch(0), S letterbox(1). Segmentation: letterbox(1) only.')
     parser.add_argument('--classes-num', type=int, choices=(80,), default=80, help='Published assets bind exactly 80 classes.')
     parser.add_argument('--anchors', type=lambda s: tuple(float(v) for v in s.split(',')), default=ANCHORS)
     parser.add_argument('--strides', type=lambda s: tuple(int(v) for v in s.split(',')), default=STRIDES, help='Published heads require 8,16,32.')
@@ -213,6 +217,17 @@ def validate_options(args) -> None:
         [0,1], invalid scheduling values, or strides/anchors that do not
         match the published heads.
     """
+    if args.task in ('segment', 'seg'):
+        if args.asset_id is not None:
+            raise ValueError('Segmentation artifacts require manual preparation; omit --asset-id.')
+        if args.resize_type not in (None, 1):
+            raise ValueError('Segmentation requires --resize-type 1 (letterbox).')
+        if tuple(args.anchors) != ANCHORS:
+            raise ValueError('Segmentation requires the fixed YOLOv5 v7.0 anchors.')
+        if args.max_det is not None and args.max_det <= 0:
+            raise ValueError('--max-det must be positive.')
+    elif args.max_det is not None:
+        raise ValueError('--max-det is supported for segmentation.')
     if args.dry_run and args.target == 'auto':
         raise ValueError('--dry-run requires an explicit --target.')
     if any(not math.isfinite(v) or not 0 <= v <= 1 for v in (args.score_thres, args.nms_thres)):
@@ -256,6 +271,63 @@ def default_image_path(args, selection) -> Path:
     if args.test_img:
         return Path(args.test_img).expanduser()
     return SAMPLE_DIR / 'test_data' / ('bus.jpg' if selection.target == 'x5' else 'kite.jpg')
+
+
+@dataclass(frozen=True)
+class SegmentationSelection:
+    target: str
+    variant: str
+    model_path: Path
+
+
+def resolve_segmentation(target, variant=None, model_path=None):
+    """Resolve a local, manually prepared 640-square YOLOv5 v7.0 segmentation artifact."""
+    target = resolve_target(target)
+    variant = variant or "n-v7.0"
+    if variant not in SEGMENT_VARIANTS:
+        raise ValueError(f"Unsupported segmentation variant: {variant}")
+    extension = ".bin" if target == "x5" else ".hbm"
+    path = SAMPLE_DIR / "model" / target / f"yolov5{variant[0]}-seg{extension}"
+    if model_path is not None:
+        path = Path(model_path).expanduser()
+    return SegmentationSelection(target, variant, path)
+
+
+def list_segmentation_models(target):
+    """List the expected local, manually prepared model paths (without SDK)."""
+    targets = ("x5", "s100", "s100p", "s600") if target == "auto" else (target,)
+    for board in targets:
+        for variant in SEGMENT_VARIANTS:
+            selection = resolve_segmentation(board, variant)
+            print(f"{board} {variant} {selection.model_path} manual")
+    return 0
+
+
+def dry_run_segmentation(selection, image_path, args):
+    """Print the manual artifact plan without accessing files or hardware."""
+    print(json.dumps(dict(task="segment", target=selection.target,
+                          variant=selection.variant, model_path=str(selection.model_path),
+                          test_img=str(image_path), input_size=640, resize_type=1,
+                          score_threshold=args.score_thres, nms_threshold=args.nms_thres,
+                          max_det=args.max_det or 100,
+                          input_protocol="packed_nv12_640" if selection.target == "x5" else "split_nv12_640",
+                          artifact_status="manual", board_status="not-run"), indent=2))
+    return 0
+
+
+def draw_segmentation(image, result, labels):
+    """Overlay owned ROI masks and detection labels on a BGR image copy."""
+    import cv2
+    import numpy as np
+
+    output = image.copy()
+    for box, mask in zip(result.boxes, result.masks):
+        x1, y1, x2, y2 = box.astype(int)
+        roi = output[y1:y2, x1:x2]
+        color = np.full_like(roi, (200, 120, 30))
+        blend = cv2.addWeighted(roi, .55, color, .45, 0)
+        roi[mask != 0] = blend[mask != 0]
+    return draw_detections(output, result, labels)
 
 
 def draw_detections(image, result, labels):

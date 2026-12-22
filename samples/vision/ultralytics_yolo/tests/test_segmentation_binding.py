@@ -111,6 +111,26 @@ class SegmentationBinding(unittest.TestCase):
                         actual, reference.post_process(reference.forward({}), 64, 64)
                     )
 
+    def test_equal_scores_keep_first_mask_like_opencv(self):
+        task, raw, _ = fixture(quantized=False)
+        raw["protos"].fill(1)
+        raw["cls_8"].fill(-20)
+        raw["cls_8"][0, 3, 3:5, 0] = 8
+        raw["box_8"].fill(-20)
+        # Adjacent cells decode to the same box with opposite mask logits.
+        raw["box_8"][0, 3, 3, [2, 18, 34, 50]] = 20
+        raw["box_8"][0, 3, 4, [3, 18, 33, 50]] = 20
+        raw["mces_8"][0, 3, 3, :] = 1
+        raw["mces_8"][0, 3, 4, :] = -1
+        result = task.post_process(task.forward({}), 64, 64)
+        self.assertEqual(len(result[3]), 1)
+        self.assertTrue(result[3][0].all())
+        # A strictly higher score must still override the earlier candidate.
+        raw["cls_8"][0, 3, 4, 0] = 9
+        result = task.post_process(task.forward({}), 64, 64)
+        self.assertEqual(len(result[3]), 1)
+        self.assertFalse(result[3][0].any())
+
     def test_border_masks_follow_interpolated_probability_decode(self):
         # Masks are thresholded after the probabilities are resized and cropped
         # by the model-space box (the shared YOLO26 decode), so a box that

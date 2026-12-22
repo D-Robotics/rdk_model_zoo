@@ -19,6 +19,10 @@ from samples.vision.yolov5.runtime.python.cli import (  # noqa: F401 - build_par
     build_parser,
     default_image_path,
     draw_detections,
+    draw_segmentation,
+    dry_run_segmentation,
+    list_segmentation_models,
+    resolve_segmentation,
     dry_run,
     list_models,
     validate_options,
@@ -42,9 +46,43 @@ def main(argv=None) -> int:
     """
     args = build_parser().parse_args(argv)
     try:
+        segment = args.task in ("segment", "seg")
         if args.list_models:
+            if segment:
+                validate_options(args)
+                return list_segmentation_models(args.target)
             return list_models(args.target)
         validate_options(args)
+        if segment:
+            selection = resolve_segmentation(args.target, args.variant, args.model_path)
+            image_path = default_image_path(args, selection)
+            if args.dry_run:
+                return dry_run_segmentation(selection, image_path, args)
+            import cv2
+            from samples.vision.yolov5.runtime.python.segmentation import YOLOv5Segmentation
+
+            task = YOLOv5Segmentation(selection.model_path, target=selection.target,
+                                      score_thres=args.score_thres, nms_thres=args.nms_thres,
+                                      max_det=args.max_det or 100)
+            task.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
+            image = cv2.imread(str(image_path))
+            if image is None:
+                raise ValueError(f'Cannot read image: {image_path}')
+            result = task.predict(image)
+            payload = dict(boxes=result.boxes.tolist(), scores=result.scores.tolist(),
+                           class_ids=result.class_ids.tolist(),
+                           mask_shapes=[list(mask.shape) for mask in result.masks],
+                           mask_pixels=[int(mask.sum()) for mask in result.masks])
+            if not args.no_save:
+                labels = Path(args.label_file).expanduser().read_text().splitlines()
+                path = Path(args.img_save_path).expanduser()
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if not cv2.imwrite(str(path), draw_segmentation(image, result, labels)):
+                    raise OSError(f'Cannot save: {path}')
+            print(json.dumps(payload, ensure_ascii=False))
+            if not args.no_save:
+                print(f'Saved {len(result.scores)} instances to {path}')
+            return 0
         selection = resolve_selection(args.target, variant=args.variant, asset_id=args.asset_id, model_path=args.model_path)
         image_path = default_image_path(args, selection)
         if args.dry_run:
@@ -56,14 +94,16 @@ def main(argv=None) -> int:
         image = cv2.imread(str(image_path))
         if image is None:
             raise ValueError(f'Cannot read image: {image_path}')
-        labels = Path(args.label_file).expanduser().read_text().splitlines()
         result = task.predict(image, resize_type=args.resize_type)
-        path = Path(args.img_save_path).expanduser()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if not cv2.imwrite(str(path), draw_detections(image, result, labels)):
-            raise OSError(f'Cannot save: {path}')
+        if not args.no_save:
+            labels = Path(args.label_file).expanduser().read_text().splitlines()
+            path = Path(args.img_save_path).expanduser()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not cv2.imwrite(str(path), draw_detections(image, result, labels)):
+                raise OSError(f'Cannot save: {path}')
         print(json.dumps(dict(boxes=result.boxes.tolist(), scores=result.scores.tolist(), class_ids=result.class_ids.tolist()), ensure_ascii=False))
-        print(f'Saved {len(result.scores)} detections to {path}')
+        if not args.no_save:
+            print(f'Saved {len(result.scores)} detections to {path}')
         return 0
     except (ValueError, OSError, RuntimeError, ImportError) as exc:
         print(f'Error: {exc}', file=sys.stderr)

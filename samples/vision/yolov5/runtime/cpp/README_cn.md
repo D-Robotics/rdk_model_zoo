@@ -2,7 +2,7 @@
 
 # YOLOv5 原生 C++ 运行时
 
-本目录是 YOLOv5 样例的 C++ 原生运行时，按普通五文件交付：`inc/detect.hpp` 与
+本目录是 YOLOv5 样例的 C++ 原生运行时，包含独立模型文件：`inc/detect.hpp` 与
 `src/detect.cpp` 负责检测模型（SDK 无关的张量检查、数值解码器、S 反量化器，
 以及同一编译单元内由编译期目标宏选择的 X5 HB-DNN 与 S UCP 后端）；
 `inc/cli.hpp` 与 `src/cli.cpp` 负责命令行、证据 dump 写入器与渲染输出；
@@ -20,8 +20,8 @@
 
 ```text
 cpp/
-├── inc/  # detect.hpp（模型）、cli.hpp（CLI）
-├── src/  # main.cpp、cli.cpp、detect.cpp
+├── inc/  # detect.hpp、segment.hpp（模型）、cli.hpp（CLI）
+├── src/  # main.cpp、cli.cpp、detect.cpp、segment.cpp、segment_cli.cpp
 ├── CMakeLists.txt  # 显式目标构建
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
@@ -48,7 +48,7 @@ S 目标的 alignment 宏不同。
 ## 依赖
 
 - CMake ≥ 3.16 与 C++17 编译器。
-- OpenCV 开发头文件与库（仅用于渲染输出）。
+- OpenCV 开发头文件与库。
 - Horizon DNN 头文件位于 `/usr/hobot/include`、库位于 `/usr/hobot/lib`；
   S 目标额外链接 `hbucp`。
 - `utils/c_utils` 中的共享 C++ 辅助脚本（`preprocess`、`postprocess`、`nn_math`），
@@ -103,15 +103,59 @@ manifests 中精确的 `--asset-id` 一起给出。预期产物为 `result.jpg`�
 `--output <file>`）；给出 `--dump-dir` 时另有 `manifest.json` 与每个张量的原始
 文件。
 
+<a id="segment-v7"></a>
+### YOLOv5 v7 实例分割
+
+X5、S100、S100P、S600 使用 640×640 分割协议，按[转换说明](../../conversion/README_cn.md)手动准备
+`model/<target>/yolov5n-seg.bin`（X5）或 `yolov5n-seg.hbm`（S 系列）。
+制品未发布，板端精度与性能待验证。
+
+```bash
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target x5 --dry-run
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target s100 --variant n-v7.0 --model-path /absolute/yolov5n-seg.hbm --test-img /absolute/bus.jpg
+```
+
+分割接受 `--task segment`（别名 `seg`）、`--variant {n,s,m,l,x}-v7.0`
+（默认 n-v7.0）、独立传入的 `--model-path`、`--max-det`（默认 100）、
+`--resize-type 1`（letterbox）、`--no-save`（跳过渲染写盘）。
+阈值默认 0.25 / 0.45，调度采用默认 priority=0、bpu-core=-1。
+分割支持 `--dump-dir`，保存 instances.json 与每个实例的二值 ROI PNG；
+`--asset-id` 仅用于已发布的检测制品。
+
+`YoloV5Segment` 公开 preprocess、infer、postprocess、predict 四阶段，
+通过共享 C++ SDK 后端执行推理。输入为 BGR uint8，letterbox 填充值 114，
+NV12 输入 640×640。三路 F32 NHWC anchor head 为 80/40/20 方格 ×351 通道，
+prototype 为 160×160×32，按唯一形状绑定。结果为原图 xyxy、class_id、
+score 与 uint8 二值 ROI mask，默认保存叠加掩码的图片。
+
+
+使用单路或双路基准测试，采集三个阶段与端到端延迟、聚合吞吐量。
+
+```bash
+samples/vision/yolov5/runtime/cpp/run.sh --task segment --target s100 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 --rounds 3 --benchmark-json /tmp/benchmark.json --no-save
+```
+
+`--opencv-threads` 默认 0（所有在线 CPU）。`--no-save` 跳过图片与实例
+dump；显式指定的 benchmark JSON 仍会写入。
+
 <a id="parameters"></a>
 ## 参数
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
+| `--task` | `detect` | `detect`、`segment`（别名 `seg`） |
+| `--max-det` | `100` | 分割实例上限 |
+| `--resize-type` | `1` | Letterbox |
+| `--no-save` | 关闭 | 跳过结果图片及分割实例 dump |
+| `--benchmark` | 关闭 | 分割基准测试 |
+| `--warmup` / `--runs` / `--rounds` | 20 / 200 / 3 | 每路预热帧、计时帧、轮数 |
+| `--pipeline-streams` | 1 | 一路或两路独立推理 |
+| `--opencv-threads` | 0 | 0 为所有在线 CPU |
+| `--benchmark-json` / `--json-path` | 无 | 显式 benchmark JSON 路径 |
 | `--target` | `auto` | `x5`、`s100`、`s100p` 或 `s600`；`auto` 由 launcher 按板卡身份解析 |
 | `--variant` | X5 `s-v2.0`，S `x-672` | 资产变体；默认值按板卡如中列所示 |
-| `--asset-id` | 省略 | 与 `--model-path` 成对出现，必须与清单精确一致 |
-| `--model-path` | 清单解析路径 | 模型文件；仅在给出 `--asset-id` 时有效 |
+| `--asset-id` | 省略 | 检测与 `--model-path` 成对出现；分割使用手动制品 |
+| `--model-path` | 清单解析路径 | 模型文件；分割接受独立路径 |
 | `--test-img` | 样例测试数据 | BGR 输入图像 |
 | `--label-file` | 无 | 每行一个类别标签，用于渲染 |
 | `--output` | `result.jpg` | 渲染输出图像 |

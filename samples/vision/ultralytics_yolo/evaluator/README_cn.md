@@ -31,6 +31,8 @@ ImageNet的named格式每行是`<相对图像路径> <从0开始的类别索引>
 
 ```text
 evaluator/
+├── eval_v9_seg.py
+├── coco_segmentation.py
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 ├── eval_batch.py  # Python 脚本
@@ -159,6 +161,28 @@ python3 samples/vision/ultralytics_yolo/evaluator/eval_batch.py \
 | `--angle-sign`、`--angle-offset` | 1、0 | 旋转框角度变换 |
 
 各脚本`--help`列出任务专有协议参数。YOLO26采用直接LTRB，其他受支持检测家族使用DFL；S YOLOv10无NMS，X5保留NMS。选择匹配的模型家族和任务；张量协议错误时先检查模型输入输出。
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+在仓库根目录使用完整 COCO val2017 验证集。把对应的导出清单复制到板端。采集时使用 0.001 置信度阈值、逐类 NMS IoU 0.70，每图最多 300 个候选。板端加 `--capture-only` 流式写出预测，在主机评分。浮点基线须使用同一编译输入 ONNX。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend s600 --manifest /work/v9c/manifest.json \
+  --model samples/vision/ultralytics_yolo/model/s600/yolov9c-seg.hbm \
+  --output /work/capture-v9c-s600 --capture-only
+```
+
+把完整采集目录传到评分主机。逐类计算框和掩码 AP 前会核对图片、标注和预测摘要。请一起保留 `capture.json`、`records.jsonl`、`classes.csv` 和 `metrics.json`。如输出名称有歧义，采集时用 `--roles` 指定 JSON 文件，将所有导出角色逐个映射到不同的输出名称。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score \
+  /work/capture-v9c-s600 --root /data/coco
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend onnx --manifest /work/v9c/manifest.json \
+  --model /work/v9c/model.onnx --output /work/capture-v9c-onnx
+```
 
 <a id="metrics"></a>
 ## 指标与比较条件

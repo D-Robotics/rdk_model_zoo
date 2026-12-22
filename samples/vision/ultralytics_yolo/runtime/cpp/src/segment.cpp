@@ -16,7 +16,7 @@
 
 // YoloSegment: instance segmentation over the ten-output YOLO11/YOLO26
 // contract (three scales of 80-class + box + 32-coefficient maps plus a
-// stride-4 prototype), with class-agnostic NMS and prototype mask
+// stride-4 prototype), with per-class NMS and prototype mask
 // generation. Board resources live on the shared backend; this file owns
 // the task lifecycle, decode and mask math.
 
@@ -268,8 +268,9 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
         const float x2 = cx + ltrb[2] * stride;
         const float y2 = cy + ltrb[3] * stride;
 
-        if (x1 >= 0 && y1 >= 0 && x2 > x1 && y2 > y1 && x2 <= input_w &&
-            y2 <= input_h) {
+        // Preserve the original box for IoU, including partially visible objects.
+        if (x2 > x1 && y2 > y1 && x1 < input_w && y1 < input_h &&
+            x2 > 0 && y2 > 0) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
@@ -287,7 +288,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   std::cout << "[INFO] Detections before NMS: " << detections.size()
             << std::endl;
 
-  // Class-agnostic NMS over every detection.
+  // Use the same class order and stable per-class suppression as Python.
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
   std::vector<int> nms_indices;
@@ -298,10 +299,22 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
                                    det.y2 - det.y1));
     nms_scores.push_back(det.score);
   }
-  if (!nms_boxes.empty()) {
-    cv::dnn::NMSBoxes(nms_boxes, nms_scores, impl_->cfg.score_threshold,
-                      impl_->cfg.nms_threshold, nms_indices);
+  for (int cls = 0; cls < kClasses; ++cls) {
+    std::vector<cv::Rect2d> boxes;
+    std::vector<float> scores;
+    std::vector<int> indices, keep;
+    for (size_t i = 0; i < detections.size(); ++i) {
+      if (detections[i].class_id != cls) continue;
+      indices.push_back(static_cast<int>(i));
+      boxes.push_back(nms_boxes[i]);
+      scores.push_back(nms_scores[i]);
+    }
+    if (boxes.empty()) continue;
+    cv::dnn::NMSBoxes(boxes, scores, impl_->cfg.score_threshold, impl_->cfg.nms_threshold, keep);
+    for (int i : keep) nms_indices.push_back(indices[i]);
   }
+  std::stable_sort(nms_indices.begin(), nms_indices.end(),
+                   [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
   std::cout << "[INFO] Detections after NMS: " << nms_indices.size()
             << std::endl;
 
@@ -318,10 +331,10 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     Detection out;
     out.class_id = det.class_id;
     out.score = det.score;
-    out.x1 = det.x1;
-    out.y1 = det.y1;
-    out.x2 = det.x2;
-    out.y2 = det.y2;
+    out.x1 = std::max(0.f, det.x1);
+    out.y1 = std::max(0.f, det.y1);
+    out.x2 = std::min(static_cast<float>(input_w), det.x2);
+    out.y2 = std::min(static_cast<float>(input_h), det.y2);
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
@@ -355,6 +368,10 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
     cv::Mat roi_mask = binary_mask(roi);
+    // Python crops probabilities against the float box before returning
+    // the integer ROI. A fractional origin excludes its first column/row.
+    if (x1 < det.x1) roi_mask.col(0).setTo(0);
+    if (y1 < det.y1) roi_mask.row(0).setTo(0);
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;

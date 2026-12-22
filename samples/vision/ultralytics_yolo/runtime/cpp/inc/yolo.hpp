@@ -619,7 +619,7 @@ class YoloDetect {
   std::unique_ptr<Impl> impl_;
 };
 
-// Instance segmentation (ten outputs, class-agnostic NMS, prototype masks).
+// Instance segmentation (ten outputs, per-class NMS, prototype masks).
 class YoloSegment {
  public:
   struct Config {

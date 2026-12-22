@@ -1214,6 +1214,8 @@ class RuntimeMetadata:
         """Extract the descriptor attributes exposed by current RDK runtimes."""
         names = list(getattr(runtime, "model_names", ()) or ())
         if model_name is None:
+            if len(names) > 1:
+                raise BindingError("Expected one model in the runtime artifact.")
             model_name = str(names[0]) if names else None
         if model_name is None:
             raise BindingError("Runtime reports no model name.")

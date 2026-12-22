@@ -241,8 +241,8 @@ DFL and direct-distance decode math lives in `inc/yolo.hpp`
 (`decode_box_dfl`, `decode_box_ltrb`); the keypoint equations, NMS and
 rendering policies follow the behavior described above.
 
-Both tasks discard boxes crossing the model-input boundary. Segment uses
-class-agnostic NMS and renders a **model-input-sized** three-panel image
+Pose discards boxes crossing the model-input boundary. Segment applies
+per-class NMS before clipping overlapping boxes to the input frame and renders a **model-input-sized** three-panel image
 (detections, colored mask, combined), with total width `3 * input_width`. Pose
 renders on the original image using its resize/padding arithmetic. A failed
 image save produces a nonzero exit.

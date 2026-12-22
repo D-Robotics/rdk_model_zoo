@@ -28,19 +28,27 @@ def convert(source, destination, shape, count):
     return result
 
 
+def write_raw(data, raw, shape, *, source=None):
+    """Write one verified little-endian float32 NCHW tensor without a header."""
+    if (len(shape) != 4 or shape[0] != 1 or min(shape) < 1
+            or data.dtype != np.dtype("<f4") or data.shape != tuple(shape)
+            or not np.isfinite(data).all()):
+        raise ValueError(f"Invalid calibration tensor {source or raw}")
+    data.tofile(raw)
+    payload = raw.read_bytes()
+    if payload != data.tobytes(order="C"):
+        raise IOError(f"Raw calibration mismatch for {raw}")
+    return hashlib.sha256(payload).hexdigest()
+
+
 def _write_batch(paths, destination, shape, count):
     records = []
     for path in paths:
         data = np.load(path, allow_pickle=False)
-        if data.dtype != np.dtype("<f4") or data.shape != tuple(shape) or not np.isfinite(data).all():
-            raise ValueError(f"Invalid calibration tensor {path}")
         raw = destination / (path.stem + ".bin")
-        data.tofile(raw)
-        payload = raw.read_bytes()
-        if payload != data.tobytes(order="C"):
-            raise IOError(f"Raw calibration mismatch for {path}")
+        raw_digest = write_raw(data, raw, shape, source=path)
         records.append(dict(file=path.name, source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                            raw=raw.name, raw_sha256=hashlib.sha256(payload).hexdigest()))
+                            raw=raw.name, raw_sha256=raw_digest))
     return dict(shape=shape, count=count, dtype="<f4", records=records)
 
 
