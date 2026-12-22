@@ -102,6 +102,90 @@
       ]
     },
     "pose": {
+      "scopes": {
+        "coco_wholebody_gt_body": {
+          "dataset": "COCO-WholeBody v1.0 val",
+          "evaluation_scope": {
+            "value": "coco_wholebody_gt_body",
+            "labels": {
+              "zh": "标注框 · 5,000 张验证图",
+              "en": "Ground-truth boxes · 5,000 validation images"
+            }
+          },
+          "required": [
+            "keypoints_ap"
+          ],
+          "display": [
+            {
+              "receipt_field": "keypoints_AP",
+              "field": "keypoints_ap",
+              "metric": "body-ap-50-95",
+              "labels": {
+                "zh": "人体 AP50–95",
+                "en": "Body AP50–95"
+              }
+            }
+          ]
+        },
+        "coco_wholebody_gt_hand": {
+          "dataset": "COCO-WholeBody v1.0 val",
+          "evaluation_scope": {
+            "value": "coco_wholebody_gt_hand",
+            "labels": {
+              "zh": "标注框 · 5,000 张验证图",
+              "en": "Ground-truth boxes · 5,000 validation images"
+            }
+          },
+          "required": [
+            "keypoints_lefthand_ap",
+            "keypoints_righthand_ap"
+          ],
+          "display": [
+            {
+              "receipt_field": "keypoints_lefthand_AP",
+              "field": "keypoints_lefthand_ap",
+              "metric": "left-hand-ap-50-95",
+              "labels": {
+                "zh": "左手 AP50–95",
+                "en": "Left hand AP50–95"
+              }
+            },
+            {
+              "receipt_field": "keypoints_righthand_AP",
+              "field": "keypoints_righthand_ap",
+              "metric": "right-hand-ap-50-95",
+              "labels": {
+                "zh": "右手 AP50–95",
+                "en": "Right hand AP50–95"
+              }
+            }
+          ]
+        },
+        "coco_wholebody_gt_wholebody": {
+          "dataset": "COCO-WholeBody v1.0 val",
+          "evaluation_scope": {
+            "value": "coco_wholebody_gt_wholebody",
+            "labels": {
+              "zh": "标注框 · 5,000 张验证图",
+              "en": "Ground-truth boxes · 5,000 validation images"
+            }
+          },
+          "required": [
+            "keypoints_wholebody_ap"
+          ],
+          "display": [
+            {
+              "receipt_field": "keypoints_wholebody_AP",
+              "field": "keypoints_wholebody_ap",
+              "metric": "wholebody-ap-50-95",
+              "labels": {
+                "zh": "全身 AP50–95",
+                "en": "Whole-body AP50–95"
+              }
+            }
+          ]
+        }
+      },
       "required": ["keypoints_ap"],
       "display": [
         {

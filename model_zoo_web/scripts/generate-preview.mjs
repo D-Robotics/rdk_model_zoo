@@ -706,6 +706,16 @@ for (const record of catalog.models || []) {
         } : {}),
         sample: `${record.source}/${record.family}/${record.task}/${variant.size}`,
         source: sourceUrl,
+        ...(record.id === 'rtmpose/rtmpose/pose' ? {
+          samplePath: record.sample_path,
+          poseProfile: {
+            heldoutImages: release.accuracy.heldout_images,
+            parameterCount: variant.model.parameter_count,
+            gflops: variant.model.gflops,
+            outputs: release.conversion.outputs,
+          },
+          upstreamModelUrl: release.provenance.source_weight_url,
+        } : {}),
         ...(localRecord && release.source_archive ? { sourceArchive: localAssets[1].url } : {}),
         ...(localRecord ? { sourceType: 'repository' } : {}),
         ...(clsSegCandidate ? {
@@ -835,7 +845,7 @@ if (!candidatePreview && !localCandidate) {
   for (const model of models) {
     for (const asset of model.assets || []) {
       if (!isPublishedDownloadSource(asset.url)) {
-        throw new Error(`${model.id}: model downloads must use the Web Archive or official LLM OSS`);
+        throw new Error(`${model.id}: model downloads must use the Web OSS bucket or official LLM OSS`);
       }
     }
   }
