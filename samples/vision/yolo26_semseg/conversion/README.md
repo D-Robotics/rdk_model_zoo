@@ -112,4 +112,4 @@ Copy `work/<prefix>/<prefix>.bin` or .hbm into `model/<target>/` on the board. [
 <a id="known-gaps"></a>
 ## Validation limits
 
-Stage 2A retained clean default recipes for all 20 artifacts. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) remained below their floating-point baselines after two tuning rounds. Neither alternative gave a material gain. See the [sample results](../README.md#expected-results) and [evaluator results](../evaluator/README.md#reference-results) for final board measurements.
+All 20 artifacts use the default PTQ recipes. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) remain below their floating-point baselines; alternative tuning rounds did not yield a material gain. See the [sample results](../README.md#expected-results) and [evaluator results](../evaluator/README.md#reference-results) for final board measurements.
