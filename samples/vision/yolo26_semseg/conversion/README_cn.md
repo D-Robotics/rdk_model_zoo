@@ -112,4 +112,4 @@ PYTHON
 <a id="known-gaps"></a>
 ## 验证边界
 
-Stage 2A 的 20 份制品均保留干净的 default 配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）的 mIoU 低于浮点基线。两轮调优均未取得明显收益，已停止调优并保留默认配方。当前版本待 Stage 2B 实测。
+Stage 2A 的 20 份制品均保留干净的 default 配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）的 mIoU 低于浮点基线。两轮调优均未取得明显收益，已停止调优并保留默认配方。最终实测数据见[样例结果](../README_cn.md#expected-results)和[评测器参考结果](../evaluator/README_cn.md#reference-results)。

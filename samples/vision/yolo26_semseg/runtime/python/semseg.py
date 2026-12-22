@@ -149,24 +149,39 @@ class YOLO26SemSeg:
         return {self.model_name: tensors}, roi
 
     def infer(self, inputs):
-        """Execute a single board call.
+        """Run one frame and return the SDK output without copying it.
 
         Args:
-            inputs: Tensor mapping returned by preprocess.
+            inputs: Caller-owned model and tensor mapping from preprocess,
+                with packed or split uint8 NV12 data valid through the call.
+
         Returns:
-            Native output mapping keyed by model and tensor name.
+            Native mapping keyed by model then tensor name. Treat logits as
+            borrowed until the next run or close. Copy them to retain them.
+            The descriptor specifies NCHW (1, 150, 80, 80) or NHWC
+            (1, 80, 80, 150), with float32 or SCALE-quantized int8, int16,
+            int32 or split-input uint8 values. Postprocess validates them.
         """
         return self.session.run(inputs)
 
     def postprocess(self, outputs, image, roi):
-        """Decode class IDs and remove padding before restoring resolution.
+        """Decode logits by bilinear upsampling and first-maximum argmax.
 
         Args:
-            outputs: Native logits mapping.
-            image: Original BGR image.
-            roi: Valid canvas slices from this frame.
+            outputs: Borrowed infer mapping with (1, 150, 80, 80) NCHW or
+                (1, 80, 80, 150) NHWC logits. SCALE integers are dequantized
+                before decoding in float32.
+            image: Original HWC uint8 BGR frame, read only.
+            roi: Row and column slices from preprocess excluding padding.
+
         Returns:
-            Result with independent canvas, labels and visualization.
+            Result owning independent uint8 arrays. The 640×640 canvas and
+            nearest-neighbor restored source-size labels contain IDs 0–149.
+            The BGR overlay blends the source frame and label colors equally.
+
+        Raises:
+            ValueError: The shape or dtype differs from the descriptor, the
+                layout is unsupported, or decoded scores are nonfinite.
         """
         raw = np.asarray(outputs[self.model_name][self.output])
         if raw.shape != self.shape or raw.dtype != self.dtype:

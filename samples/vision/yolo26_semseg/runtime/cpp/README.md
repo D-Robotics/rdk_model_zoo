@@ -70,7 +70,10 @@ Each Yolo26SemSeg owns SDK tensors until destruction. preprocess takes CV_8UC3, 
 
 PNG IDs are 0–149 at 640×640. JSON reports milliseconds per stage and aggregate frames per wall-clock second, excluding image I/O.
 
-Stage 2B tested all 20 combinations at `b3b4d222`. Each covered 2,000/2,000 ADE20K validation images (100%). A separate comparison of Python and C++ class maps on the same 100 images found zero differing pixels in every combination.
+At frozen commit `b3b4d222`, we reran the 100-image Python/C++ pixel comparison and the one- and two-stream benchmarks (Runtime and C++ end-to-end) for all 20/20 combinations. Every comparison found zero differing pixels.
+
+- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) used the frozen evaluator to measure accuracy on all 2,000 images.
+- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs. Each artifact's SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax) as `b3b4d222`. The 100-image checks at that commit confirmed pixel parity for all 11 combinations.
 
 Runtime shows median FPS over three runs with 1/2 submission threads. C++ shows aggregate FPS for 1/2 streams from in-memory BGR to class IDs, excluding file I/O. CPU and BPU governors used performance mode. Temperatures span all thermal zones sampled before and after runs.
 

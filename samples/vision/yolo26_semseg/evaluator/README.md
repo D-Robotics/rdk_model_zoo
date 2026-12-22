@@ -43,7 +43,7 @@ All listed arguments are required for the indicated mode.
 | `--output` | eval, parity | New JSON path |
 | `--cpp-dir` | parity | 100 C++ maps named `<image-stem>.png` |
 
-Allow 2,000 × mean seconds per image for eval and 100 × combined C++ and Python time for parity, including C++ startup per image. At an illustrative 0.5 s per image per implementation this is about 17 min and 100 s respectively. Actual board times are pending Stage 2B.
+Wall-clock time for all 2,000 images includes file I/O, preprocessing, inference, decoding and metric accumulation. Inference FPS alone cannot predict it. The 100-image parity check also starts C++ once per image. See [Reference results](#reference-results).
 
 Run from this directory. Use new output paths and an existing writable parent. Build the native executable first for parity.
 
@@ -74,7 +74,10 @@ JSON contains model_sha256 and the 150×150 confusion matrix (target rows). pari
 <a id="reference-results"></a>
 ## Reference results
 
-Stage 2B tested all 20 combinations at `b3b4d222`. Each covered 2,000/2,000 ADE20K validation images (100%). A separate comparison of Python and C++ class maps on the same 100 images found zero differing pixels in every combination.
+At frozen commit `b3b4d222`, we reran the 100-image Python/C++ pixel comparison and the one- and two-stream benchmarks (Runtime and C++ end-to-end) for all 20/20 combinations. Every comparison found zero differing pixels.
+
+- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) used the frozen evaluator to measure accuracy on all 2,000 images.
+- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs. Each artifact's SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax) as `b3b4d222`. The 100-image checks at that commit confirmed pixel parity for all 11 combinations.
 
 FP32 uses the ONNX graph compiled for each platform. PA is pixel accuracy. Δ is the board result minus FP32 in percentage points.
 
