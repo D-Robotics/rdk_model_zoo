@@ -19,7 +19,9 @@ class Download(unittest.TestCase):
                 self.assertEqual(path.parts[0], target)
                 self.assertEqual(path.suffix, ".bin" if target == "x5" else ".hbm")
                 self.assertIn(f"/rdk_{target}/hand_landmark/", asset.url)
-                self.assertIn(asset.sha256[:12], asset.filename)
+                self.assertTrue(
+                    asset.url.endswith(f"_{target}_v2_{asset.sha256[:12]}{path.suffix}")
+                )
                 hashes.add(asset.sha256)
         self.assertEqual(len(hashes), 8)
 

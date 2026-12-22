@@ -63,6 +63,8 @@ python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_
 
 Prepare two disjoint-from-evaluation image folders under `$O`. Put full scenes in `scenes` and upright square hand crops in `crops`. Use all JPEG/PNG files, at least one per folder. Aim for 100 or more representative images per stage. Select x5, s100, s100p or s600 as T.
 
+For the v2 profiles, export X5 with `--x5-palm split-dense` and prepare with `--palm-int16` only. The X5 landmark graph is unchanged. For S use the original opset 17 export and prepare with `--palm-int16 --landmark-int16`. Both use max calibration. The baseline command below uses toolchain default precision. Different calibration images change the artifact.
+
 ```bash
 T=x5
 python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --target "$T" --scenes "$O/scenes" --crops "$O/crops"
@@ -106,7 +108,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## Outputs
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../evaluator/README.md) before considering deployment.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The v2 pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when upgrading from v1. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../evaluator/README.md) before considering deployment.
 
 X5 uses `palm_11.onnx` and `landmark_11.onnx`. S uses `palm_17.onnx` and `landmark_17.onnx`. Final paths are in the target table.
 

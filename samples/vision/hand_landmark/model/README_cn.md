@@ -5,7 +5,7 @@
 <a id="artifacts"></a>
 ## 制品
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。v2 用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。从 v1 升级请换用空目录。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
 
 | 目标 | OE / march | 手掌 | 关键点 | 运行时 |
 | --- | --- | --- | --- | --- |
@@ -59,14 +59,14 @@ sha256sum palm/palm.bin landmark/landmark.bin > SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
-双手图，C++ 单路平均延迟和双路总吞吐。各路预热 10 帧、测量 100 帧，不计解码与绘图。
+预解码双手图，每帧执行一次 Palm、两次 Landmark，不含读取、绘图和保存。C++ 每路预热 10 帧后测 100 帧，双路 FPS 为总吞吐。Python 单路预热 5 帧后测 50 帧。点击平台名查看两阶段各 500 帧的单线程和双线程测试、环境及回归结果。
 
-| RDK | ms | FPS | OE |
-|---|---:|---:|---|
-| [X5](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_777ae2ac0c75_94a3256166c9/v1/board.json) | 20.53 | 108.03 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v1_777ae2ac0c75/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v1_94a3256166c9/v1/oe_report.html) |
-| [S100](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_46e6974a7798_cdc1c09d9d4a/v1/board.json) | 10.12 | 192.68 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v1_46e6974a7798/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v1_cdc1c09d9d4a/v1/oe_report.html) |
-| [S100P](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_c3b526057b39_7058c763bd52/v1/board.json) | 8.44 | 223.84 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v1_c3b526057b39/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v1_7058c763bd52/v1/oe_report.html) |
-| [S600](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_150c8ecb718e_62153dfe8865/v1/board.json) | 5.41 | 340.64 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v1_150c8ecb718e/v1/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v1_62153dfe8865/v1/oe_report.html) |
+| RDK | C++ 1× mean / P95 (ms) | 1× FPS | C++ 2× mean / P95 (ms) | 2× FPS | Python mean (ms) | OE |
+|---|---:|---:|---:|---:|---:|---|
+| [X5](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json) | 22.88 / 22.99 | 43.68 | 27.19 / 27.42 | 73.45 | 28.70 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9/v2/oe_report.html) |
+| [S100](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json) | 16.03 / 16.38 | 62.36 | 18.45 / 18.84 | 108.30 | 19.79 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3/v2/oe_report.html) |
+| [S100P](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json) | 13.60 / 13.90 | 73.53 | 16.25 / 16.55 | 122.96 | 16.53 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4/v2/oe_report.html) |
+| [S600](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json) | 8.30 / 8.53 | 120.51 | 8.74 / 9.19 | 226.92 | 12.75 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53/v2/oe_report.html) |
 
 ```bash
 python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"

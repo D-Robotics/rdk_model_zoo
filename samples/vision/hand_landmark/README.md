@@ -15,7 +15,7 @@ This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapip
 <a id="support-matrix"></a>
 ## Supported configurations
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](evaluator/README.md) before considering deployment.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The v2 pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when upgrading from v1. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](evaluator/README.md) before considering deployment.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |

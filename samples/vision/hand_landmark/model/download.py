@@ -15,7 +15,7 @@ def pair(target):
     assets = list_assets("x5" if target == "x5" else "s", "hand_landmark")
     result = {}
     for stage in ("palm", "landmark"):
-        prefix = f"mediapipe_{stage}_{target}_v1_"
+        prefix = f"mediapipe_{stage}_{target}_v2_"
         (asset,) = [a for a in assets if Path(a.filename).name.startswith(prefix)]
         if not asset.sha256 or asset.format != ext or not asset.url:
             raise ValueError(f"Incomplete manifest entry for {stage} on {target}")
