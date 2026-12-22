@@ -3,12 +3,12 @@
 """Select DStereo artifacts and deliver source-resolution results."""
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
 import math
 from utils.py_utils import platforms
+from utils.py_utils.assets import sha256_file
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = json.loads((ROOT / "model/variants.json").read_text())["variants"]
@@ -179,7 +179,7 @@ def save_results(a, d, depth):
         variant=a.variant,
         fx=a.fx,
         baseline=a.baseline,
-        sha256=hashlib.sha256(a.model.read_bytes()).hexdigest(),
+        sha256=sha256_file(a.model),
         HB_DNN_USER_DEFINED_L2M_SIZES=os.getenv("HB_DNN_USER_DEFINED_L2M_SIZES", ""),
     )
     (path / "report.json").write_text(json.dumps(report, indent=2) + "\n")

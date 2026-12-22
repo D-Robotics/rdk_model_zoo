@@ -72,16 +72,17 @@ class CLI(unittest.TestCase):
                     "1",
                 ]
             )
-            a.model.touch()
+            a.model.write_bytes(b"dstereo-model")
             d = np.array([[0, 1, 100]], np.float32)
-            cli.save_results(a, d, d)
+            with patch.object(Path, "read_bytes", side_effect=AssertionError("must stream hash")):
+                cli.save_results(a, d, d)
             np.testing.assert_array_equal(np.load(path / "depth_m.npy"), d)
             np.testing.assert_array_equal(
                 cv2.imread(str(path / "depth_mm.png"), -1), [[0, 1000, 65535]]
             )
-            self.assertEqual(
-                json.loads((path / "report.json").read_text())["target"], "x5"
-            )
+            saved_report = json.loads((path / "report.json").read_text())
+            self.assertEqual(saved_report["target"], "x5")
+            self.assertEqual(saved_report["sha256"], cli.sha256_file(a.model))
             a.fx = a.baseline = None
             cli.save_results(a, d, None)
             for name in ("depth_m.npy", "depth_mm.png"):
