@@ -571,12 +571,8 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
 def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph):
     """S YOLOE-11 ROI decode: DFL/NMS candidates and uint8 prototype-crop masks.
 
-    Masks binarize at prototype resolution (``>0.5``), are cropped with the
-    full decoded model-space box (letterbox padding included; negative crop
-    starts keep Python slice addressing), resized to each clipped box with
-    Lanczos4 and optionally cleaned with a 5x5 morphological opening. The
-    uint8 ROI values are returned unchanged (isolated pixels can exceed 1;
-    nonzero is foreground) and a degenerate axis is kept at one pixel.
+    Clip the prototype crop to letterbox content before thresholding at
+    0.5. Restore binary support after Lanczos4 and optional 5x5 opening.
 
     Args:
         outputs: Validated semantic role mapping (see :func:`validate_semantic`).
@@ -588,7 +584,7 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
 
     Returns:
         Tuple of boxes (N,4) float32, scores (N,) float32, class ids (N,)
-        int64, and uint8 ROI masks (one per box, at least one pixel per axis).
+        int64, and uint8 ROI masks (one per box, including empty axes).
     """
     height, width = transform.model_size
     threshold = -np.log(1.0 / float(score_thres) - 1.0)
@@ -615,9 +611,13 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
     ]
     keep, xyxy = _visible_dfl(boxes, scores, ids, nms_thres, transform)
     proto = outputs["protos"][0]
+    left, top, right, bottom = transform.padding
+    crops = boxes[keep].copy()
+    crops[:, ::2] = crops[:, ::2].clip(left, width - right)
+    crops[:, 1::2] = crops[:, 1::2].clip(top, height - bottom)
     masks = post.decode_masks(
         coefficients[keep],
-        boxes[keep],
+        crops,
         proto,
         width,
         height,
@@ -626,12 +626,22 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
         mask_thresh=0.5,
     )
     oh, ow = transform.original_size
-    masks = post.resize_masks_to_boxes(masks, xyxy, ow, oh, do_morph=do_morph)
+    rois = []
+    for mask, box in zip(masks, xyxy):
+        x1, y1, x2, y2 = np.clip(box, 0, (ow, oh, ow, oh)).astype(int)
+        w, h = max(0, x2 - x1), max(0, y2 - y1)
+        if not w or not h or not mask.size:
+            rois.append(np.zeros((h, w), np.uint8))
+            continue
+        roi = cv2.resize(mask, (w, h), interpolation=cv2.INTER_LANCZOS4)
+        if do_morph:
+            roi = cv2.morphologyEx(roi, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        rois.append((roi > 0).astype(np.uint8))
     return (
         np.array(xyxy, dtype=np.float32, copy=True),
         np.array(scores[keep], dtype=np.float32, copy=True),
         np.array(ids[keep], dtype=np.int64, copy=True),
-        [np.array(mask, dtype=np.uint8, copy=True) for mask in masks],
+        rois,
     )
 
 

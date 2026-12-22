@@ -96,14 +96,12 @@ class SourceEquivalence(unittest.TestCase):
                 np.testing.assert_array_equal(result.scores, expected[1])
                 np.testing.assert_array_equal(result.class_ids, expected[2])
                 if target == "s100" and not morph:
-                    # The source returns Lanczos output unchanged; overshoot
-                    # values above 1 are part of the source output and are now
-                    # preserved instead of renormalized.
+                    # The legacy output includes Lanczos overshoot.
                     self.assertGreater(
                         sum(np.count_nonzero(m > 1) for m in expected[3]), 0
                     )
                 for actual, reference in zip(result.masks, expected[3]):
-                    np.testing.assert_array_equal(actual, reference)
+                    np.testing.assert_array_equal(actual, reference > 0 if target == "s100" else reference)
                 self.assertEqual(len(result.masks), len(expected[3]))
 
     def test_x5_preprocess_matches_source_letterbox_and_stretch(self):

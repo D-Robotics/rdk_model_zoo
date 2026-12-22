@@ -84,7 +84,7 @@ dry-run 解析选择并以 JSON 预览显示，不加载模型、不连接板卡
 <a id="expected-results"></a>
 ## 预期结果
 
-输出为原图 xyxy float32 框、sigmoid float32 概率和 int64 PF 类别 ID。X5 E11/v8 保留 `[N,H,W]` bool 整图掩码；S 返回逐检测 ROI 掩码，由 `mask_layout` 区分：S11 为 uint8（Lanczos 原样输出，个别像素可能为 2，非零即前景），S26 为 bool。空输出框形状为 `[0,4]`，分数和 ID 为 `[0]`。
+输出为原图 xyxy float32 框、sigmoid float32 概率和 int64 PF 类别 ID。X5 E11/v8 保留 `[N,H,W]` bool 整图掩码；S 返回逐检测 ROI 掩码，由 `mask_layout` 区分：S11 为 uint8（裁剪到 letterbox 有效内容区，经 Lanczos4 缩放和可选开运算后输出 0/1），S26 为 bool。空输出框形状为 `[0,4]`，分数和 ID 为 `[0]`。
 
 X5 E11/v8 的 Python 和 C++ 均返回整图掩码（`mask_layout=full`）。在 160×160 上按浮点框裁剪 sigmoid 概率，双线性缩放至 640×640，去除填充后再双线性缩放至原图，严格以 `> 0.5` 判定前景。S E11/v8 和原生 E26 仍使用 ROI。X5 的 64 通道 DFL 模型保留十路 FLOAT32 输出，单路占 153.12 MiB。受 320 MiB CMA/ION 物理上限约束，仅支持单路测速。 双路 — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 

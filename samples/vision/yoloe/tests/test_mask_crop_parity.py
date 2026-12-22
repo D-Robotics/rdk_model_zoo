@@ -1,14 +1,6 @@
-"""Regression: the S YOLOE-11 decode keeps the source (unclipped) box semantics.
+"""Check S11 prototype crops and binary ROI restoration against C++ semantics."""
 
-Reproduces the S100 YOLOE-11s board parity failure where clipping the
-prototype crop to the letterbox content region shrank mask index 5 by ~12%
-of its pixels (boolean IoU 0.738) and renormalizing Lanczos output changed
-edge values. The source sample feeds the full decoded box to the prototype
-crop and returns the resized mask unchanged. The shared Ultralytics sample
-decode now interpolates probabilities instead, so this pins YOLOE's own
-``decode_s11`` legacy raw-prototype path.
-"""
-
+import cv2
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -54,33 +46,43 @@ def _outputs_with_one_anchor(classes=3, stride=32):
 
 
 class MaskCropParityTests(unittest.TestCase):
-    def test_prototype_crop_receives_the_unclipped_decoded_box(self):
-        contract = SimpleNamespace(
-            strides=(8, 16, 32), classes=3, mces_num=32, reg_bins=16
-        )
-        transform = _padding_transform()
-        seen = {}
-
-        real_decode_masks = yoloe_runtime.post.decode_masks
-
-        def spy(coefficients, boxes, protos, *args, **kwargs):
-            seen["boxes"] = np.array(boxes, copy=True)
-            return real_decode_masks(coefficients, boxes, protos, *args, **kwargs)
-
-        with mock.patch.object(yoloe_runtime.post, "decode_masks", spy):
-            _, _, _, masks = yoloe_runtime.decode_s11(
-                _outputs_with_one_anchor(),
-                contract,
-                transform,
-                score_thres=0.25,
-                nms_thres=0.7,
-                do_morph=False,
+    def _decode(self, box, morph=False):
+        contract = SimpleNamespace(strides=(8, 16, 32), reg_bins=16)
+        heads = _outputs_with_one_anchor()
+        heads["mces_32"][0, 0, 0, 0] = 1
+        proto = np.random.default_rng(42).integers(0, 2, (160, 160), dtype=np.uint8)
+        heads["protos"][0, :, :, 0] = proto
+        with mock.patch.object(
+            yoloe_runtime.post, "decode_boxes",
+            side_effect=[np.empty((0, 4), np.float32)] * 2 + [np.array([box], np.float32)],
+        ):
+            result = yoloe_runtime.decode_s11(
+                heads, contract, _padding_transform(), .25, .7, do_morph=morph
             )
-        # The decoded stride-32 box starts left of the padding boundary; the
-        # source semantics pass that raw box to the prototype crop.
-        self.assertLess(float(seen["boxes"][0][0]), 0.0)
-        self.assertEqual(len(masks), 1)
-        self.assertGreater(masks[0].size, 0)
+        return proto, result[3][0]
+
+    def test_content_crop_and_binary_lanczos(self):
+        for box, crop, size in [
+            ([-224, -224, 256, 256], np.s_[:64, 40:64], (192, 512)),
+            ([152, 512, 520, 680], np.s_[128:160, 40:120], (640, 256)),
+        ]:
+            for morph in (False, True):
+                proto, mask = self._decode(box, morph)
+                expected = cv2.resize(proto[crop], size, interpolation=cv2.INTER_LANCZOS4)
+                if morph:
+                    expected = cv2.morphologyEx(expected, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+                self.assertEqual(mask.dtype, np.uint8)
+                np.testing.assert_array_equal(mask, expected > 0)
+
+    def test_degenerate_original_and_prototype_axes(self):
+        for box, shape in [
+            ([160, 0, 160.25, 10], (20, 0)),
+            ([160, 0, 170, .25], (0, 20)),
+            ([160, 0, 161, 10], (20, 2)),
+        ]:
+            _, mask = self._decode(box)
+            self.assertEqual(mask.shape, shape)
+            self.assertFalse(mask.any())
 
     def test_padding_only_anchor_is_removed(self):
         contract = SimpleNamespace(strides=(8, 16, 32), classes=3, mces_num=32, reg_bins=16)
@@ -88,18 +90,6 @@ class MaskCropParityTests(unittest.TestCase):
             _outputs_with_one_anchor(stride=8), contract, _padding_transform(), .25, .7, do_morph=False
         )
         self.assertEqual([len(field) for field in values], [0, 0, 0, 0])
-
-    def test_resize_output_keeps_source_values_without_renormalization(self):
-        # With uniform prototypes and a zero coefficient the decoded mask is
-        # constant; Lanczos on constant data stays constant, so the returned
-        # mask keeps the raw uint8 values (0/1 here) without binarization.
-        from utils.py_utils.postprocess import resize_masks_to_boxes
-
-        mask = np.ones((4, 4), np.uint8)
-        out = resize_masks_to_boxes([mask], [[1.0, 1.0, 5.0, 5.0]], 10, 10, do_morph=False)
-        self.assertEqual(out[0].shape, (4, 4))
-        self.assertTrue(np.all(out[0] == 1))
-
 
 if __name__ == "__main__":
     unittest.main()
