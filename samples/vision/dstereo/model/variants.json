@@ -1,0 +1,99 @@
+{
+  "variants": [
+    {
+      "target": "x5",
+      "variant": "v2.7",
+      "filename": "DStereoV2.7_int16.bin",
+      "format": "bin",
+      "input_format": "nv12",
+      "input_size": [
+        640,
+        352
+      ],
+      "output_size": [
+        640,
+        352
+      ],
+      "postprocess_type": "v2_convex",
+      "size_bytes": 9637355,
+      "sha256": "4b9f4c54cdf5440339f3cdba6a5fc6d7e22634e718ed475d8459706fa7cc21f4",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/dstereo/DStereoV2.7_int16.bin"
+    },
+    {
+      "target": "s100",
+      "variant": "v2.4",
+      "filename": "S100_DStereoV2.4_416x640.hbm",
+      "format": "hbm",
+      "input_format": "nv12",
+      "input_size": [
+        640,
+        416
+      ],
+      "output_size": [
+        640,
+        416
+      ],
+      "postprocess_type": "v2_convex",
+      "size_bytes": 28662432,
+      "sha256": "03c3736073d93a06179ff43c655f2804c5f952144e6c67bf18931fb2868c8214",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV2.4_416x640.hbm"
+    },
+    {
+      "target": "s100",
+      "variant": "v3.1",
+      "filename": "S100_DStereoV3.1.0_320x576_mix.hbm",
+      "format": "hbm",
+      "input_format": "nv12",
+      "input_size": [
+        504,
+        280
+      ],
+      "output_size": [
+        576,
+        320
+      ],
+      "postprocess_type": "v3_direct",
+      "size_bytes": 158795616,
+      "sha256": "059e85714888775cc1bb5f198cbac71d9c809eb1cc8a2823aba5257f2595cd78",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV3.1.0_320x576_mix.hbm"
+    },
+    {
+      "target": "s600",
+      "variant": "v2.4",
+      "filename": "S600_DStereoV2.4_640x416.hbm",
+      "format": "hbm",
+      "input_format": "nv12",
+      "input_size": [
+        640,
+        416
+      ],
+      "output_size": [
+        640,
+        416
+      ],
+      "postprocess_type": "v2_convex",
+      "size_bytes": 21378520,
+      "sha256": "d92acf8fe0bd90f5057b6eb1452f5507da979d19e3bd8d28f01604fd5689450c",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV2.4_640x416.hbm"
+    },
+    {
+      "target": "s600",
+      "variant": "v3.1",
+      "filename": "S600_DStereoV3.1.0_352x640.hbm",
+      "format": "hbm",
+      "input_format": "nv12",
+      "input_size": [
+        560,
+        308
+      ],
+      "output_size": [
+        640,
+        352
+      ],
+      "postprocess_type": "v3_direct",
+      "size_bytes": 350530992,
+      "sha256": "41d41d4015dc4ff5c045f01c1c436d3dcb9ff7b85b5019e79a8707c10ffffc88",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV3.1.0_352x640.hbm"
+    }
+  ]
+}
