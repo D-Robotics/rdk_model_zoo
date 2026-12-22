@@ -30,6 +30,7 @@ class Calibration(unittest.TestCase):
                     scenes=root,
                     crops=root,
                     coord_int16=True,
+                    palm_calibration="kl",
                 )
                 ptq.prepare(args)
                 for stage, size in (("palm", 192), ("landmark", 224)):
@@ -41,9 +42,18 @@ class Calibration(unittest.TestCase):
                         data[:, 50, 50],
                         np.array([255, 32, 12]) / (1 if target == "x5" else 255),
                     )
-                    params = ptq.yaml.safe_load((work / f"{stage}.yaml").read_text())[
-                        "model_parameters"
-                    ]
+                    config = ptq.yaml.safe_load((work / f"{stage}.yaml").read_text())
+                    self.assertEqual(
+                        config["calibration_parameters"]["calibration_type"],
+                        "kl" if stage == "palm" else "max",
+                    )
+                    self.assertEqual(
+                        ptq.recipe(target, stage, size, False)[
+                            "calibration_parameters"
+                        ]["calibration_type"],
+                        "max",
+                    )
+                    params = config["model_parameters"]
                     expected = (
                         {"landmarks_conv": {"ON": "BPU", "OutputType": "int16"}}
                         if stage == "landmark"

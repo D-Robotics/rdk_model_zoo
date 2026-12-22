@@ -48,6 +48,8 @@ python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --t
 
 max 校准读取 RGB CHW float32。X5 校准包含输入适配，数据范围为 [0,255]。S 系列先校准原图，数据范围为 [0,1]。两端运行时均对相机像素执行 1/255 缩放。另建目录并追加 `--coord-int16` 可仅将 `landmarks_conv` 输出设为 INT16。对外接口仍为 float32。
 
+在独立输出目录中附加 `--palm-calibration kl` 可仅对手掌检测器使用 KL 校准。两阶段默认均采用 max。对比时固定关键点制品，校准图和评测图分开保存。
+
 <a id="compile"></a>
 ## 编译
 
@@ -78,7 +80,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## 产物
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，尚未完成大规模精度评测。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。公开版本仅使用一张双手图和两个裁剪区域校准，适合验证流程，未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
 
 X5 使用 `palm_11.onnx` 和 `landmark_11.onnx`，S 使用 `palm_17.onnx` 和 `landmark_17.onnx`。最终路径见板卡表。
 

@@ -53,4 +53,45 @@ No published baseline. Generate both runs with the same subset above.
 <a id="boundaries"></a>
 ## Scope
 
-Single fully annotated hand per image, MediaPipe order. Relative Z and handedness are excluded.
+Single fully annotated hand per image, MediaPipe order. This quick check excludes relative Z and handedness.
+
+## Full evaluation and research terms
+
+The training subset above is a smoke check. The full protocol uses all 3,960 images in the [annotated FreiHAND v2 evaluation archive](https://lmb.informatik.uni-freiburg.de/resources/datasets/FreihandDataset.en.html). Use only for non-commercial research and cite Zimmermann et al., FreiHAND, ICCV 2019. Keep the archive read-only and labels, predictions, images and measurements out of Git. Exclude all evaluation images from calibration.
+
+Prepare one manifest on the host. The example pins X5 graphs. For S100, S100P and S600 use the lowercase board name for T, V=17 and EXT=hbm. Run each opset baseline once.
+
+```bash
+O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+D=/home/jasperxzy/work/_shared/datasets/FreiHAND_pub_v2_eval.zip
+E=samples.vision.hand_landmark.evaluator
+R="$O/evaluation"
+mkdir -p "$R"
+python3 -m "$E.full" prepare --archive "$D" --output "$R/labels.json" >"$R/prepare.log"
+T=x5
+V=11
+EXT=bin
+mkdir -p "$R/$T"
+python3 -m "$E.pins" --dataset "$R/labels.json" --target "$T" --export-dir "$O" --output "$R/$T/default.pins.json"
+python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target onnx --palm "$O/palm_$V.onnx" --landmark "$O/landmark_$V.onnx" --output "$R/fp$V"
+(cd "$R" && sha256sum "fp$V"/*.json.gz >"fp$V.sha256")
+```
+
+Transfer the identical labels.json and set the same variables on the board. D can also point to a temporary directory containing evaluation/rgb. Each JPEG is verified. The runner writes atomic batches of 100. Resume only in trusted directories and verify original checksums before restoring transferred checkpoints.
+
+```bash
+python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target "$T" --palm "$O/$T/palm/palm.$EXT" --landmark "$O/$T/landmark/landmark.$EXT" --output "$R/$T/default"
+(cd "$R/$T" && sha256sum default/*.json.gz >default.sha256)
+```
+
+Return default and default.sha256 to the host. Preserve original checksums. Compare model identities, batches, image order and prediction hashes.
+
+```bash
+python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" --pins "$R/$T/default.pins.json" --fp32 "$R/fp$V" --board "$R/$T/default" --output "$R/$T/default.metrics.json" >"$R/$T/default.digest"
+```
+
+pipeline keeps the highest scoring palm with the thresholds above. oracle_roi aligns GT joints from wrist to middle MCP, centers the aligned bounds and uses 1.5 times their longest side to isolate stage two. Low scores are saved to distinguish palm misses from presence rejection. PCK also uses 0.05 and 0.1. Detection rate counts frames returning a hand. EPE covers each detected set and the shared subset separately. Z is wrist-relative and normalized independently by the RMS length of 20 finger bones. Mean absolute non-wrist discrepancy is a diagnostic only. It has no millimeter or official leaderboard interpretation.
+
+Local relative limits allow drops of 0.02 for PCK@0.2, AUC and detection rate, 0.03 for PCK@0.1 and a 15% increase in detected-set EPE against the matching ONNX baseline. These research checks do not confer release approval.
+
+multihand.py accepts --root, --dataset, --target, --palm, --landmark and --output. JSON rows contain image, sha256 and hands, each with xy, mirrored label and optional visible mask. At most two predictions per image are matched with mean normalized distance up to 0.2, maximizing cardinality then minimizing total distance independently of side. Side accuracy covers matches only. Optional --wholebody reads separately licensed COCO-WholeBody annotations, skips crowds and images without valid annotated hands and swaps anatomical labels for unmirrored images. Use explicit negatives for empty-frame false positives.

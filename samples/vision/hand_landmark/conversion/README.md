@@ -48,6 +48,8 @@ python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --t
 
 The max calibrator reads RGB CHW float32. X5 calibrates through the input adapter and needs [0,255]. S calibrates the original graph and needs [0,1]. Both runtime adapters apply 1/255 to camera pixels. Append `--coord-int16` for a separate build to set only `landmarks_conv` output to INT16. The public heads remain float32.
 
+Use a separate output directory and append `--palm-calibration kl` to use KL calibration only for the palm detector. Both stages default to max. Keep the landmark artifact fixed for comparison and exclude evaluation images from calibration.
+
 <a id="compile"></a>
 ## Compile
 
@@ -78,7 +80,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## Outputs
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. Large-scale accuracy remains unverified.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used one image and two crops. These builds demonstrate the pipeline. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../evaluator/README.md) before considering deployment.
 
 X5 uses `palm_11.onnx` and `landmark_11.onnx`. S uses `palm_17.onnx` and `landmark_17.onnx`. Final paths are in the target table.
 

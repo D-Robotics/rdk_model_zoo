@@ -13,7 +13,7 @@ from samples.vision.hand_landmark.runtime.python.pipeline import letterbox, crop
 MARCH = {"x5": "bayes-e", "s100": "nash-e", "s100p": "nash-m", "s600": "nash-p"}
 
 
-def recipe(target, stage, size, int16):
+def recipe(target, stage, size, int16, palm_calibration="max"):
     """Resolve paths relative to the target build directory."""
     version = 11 if target == "x5" else 17
     model = dict(
@@ -36,7 +36,9 @@ def recipe(target, stage, size, int16):
             scale_value=str(1 / 255),
         ),
         calibration_parameters=dict(
-            cal_data_dir=f"cal_{stage}", cal_data_type="float32", calibration_type="max"
+            cal_data_dir=f"cal_{stage}",
+            cal_data_type="float32",
+            calibration_type=palm_calibration if stage == "palm" else "max",
         ),
         compiler_parameters=dict(
             compile_mode="latency",
@@ -81,7 +83,11 @@ def prepare(args):
                 rgb /= 255.0
             rgb.tofile(cal / f"{i}.rgb")
         (work / f"{stage}.yaml").write_text(
-            yaml.safe_dump(recipe(args.target, stage, size, args.coord_int16))
+            yaml.safe_dump(
+                recipe(
+                    args.target, stage, size, args.coord_int16, args.palm_calibration
+                )
+            )
         )
 
 
@@ -91,4 +97,5 @@ if __name__ == "__main__":
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--target", choices=MARCH, required=True)
     p.add_argument("--coord-int16", action="store_true")
+    p.add_argument("--palm-calibration", choices=("max", "kl"), default="max")
     prepare(p.parse_args())
