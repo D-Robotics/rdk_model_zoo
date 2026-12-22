@@ -51,3 +51,23 @@ class Construction(TestCase):
             ):
                 semseg.YOLO26SemSeg("fake", "s600")
             self.assertTrue(session.closed)
+
+    def test_uint8_logits_require_ucp_and_scale(self):
+        from types import SimpleNamespace
+
+        for target in ("x5", "s100", "s100p", "s600"):
+            session = Fake("", target)
+            session.runtime.output_dtypes = {"o": "U8"}
+            session.runtime.output_quants = {
+                "o": SimpleNamespace(quant_type="SCALE", axis=1, scale=[1], zero_point=[])
+            }
+            with mock.patch.object(semseg, "RuntimeSession", return_value=session):
+                if target == "x5":
+                    with self.assertRaises(ValueError):
+                        semseg.YOLO26SemSeg("fake", target)
+                else:
+                    semseg.YOLO26SemSeg("fake", target).close()
+                    session.runtime.output_quants.clear()
+                    with self.assertRaises(ValueError):
+                        semseg.YOLO26SemSeg("fake", target)
+            self.assertTrue(session.closed)

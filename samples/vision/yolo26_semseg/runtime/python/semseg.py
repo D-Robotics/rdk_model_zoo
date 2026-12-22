@@ -4,15 +4,36 @@ import math
 from dataclasses import dataclass
 import cv2
 import numpy as np
-from utils.py_utils.platforms import resolve_target
+from collections.abc import Mapping
+from utils.py_utils.runtime_meta import canonicalise_dtype
 from utils.py_utils.image import bgr_to_nv12_planes
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
-    RuntimeMetadata,
-    bind_nv12_inputs,
-)
-from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
+from .cli import resolve_platform
+
+
+def _dtype(value):
+    if isinstance(value, type) and issubclass(value, np.generic):
+        return np.dtype(value).name
+    return canonicalise_dtype(value)
+
+
+def _bind_inputs(field, packed):
+    names = tuple(field("input_names"))
+    shapes = field("input_shapes")
+    types = field("input_dtypes", "input_dtype")
+    if packed:
+        if (len(names) != 1 or _dtype(types.get(names[0])) not in ("uint8", "nv12")
+                or tuple(shapes.get(names[0], ())) not in ((1, 3, 640, 640), (1, 640, 640, 3))):
+            raise ValueError("Expected one 640x640 NV12 input")
+        return names
+    for y, uv in (("images_y", "images_uv"), ("y", "uv")):
+        if (len(names) == 2 and set(names) == {y, uv}
+                and all(_dtype(types.get(k)) == "uint8" for k in names)
+                and tuple(shapes.get(y, ())) == (1, 640, 640, 1)
+                and tuple(shapes.get(uv, ())) == (1, 320, 320, 2)):
+            return y, uv
+    raise ValueError("Expected split 640x640 NV12 planes")
 
 
 @dataclass(frozen=True)
@@ -64,33 +85,37 @@ class YOLO26SemSeg:
 
     def __init__(self, model_path, target="auto"):
         """Load a local artifact and validate all descriptors before inference."""
-        target = resolve_target(target)
-        self.session = RuntimeSession(model_path, target=target)
+        profile = resolve_platform(target)
+        self.session = RuntimeSession(model_path, target=profile.target)
         try:
             self.session.load()
             runtime = self.session.runtime
             if len(runtime.model_names) != 1:
                 raise ValueError("Expected one model")
-            self.meta = m = RuntimeMetadata.from_runtime(runtime)
-            self.binding = bind_nv12_inputs(
-                resolve_platform(target),
-                m.model_name,
-                m.input_names,
-                m.input_shapes,
-                m.input_dtypes,
-                input_shape_override=(640, 640),
-                allow_packed_nhwc=True,
-            )
-            (self.output,) = m.output_names
-            self.shape = m.output_shapes.get(self.output)
-            self.dtype = m.output_dtypes.get(self.output)
-            if (
-                self.shape not in ((1, 150, 80, 80), (1, 80, 80, 150))
-                or self.dtype is None
-                or self.dtype not in (np.float32, np.int8, np.int16, np.int32, np.uint8)
-            ):
+            (self.model_name,) = runtime.model_names
+
+            def field(*keys):
+                for key in keys:
+                    data = getattr(runtime, key, None)
+                    if isinstance(data, Mapping):
+                        data = data.get(self.model_name, data)
+                    if data:
+                        return data
+                return {}
+
+            self.inputs = _bind_inputs(field, profile.packed)
+            (self.output,) = field("output_names")
+            self.shape = tuple(field("output_shapes").get(self.output, ()))
+            dtype = _dtype(field("output_dtypes", "output_dtype").get(self.output))
+            allowed = ("float32", "int8", "int16", "int32")
+            if not profile.packed:
+                allowed += ("uint8",)
+            if self.shape not in ((1, 150, 80, 80), (1, 80, 80, 150)) or dtype not in allowed:
                 raise ValueError("Invalid logits shape or dtype")
-            self.quant = m.output_quantization.get(self.output)
+            self.dtype = np.dtype(dtype)
+            self.quant = field(
+                "output_quants", "output_quantization", "output_quant_infos", "quant_infos"
+            ).get(self.output)
             if self.dtype.kind in "iu":
                 validate_scale_quantization(self.quant, self.shape)
                 if not hasattr(self.quant, "zero_point") or np.size(
@@ -116,7 +141,12 @@ class YOLO26SemSeg:
             Native tensor mapping and the valid canvas region.
         """
         canvas, roi = letterbox(image)
-        return self.binding.build(*bgr_to_nv12_planes(canvas)), roi
+        y, uv = bgr_to_nv12_planes(canvas)
+        if len(self.inputs) == 1:
+            tensors = {self.inputs[0]: np.concatenate((y.ravel(), uv.ravel()))}
+        else:
+            tensors = {self.inputs[0]: y, self.inputs[1]: uv}
+        return {self.model_name: tensors}, roi
 
     def infer(self, inputs):
         """Execute a single board call.
@@ -138,7 +168,7 @@ class YOLO26SemSeg:
         Returns:
             Result with independent canvas, labels and visualization.
         """
-        raw = np.asarray(outputs[self.meta.model_name][self.output])
+        raw = np.asarray(outputs[self.model_name][self.output])
         if raw.shape != self.shape or raw.dtype != self.dtype:
             raise ValueError("Output disagrees with descriptor")
         if raw.dtype.kind in "iu":

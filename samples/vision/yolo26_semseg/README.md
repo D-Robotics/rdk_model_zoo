@@ -52,6 +52,8 @@ bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg 
 <a id="expected-results"></a>
 ## Expected results and reference measurements
 
+Stage 2B accuracy, 100-image Python/C++ parity and throughput are `not-run` for this revision.
+
 Check result/canvas.png (640×640 IDs 0–149), result/labels.png (source size) and result/overlay.png (preview).
 
 <a id="entry-points"></a>

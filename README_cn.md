@@ -258,7 +258,7 @@ rdk_model_zoo/
 │       ├── vargconvnet/         # 图像分类
 │       ├── vit/                 # 图像分类
 │       ├── yolo26_depth/        # 单目深度估计
-│       ├── yolo26_semseg/        # 语义分割
+│       ├── yolo26_semseg/       # 语义分割
 │       ├── yoloe/               # 免提示实例分割
 │       ├── yolov5/              # 目标检测与 v7.0 实例分割
 │       └── yoloworld/           # 开放词表目标检测

@@ -5,6 +5,19 @@ English | [简体中文](README_cn.md)
 <a id="dataset"></a>
 ## Dataset and input identity
 
+Download ADEChallengeData2016.zip from the [official ADE20K challenge](https://ade20k.csail.mit.edu/). Extract and verify on the data host.
+
+```bash
+unzip ADEChallengeData2016.zip -d /data
+ROOT=/data/ADEChallengeData2016
+set -- "$ROOT"/images/validation/*.jpg
+test "$#" -eq 2000 || exit 1
+for f do
+  id=$(basename "$f" .jpg)
+  test -f "$ROOT/annotations/validation/$id.png" || exit 1
+done
+```
+
 Use the official ADEChallengeData2016 split with 2,000 images/validation/*.jpg and matching annotations/validation/*.png.
 
 <a id="directory"></a>
@@ -19,6 +32,18 @@ Use Python 3.10+, NumPy and OpenCV 4.x. Board inference requires the matching RD
 
 <a id="command"></a>
 ## Commands and saved-output format
+
+All listed arguments are required for the indicated mode.
+
+| Argument | Mode | Value |
+|---|---|---|
+| `--root` | eval, parity | ADEChallengeData2016/ |
+| `--backend` | eval, parity | x5 / s100 / s100p / s600 or onnx (eval only) |
+| `--model` | eval, parity | Matching .onnx, .bin or .hbm |
+| `--output` | eval, parity | New JSON path |
+| `--cpp-dir` | parity | 100 C++ maps named `<image-stem>.png` |
+
+Allow 2,000 × mean seconds per image for eval and 100 × combined C++ and Python time for parity, including C++ startup per image. At an illustrative 0.5 s per image per implementation this is about 17 min and 100 s respectively. Actual board times are pending Stage 2B.
 
 Run from this directory. Use new output paths and an existing writable parent. Build the native executable first for parity.
 

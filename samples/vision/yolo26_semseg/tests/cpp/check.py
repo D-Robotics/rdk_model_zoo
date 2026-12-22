@@ -26,6 +26,9 @@ def check():
                 [*cmd, *args], cwd=root, check=True, stdout=subprocess.PIPE
             )
 
+        for args in [("-h",), ("--help", "--bad"), ("--bad", "-h", "--bad"), ("--bad", "--help")]:
+            if b"--model-path" not in run(*args).stdout:
+                raise AssertionError("Missing native help")
         run("--no-save")
         report = run(
             "--benchmark",

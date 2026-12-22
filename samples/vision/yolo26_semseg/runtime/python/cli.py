@@ -1,24 +1,48 @@
 """Local ADE20K artifact selection and command-line options."""
 
 import argparse
+from typing import NamedTuple
 from pathlib import Path
 from utils.py_utils.platforms import resolve_target
 
 ROOT = Path(__file__).resolve().parents[2]
-MARCH = {"x5": "bayese", "s100": "nashe", "s100p": "nashm", "s600": "nashp"}
+
+
+class Platform(NamedTuple):
+    """Associate each artifact suffix with its board input protocol."""
+
+    target: str
+    march: str
+    extension: str
+    packed: bool
+
+
+_PROFILES = {
+    profile.target: profile for profile in (
+        Platform("x5", "bayese", "bin", True),
+        Platform("s100", "nashe", "hbm", False),
+        Platform("s100p", "nashm", "hbm", False),
+        Platform("s600", "nashp", "hbm", False),
+    )
+}
+MARCH = {key: value.march for key, value in _PROFILES.items()}
+
+
+def resolve_platform(target):
+    """Resolve board identity before selecting the local artifact profile."""
+    return _PROFILES[resolve_target(target)]
 
 
 def model_path(target, variant):
     """Return the manual installation path for one concrete target."""
-    target = resolve_target(target)
+    profile = resolve_platform(target)
     if variant not in tuple("nsmlx"):
         raise ValueError("Unknown variant")
-    ext = "bin" if target == "x5" else "hbm"
     return (
         ROOT
         / "model"
-        / target
-        / f"yolo26{variant}-sem-ade20k.bpu_{MARCH[target]}_640x640_nv12.{ext}"
+        / profile.target
+        / f"yolo26{variant}-sem-ade20k.bpu_{profile.march}_640x640_nv12.{profile.extension}"
     )
 
 

@@ -5,6 +5,19 @@
 <a id="dataset"></a>
 ## 数据集与输入身份
 
+从 [ADE20K 官方挑战赛页面](https://ade20k.csail.mit.edu/) 获取 ADEChallengeData2016.zip，在数据主机解压并核对划分。
+
+```bash
+unzip ADEChallengeData2016.zip -d /data
+ROOT=/data/ADEChallengeData2016
+set -- "$ROOT"/images/validation/*.jpg
+test "$#" -eq 2000 || exit 1
+for f do
+  id=$(basename "$f" .jpg)
+  test -f "$ROOT/annotations/validation/$id.png" || exit 1
+done
+```
+
 使用 ADEChallengeData2016 官方验证集，含 2,000 张 images/validation/*.jpg 及对应的 annotations/validation/*.png。
 
 <a id="directory"></a>
@@ -18,7 +31,19 @@ eval_ade20k.py 提供 eval 和 parity，报告保存在本目录外。
 使用 Python 3.10+、NumPy 和 OpenCV 4.x。板端推理需要匹配的 RDK 系统镜像和 hbm_runtime。CPU 评测额外安装 onnxruntime。
 
 <a id="command"></a>
-## 命令与输出数组格式
+## 命令与保存的输出格式
+
+各模式列出的参数均为必填项。
+
+| 参数 | 模式 | 取值 |
+|---|---|---|
+| `--root` | eval, parity | ADEChallengeData2016/ |
+| `--backend` | eval, parity | x5 / s100 / s100p / s600 或 onnx（仅 eval） |
+| `--model` | eval, parity | 对应的 .onnx、.bin 或 .hbm |
+| `--output` | eval, parity | 新 JSON 路径 |
+| `--cpp-dir` | parity | 100 张按 `<图像主名>.png` 命名的 C++ 标签图 |
+
+eval 预计耗时为单图平均耗时的 2,000 倍，parity 为两端单图耗时之和的 100 倍，含逐图启动 C++ 的开销。假设每端每图 0.5 秒，分别约需 17 分钟和 100 秒。板端实际耗时待 Stage 2B 测量。
 
 在本目录执行。使用新输出路径及已有可写父目录。对照前先编译原生程序。
 

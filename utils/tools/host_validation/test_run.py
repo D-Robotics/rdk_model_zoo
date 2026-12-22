@@ -1566,6 +1566,7 @@ class CTestDefaultTests(RunnerFixtureTestCase):
                 # raw value reached the configure command line as given.
                 emitted = "-D" + define.split(":", 1)[1]
                 self.assertIn(emitted, cmake_log.read_text())
+                self.assertIn(f"-DPython3_EXECUTABLE={sys.executable}", cmake_log.read_text())
         # A symmetrically padded false-looking value keeps the flag ON in
         # fact (CMake preserves the leading whitespace of a -D value), so
         # the same CLI path records no reduction for it and the run stays

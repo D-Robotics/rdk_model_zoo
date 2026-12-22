@@ -30,6 +30,8 @@ CMake 3.16+, C++17, OpenCV 4.x, X5 libdnn or S libdnn and hbucp.
 <a id="build"></a>
 ## Model preparation and build
 
+Native `RDK_TARGET=auto` calls Python `resolve_target()`. X5 sets `RDK_EXPECT_X5` and requires `dnn/hb_sys.h`. S100, S100P and S600 set `RDK_EXPECT_UCP` and require `hb_ucp_sys.h`. The header probe rejects both stacks visible, neither visible or a mismatch with the target.
+
 Run from this directory. Cross builds require an explicit target and matching sysroot.
 
 ```bash

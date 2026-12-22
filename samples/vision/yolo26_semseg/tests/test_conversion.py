@@ -105,6 +105,18 @@ class SemanticExportTest(unittest.TestCase):
         self.assertIn("SHA-256 mismatch", process.stderr)
         self.assertFalse(self.dst.exists())
 
+    def test_destination_before_checkpoint(self):
+        self.dst.touch()
+        for output in (self.dst, self.dst / "bad.onnx"):
+            with (
+                patch.object(sys, "argv", ["export", "--weights", str(self.src),
+                             "--output", str(output), "--sha256", "0"*64, "--opset", "11"]),
+                patch.object(semantic.shutil, "copyfile") as copy,
+                self.assertRaises(SystemExit),
+            ):
+                semantic.main()
+            copy.assert_not_called()
+
     def test_reject_unexpected_graph(self):
         for classes, mode in [(80, "linear"), (150, "nearest")]:
             self.build(classes, mode)
@@ -135,7 +147,15 @@ class Recipes(unittest.TestCase):
             prefix = params["output_model_file_prefix"]
             expected.remove(prefix)
             self.assertIn(params["march"].replace("-", ""), prefix)
-            self.assertEqual(cfg["input_parameters"]["input_shape"], "1x3x640x640")
+            x5 = file.parent.name == "x5"
+            calibration = cfg["calibration_parameters"]
+            self.assertEqual(calibration["calibration_type"], "default")
+            self.assertNotIn("max_percentile", calibration)
+            self.assertEqual(calibration.get("optimization"),
+                             "set_Softmax_input_int8,set_Softmax_output_int8" if x5 else None)
+            self.assertEqual(cfg["compiler_parameters"]["optimize_level"], "O3" if x5 else "O2")
+            self.assertEqual(cfg["input_parameters"]["input_type_rt"], "nv12")
+            self.assertEqual(params["march"] == "bayes-e", x5)
             self.assertTrue(
                 params["onnx_model"].endswith(
                     "_op11.onnx" if file.parent.name == "x5" else "_op17.onnx"
@@ -149,5 +169,14 @@ class Recipes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "sample.jpg").write_bytes(b"fixture")
-            with self.assertRaisesRegex(ValueError, "overlap"):
+            with patch.object(Path, "open", side_effect=AssertionError):
+                with self.assertRaises(FileExistsError):
+                    prepare(root, root, root, 1)
+                with self.assertRaises(ValueError):
+                    prepare(root, root, root / "out", 1)
+            with (
+                patch.object(Path, "glob", return_value=[root / "sample.jpg"] * 2000),
+                patch.object(Path, "read_bytes", side_effect=AssertionError),
+                self.assertRaisesRegex(ValueError, "overlap"),
+            ):
                 prepare(root, root, root / "out", 1)

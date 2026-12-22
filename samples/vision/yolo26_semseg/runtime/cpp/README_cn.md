@@ -13,7 +13,7 @@
 inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行、SDK 与主入口，run.sh 调用 launcher.py。
 
 <a id="supported-boards"></a>
-## 适用板卡
+## 支持的板卡与验证
 
 | Target | march | Variant | Python / C++ | Artifact |
 |---|---|---|---|---|
@@ -29,6 +29,8 @@ inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行
 
 <a id="build"></a>
 ## 模型准备与构建
+
+本机构建时 `RDK_TARGET=auto` 调用 Python 的 `resolve_target()`。X5 定义 `RDK_EXPECT_X5`，需要 `dnn/hb_sys.h`。S100、S100P 和 S600 定义 `RDK_EXPECT_UCP`，需要 `hb_ucp_sys.h`。若两套头文件同时可见、均不可见或与目标不符，编译会报错。
 
 在本目录执行。交叉编译需显式指定目标与匹配的 sysroot。
 

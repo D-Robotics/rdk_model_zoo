@@ -83,6 +83,14 @@ def main():
     a = p.parse_args()
     if a.weights.resolve() == a.output.resolve() or a.output.suffix != ".onnx":
         p.error("Expected a separate ONNX destination")
+    if a.output.exists() or a.output.is_symlink():
+        p.error(f"Output already exists: {a.output}")
+    try:
+        a.output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=a.output.parent):
+            pass
+    except OSError as exc:
+        p.error(f"Cannot write output directory: {exc}")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / a.weights.name
         shutil.copyfile(a.weights, path)

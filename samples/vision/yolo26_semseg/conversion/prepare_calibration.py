@@ -16,21 +16,25 @@ from samples.vision.yolo26_semseg.runtime.python.semseg import letterbox
 
 def prepare(source, validation, output, count):
     """Check source JPEG hashes and publish both toolchain inputs together."""
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(output)
     files = sorted(source.glob("*.jpg"))[:count]
     val = sorted(validation.glob("*.jpg"))
-    if count <= 0 or len(files) != count or not val:
+    if count <= 0 or len(files) != count or len(val) != 2000:
         raise ValueError("Incomplete calibration or validation images")
 
     def digest(p):
-        return hashlib.sha256(p.read_bytes()).hexdigest()
+        sha = hashlib.sha256()
+        with p.open("rb") as stream:
+            for block in iter(lambda: stream.read(1 << 20), b""):
+                sha.update(block)
+        return sha.hexdigest()
 
     hashes = {p.name: digest(p) for p in files}
     if set(hashes.values()).intersection(map(digest, val)):
         raise ValueError("Calibration and validation SHA-256 overlap")
-    if len(val) != 2000 or len(set(hashes.values())) != count:
+    if len(set(hashes.values())) != count:
         raise ValueError("Expected unique calibration files and full validation split")
-    if output.exists() or output.is_symlink():
-        raise FileExistsError(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp) / "calibration"

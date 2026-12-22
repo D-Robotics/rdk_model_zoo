@@ -52,6 +52,8 @@ bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg 
 <a id="expected-results"></a>
 ## 预期结果与参考测量
 
+本版本的 Stage 2B 精度、百图 Python/C++ 一致性和吞吐量实测均为 `not-run`。
+
 检查 result/canvas.png（640×640，ID 为 0–149）、原图尺寸的 result/labels.png 和预览图 result/overlay.png。
 
 <a id="entry-points"></a>

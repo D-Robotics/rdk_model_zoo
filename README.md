@@ -258,7 +258,7 @@ rdk_model_zoo/
 │       ├── vargconvnet/         # Image classification
 │       ├── vit/                 # Image classification
 │       ├── yolo26_depth/        # Monocular depth estimation
-│       ├── yolo26_semseg/        # Semantic Segmentation
+│       ├── yolo26_semseg/       # Semantic Segmentation
 │       ├── yoloe/               # Prompt-free instance segmentation
 │       ├── yolov5/              # Object detection and v7.0 instance segmentation
 │       └── yoloworld/           # Open-vocabulary object detection

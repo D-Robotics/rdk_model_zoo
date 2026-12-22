@@ -1372,6 +1372,7 @@ class _SectionRunner:
         defines, _ = effective_cmake_defines(self.options)
         entry["defines"] = defines.get(name, {})
         command = [cmake, "-S", str(source), "-B", str(build)]
+        command.append(f"-DPython3_EXECUTABLE={self.python}")
         for key, value in sorted(entry["defines"].items()):
             command.append(f"-D{key}={value}")
         if project.get("requires_opencv"):

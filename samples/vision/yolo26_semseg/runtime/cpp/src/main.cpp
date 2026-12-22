@@ -1,8 +1,12 @@
 #include "cli.hpp"
+#include <algorithm>
 #include <iostream>
+#include <string_view>
 int main(int argc, char **argv) {
   try {
-    if (argc == 2 && std::string(argv[1]) == "--help") {
+    if (std::any_of(argv + 1, argv + argc, [](std::string_view arg) {
+          return arg == "--help" || arg == "-h";
+        })) {
       std::cout << "--model-path FILE --test-img FILE [--output IDs.png] "
                    "[--no-save] [--benchmark --pipeline-streams 1|2 --warmup N "
                    "--runs N --rounds N --json FILE --opencv-threads all|N "
