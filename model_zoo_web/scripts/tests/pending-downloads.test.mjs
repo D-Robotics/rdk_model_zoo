@@ -253,3 +253,23 @@ test('FCOS thread rows stay without a sibling bin', () => {
   assert.equal(models.find(model => model.variantName.includes('Two Threads')).documentedDownloads.length, 0);
   assert.equal(models.find(model => model.variantName.includes('Single Thread')).benchmark.performance[0].value, 3.3);
 });
+
+test('hand landmark pairs keep both stages together on each platform', () => {
+  const targets = ['x5', 's100', 's100p', 's600'];
+  const models = page({
+    id: 'hand_landmark/mediapipe_hands/hand-landmark',
+    name: 'MediaPipe Hand Landmarker', source: 'hand_landmark',
+    family: 'mediapipe_hands', task: 'hand-landmark',
+    supported_platforms: targets.map(platform => ({ platform })),
+    documented_downloads: targets.flatMap(platform =>
+      ['palm', 'landmark'].map(stage => file(platform, stage + (platform === 'x5' ? '.bin' : '.hbm')))),
+  });
+  assert.equal(models.length, 4);
+  for (const model of models) {
+    assert.equal(model.taskId, 'pose-estimation');
+    assert.equal(model.documentedDownloads.length, 2);
+    for (const entry of model.documentedDownloads) {
+      assert.ok(entry.url.includes('/rdk_' + model.releasePlatform.toLowerCase() + '/'));
+    }
+  }
+});

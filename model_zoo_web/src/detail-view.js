@@ -69,6 +69,10 @@
       { metric: 'segmentation-box-all-map-50-95', zh: '检测框 AP50–95', en: 'Box AP50–95' },
       { metric: 'mask-all-map-50-95', zh: '掩码 AP50–95', en: 'Mask AP50–95' },
     ],
+    'hand-landmark': [
+      { metric: 'hand-pck-02', zh: 'PCK@0.2', en: 'PCK@0.2' },
+      { metric: 'hand-auc-02', zh: 'AUC (0–0.2)', en: 'AUC (0–0.2)' },
+    ],
     pose: [{ metric: 'keypoints-all-map-50-95', zh: '关键点 AP50–95', en: 'Keypoint AP50–95' }],
     obb: [{ metric: 'obb-map-50', zh: '旋转框 mAP50', en: 'Oriented box mAP50' }],
     semseg: [

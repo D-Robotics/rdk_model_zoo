@@ -10,6 +10,7 @@
     '目标检测':     { key: 'detect',     domain: 'vision',     zh: '目标检测',   en: 'Object detection' },
     '旋转框检测':   { key: 'obb',        domain: 'vision',     zh: '旋转框检测', en: 'Oriented detection' },
     '实例分割':     { key: 'seg',        domain: 'vision',     zh: '实例分割',   en: 'Instance segmentation' },
+    '手部关键点':   { key: 'hand-landmark', domain: 'vision', zh: '手部关键点', en: 'Hand landmarks' },
     '姿态估计':     { key: 'pose',       domain: 'vision',     zh: '姿态估计',   en: 'Pose estimation' },
     '图像分类':     { key: 'cls',        domain: 'vision',     zh: '图像分类',   en: 'Image classification' },
     '深度估计':     { key: 'depth',      domain: 'vision',     zh: '深度估计',   en: 'Depth estimation' },
@@ -414,7 +415,7 @@
         headline,
         headlineChip,
         sortMs,
-        quantSummary,
+        quantSummary: sample.dataPending ? 'Preview' : quantSummary,
         recScore,
         cardCover: sample.coverImage ? REMOTE_BASE + sample.coverImage : null,
         coverImage: hasRealCover ? REMOTE_BASE + sample.coverImage : null,
@@ -583,7 +584,7 @@
                     <h3 class="dc-title" title="${esc(f.name)}">${esc(f.name)}</h3>
                     ${f.headline
                       ? `<span class="dc-latency">${svg('bolt')}${esc(f.headline)} <span>· ${f.headlineChip}</span></span>`
-                      : `<span class="dc-latency is-pending">${state.lang === 'zh' ? '待实测' : 'Pending'}</span>`}
+                      : `<span class="dc-latency is-pending">${f.assets[0].dataPending ? (state.lang === 'zh' ? '待补充' : 'In review') : state.lang === 'zh' ? '待实测' : 'Pending'}</span>`}
                   </div>
                   <p class="dc-desc">${esc(state.lang === 'zh' ? f.descZh : f.descEn)}</p>
                   <div class="dc-pills">
@@ -647,8 +648,56 @@
     return steps;
   }
 
+  function renderPendingReview(fam, asset) {
+    const en = state.lang === 'en';
+    const review = asset.localReview;
+    const link = (url, label) => `<a class="btn btn-secondary" href="${esc(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
+    const files = asset.documentedDownloads || [];
+    const chips = fam.platforms.map(p => `<button type="button" class="${p === state.chip ? 'is-on' : ''}" data-dchip="${p}">RDK ${p}</button>`);
+    const rows = files.map(file => {
+      const graph = review?.graphs.find(item => item.url === file.url);
+      return `<section class="box-sec">
+        <div class="box-sec-hd"><h2>${esc(file.filename.split('/').pop())}</h2></div>
+        ${graph ? `<p>${esc(graph.parameters.toLocaleString())} ${en ? 'parameters' : '参数'} · ${graph.conv_gflops.toFixed(3)} GFLOPs · ${fmtBytes(graph.size_bytes)}</p>` : ''}
+        <div class="hero-actions">${link(file.url, t('getModel'))}
+        ${graph ? link(graph.report, en ? 'OE report' : '转换报告') + link(graph.checksums, 'SHA-256') : ''}</div>
+      </section>`;
+    });
+    const metrics = review?.cpp.map(run => `<div class="inst-kpi">
+      <div class="inst-kpi-lbl">${run.streams} ${en ? '× C++ stream' : '路 C++'}</div>
+      <strong>${run.total.mean.toFixed(2)}</strong> ms
+      <small>P95 · ${run.total.p95.toFixed(2)} ms</small>
+    </div><div class="inst-kpi">
+      <div class="inst-kpi-lbl">${run.streams} ${en ? '× throughput' : '路总吞吐'}</div>
+      <strong>${run.fps.toFixed(2)}</strong> FPS
+      <small>${run.frames} ${en ? 'frames' : '帧'}</small>
+    </div>`).join('');
+    return `<div class="detail-shell review-shell">
+      <nav class="breadcrumb"><button type="button" data-nav="catalog">← ${t('backCatalog')}</button>
+        <span>/</span>${en ? 'Local review' : '本地预览'}</nav>
+      <section class="detail-hero ${review ? '' : 'is-text-only'}">
+        <div><span class="pill-task">${esc(en ? fam.taskEn : fam.taskZh)}</span>
+          <h1>${esc(fam.name)}</h1><p class="lead">${esc(en ? fam.descEn : fam.descZh)}</p>
+          <div class="inst-chips">${chips.join('')}</div>
+          ${review ? `<div class="hero-actions">${link('hand-landmark.html?target=' + state.chip.toLowerCase() + '&lang=' + state.lang, en ? 'View landmarks' : '查看关键点')}${link(review.board, en ? 'Board receipt' : '板测记录')}</div>` : ''}
+        </div>
+        ${review ? `<div class="hero-media"><img src="${esc(asset.coverImage)}" alt="${esc(fam.name)}"></div>` : ''}
+      </section>
+      ${review ? `<section class="box-sec"><h2>${en ? 'Two hands · predecoded input' : '双手端到端 · 已解码输入'}</h2>
+        <div class="inst-kpi-box">${metrics}</div>
+        <p>${en ? 'PCK@0.2, AUC and EPE were checked on three fixtures only. Full evaluation pending.' : 'PCK@0.2、AUC 和 EPE 仅在 3 张回归图上核验。完整数据集精度待补。'}</p></section>` : ''}
+      ${rows.join('')}
+      ${asset.quickstart?.download ? `<section class="box-sec"><h2>${t('qsTitle')}</h2>
+        <p>${en ? 'From the sample repository root, set O to an external output directory.' : '在示例仓库根目录执行，先将 O 设置为仓库外的输出目录。'}</p>
+        <div class="code-card"><pre><code>${esc(asset.quickstart.download)}</code></pre></div></section>` : ''}
+    </div>`;
+  }
+
   function renderDetail() {
     const { fam, variant, asset } = resolveDetailSelection();
+    if (RAW_DATA.catalog?.status === 'pending-review' && asset.dataPending) {
+      return renderPendingReview(fam, asset);
+    }
     const primaryFile = asset.assets?.[0];
     const isOfficial = asset.releaseStatus === 'official';
     const isReleased = asset.releaseStatus === 'released';

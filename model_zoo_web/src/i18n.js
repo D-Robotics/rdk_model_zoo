@@ -89,6 +89,7 @@
     '实例分割': 'Instance segmentation',
     '语义分割': 'Semantic segmentation',
     '姿态估计': 'Pose estimation',
+    '手部关键点': 'Hand landmarks',
     '提示式分割': 'Promptable segmentation',
     '深度估计': 'Depth estimation',
     '目标跟踪': 'Object tracking',

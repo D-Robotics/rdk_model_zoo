@@ -24,6 +24,12 @@ import { runtimeInputProperties } from './runtime-input-properties.mjs';
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(scriptRoot, '..');
 const args = process.argv.slice(2);
+const pendingReview = args[0] === '--review-pending';
+if (pendingReview && (args.length !== 2 || !args[1])) {
+  throw new Error('--review-pending requires exactly one pending catalog id');
+}
+const reviewId = pendingReview ? args[1] : null;
+if (pendingReview) args.length = 0;
 // --local-candidate overlays an unpublished draft onto the released catalog;
 // it is not a snapshot candidate preview.
 const localCandidate = args.includes('--local-candidate');
@@ -115,10 +121,11 @@ if (candidatePreview) {
   if (requestedAuditPath) buildArgs.push('--audit-path', resolve(requestedAuditPath));
   execFileSync('python3', buildArgs, { stdio: 'inherit' });
 }
-const outputRoot = localCandidate ? resolve(webRoot, 'dist-local-candidate') : technicalPassedPreview
+const outputRoot = pendingReview ? resolve(webRoot, 'dist-pending-review')
+  : localCandidate ? resolve(webRoot, 'dist-local-candidate') : technicalPassedPreview
   ? resolve(webRoot, '.dist-candidates-passed-next')
   : candidatePreview ? resolve(webRoot, 'dist-candidates') : resolve(webRoot, 'dist');
-if (candidatePreview || localCandidate) process.env.MODEL_ZOO_OUTPUT_ROOT = outputRoot;
+if (pendingReview || candidatePreview || localCandidate) process.env.MODEL_ZOO_OUTPUT_ROOT = outputRoot;
 else delete process.env.MODEL_ZOO_OUTPUT_ROOT;
 const catalogPath = candidatePreview
   ? resolve(webRoot, 'build', `candidate-${candidateDir}`, 'catalog.json')
@@ -371,6 +378,10 @@ const taskRegistry = JSON.parse(readFileSync(resolve(webRoot, 'task-registry.jso
 const pendingIds = new Set((fullCatalog.models || [])
   .filter(record => record.registration === 'pending' && !record.variants?.length)
   .map(record => record.id));
+
+if (pendingReview && !pendingIds.has(reviewId)) {
+  throw new Error('Unknown or non-pending catalog id: ' + reviewId);
+}
 
 const taskMetadata = {
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
@@ -863,11 +874,19 @@ if (!candidatePreview && !technicalPassedPreview) {
   await applyReviewedCovers({ models, covers: inputs.reviewed_covers, inputRoot, assetsRoot, ignoredIds: pendingIds });
 }
 
+// Keep draft entries isolated from release and snapshot builds.
+if (pendingReview) {
+  const records = fullCatalog.models.filter(record => record.id === reviewId);
+  const entries = buildPendingModels(records, { officialRepositoryUrl, taskRegistry, safeId });
+  if (!entries.length) throw new Error('No preview entries for ' + reviewId);
+  models.unshift(...entries);
+}
+
 const platformNames = [...new Set(models.flatMap(model => model.platforms))];
 const data = {
   schemaVersion: 1,
   catalog: {
-    status: localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
+    status: pendingReview ? 'pending-review' : localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
     summary: {
       sample_count: new Set(models.map(model => model.sample)).size,
       asset_count: models.reduce((count, model) => count + model.assets.length, 0),
@@ -882,7 +901,7 @@ const data = {
   repository: { url: repositoryUrl },
   accuracyMetricLabels: accuracyMetricLabels(),
   release: {
-    status: localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
+    status: pendingReview ? 'pending-review' : localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
     compatibility: { hardware: platformNames.map(name => `RDK ${name}`).join(' / ') },
   },
   candidatePreview,
