@@ -65,6 +65,7 @@ scope.
 | vision | vargconvnet |
 | vision | vit |
 | vision | yolo26_depth |
+| vision | yolo26_semseg |
 | vision | yoloe |
 | vision | yolov5 |
 | vision | yoloworld |

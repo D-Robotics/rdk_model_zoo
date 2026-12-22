@@ -1324,7 +1324,7 @@ class CTestDefaultTests(RunnerFixtureTestCase):
             if project.get("requires_opencv"):
                 self.assertIn(
                     project["name"],
-                    ("gemma4-e2b-native", "yoloe-cpp-tests",
+                    ("yolo26-semseg-cpp-tests", "gemma4-e2b-native", "yoloe-cpp-tests",
                      "c-utils-file-io-tests", "yolov5-segment"),
                     "unknown OpenCV-requiring project")
 
@@ -1339,6 +1339,11 @@ class CTestDefaultTests(RunnerFixtureTestCase):
             runner = self.module._SectionRunner(
                 repo, self.tmp / "ctest-defaults" / "report.json",
                 sys.executable, self._options())
+            sibling = _init_repo(self.tmp / "ctest-sibling",
+                                 self._fixture_project_layout)
+            other = self.module._SectionRunner(
+                sibling, runner.report, sys.executable, self._options())
+            self.assertEqual(other.run_ctest()["status"], "passed")
             section = runner.run_ctest()
         finally:
             self.module.CTEST_PROJECTS = original
@@ -2966,7 +2971,8 @@ class RealRepositoryTests(unittest.TestCase):
         names = {project["name"] for project in registry}
         self.assertEqual(
             names,
-            {"gemma4-e2b-native", "yoloe-cpp-tests", "asr-cpp-tests",
+            {"yolo26-semseg-cpp-tests", "gemma4-e2b-native",
+             "yoloe-cpp-tests", "asr-cpp-tests",
              "ultralytics-yolo-cpp-common", "paraformer-cpp-tests",
              "himloco-cpp-tests", "c-utils-file-io-tests", "yolov5-segment"})
         for project in registry:

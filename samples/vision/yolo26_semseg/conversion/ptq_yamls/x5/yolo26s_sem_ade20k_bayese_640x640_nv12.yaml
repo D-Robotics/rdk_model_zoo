@@ -1,0 +1,30 @@
+model_parameters:
+  onnx_model: ./onnx/yolo26s-sem-ade20k_op11.onnx
+  march: bayes-e
+  working_dir: ./work/yolo26s-sem-ade20k.bpu_bayese_640x640_nv12
+  output_model_file_prefix: yolo26s-sem-ade20k.bpu_bayese_640x640_nv12
+  layer_out_dump: false
+input_parameters:
+  input_name: images
+  input_type_train: rgb
+  input_layout_train: NCHW
+  input_shape: 1x3x640x640
+  input_type_rt: nv12
+  input_batch: 1
+  norm_type: data_scale
+  input_layout_rt: NHWC
+  input_space_and_range: regular
+  scale_value: '0.003921568627451'
+calibration_parameters:
+  calibration_type: max
+  cal_data_dir: ./calibration/x5
+  cal_data_type: float32
+  max_percentile: 0.9999
+compiler_parameters:
+  compile_mode: latency
+  debug: false
+  core_num: 1
+  optimize_level: O3
+  input_source:
+    images: pyramid
+  jobs: 16
