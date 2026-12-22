@@ -36,3 +36,15 @@ test('semantic labels and facets resolve to the same task and pending metrics', 
   assert.deepEqual(Array.from(pending.semseg, row => ({ ...row })),
     accuracyMetricsSchema.tasks.semseg.display.map(({ metric, labels }) => ({ metric, ...labels })));
 });
+
+test('pending semantic segmentation tiles retain legacy UNet miou and pixel-accuracy records', () => {
+  const detail = read('src/detail-view.js');
+  const aliasStart = detail.indexOf('const pendingAccuracyMetricAliases =');
+  assert.ok(aliasStart >= 0, 'pendingAccuracyMetricAliases should exist in detail-view.js');
+  const aliases = vm.runInNewContext(
+    detail.slice(aliasStart, detail.indexOf('\n  };', aliasStart) + 5) + '\npendingAccuracyMetricAliases',
+  );
+  assert.deepEqual(Array.from(aliases['semantic-mean-iou']), ['miou']);
+  assert.deepEqual(Array.from(aliases['semantic-pixel-accuracy']), ['pixel-accuracy']);
+  assert.match(detail, /acceptedMetrics\.includes\(row\.metric\)/);
+});

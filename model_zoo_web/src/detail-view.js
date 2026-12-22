@@ -160,6 +160,10 @@
       { metric: 'false-alarm-rate', zh: '误唤醒率', en: 'False alarm rate' },
     ],
   };
+  const pendingAccuracyMetricAliases = {
+    'semantic-mean-iou': ['miou'],
+    'semantic-pixel-accuracy': ['pixel-accuracy'],
+  };
   const byteSize = value => {
     const bytes = Number(value);
     if (!Number.isFinite(bytes) || bytes <= 0) return null;
@@ -732,7 +736,8 @@
         return pendingText(record);
       };
       const accuracyTiles = tileSpecs.map(spec => {
-        const rows = accuracyRows.filter(row => row.metric === spec.metric);
+        const acceptedMetrics = [spec.metric, ...(pendingAccuracyMetricAliases[spec.metric] || [])];
+        const rows = accuracyRows.filter(row => acceptedMetrics.includes(row.metric));
         const find = stage => rows.find(row => row.model_stage === stage);
         const reference = find('float');
         const quantized = find('quantized');
