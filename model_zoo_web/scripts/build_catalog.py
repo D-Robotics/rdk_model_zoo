@@ -506,10 +506,7 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
         for field in profile["required"]:
             metric_label = f"{stage_label}.{field}"
             metric_value = require_number(stage_accuracy.get(field), metric_label)
-            pixels = any(item["field"] == field and item.get("unit") == "px" for item in profile["display"])
-            if pixels and metric_value < 0:
-                raise CatalogError(f"{metric_label} must be nonnegative pixels")
-            if not pixels and not 0 <= metric_value <= 1:
+            if not 0 <= metric_value <= 1:
                 raise CatalogError(f"{metric_label} must be a ratio between 0 and 1")
 
     if "acceptance" not in accuracy:

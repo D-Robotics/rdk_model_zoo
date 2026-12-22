@@ -1,0 +1,316 @@
+{
+  "provenance": {
+    "artifact_sha256": "5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698",
+    "html_sha256": "2fa6b127a7055eec5667d5299ff629d33b821c57848db55041c6a664dc4c8e46",
+    "source_json_sha256": "0a9595f22a7b28f13f726d705905417dfcca62356f402818de28f5581c74c7b7"
+  },
+  "compiler_report": {
+    "coreSummaryGroup": [
+      {
+        "DDR access data": {
+          "DDR bytes per run": 57844224,
+          "DDR bytes per second": 40005881486,
+          "DDR loaded bytes per run": 39435904,
+          "DDR megabytes per run": 55.165,
+          "DDR megabytes per second": 38152.6,
+          "DDR stored bytes per run": 18408320,
+          "Total Transfer bytes per run": 57844224,
+          "Total Transfer bytes per second": 40005881486,
+          "Total Transfer megabytes per run": 55.165,
+          "Total Transfer megabytes per second": 38152.6,
+          "dynamic memory": 1681664,
+          "input memory": 75264,
+          "intermediate memory": 0,
+          "loaded bytes per run": 39435904,
+          "min memory requirement": 12652232,
+          "output memory": 768,
+          "static memory": 10970568,
+          "stored bytes per run": 18408320,
+          "temporary memory": 1605632
+        },
+        "interval info": {
+          "interval computing unit utilization": [
+            0.634,
+            0.347,
+            0.53,
+            0.394,
+            0.429,
+            0.455,
+            0.403,
+            0.473,
+            0.424,
+            0.416,
+            0.241,
+            0.267,
+            0.275,
+            0.283,
+            0.107
+          ],
+          "interval computing units utilization": [
+            0.634,
+            0.347,
+            0.53,
+            0.394,
+            0.429,
+            0.455,
+            0.403,
+            0.473,
+            0.424,
+            0.416,
+            0.241,
+            0.267,
+            0.275,
+            0.283,
+            0.107
+          ],
+          "interval ddr loading bandwidth (megabytes/s)": [
+            17398,
+            24599,
+            20345,
+            23241,
+            23362,
+            22228,
+            29695,
+            26041,
+            27205,
+            27795,
+            31060,
+            30912,
+            30806,
+            29252,
+            12144
+          ],
+          "interval ddr storing bandwidth (megabytes/s)": [
+            15312,
+            25908,
+            17528,
+            18428,
+            16132,
+            14776,
+            12908,
+            11552,
+            13310,
+            13880,
+            4420,
+            3281,
+            3281,
+            4332,
+            499
+          ],
+          "interval l2m loading bandwidth (megabytes/s)": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "interval l2m storing bandwidth (megabytes/s)": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "interval number": 15,
+          "interval time (ms)": 0.1
+        },
+        "layer details": [],
+        "model info": {
+          "BPU core number": 1,
+          "BPU march": "nash-p",
+          "compiling HBDK version": "4.7.5",
+          "compiling options": "{\"march\": \"nash-p\", \"opt\": 0, \"jobs\": 2, \"max_time_per_fc\": 0, \"debug\": false, \"progress_bar\": true, \"advice\": 0.0, \"balance\": 100, \"input_no_padding\": false, \"output_no_padding\": false, \"max_l2m_size\": 0}",
+          "original conv ops": 661792448
+        },
+        "performance": {
+          "FPS": 691.61,
+          "latency (ms)": 1.45,
+          "latency (us)": 1445.9,
+          "latency (us) by segments": [
+            1.446
+          ],
+          "multicore sync time (ms)": 0,
+          "multicore sync time (us)": 0,
+          "run per second": 691.61
+        },
+        "tool info": {
+          "hbdk version": "4.7.5"
+        }
+      }
+    ],
+    "details": [
+      []
+    ],
+    "summary": {
+      "DDR access data": {
+        "DDR bytes per run": 57844224,
+        "DDR bytes per second": 40005881486,
+        "DDR loaded bytes per run": 39435904,
+        "DDR megabytes per run": 55.165,
+        "DDR megabytes per second": 38152.6,
+        "DDR stored bytes per run": 18408320,
+        "Total Transfer bytes per run": 57844224,
+        "Total Transfer bytes per second": 40005881486,
+        "Total Transfer megabytes per run": 55.165,
+        "Total Transfer megabytes per second": 38152.6,
+        "dynamic memory": 1681664,
+        "input memory": 75264,
+        "intermediate memory": 0,
+        "loaded bytes per run": 39435904,
+        "min memory requirement": 12652232,
+        "output memory": 768,
+        "static memory": 10970568,
+        "stored bytes per run": 18408320,
+        "temporary memory": 1605632
+      },
+      "interval info": {
+        "interval computing unit utilization": [
+          0.634,
+          0.347,
+          0.53,
+          0.394,
+          0.429,
+          0.455,
+          0.403,
+          0.473,
+          0.424,
+          0.416,
+          0.241,
+          0.267,
+          0.275,
+          0.283,
+          0.107
+        ],
+        "interval computing units utilization": [
+          0.634,
+          0.347,
+          0.53,
+          0.394,
+          0.429,
+          0.455,
+          0.403,
+          0.473,
+          0.424,
+          0.416,
+          0.241,
+          0.267,
+          0.275,
+          0.283,
+          0.107
+        ],
+        "interval ddr loading bandwidth (megabytes/s)": [
+          17398,
+          24599,
+          20345,
+          23241,
+          23362,
+          22228,
+          29695,
+          26041,
+          27205,
+          27795,
+          31060,
+          30912,
+          30806,
+          29252,
+          12144
+        ],
+        "interval ddr storing bandwidth (megabytes/s)": [
+          15312,
+          25908,
+          17528,
+          18428,
+          16132,
+          14776,
+          12908,
+          11552,
+          13310,
+          13880,
+          4420,
+          3281,
+          3281,
+          4332,
+          499
+        ],
+        "interval l2m loading bandwidth (megabytes/s)": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "interval l2m storing bandwidth (megabytes/s)": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "interval number": 15,
+        "interval time (ms)": 0.1
+      },
+      "layer details": [],
+      "model info": {
+        "BPU core number": 1,
+        "BPU march": "nash-p",
+        "compiling HBDK version": "4.7.5",
+        "compiling options": "{\"march\": \"nash-p\", \"opt\": 0, \"jobs\": 2, \"max_time_per_fc\": 0, \"debug\": false, \"progress_bar\": true, \"advice\": 0.0, \"balance\": 100, \"input_no_padding\": false, \"output_no_padding\": false, \"max_l2m_size\": 0}",
+        "original conv ops": 661792448
+      },
+      "performance": {
+        "FPS": 691.61,
+        "latency (ms)": 1.45,
+        "latency (us)": 1445.9,
+        "latency (us) by segments": [
+          1.446
+        ],
+        "multicore sync time (ms)": 0,
+        "multicore sync time (us)": 0,
+        "run per second": 691.61
+      },
+      "tool info": {
+        "hbdk version": "4.7.5"
+      }
+    }
+  }
+}

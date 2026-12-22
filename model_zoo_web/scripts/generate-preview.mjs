@@ -17,21 +17,14 @@ import { readFileSync } from 'node:fs';
 import { loadInferenceTaskBanners } from './task-banner-assets.mjs';
 import { loadFamilyInferenceBanners } from './family-banner-assets.mjs';
 import { applyReviewedCovers } from './reviewed-cover-assets.mjs';
-import { applyLocalResearch } from './hand-research.mjs';
 import { buildPendingModels } from './pending-preview.mjs';
 import { isPublishedDownloadSource } from './model-download-policy.mjs';
+import { compilerSummary } from './oe-compiler-summary.mjs';
 import { runtimeInputProperties } from './runtime-input-properties.mjs';
 
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const webRoot = resolve(scriptRoot, '..');
 const args = process.argv.slice(2);
-const pendingReview = args[0] === '--review-pending';
-if (pendingReview && (args.length !== 3 || !args[1] || !args[2])) {
-  throw new Error('--review-pending requires the pending catalog id and evidence root');
-}
-const reviewId = pendingReview ? args[1] : null;
-const evidenceRoot = pendingReview ? resolve(args[2]) : null;
-if (pendingReview) args.length = 0;
 // --local-candidate overlays an unpublished draft onto the released catalog;
 // it is not a snapshot candidate preview.
 const localCandidate = args.includes('--local-candidate');
@@ -123,11 +116,10 @@ if (candidatePreview) {
   if (requestedAuditPath) buildArgs.push('--audit-path', resolve(requestedAuditPath));
   execFileSync('python3', buildArgs, { stdio: 'inherit' });
 }
-const outputRoot = pendingReview ? resolve(webRoot, 'dist-pending-review')
-  : localCandidate ? resolve(webRoot, 'dist-local-candidate') : technicalPassedPreview
+const outputRoot = localCandidate ? resolve(webRoot, 'dist-local-candidate') : technicalPassedPreview
   ? resolve(webRoot, '.dist-candidates-passed-next')
   : candidatePreview ? resolve(webRoot, 'dist-candidates') : resolve(webRoot, 'dist');
-if (pendingReview || candidatePreview || localCandidate) process.env.MODEL_ZOO_OUTPUT_ROOT = outputRoot;
+if (candidatePreview || localCandidate) process.env.MODEL_ZOO_OUTPUT_ROOT = outputRoot;
 else delete process.env.MODEL_ZOO_OUTPUT_ROOT;
 const catalogPath = candidatePreview
   ? resolve(webRoot, 'build', `candidate-${candidateDir}`, 'catalog.json')
@@ -360,10 +352,15 @@ const resolveInputFile = async (value, label) => {
   return path;
 };
 const oeDataCache = new Map();
-const loadOeData = async (value, label) => {
+const loadOeData = async (value, label, release, digest) => {
   const path = await resolveInputFile(value, label);
   if (oeDataCache.has(path)) return oeDataCache.get(path);
-  const oeData = JSON.parse(await readFile(path, 'utf8'));
+  const bytes = await readFile(path);
+  const oeData = JSON.parse(bytes);
+  if (oeData.compiler_report && !oeData.schema_version) {
+    if (sha256Bytes(bytes) !== digest) throw new Error(label + ' compiler report digest mismatch');
+    return compilerSummary(oeData, release);
+  }
   if (oeData.schema_version !== 1) {
     throw new Error(`${label} has unsupported schema_version: ${oeData.schema_version}`);
   }
@@ -381,11 +378,8 @@ const pendingIds = new Set((fullCatalog.models || [])
   .filter(record => record.registration === 'pending' && !record.variants?.length)
   .map(record => record.id));
 
-if (pendingReview && (reviewId !== 'hand_landmark/mediapipe_hands/hand-landmark' || !pendingIds.has(reviewId))) {
-  throw new Error('Unknown or non-pending catalog id: ' + reviewId);
-}
-
 const taskMetadata = {
+  'hand-landmark': { id: taskRegistry.tasks['hand-landmark'].facet_id, label: taskRegistry.tasks['hand-landmark'].label_zh },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
   classify: { id: 'image-classification', label: '图像分类', description: '图像分类模型' },
@@ -563,6 +557,7 @@ for (const record of catalog.models || []) {
           oeData = await loadOeData(
             releaseInput.oe_data,
             `MODEL_ZOO_INPUTS.releases.${releaseId}.oe_data`,
+            release, releaseInput.oe_data_sha256,
           );
           if (oeData.provenance.artifact_sha256 !== artifact.sha256) {
             throw new Error(
@@ -717,6 +712,18 @@ for (const record of catalog.models || []) {
             }),
           },
         } : {}),
+        ...(release.download_command && sourceUrl ? {
+          samplePath: record.sample_path,
+          upstreamModelUrl: release.provenance.source_weight_url,
+          documents: {
+            runtime: sourceUrl + '/runtime/python/README_cn.md',
+            conversion: sourceUrl + '/conversion/README_cn.md',
+          },
+          documentsEn: {
+            runtime: sourceUrl + '/runtime/python/README.md',
+            conversion: sourceUrl + '/conversion/README.md',
+          },
+        } : {}),
         sample: `${record.source}/${record.family}/${record.task}/${variant.size}`,
         source: sourceUrl,
         ...(localRecord && release.source_archive ? { sourceArchive: localAssets[1].url } : {}),
@@ -738,6 +745,7 @@ for (const record of catalog.models || []) {
         licenseUrl: (release.license || record.model_license || record.license)?.url,
         ...(converted ? { validation: release.validation, metadataRevision: release.metadata_revision,
           releaseManifestUrl: artifact.release_manifest_url, checksumsUrl: artifact.checksums_url } : {}),
+        ...(release.download_command ? { downloadCommand: release.download_command } : {}),
         ...(release.runtime_command ? { runtimeCommand: release.runtime_command } : {}),
         shape: (variant.input.source?.shape || [1, 3, variant.input.height, variant.input.width]).join(' × '),
         reportUrl,
@@ -828,10 +836,11 @@ for (const record of catalog.models || []) {
         },
       });
       if (converted && !performance.tool) delete models.at(-1).benchmark.timing;
+      const model = release.conversion?.model || variant.model;
       properties[id] = {
-        ...(variant.model?.parameter_count ? { parameterCount: Number(variant.model.parameter_count) } : {}),
-        ...(variant.model?.gflops ? { gflops: Number(variant.model.gflops) } : {}),
-        ...(variant.model?.measurement_method ? { computeMethod: variant.model.measurement_method } : {}),
+        ...(model?.parameter_count ? { parameterCount: Number(model.parameter_count) } : {}),
+        ...(model?.gflops ? { gflops: Number(model.gflops) } : {}),
+        ...(model?.measurement_method ? { computeMethod: model.measurement_method } : {}),
         inputShape: variant.input.source?.shape || [1, 3, variant.input.height, variant.input.width],
         sourceInput: variant.input.source,
         runtimeInput: runtimeInputProperties(release, variant.input),
@@ -883,35 +892,11 @@ if (!candidatePreview && !technicalPassedPreview) {
   await applyReviewedCovers({ models, covers: inputs.reviewed_covers, inputRoot, assetsRoot, ignoredIds: pendingIds });
 }
 
-// Keep draft entries isolated from release and snapshot builds.
-if (pendingReview) {
-  const records = fullCatalog.models.filter(record => record.id === reviewId);
-  const entries = buildPendingModels(records, { officialRepositoryUrl, taskRegistry, safeId });
-  if (!entries.length) throw new Error('No preview entries for ' + reviewId);
-  const reviewed = JSON.parse(execFileSync('python3', [
-    resolve(scriptRoot, 'hand_landmark_preview.py'), '--evidence-root', evidenceRoot,
-    '--output-dir', assetsRoot,
-  ], { input: JSON.stringify(entries), encoding: 'utf8' }));
-  const docs = resolve(outputRoot, 'docs', 'hand_landmark');
-  await mkdir(docs, { recursive: true });
-  const [record] = records;
-  for (const [name, folder] of [['runtime', 'runtime/python'], ['conversion', 'conversion']]) {
-    for (const suffix of ['', '_cn']) {
-      const source = record.sample_revision + ':' + record.sample_path + '/' + folder + '/README' + suffix + '.md';
-      await writeFile(resolve(docs, name + suffix + '.md'), execFileSync('git', ['show', source]));
-    }
-  }
-  if (process.env.MODEL_ZOO_HAND_RESEARCH === '1') {
-    await applyLocalResearch(reviewed, resolve(evidenceRoot, 'evaluation'), docs);
-  }
-  models.unshift(...reviewed);
-}
-
 const platformNames = [...new Set(models.flatMap(model => model.platforms))];
 const data = {
   schemaVersion: 1,
   catalog: {
-    status: pendingReview ? 'pending-review' : localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
+    status: localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
     summary: {
       sample_count: new Set(models.map(model => model.sample)).size,
       asset_count: models.reduce((count, model) => count + model.assets.length, 0),
@@ -926,7 +911,7 @@ const data = {
   repository: { url: repositoryUrl },
   accuracyMetricLabels: accuracyMetricLabels(),
   release: {
-    status: pendingReview ? 'pending-review' : localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
+    status: localCandidate ? 'local-candidate' : candidatePreview ? 'candidate' : 'published',
     compatibility: { hardware: platformNames.map(name => `RDK ${name}`).join(' / ') },
   },
   candidatePreview,

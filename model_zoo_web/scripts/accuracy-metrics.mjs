@@ -33,16 +33,16 @@ export function accuracyRecords(task, floatAccuracy, runtimeAccuracy, accuracyMe
   }
 
   const records = [];
-  for (const { field, metric, unit = 'ratio' } of profile.display) {
+  for (const { field, metric } of profile.display) {
     for (const [source, stage] of [[floatAccuracy, 'float'], [runtimeAccuracy, 'quantized']]) {
       const value = source?.[field];
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (unit !== 'px' && value > 1)) {
-        throw new Error(`${task} accuracy ${stage}.${field} must be ${unit === 'px' ? 'finite nonnegative pixels' : 'a finite ratio between 0 and 1'}`);
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+        throw new Error(`${task} accuracy ${stage}.${field} must be a finite ratio between 0 and 1`);
       }
       records.push({
         metric,
         value,
-        unit,
+        unit: 'ratio',
         model_stage: stage,
         ...(profile.evaluation_scope ? { scope: profile.evaluation_scope.labels } : {}),
       });
@@ -109,15 +109,15 @@ export function boardAccuracyRecords(task, boardAccuracy, accuracyMetadata = {})
   }
 
   const records = [];
-  for (const { field, metric, unit = 'ratio' } of profile.display) {
+  for (const { field, metric } of profile.display) {
     const value = boardAccuracy?.[field];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (unit !== 'px' && value > 1)) {
-      throw new Error(`${task} accuracy board.${field} must be ${unit === 'px' ? 'finite nonnegative pixels' : 'a finite ratio between 0 and 1'}`);
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error(`${task} accuracy board.${field} must be a finite ratio between 0 and 1`);
     }
     records.push({
       metric,
       value,
-      unit,
+      unit: 'ratio',
       model_stage: 'board',
       source_scope: accuracyMetadata.source_scope || {
         zh: '板端独立评测',

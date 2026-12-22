@@ -1,95 +1,82 @@
-"""Offline checks for the local hand review and its evidence boundaries."""
+"""Verify both stages, the shared X5 cover and the public performance-only catalog."""
 
-import importlib.util
+import hashlib
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "hand_landmark_preview.py"
-SPEC = importlib.util.spec_from_file_location("hand_review", SCRIPT)
-review = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(review)
+import yaml
+
+WEB = Path(__file__).resolve().parents[2]
+RELEASE = WEB / "release"
+MODEL = "hand_landmark/mediapipe_hands/hand-landmark"
 
 
-class HandReviewTest(unittest.TestCase):
-    def test_rejects_bad_digest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            file = Path(tmp) / "evidence"
-            file.write_bytes(b"changed")
-            with self.assertRaisesRegex(ValueError, "Digest mismatch"):
-                review.checked(file, "0" * 64)
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
-    def test_protects_release(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "dist-pending-review"
-            folder.mkdir()
-            data = folder / "data.js"
-            payload = (
-                "window.MODEL_DATA = "
-                + json.dumps({"catalog": {"status": "published"}})
-                + ";"
-            )
-            data.write_text(payload)
-            with self.assertRaisesRegex(ValueError, "isolated"):
-                review.render([], folder, folder)
-            self.assertEqual(data.read_text(), payload)
 
-    def test_cover_projects_both_hands(self):
-        hands = [
-            dict(label=side, landmarks=[[i, 2 * i, 0] for i in range(21)])
-            for side in ("Left", "Right")
-        ]
-        svg = review.cover("", hands)
-        self.assertEqual(svg.count("<circle "), 42)
-        self.assertEqual(svg.count("<polyline "), 12)
-        self.assertIn('cx="20.00" cy="40.00"', svg)
-
-    def test_stage_runtime_and_pair_metrics_keep_their_scopes(self):
-        graph = {"runs": [dict(threads=2, latency_ms=1.25, fps=1100)]}
-        scores = {"metrics": {"PCK@0.2": 1, "AUC": 0.9, "EPE_px": 3.2}}
-        receipt = {
-            "platform": "s600",
-            "cpp": [
-                dict(
-                    streams=2,
-                    fps=240,
-                    **{
-                        k: {"mean": v}
-                        for k, v in zip(("pre", "infer", "post", "total"), (2, 4, 1, 7))
-                    }
-                )
-            ],
-            "metrics": {"onnx": scores, "s600": scores},
-        }
-        result = review.benchmark(graph, receipt)
-        self.assertEqual(result["performance"][0]["value"], 1.25)
-        pair = result["endToEnd"][0]
-        self.assertEqual(pair["metrics"]["endToEnd"]["value"], 7)
-        self.assertEqual(pair["throughputFps"], 240)
-        self.assertEqual(result["accuracy"][-1]["unit"], "px")
-        self.assertEqual(result["accuracy"][-1]["value"], 3.2)
-
-    def test_requires_matched_pair_and_complete_measurements(self):
-        graphs = {
-            stage: dict(sha256=stage, runs=[dict(threads=n, frames=500) for n in (1, 2)])
-            for stage in ("palm", "landmark")
-        }
-        models = ["palm", "landmark"]
-        data = dict(
-            platform="x5",
-            graphs=graphs,
-            metrics={"x5": {"models": models}},
-            cpp=[dict(streams=n, frames=n * 100) for n in (1, 2)],
+class HandCatalogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.entry = yaml.safe_load(
+            (WEB / "data/vision" / (MODEL + ".yaml")).read_text()
         )
-        review.check_pair(data)
-        models.reverse()
-        with self.assertRaisesRegex(ValueError, "regression pair"):
-            review.check_pair(data)
-        models.reverse()
-        data["cpp"][1]["frames"] = 100
-        with self.assertRaisesRegex(ValueError, "pipeline"):
-            review.check_pair(data)
-        graphs["palm"]["runs"].pop()
-        with self.assertRaisesRegex(ValueError, "runtime"):
-            review.check_pair(data)
+        cls.inputs = json.loads((RELEASE / "inputs.json").read_bytes())
+        cls.models = {
+            variant["variant_key"]: {p["platform"]: p for p in variant["platforms"]}
+            for variant in cls.entry["variants"]
+        }
+
+    def test_x5_cover(self):
+        path = RELEASE / self.inputs["models"][MODEL]["cover"]
+        receipt = json.loads(path.with_name("receipt.json").read_bytes())
+        for name, expected in receipt["sha256"].items():
+            self.assertEqual(sha(path.with_name(name)), expected)
+        self.assertEqual(path.read_bytes()[8:12], b"WEBP")
+        self.assertEqual(receipt["dimensions"], [1672, 941])
+        self.assertEqual(receipt["platform"], "x5")
+        for stage in ("palm", "landmark"):
+            self.assertEqual(
+                receipt["models"][stage], self.models[stage]["x5"]["artifact"]["sha256"]
+            )
+        hands = json.loads(path.with_name("hands.json").read_bytes())
+        self.assertEqual(sorted(h["label"] for h in hands), ["Left", "Right"])
+        self.assertTrue(all(len(h["landmarks"]) == 21 for h in hands))
+
+    def test_matched_performance_and_reports(self):
+        targets = {"x5", "s100", "s100p", "s600"}
+        self.assertEqual(self.entry["license"]["scope"], "model")
+        self.assertEqual(set(self.models), {"palm", "landmark"})
+        for stage, boards in self.models.items():
+            self.assertEqual(set(boards), targets)
+            for target, profile in boards.items():
+                with self.subTest(stage=stage, target=target):
+                    self.assertEqual(profile["status"], "converted")
+                    self.assertNotIn("accuracy", profile)
+                    self.assertIn(f"--target {target} ", profile["download_command"])
+                    for flag in ("--palm-model", "--landmark-model"):
+                        self.assertIn(flag, profile["runtime_command"])
+                    record = self.inputs["releases"][
+                        f"{MODEL}/stage{1 if stage == 'palm' else 2}-{stage}/{target}"
+                    ]
+                    path = RELEASE / record["oe_data"]
+                    self.assertEqual(sha(path), record["oe_data_sha256"])
+                    self.assertEqual(
+                        json.loads(path.read_bytes())["provenance"]["artifact_sha256"],
+                        profile["artifact"]["sha256"],
+                    )
+                    perf = profile["performance"]
+                    self.assertEqual(
+                        [r["threads"] for r in perf["measurements"]], [1, 2]
+                    )
+                    self.assertEqual(
+                        [r["timed_frames"] for r in perf["end_to_end"]], [100, 200]
+                    )
+                    palm = self.models["palm"][target]
+                    self.assertEqual(
+                        perf["end_to_end"], palm["performance"]["end_to_end"]
+                    )
+                    for member in self.models.values():
+                        digest = member[target]["artifact"]["sha256"]
+                        self.assertIn(digest[:12], perf["review"]["equivalence_url"])

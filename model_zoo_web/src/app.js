@@ -284,7 +284,6 @@
     if (raw.includes('automatic') || raw.includes('mixed')) return 'INT8/16';
     if (fn.includes('int16')) return 'INT16';
     if (fn.includes('int8')) return 'INT8';
-    if (asset.dataPending) return '—';
     return 'INT8';
   }
 
@@ -656,6 +655,7 @@
     const primaryFile = asset.assets?.[0];
     const isOfficial = asset.releaseStatus === 'official';
     const isReleased = asset.releaseStatus === 'released';
+    const isHandPair = asset.catalogId === 'hand_landmark/mediapipe_hands/hand-landmark';
     const perfList = asset.benchmark?.performance || [];
     const e2eList = asset.benchmark?.endToEnd || [];
     const accList = asset.benchmark?.accuracy || [];
@@ -690,7 +690,7 @@
       accHTML = `<div class="inst-acc-hd"><h3>OellmRuntime</h3></div>
         <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>SDK v${esc(src.sdk_version || '2.0.0')}</small></div>
         <div class="acc-tile"><span>PACKAGE SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>${esc((primaryFile?.format || 'zip').toUpperCase())}</small></div>`;
-    } else if ((isReleased || asset.dataPending) && perfList.length) {
+    } else if ((isReleased || (isHandPair && asset.releaseStatus === 'converted')) && perfList.length) {
       const latObj = perfList.find(p => p.metric === 'latency' && (p.concurrency || 1) === state.conc)
         || perfList.find(p => p.metric === 'latency');
       const thruObj = perfList.find(p => p.metric === 'throughput' && (p.concurrency || 1) === state.conc)
@@ -731,7 +731,7 @@
       const seenMetric = new Map();
       for (const a of accList) {
         if (!seenMetric.has(a.metric)) {
-          const g = { metric: a.metric, unit: a.unit, floatVal: null, quantVal: null };
+          const g = { metric: a.metric, floatVal: null, quantVal: null };
           seenMetric.set(a.metric, g);
           accGroups.push(g);
         }
@@ -745,9 +745,8 @@
         const ag = accGroups[state.accIdx];
         const lblObj = RAW_DATA.accuracyMetricLabels?.[ag.metric];
         const metricLabel = lblObj ? (state.lang === 'zh' ? lblObj.zh : lblObj.en) : ag.metric;
-        const scale = ag.unit === 'px' ? 1 : 100;
-        const refNum = ag.floatVal != null ? ag.floatVal * scale : null;
-        const devNum = ag.quantVal != null ? ag.quantVal * scale : null;
+        const refNum = ag.floatVal != null ? ag.floatVal * 100 : null;
+        const devNum = ag.quantVal != null ? ag.quantVal * 100 : null;
         const deltaStr = (refNum != null && devNum != null) ? (devNum - refNum >= 0 ? `+${(devNum - refNum).toFixed(2)}` : (devNum - refNum).toFixed(2)) : '';
         accHTML = `<div class="inst-acc-hd">
             <h3>${t('accTitle')}</h3>
@@ -755,7 +754,7 @@
           </div>
           <div class="acc-tile"><span>${t('accRef')}</span><strong>${refNum != null ? refNum.toFixed(2) : '—'}</strong><small>${esc(metricLabel)}</small></div>
           <div class="acc-tile"><span>${t('accDev')}</span><strong class="is-accent">${devNum != null ? devNum.toFixed(2) : '—'}</strong><small>RDK ${state.chip}${deltaStr ? ` (${deltaStr})` : ''}</small></div>`;
-      } else {
+      } else if (isReleased) {
         accHTML = `<div class="inst-acc-hd"><h3>${t('accTitle')}</h3></div>
           <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>RDK ${state.chip}</small></div>
           <div class="acc-tile"><span>VALIDATION</span><strong class="is-accent">Passed</strong><small>On-Board</small></div>`;
@@ -796,10 +795,10 @@
             ${asset.source ? `<a class="btn btn-secondary" href="${esc(asset.source)}" target="_blank" rel="noopener">${t('repo')} ${svg('ext')}</a>` : ''}
           </div>
         </div>
-        ${fam.coverImage ? `<div class="hero-media"><img src="${esc(asset.coverImage || fam.coverImage)}" alt="${esc(fam.name)}" onerror="this.onerror=null;this.src='assets/pending-cover.svg'"></div>` : ''}
+        ${fam.coverImage ? `<div class="hero-media"><img src="${esc(fam.coverImage)}" alt="${esc(fam.name)}" onerror="this.onerror=null;this.src='assets/pending-cover.svg'"></div>` : ''}
       </section>
 
-      <section class="instrument">
+      <section class="instrument${accHTML ? '' : ' performance-only'}">
         <div class="inst-rail">
           <div class="inst-rail-title">${t('railTitle')} (${fam.variants.length})</div>
           ${fam.variants.map(v => `<button type="button" class="${v.name === variant.name ? 'is-on' : ''}" data-vname="${esc(v.name)}" title="${esc(v.name)}">${esc(railLabel(v.name, fam.name))}</button>`).join('')}
@@ -820,15 +819,12 @@
 
           ${kpiHTML}
 
-          ${asset.dataPending && asset.reportSourceUrl ? `<div class="inst-footer-row">
-            <a class="inst-report-link" href="${esc(asset.reportSourceUrl)}" target="_blank" rel="noopener">${t('resOeHtml')} ↗</a>
-          </div>` : ''}
           ${asset.reportDataUrl ? `<div class="inst-footer-row">
             <button type="button" class="inst-report-link" data-open-report="${esc(asset.id)}">${t('viewReport')}</button>
           </div>` : ''}
         </div>
 
-        <div class="inst-acc">${accHTML}</div>
+        ${accHTML ? `<div class="inst-acc">${accHTML}</div>` : ''}
       </section>
 
       <div class="detail-lower">
@@ -856,7 +852,7 @@
               <div class="spec-item"><dt>Target Hardware</dt><dd>${esc(asset.hardware || 'RDK ' + state.chip)}</dd></div>
               <div class="spec-item"><dt>Input Shape</dt><dd>${esc(asset.shape || '—')}</dd></div>
               <div class="spec-item"><dt>Precision</dt><dd>${esc(getPrecisionLabel(asset))}</dd></div>
-              ${asset.checksumsUrl ? `<div class="spec-item"><dt>SHA-256</dt><dd><a href="${esc(asset.checksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS ↗</a></dd></div>` : ''}
+              ${isHandPair && asset.checksumsUrl ? `<div class="spec-item"><dt>SHA-256</dt><dd><a href="${esc(asset.checksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS ↗</a></dd></div>` : ''}
               <div class="spec-item"><dt>Artifact</dt><dd><code>${esc(primaryFile?.filename || '—')}</code> (${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'})</dd></div>
               ${asset.accuracyEvaluation?.dataset ? `<div class="spec-item"><dt>Eval Dataset</dt><dd>${esc(asset.accuracyEvaluation.dataset)} (${asset.accuracyEvaluation.images?.toLocaleString() || '—'} imgs)</dd></div>` : ''}
               <div class="spec-item"><dt>Sample Path</dt><dd><code>${esc(asset.samplePath || asset.sample || '—')}</code></dd></div>
@@ -1151,10 +1147,10 @@
               const file = a.assets?.[0];
               const lat = getLatency1(a);
               const ob = a.officialBenchmark?.metrics;
-              const qAcc = !a.dataPending && (a.benchmark?.accuracy || []).find(x => x.model_stage === 'quantized');
-              const accLbl = a.dataPending ? 'Input' : qAcc ? (RAW_DATA.accuracyMetricLabels?.[qAcc.metric]?.[state.lang] || qAcc.metric) : (ob?.decode_tokens_per_second ? 'Decode' : 'Precision');
+              const qAcc = (a.benchmark?.accuracy || []).find(x => x.model_stage === 'quantized');
+              const accLbl = qAcc ? (RAW_DATA.accuracyMetricLabels?.[qAcc.metric]?.[state.lang] || qAcc.metric) : (ob?.decode_tokens_per_second ? 'Decode' : 'Precision');
               const col1 = lat != null ? `${lat.toFixed(2)} ms` : ob?.ttft_ms != null ? `${ob.ttft_ms} ms` : '—';
-              const col2 = a.dataPending ? esc(a.shape) : qAcc ? `${(qAcc.value * 100).toFixed(2)}%` : ob?.decode_tokens_per_second != null ? `${ob.decode_tokens_per_second} t/s` : getPrecisionLabel(a);
+              const col2 = qAcc ? `${(qAcc.value * 100).toFixed(2)}%` : ob?.decode_tokens_per_second != null ? `${ob.decode_tokens_per_second} t/s` : getPrecisionLabel(a);
               return `<div class="dlg-choice ${a.id === selAsset?.id ? 'is-sel' : ''}" data-dl-v="${esc(a.variantName)}">
                 <div class="dlg-ctitle">${esc(a.variantName)}</div>
                 <div class="dlg-stats">
