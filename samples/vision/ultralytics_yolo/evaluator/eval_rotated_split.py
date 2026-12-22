@@ -73,11 +73,15 @@ def predictor(model, dataset, target, backend, roles=None, classwise_nms=False):
     if classwise_nms and (profile.family != "s" or dataset != "dota"):
         raise ValueError("--classwise-nms is only for S-series DOTA diagnostics")
     default = LTRBOBBContract(classes=classes)
-    names = {key: key for key in default.required_roles} if roles is None else roles
-    if (not isinstance(names, dict) or set(names) != set(default.required_roles)
-            or not all(isinstance(name, str) and name.strip() for name in names.values())
-            or len(set(names.values())) != len(names)):
-        raise ValueError("Expected one distinct tensor name per class, box and angle output")
+    names = None
+    if roles is not None:
+        names = roles
+        if (not isinstance(names, dict) or set(names) != set(default.required_roles)
+                or not all(isinstance(name, str) and name.strip() for name in names.values())
+                or len(set(names.values())) != len(names)):
+            raise ValueError("Expected one distinct tensor name per class, box and angle output")
+    elif backend != "board":
+        names = {key: key for key in default.required_roles}
     contract = LTRBOBBContract(classes=classes, output_roles=names)
     if backend == "board":
         return YOLO26OBB(YOLO26OBBConfig(str(model), platform=profile, classes_num=classes,

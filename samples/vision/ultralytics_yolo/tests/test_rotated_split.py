@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from samples.vision.ultralytics_yolo.evaluator import eval_rotated_split as rotated
 
@@ -39,6 +40,30 @@ class RotatedSplitTest(unittest.TestCase):
         roles["angle_8"] = roles["cls_8"]
         with self.assertRaisesRegex(ValueError, "distinct"):
             rotated.predictor(Path("unused"), "scene-text", "x5", "onnx", roles)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            rotated.predictor(Path("unused"), "scene-text", "x5", "board", roles)
+
+    def test_board_predictor_uses_shape_binding_unless_roles_specified(self):
+        captured = []
+
+        class FakeOBB:
+            def __init__(self, cfg):
+                captured.append(cfg)
+
+            def predict(self, frame):
+                return []
+
+        with mock.patch.object(rotated, "YOLO26OBB", FakeOBB):
+            rotated.predictor(Path("model.hbm"), "dota", "s600", "board")
+            explicit = {
+                key: f"renamed_{key}"
+                for key in rotated.LTRBOBBContract(classes=15).required_roles
+            }
+            rotated.predictor(Path("model.hbm"), "dota", "s600", "board", explicit)
+
+        self.assertEqual(len(captured), 2)
+        self.assertEqual(captured[0].contract.output_roles, {})
+        self.assertEqual(captured[1].contract.output_roles, explicit)
 
     def test_modified_capture_rejected_before_scoring(self):
         with tempfile.TemporaryDirectory() as tmp:

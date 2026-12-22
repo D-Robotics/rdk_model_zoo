@@ -495,6 +495,14 @@ void report_detect(const Options& options, const YoloDetect::Prediction& run,
 
 void report_segment(const Options& options,
                     const YoloSegment::Prediction& run) {
+  for (const YoloSegment::Detection& det : run.result.detections) {
+    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
+              << ", score=" << std::fixed << std::setprecision(3) << det.score
+              << std::endl;
+  }
+
+  if (!options.save_result) return;
+
   const int input_h = run.model_rows;
   const int input_w = run.model_cols;
   cv::Mat img_display(input_h, input_w, CV_8UC3,
@@ -502,10 +510,6 @@ void report_segment(const Options& options,
   cv::Mat mask_overlay = cv::Mat::zeros(input_h, input_w, CV_8UC3);
 
   for (const YoloSegment::Detection& det : run.result.detections) {
-    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
-              << ", score=" << std::fixed << std::setprecision(3) << det.score
-              << std::endl;
-
     draw_segment_detection(img_display, det.class_id, det.score, det.x1,
                            det.y1, det.x2, det.y2);
 
@@ -545,6 +549,15 @@ void report_segment(const Options& options,
 
 void report_pose(const Options& options, const YoloPose::Prediction& run,
                  const SourceImage& source) {
+  for (const YoloPose::Detection& det : run.result.detections) {
+    std::cout << "[INFO] Person detected: score=" << std::fixed
+              << std::setprecision(3) << det.score << ", bbox=(" << det.x1
+              << "," << det.y1 << "," << (det.x2 - det.x1) << ","
+              << (det.y2 - det.y1) << ")" << std::endl;
+  }
+
+  if (!options.save_result) return;
+
   // Keypoint scores are raw logits; threshold in logit space, which is
   // equivalent to the sigmoid-space confidence threshold.
   const float kpt_thres_raw =
@@ -600,11 +613,6 @@ void report_pose(const Options& options, const YoloPose::Prediction& run,
                     cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(0, 255, 255), 1);
       }
     }
-
-    std::cout << "[INFO] Person detected: score=" << std::fixed
-              << std::setprecision(3) << det.score << ", bbox=(" << det.x1
-              << "," << det.y1 << "," << (det.x2 - det.x1) << ","
-              << (det.y2 - det.y1) << ")" << std::endl;
   }
 
   if (!cv::imwrite(options.output_path, result_img))

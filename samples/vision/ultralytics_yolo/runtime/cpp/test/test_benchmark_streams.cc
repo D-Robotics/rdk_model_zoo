@@ -526,6 +526,59 @@ void check_option_surface() {
   expect(rejected);
 }
 
+void check_no_save_reports(const std::string& image_path,
+                           const std::string& directory) {
+  namespace fs = std::filesystem;
+  model_releases = 0;
+  yolo::SourceImage source(image_path);
+  expect(source.valid());
+
+  // Segment report must respect --no-save while still saving when enabled.
+  install_stride_outputs(80, 32, true);
+  install_input(640, 640);
+  fill_segment_outputs();
+  {
+    yolo::Options seg_opts;
+    seg_opts.model_path = "fixture.bin";
+    seg_opts.image_path = image_path;
+    seg_opts.save_result = false;
+    seg_opts.output_path = directory + "/segment_no_save.jpg";
+    yolo::YoloSegment model(segment_config(seg_opts));
+    yolo::YoloSegment::Input input{source.bgr(), source.rows(), source.cols()};
+    const yolo::YoloSegment::Prediction run = model.predict(input);
+    expect(!run.result.detections.empty());
+    yolo::report_segment(seg_opts, run);
+    expect(!fs::exists(seg_opts.output_path));
+    seg_opts.save_result = true;
+    seg_opts.output_path = directory + "/segment_saved.jpg";
+    yolo::report_segment(seg_opts, run);
+    expect(fs::exists(seg_opts.output_path));
+  }
+
+  // Pose report must likewise respect --no-save while still saving when enabled.
+  install_stride_outputs(1, 51, false);
+  install_input(640, 640);
+  fill_pose_outputs();
+  {
+    yolo::Options pose_opts;
+    pose_opts.model_path = "fixture.bin";
+    pose_opts.image_path = image_path;
+    pose_opts.save_result = false;
+    pose_opts.output_path = directory + "/pose_no_save.jpg";
+    yolo::YoloPose model(pose_config(pose_opts));
+    yolo::YoloPose::Input input{source.bgr(), source.rows(), source.cols()};
+    const yolo::YoloPose::Prediction run = model.predict(input);
+    expect(!run.result.detections.empty());
+    yolo::report_pose(pose_opts, run, source);
+    expect(!fs::exists(pose_opts.output_path));
+    pose_opts.save_result = true;
+    pose_opts.output_path = directory + "/pose_saved.jpg";
+    yolo::report_pose(pose_opts, run, source);
+    expect(fs::exists(pose_opts.output_path));
+  }
+  expect(model_releases == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -554,6 +607,7 @@ int main() {
   int status = 0;
   try {
     check_option_surface();
+    check_no_save_reports(image_path, directory);
     // Two streams: main model (stream 0) + one worker context; one
     // validation predict + 2 streams x (1 warmup + 2 timed) inferences.
     run_scenario(image_path, directory + "/streams2.json", 2, 2, 7);
