@@ -185,7 +185,10 @@ def verify_result(result_dir, record):
         "model_sha256": record["model_sha256"],
         "image_sha256": record["input_sha256"],
         "vocabulary_sha256": LABELS_SHA256,
-        "mask_layout": "roi",
+        "mask_layout": (
+            "full" if record["target"] == "x5" and record["variant"].startswith(("11", "v8"))
+            else "roi"
+        ),
         "image_saved": "annotated.png",
     }
     if any(report.get(key) != value for key, value in expected.items()):

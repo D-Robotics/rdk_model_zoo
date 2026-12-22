@@ -124,7 +124,9 @@ outputs/yoloe_cpp_x5_11s_run1/
 
 `launch-report.json` 记录发布引用、本地/发布模型类别、预期及观察摘要、生效选项、可执行程序摘要、精确子进程 argv/cwd、UTC 时间、退出码及结果文件摘要。stdout/stderr 保留原始字节，包括非 UTF-8 输出。清单没有校验值时，`publisher_checksum_verified` 保持 false，字节身份由报告中的预期/观察摘要记录。自行转换模型所对应的发布 ID 仅命名架构参考。
 
-原生 `report.json` 使用 `rdk-model-zoo/yoloe-native-run/v1` schema，包含 target/variant、模型/图片/词表摘要、图像形状、生效配置及对齐的实例。每个实例记录从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径/形状。PNG 存储值为 0/255，内存掩码为 0/1；零面积实例保留精确的空轴和 `mask: null`，不写空 PNG。`annotated.png` 是展示叠图，不是评估掩码。**所有原生掩码均为 ROI，包括 X5；Python X5 使用整图概率掩码。** 评估输入不能直接互换，需适配相应协议。
+原生 `report.json` 使用 `rdk-model-zoo/yoloe-native-run/v1` schema，包含 target/variant、模型/图片/词表摘要、图像形状、生效配置及对齐的实例。每个实例记录从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径/形状。PNG 存储值为 0/255，内存掩码为 0/1；零面积实例保留精确的空轴和 `mask: null`，不写空 PNG。`annotated.png` 是展示叠图，不是评估掩码。
+
+X5 E11/v8 的 Python 和 C++ 均返回整图掩码（`mask_layout=full`）。在 160×160 上按浮点框裁剪 sigmoid 概率，双线性缩放至 640×640，去除填充后再双线性缩放至原图，严格以 `> 0.5` 判定前景。S E11/v8 和原生 E26 仍使用 ROI。X5 的 64 通道 DFL 模型保留十路 FLOAT32 输出，单路占 153.12 MiB。受 320 MiB CMA/ION 物理上限约束，仅支持单路测速。 双路 — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 
 运行成功后读取 `report.json` 和结果文件。构建、推理或结果检查失败时，输出目录保存已有日志和失败记录；创建目录前发生的错误打印到终端。重试时选择新输出路径。原生校验错误退出码为 2；启动器保留原生正退出码，信号终止映射为 2。
 
@@ -135,7 +137,7 @@ outputs/yoloe_cpp_x5_11s_run1/
 | `launcher.py`、`run.sh` | 发布制品选择、显式构建、进程日志和运行记录 |
 | `src/main.cpp` | CLI 编排：预检门 → 输入 → 以 model/config/gate 构造 `YOLOE` → `predict` → 保存结果 |
 | `src/cli.cpp`、`inc/cli.hpp` | 严格参数解析、图片/标签逐字节读取、全新输出目录策略及报告/掩码写入 |
-| `src/detect.cpp`、`inc/detect.hpp` | 单一单元承载完整 YOLOE 模型：几何、NV12 准备、`bind_heads` 角色绑定、E11/E26 解码、ROI 掩码还原、板卡/模型/词表预检、`preprocess`/`infer`/`postprocess`/`predict` 阶段及板端 DNN 适配器（以 `YOLOE_HAS_SDK` 编译） |
+| `src/detect.cpp`、`inc/detect.hpp` | 单一单元承载完整 YOLOE 模型：几何、NV12 准备、`bind_heads` 角色绑定、E11/E26 解码、掩码还原、板卡/模型/词表预检、`preprocess`/`infer`/`postprocess`/`predict` 阶段及板端 DNN 适配器（以 `YOLOE_HAS_SDK` 编译） |
 
 浮点读取复用 Ultralytics 的共享词汇头 `inc/yolo.hpp`：`nhwc_float_plan` 要求未量化 FLOAT32、batch=1 的 NHWC、有效物理行/单元步长及足够的内存分配，`copy_float_output` 去除物理填充并拒绝非有限值。`bind_heads` 按唯一形状绑定十个逻辑输出角色；数据类型、步长和分配要求由这两个工具强制执行，模型家族与词表身份由下文的显式选择规则核验。
 
@@ -169,7 +171,7 @@ cmake --build /tmp/yoloe-stage-core --parallel 4
 <a id="run"></a>
 ## 运行
 
-按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和 ROI 掩码。
+按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和 掩码。
 
 <a id="parameters"></a>
 ## 候选解码
@@ -193,7 +195,7 @@ E11 边界：分数**大于等于**阈值时接受；同类框仅在 IoU **大�
 
 `YOLOE` 独占一个 `std::unique_ptr<Runner>`。构造时验证配置和后端协议，构造失败也会释放传入后端。原生构造函数 `YOLOE(SdkModel, Config, SdkPreflight)` 自行创建并持有板端适配器；注入推理执行器的构造函数供自定义后端与测试使用。后端必须返回十个独立拥有存储的紧凑语义 FLOAT32 向量，并在推理前完成硬件/制品身份与 SDK 元数据校验；基类接口本身不承担这些校验。`SdkRunner` 实现下述低层 SDK 边界。
 
-`preprocess` 返回独立紧凑 Y 平面（409600 字节）、交错 UV 平面（204800 字节）和实际几何；`infer` 恰好调用推理执行器一次，返回独立原始输出并携带对应几何；`postprocess` 返回框/分数/类别/ROI 掩码对齐的 `Instance`。不同 task 的 prepared/raw 批次不能串用，即便协议相同也会拒绝；不用自行缓存上一张图的几何。原始输出跨后续调用仍有效，结果掩码不借用 SDK 缓冲。每个推理线程分别创建一个模型实例。
+`preprocess` 返回独立紧凑 Y 平面（409600 字节）、交错 UV 平面（204800 字节）和实际几何；`infer` 恰好调用推理执行器一次，返回独立原始输出并携带对应几何；`postprocess` 返回框/分数/类别/掩码对齐的 `Instance`。不同 task 的 prepared/raw 批次不能串用，即便协议相同也会拒绝；不用自行缓存上一张图的几何。原始输出跨后续调用仍有效，结果掩码不借用 SDK 缓冲。每个推理线程分别创建一个模型实例。
 
 下面的函数展示嵌入 API 的用法；应用提供匹配的后端：
 
@@ -268,9 +270,9 @@ cmake --build /tmp/yoloe-board-lib --parallel 4
 
 使用所选板卡 SDK 和 OpenCV 构建原生入口，按[转换指南](../../conversion/README_cn.md)准备浮点输出模型，再以匹配的 profile 和固定 4585 类词表运行启动器。
 
-每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
+每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
 
-所有原生掩码在全部目标上均为 ROI 布局（包括 X5）；Python X5 使用整图概率掩码，混合评估输入前需适配协议。PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估器](../../evaluator/README_cn.md)流程。
+PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估器](../../evaluator/README_cn.md)流程。
 
 ### 本地转换验证
 
@@ -280,6 +282,6 @@ cmake --build /tmp/yoloe-board-lib --parallel 4
 
 在 Linux 板端直接运行原生程序。保持模型、词表、输入图和校验参数一致，每次指定新的输出目录。先加 `--pipeline-streams 1 --runtime-source-sha256 HEX64`，再改为 2 流。HEX64 填写编译用源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
 
-测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和 ROI 掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
+测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和 掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
 
 E26 的 benchmark.json 记录实际配置的 `max_det`。进行 COCO 限框测速时，单路和双路都使用 `--score-thres 0.001 --max-det 100`，全量精度评测另行记录。

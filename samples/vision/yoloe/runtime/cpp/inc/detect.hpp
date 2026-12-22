@@ -65,6 +65,8 @@ public:
   virtual ~Runner() = default;
   virtual Protocol protocol() const = 0;
   virtual bool full_range_nv12() const { return false; }
+  /// Return true for the X5 DFL probability mask protocol.
+  virtual bool full_masks() const { return false; }
   virtual Heads infer(const Nv12Input &input) = 0;
 };
 
@@ -167,7 +169,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
 std::vector<RestoredMask>
 restore_e11_masks(const std::vector<RawDetection> &candidates,
                   const std::vector<float> &proto, const Geometry &geometry,
-                  bool do_morph = false);
+                  bool do_morph = false, bool full = false);
 
 namespace detail {
 float candidate_iou(const RawDetection &a, const RawDetection &b);
@@ -196,7 +198,7 @@ std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
                                int box_channels);
 
 Result decode_result(const Heads &heads, const Geometry &geometry,
-                     const Config &cfg);
+                     const Config &cfg, bool full_masks = false);
 
 // Board DNN adapter over the ultralytics_yolo shared backend; compiled only
 // in SDK builds (YOLOE_HAS_SDK) and link-time replaced by host fixtures
@@ -209,6 +211,7 @@ public:
   SdkRunner &operator=(const SdkRunner &) = delete;
   Protocol protocol() const override;
   bool full_range_nv12() const override;
+  bool full_masks() const override;
   Heads infer(const Nv12Input &input) override;
 
 private:

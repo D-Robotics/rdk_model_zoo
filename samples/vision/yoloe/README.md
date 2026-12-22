@@ -51,7 +51,7 @@ Checkpoint export, conversion preparation and evaluation workflows are documente
 
 Checkpoint export and calibration/configuration preparation are provided under [conversion](conversion/README.md). The board results below were measured with the published artifacts; a locally converted float model is measured after its own compile.
 
-For native prerequisites, exact model selection, build/run commands and saved ROI results, see the [C++ workflow](runtime/cpp/README.md). The quick start below uses Python.
+For native prerequisites, exact model selection, build/run commands and saved results, see the [C++ workflow](runtime/cpp/README.md). The quick start below uses Python.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -84,7 +84,9 @@ A dry-run resolves the selection and prints a JSON preview without loading a mod
 <a id="expected-results"></a>
 ## Expected Results
 
-Results contain original-image xyxy float32 boxes, sigmoid float32 probabilities and int64 PF class IDs. X5 11 retains full-image bool masks `[N,H,W]`; S returns per-detection ROI masks distinguished by `mask_layout`: S11 uint8 (Lanczos output as-is, isolated pixels can read 2, nonzero is foreground) and S26 bool. Empty boxes have shape `[0,4]`, scores/IDs `[0]`.
+Results contain original-image xyxy float32 boxes, sigmoid float32 probabilities and int64 PF class IDs. X5 E11/v8 retains full-image bool masks `[N,H,W]`; S returns per-detection ROI masks distinguished by `mask_layout`: S11 uint8 (Lanczos output as-is, isolated pixels can read 2, nonzero is foreground) and S26 bool. Empty boxes have shape `[0,4]`, scores/IDs `[0]`.
+
+X5 E11/v8 returns full-image masks in Python and C++ (`mask_layout=full`). Crop sigmoid probabilities at floating box boundaries on the 160×160 grid, resize bilinearly to 640×640, remove padding, resize bilinearly to source size and apply `> 0.5`. S E11/v8 and native E26 retain ROI masks. X5 64-channel DFL models keep ten FLOAT32 outputs totaling 153.12 MiB per stream. The 320 MiB CMA/ION pool supports single-stream benchmarks only. Dual stream — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 
 The table below records Runtime-only performance (preprocessing/postprocessing excluded); end-to-end performance additionally includes every host-side stage:
 

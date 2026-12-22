@@ -76,6 +76,10 @@ if(YOLOE_TEST_OPENCV)
   add_executable(mask_probe mask_probe.cc)
   target_include_directories(mask_probe PRIVATE ../inc ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(mask_probe PRIVATE yoloe_core ${OpenCV_LIBS})
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME x5_probability_masks COMMAND "${Python3_EXECUTABLE}"
+           "${CMAKE_CURRENT_SOURCE_DIR}/../../../tests/test_x5_masks.py"
+           $<TARGET_FILE:mask_probe>)
 endif()
 # OpenCV core loads TBB even in the geometry and preflight tests. On macOS
 # ASan needs a direct dependency for safe TBB teardown at process exit.

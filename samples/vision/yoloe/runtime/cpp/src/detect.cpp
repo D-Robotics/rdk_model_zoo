@@ -234,7 +234,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
 std::vector<RestoredMask>
 restore_e11_masks(const std::vector<RawDetection> &candidates,
                   const std::vector<float> &proto, const Geometry &geometry,
-                  bool do_morph) {
+                  bool do_morph, bool full) {
   validate_geometry(geometry);
   if (geometry.protocol != Protocol::E11 || proto.size() != 160 * 160 * 32)
     throw std::invalid_argument(
@@ -249,6 +249,36 @@ restore_e11_masks(const std::vector<RawDetection> &candidates,
     for (float value : candidate.coefficients)
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite mask coefficient");
+    if (full) {
+      // Crop probabilities with half-open floating bounds before interpolation.
+      cv::Mat probability = cv::Mat::zeros(160, 160, CV_32F);
+      const auto &b = candidate.box;
+      for (int y = 0; y < 160; ++y) {
+        if (4 * y < b[1] || 4 * y >= b[3])
+          continue;
+        for (int x = 0; x < 160; ++x) {
+          if (4 * x < b[0] || 4 * x >= b[2])
+            continue;
+          const float *pixel = proto.data() + (160 * y + x) * 32;
+          float logit = 0;
+          for (int c = 0; c < 32; ++c)
+            logit += candidate.coefficients[c] * pixel[c];
+          if (!std::isfinite(logit))
+            throw std::invalid_argument("Mask combination overflow");
+          probability.at<float>(y, x) = yolo::sigmoid(logit);
+        }
+      }
+      cv::Mat padded, restored, mask;
+      cv::resize(probability, padded, {640, 640}, 0, 0, cv::INTER_LINEAR);
+      const cv::Rect content(geometry.left, geometry.top, geometry.resized_w,
+                             geometry.resized_h);
+      cv::resize(padded(content), restored, {geometry.width, geometry.height},
+                 0, 0, cv::INTER_LINEAR);
+      cv::threshold(restored, restored, 0.5, 1, cv::THRESH_BINARY);
+      restored.convertTo(mask, CV_8U);
+      result.push_back({box, mask});
+      continue;
+    }
     // Clip to actual image content before the prototype crop, excluding
     // padding.
     int left = static_cast<int>(
@@ -571,7 +601,7 @@ std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
 }
 
 Result decode_result(const Heads &heads, const Geometry &geometry,
-                     const Config &cfg) {
+                     const Config &cfg, bool full_masks) {
   validate_config(cfg);
   validate_geometry(geometry);
   if (geometry.protocol != cfg.protocol ||
@@ -590,7 +620,7 @@ Result decode_result(const Heads &heads, const Geometry &geometry,
       }), candidates.end());
   auto masks =
       cfg.protocol == Protocol::E11
-          ? restore_e11_masks(candidates, heads[9], geometry, cfg.do_morph)
+          ? restore_e11_masks(candidates, heads[9], geometry, cfg.do_morph, full_masks)
           : restore_e26_masks(candidates, heads[9], geometry);
   Result result;
   result.reserve(candidates.size());
@@ -663,7 +693,7 @@ RawBatch YOLOE::infer(const Prepared &input) {
 Result YOLOE::postprocess(const RawBatch &raw) const {
   if (raw.owner_ != identity_)
     throw std::invalid_argument("Raw outputs belong to another task");
-  return decode_result(raw.outputs_, raw.geometry_, config_);
+  return decode_result(raw.outputs_, raw.geometry_, config_, runner_->full_masks());
 }
 Result YOLOE::predict(const cv::Mat &image) {
   return postprocess(infer(preprocess(image)));
@@ -783,6 +813,7 @@ std::vector<float> copy_head(const void *data, size_t bytes, const HeadPlan &pla
 
 struct SdkRunner::Impl {
   Protocol family;
+  bool full_masks = false;
   bool full_range = false;
   yolo::PackedModelOwner packed;
   hbDNNHandle_t model = nullptr;
@@ -794,6 +825,7 @@ struct SdkRunner::Impl {
 SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
     : impl_(std::make_unique<Impl>()) {
   impl_->family = model_protocol(spec);
+  impl_->full_masks = spec.target == "x5" && impl_->family == Protocol::E11;
   impl_->full_range = spec.variant == "11s-native-20261102" ||
                       (spec.target == "x5" && (impl_->family == Protocol::E26 ||
                        spec.variant.rfind("v8", 0) == 0));
@@ -840,6 +872,7 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
 }
 SdkRunner::~SdkRunner() = default;
 Protocol SdkRunner::protocol() const { return impl_->family; }
+bool SdkRunner::full_masks() const { return impl_->full_masks; }
 bool SdkRunner::full_range_nv12() const { return impl_->full_range; }
 Heads SdkRunner::infer(const Nv12Input &input) {
   if (!impl_->input.upload_planes(impl_->plan, input.y.data(), input.y.size(),

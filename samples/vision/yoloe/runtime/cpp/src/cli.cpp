@@ -128,7 +128,7 @@ Options: --score-thres 0.25 --nms-thres 0.7 (E11 only) --resize-type 1
   --max-det 300 --multi-label (E26 only) --no-morph --no-contour --help
 Benchmark only: --pipeline-streams 1|2 --runtime-source-sha256 HEX64 writes benchmark.json.
 S E11 CLI enables 5x5 opening by default; the library default is off.
-Output: report.json, annotated.png, masks/*.png (0/255 ROI masks; empty ROI has no PNG).
+Output: report.json, annotated.png, masks/*.png (0/255 full masks for X5 E11/v8, otherwise ROI; empty ROI has no PNG).
 No downloads or board identity override. Use launcher.py for publication selection and run logs.
 )";
 }
@@ -180,7 +180,7 @@ void write_image(const fs::path &path, const cv::Mat &image) {
     throw std::runtime_error("Cannot save image: " + path.string());
 }
 void validate_result(const Instance &item, const cv::Mat &image,
-                     size_t classes) {
+                     size_t classes, bool full) {
   if (item.label < 0 || static_cast<size_t>(item.label) >= classes ||
       !std::isfinite(item.score) || item.score < 0 || item.score > 1)
     throw std::invalid_argument("Invalid instance class/score");
@@ -190,13 +190,13 @@ void validate_result(const Instance &item, const cv::Mat &image,
       throw std::invalid_argument("Invalid restored box");
   if (item.box[2] < item.box[0] || item.box[3] < item.box[1] ||
       item.mask.type() != CV_8UC1 ||
-      item.mask.cols != int(item.box[2]) - int(item.box[0]) ||
-      item.mask.rows != int(item.box[3]) - int(item.box[1]))
-    throw std::invalid_argument("ROI mask geometry differs from box");
+      item.mask.cols != (full ? image.cols : int(item.box[2]) - int(item.box[0])) ||
+      item.mask.rows != (full ? image.rows : int(item.box[3]) - int(item.box[1])))
+    throw std::invalid_argument("Mask geometry differs from layout");
   for (int y = 0; y < item.mask.rows; ++y)
     for (int x = 0; x < item.mask.cols; ++x)
       if (item.mask.at<uint8_t>(y, x) > 1)
-        throw std::invalid_argument("ROI masks must contain only 0/1");
+        throw std::invalid_argument("Masks must contain only 0/1");
 }
 } // namespace
 CliInputs load_cli_inputs(const CliOptions &options) {
@@ -235,8 +235,10 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
       !fs::is_directory(output) || !fs::is_empty(output))
     throw std::invalid_argument(
         "Expected valid inputs and an empty new output directory");
+  const bool full = options.model.target == "x5" &&
+                    options.config.protocol == Protocol::E11;
   for (const auto &item : result)
-    validate_result(item, inputs.image, inputs.labels.size());
+    validate_result(item, inputs.image, inputs.labels.size(), full);
   fs::create_directory(output / "masks");
   auto canvas = inputs.image.clone();
 #if defined(YOLOE_HOST_FIXTURE)
@@ -257,7 +259,8 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
          << ",\n  \"vocabulary_sha256\": " << quote(inputs.vocabulary_sha256)
          << ",\n  \"image_shape\": [" << inputs.image.rows << ", "
          << inputs.image.cols
-         << ", 3],\n  \"mask_layout\": \"roi\",\n  \"mask_encoding\": "
+         << ", 3],\n  \"mask_layout\": " << quote(full ? "full" : "roi")
+         << ",\n  \"mask_encoding\": "
             "\"png-uint8-0-or-255\",\n  \"image_saved\": \"annotated.png\",\n  "
             "\"config\": {\"score_threshold\": "
          << options.config.score_threshold << ", \"nms_threshold\": ";
@@ -289,7 +292,7 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
       name << "masks/" << std::setw(6) << std::setfill('0') << i << ".png";
       mask_name = name.str();
       write_image(output / mask_name, item.mask * 255);
-      auto view = canvas(cv::Rect(x, y, item.mask.cols, item.mask.rows));
+      auto view = full ? canvas : canvas(cv::Rect(x, y, item.mask.cols, item.mask.rows));
       cv::Mat mixed;
       cv::addWeighted(view, 0.6, cv::Mat(view.size(), view.type(), color), 0.4,
                       0, mixed);
