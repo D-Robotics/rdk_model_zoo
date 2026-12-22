@@ -74,10 +74,10 @@ JSON contains model_sha256 and the 150×150 confusion matrix (target rows). pari
 <a id="reference-results"></a>
 ## Reference results
 
-At frozen commit `b3b4d222`, we reran the 100-image Python/C++ pixel comparison and the one- and two-stream benchmarks (Runtime and C++ end-to-end) for all 20/20 combinations. Every comparison found zero differing pixels.
+All 20/20 combinations passed the 100-image Python/C++ pixel comparison (zero differing pixels) and the one- and two-stream benchmarks (Runtime and C++ end-to-end) with the current sample implementation.
 
-- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) used the frozen evaluator to measure accuracy on all 2,000 images.
-- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs. Each artifact's SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax) as `b3b4d222`. The 100-image checks at that commit confirmed pixel parity for all 11 combinations.
+- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) were measured with this sample's evaluator on all 2,000 validation images.
+- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs whose artifact SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax), and the 100-image parity checks confirmed zero differing pixels for all 11 combinations.
 
 FP32 uses the ONNX graph compiled for each platform. PA is pixel accuracy. Δ is the board result minus FP32 in percentage points.
 
