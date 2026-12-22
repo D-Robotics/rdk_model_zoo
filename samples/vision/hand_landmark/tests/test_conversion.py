@@ -97,3 +97,51 @@ class Calibration(unittest.TestCase):
                 onnx.save(model, path)
                 with self.assertRaisesRegex(ValueError, "projections"):
                     ptq.feature_precision(path, stage)
+
+    def test_x5_prelu_factorization_and_sign_guard(self):
+        import onnx
+        from samples.vision.hand_landmark.conversion.x5_palm import (
+            split_slopes,
+            check_signs,
+        )
+
+        alpha = np.array([-4.5, -1.0, 0.0, 3.5], np.float32)
+        factor, reduced = split_slopes(alpha)
+        x = np.arange(-8, 9, dtype=np.float32)[:, None]
+        y = np.where(x >= 0, x, x * factor)
+        np.testing.assert_array_equal(
+            np.where(y >= 0, y, y * reduced), np.where(x >= 0, x, x * alpha)
+        )
+        self.assertLessEqual(abs(reduced.min()), reduced.max())
+        with self.assertRaisesRegex(ValueError, "range"):
+            split_slopes(np.array([-5.0, 1.0], np.float32))
+
+        def graph(op, slopes):
+            m = onnx.ModelProto()
+            m.graph.initializer.append(onnx.numpy_helper.from_array(slopes, "a"))
+            m.graph.node.append(
+                onnx.helper.make_node(op, ["x", "a"], ["y"], name="test")
+            )
+            return m
+
+        ref = graph("PRelu", alpha)
+        q = np.array([-125, -30, 0, 90], np.int16)
+        self.assertEqual(check_signs(ref, graph("HzSPRelu", q)), 1)
+        q[0] = 125
+        with self.assertRaisesRegex(ValueError, "Reversed"):
+            check_signs(ref, graph("HzSPRelu", q))
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            check_signs(ref, ref)
+
+    def test_x5_dense_downsample(self):
+        import onnx
+        from samples.vision.hand_landmark.conversion.x5_palm import expand_downsample
+
+        a = np.arange(50, dtype=np.float32).reshape(2, 1, 5, 5)
+        w = onnx.numpy_helper.from_array(a, "kernel")
+        n = onnx.helper.make_node("Conv", ["image", "kernel"], ["y"], group=2)
+        expand_downsample(n, w)
+        dense = onnx.numpy_helper.to_array(w)
+        self.assertEqual(n.attribute[0].i, 1)
+        np.testing.assert_array_equal(dense[[0, 1], [0, 1]], a[:, 0])
+        np.testing.assert_array_equal(dense[[0, 1], [1, 0]], 0)

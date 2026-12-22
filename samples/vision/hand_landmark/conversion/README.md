@@ -36,6 +36,28 @@ python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
 
 The exporter folds dequantization, uses fixed convolution pads and replaces channel Pad with Concat. Outputs exclude world coordinates and detector postprocessing. Both opsets use RGB float32 NCHW in [0,1]. Two seeded inputs per graph must satisfy atol=0.001, rtol=0.0001 against TFLite. See `manifest.json` for per-head errors and digests.
 
+### X5 palm PReLU quantization
+
+Export X5 opset 11 graphs to a separate directory. Mapper 1.24.3 can reverse the sign of negative PReLU coefficients whose magnitude exceeds the largest positive slope. Apply a positive slope of four followed by one quarter of the original coefficient on affected channels. The first slope is one elsewhere. This preserves the floating-point function. The `split-dense` profile also replaces four stride-two depthwise convolutions with equivalent diagonal kernels to reduce INT8 fallback. Select `split` to isolate the slope change. The default `original` keeps the original export behavior.
+
+Reuse the scene and crop folders described below. Keep the landmark artifact fixed. Mount the new X5 directory in the Mapper environment and run the palm compile command from its x5 subdirectory.
+
+```bash
+D="$O/x5-palm"
+python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$D" --x5-palm split-dense
+python3 -m samples.vision.hand_landmark.conversion.prepare --target x5 --output-dir "$D" --scenes "$O/scenes" --crops "$O/crops" --palm-int16
+```
+
+```bash
+hb_mapper makertbin --model-type onnx -c palm.yaml
+```
+
+After compilation, check per-channel signs from the host repository root. This check complements paired on-board evaluation.
+
+```bash
+python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_11.onnx" --quantized "$D/x5/palm/palm_quantized_model.onnx"
+```
+
 <a id="calibration"></a>
 ## Calibration
 

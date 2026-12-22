@@ -212,7 +212,7 @@ def verify(path, onnx_path, names):
     )
 
 
-def export(root):
+def export(root, x5_palm="original"):
     """Download the versioned archive if absent and publish a verified manifest."""
     root.mkdir(parents=True, exist_ok=True)
     task = root / "hand.task"
@@ -227,9 +227,16 @@ def export(root):
             if sha256_file(path) != digest:
                 raise ValueError(file)
             report[file] = digest
-            for version in (11, 17):
+            versions = (11, 17) if x5_palm == "original" else (11,)
+            for version in versions:
                 dest = root / f"{stage}_{version}.onnx"
-                onnx.save(lower(path, names, version), dest)
+                model = lower(path, names, version)
+                if stage == "palm" and x5_palm != "original":
+                    from .x5_palm import optimize
+
+                    model = optimize(model, dense=x5_palm == "split-dense")
+                    report["x5_palm"] = x5_palm
+                onnx.save(model, dest)
                 report[dest.name] = dict(opset=version, **verify(path, dest, names))
     (root / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
 
@@ -237,4 +244,8 @@ def export(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
-    export(parser.parse_args().output_dir)
+    parser.add_argument(
+        "--x5-palm", choices=("original", "split", "split-dense"), default="original"
+    )
+    args = parser.parse_args()
+    export(args.output_dir, args.x5_palm)

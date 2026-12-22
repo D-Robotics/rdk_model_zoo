@@ -36,6 +36,28 @@ python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
 
 导出时折叠反量化，卷积使用固定填充参数，通道 Pad 改用 Concat。移除世界坐标头，掌框后处理留在 CPU。两种 opset 均使用 [0,1] RGB float32 NCHW。每图用两个固定种子输入逐头对照 TFLite，容差 atol=0.001、rtol=0.0001。各头误差与哈希见 `manifest.json`。
 
+### X5 手掌 PReLU 量化
+
+在独立目录导出 X5 专用 opset 11 图。Mapper 1.24.3 可能将绝对值超过最大正斜率的负 PReLU 系数变为正值。对这些通道，先使用正斜率 4 再使用原斜率的四分之一，其余通道先使用 1。两次运算保持浮点函数不变。`split-dense` 还将四处步长为 2 的深度卷积等价改写为对角权重卷积，减小 INT8 回退的影响。可选 `split` 单独验证斜率拆分。默认 `original` 保留原导出行为。
+
+使用已有场景及裁剪目录，保持关键点模型不变。将以下生成的 X5 目录挂载到 Mapper 环境，在其 x5 子目录中执行手掌编译命令。
+
+```bash
+D="$O/x5-palm"
+python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$D" --x5-palm split-dense
+python3 -m samples.vision.hand_landmark.conversion.prepare --target x5 --output-dir "$D" --scenes "$O/scenes" --crops "$O/crops" --palm-int16
+```
+
+```bash
+hb_mapper makertbin --model-type onnx -c palm.yaml
+```
+
+编译完成后回到主机仓库根目录，检查各通道的量化斜率符号。该检查不能替代真机配对评测。
+
+```bash
+python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_11.onnx" --quantized "$D/x5/palm/palm_quantized_model.onnx"
+```
+
 <a id="calibration"></a>
 ## 校准
 
