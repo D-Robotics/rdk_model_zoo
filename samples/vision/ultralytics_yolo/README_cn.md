@@ -166,3 +166,9 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+- RDK X5 亦可通过
+  [conversion/README_cn.md#ultralytics-rdk-export](conversion/README_cn.md#ultralytics-rdk-export)
+  了解 Ultralytics 官方 `format="rdk"` 与 Ultralytics Platform 导出，但其
+  `*_rdk_model/` 产物（按任务可选 `tail.onnx`）与本仓 `runtime/` 的单
+  `.bin`/`.hbm` 契约不同；需直接在本仓运行时或评估器中运行请采用 Model Zoo
+  原生转换流程。

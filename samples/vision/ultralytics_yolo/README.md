@@ -170,3 +170,9 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+- RDK X5 can also use the Ultralytics official `format="rdk"` and Ultralytics
+  Platform export documented in
+  [conversion/README.md#ultralytics-rdk-export](conversion/README.md#ultralytics-rdk-export);
+  however, its `*_rdk_model/` artifacts (with optional `tail.onnx` depending on task) differ from
+  this repository's single-`.bin`/`.hbm` runtime contract. To run in this
+  repository's runtime or evaluator, use the Model Zoo native conversion flow.

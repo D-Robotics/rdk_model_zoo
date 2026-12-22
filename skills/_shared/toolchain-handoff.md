@@ -25,6 +25,8 @@ Model Zoo 负责样例选择、接口合同、代码/文档规范、接入、回
 
 继续由 Model Zoo 接入 wrapper/run.sh、文档、evaluator 和必要 Manifest。模型编译/工具链验证完成与样例接入完成分别报告。无法适配时指出是哪一个 I/O 或 runtime 条件阻断，不无授权地改模型图、换 runtime 或降低验收指标。
 
+若产物来自 Ultralytics 官方 `format="rdk"` 或 Ultralytics Platform（`*_rdk_model/` 目录，含 `.bin`、`metadata.yaml`；detect/segment/pose/obb 另含 `tail.onnx`，classify/depth/semseg 无 `tail.onnx`），将其识别为 X5 专用官方导出协议（前四类为 BPU+CPU ONNX Runtime 拆分协议），均不可直接与 Model Zoo 单 `.bin` NHWC wrapper 混用。
+
 ## 来源
 
 - [X5 router 与范围](https://github.com/D-Robotics/rdk-skills/blob/131d3048d5b1b8012b1383dc70be4f8264e25918/skills/oe-skills-x5/skills/x5-router/SKILL.md)
