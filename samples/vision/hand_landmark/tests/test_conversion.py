@@ -1,0 +1,59 @@
+"""Lock the distinct calibration domains of Mapper and hb_compile."""
+
+from pathlib import Path
+from types import SimpleNamespace
+import json
+import tempfile
+import unittest
+import cv2
+import numpy as np
+from samples.vision.hand_landmark.conversion import prepare as ptq
+
+
+class Calibration(unittest.TestCase):
+    def test_domain_and_precision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pixels = np.full((16, 16, 3), [12, 32, 255], np.uint8)
+            self.assertTrue(cv2.imwrite(str(root / "input.png"), pixels))
+            manifest = {}
+            for v in (11, 17):
+                for stage in ("palm", "landmark"):
+                    path = root / f"{stage}_{v}.onnx"
+                    path.write_bytes(b"test fixture")
+                    manifest[path.name] = {"sha256": ptq.sha256_file(path)}
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            for target in ptq.MARCH:
+                args = SimpleNamespace(
+                    output_dir=root,
+                    target=target,
+                    scenes=root,
+                    crops=root,
+                    coord_int16=True,
+                )
+                ptq.prepare(args)
+                for stage, size in (("palm", 192), ("landmark", 224)):
+                    work = root / target
+                    data = np.fromfile(work / f"cal_{stage}/0.rgb", np.float32).reshape(
+                        3, size, size
+                    )
+                    np.testing.assert_allclose(
+                        data[:, 50, 50],
+                        np.array([255, 32, 12]) / (1 if target == "x5" else 255),
+                    )
+                    params = ptq.yaml.safe_load((work / f"{stage}.yaml").read_text())[
+                        "model_parameters"
+                    ]
+                    expected = (
+                        {"landmarks_conv": {"ON": "BPU", "OutputType": "int16"}}
+                        if stage == "landmark"
+                        else {}
+                    )
+                    self.assertEqual(params.get("node_info", {}), expected)
+                    self.assertNotIn(
+                        "node_info",
+                        ptq.recipe(target, stage, size, False)["model_parameters"],
+                    )
+            (root / "palm_17.onnx").write_bytes(b"modified")
+            with self.assertRaises(ValueError):
+                ptq.prepare(args)

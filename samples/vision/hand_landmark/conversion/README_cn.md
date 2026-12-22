@@ -1,0 +1,88 @@
+[English](README.md) | 简体中文
+
+# 模型导出与编译
+
+<a id="source-model"></a>
+## 源模型
+
+[MediaPipe v1 任务包](UPSTREAM_NOTICE.md)包含两份 float16 TFLite 权重。导出前核对任务包及各文件的 SHA-256。
+
+<a id="directory"></a>
+## 目录结构
+
+`export.py` 生成 FP32 图，`prepare.py` 写入校准张量及对应 YAML。
+
+<a id="toolchain-targets"></a>
+## OpenExplorer 目标
+
+| 目标 | OE / march | 手掌 | 关键点 | 运行时 |
+| --- | --- | --- | --- | --- |
+| x5 | 1.2.8 / bayes-e | x5/palm/palm.bin | x5/landmark/landmark.bin | Python, C++ |
+| s100 | 3.7.0 / nash-e | s100/palm/palm.hbm | s100/landmark/landmark.hbm | Python, C++ |
+| s100p | 3.7.0 / nash-m | s100p/palm/palm.hbm | s100p/landmark/landmark.hbm | Python, C++ |
+| s600 | 3.7.0 / nash-p | s600/palm/palm.hbm | s600/landmark/landmark.hbm | Python, C++ |
+
+<a id="export"></a>
+## 静态 ONNX
+
+以下命令从仓库根目录执行。主机 FP32 快速体验使用 Python 3.11 虚拟环境。
+
+```bash
+O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+S=samples/vision/hand_landmark
+python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
+python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
+```
+
+导出时折叠反量化，卷积使用固定填充参数，通道 Pad 改用 Concat。移除世界坐标头，掌框后处理留在 CPU。两种 opset 均使用 [0,1] RGB float32 NCHW。每图用两个固定种子输入逐头对照 TFLite，容差 atol=0.001、rtol=0.0001。各头误差与哈希见 `manifest.json`。
+
+<a id="calibration"></a>
+## 校准
+
+在 `$O` 下准备独立于评测集的图像目录，`scenes` 放完整场景，`crops` 放已摆正的正方形手部裁剪图。使用目录内全部 JPEG/PNG，每目录至少一张，建议各准备 100 张以上代表性图像。T 可选 x5、s100、s100p 或 s600。
+
+```bash
+T=x5
+python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --target "$T" --scenes "$O/scenes" --crops "$O/crops"
+```
+
+max 校准读取 RGB CHW float32。X5 校准包含输入适配，数据范围为 [0,255]。S 系列先校准原图，数据范围为 [0,1]。两端运行时均对相机像素执行 1/255 缩放。另建目录并追加 `--coord-int16` 可仅将 `landmarks_conv` 输出设为 INT16。对外接口仍为 float32。
+
+<a id="compile"></a>
+## 编译
+
+将输出目录以读写方式挂载到对应 OE 环境，O 设为挂载路径，T 与上一步一致。使用 X5 Mapper 1.24.3（O2）或 S 系列 horizon_tc_ui 3.5.3（O0）。
+
+```bash
+cd "$O/$T"
+for stage in palm landmark; do
+  if [ "$T" = x5 ]; then
+    hb_mapper makertbin --model-type onnx -c "$stage.yaml" || exit 1
+  else
+    hb_compile -c "$stage.yaml" || exit 1
+  fi
+done
+```
+
+<a id="validation"></a>
+## 检查与运行
+
+在编译目录检查 X5 连续或 S 分平面 NV12，以及两个或三个浮点输出。再执行 [Python 指南](../runtime/python/README_cn.md)中的板端命令。
+
+```bash
+ext=hbm
+if [ "$T" = x5 ]; then ext=bin; fi
+for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$stage.$ext"; done
+```
+
+<a id="artifacts"></a>
+## 产物
+
+四组制品均须自行编译，路径相对于 `$O`。暂无 OSS 模型或板端基准数据。
+
+X5 使用 `palm_11.onnx` 和 `landmark_11.onnx`，S 使用 `palm_17.onnx` 和 `landmark_17.onnx`。最终路径见板卡表。
+
+<a id="known-gaps"></a>
+## 部署前提
+
+部署前须自备代表性校准集，并在目标板上评估两阶段结果。

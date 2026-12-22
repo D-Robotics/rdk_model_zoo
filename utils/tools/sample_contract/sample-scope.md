@@ -70,3 +70,4 @@ scope.
 | vision | yoloworld |
 | vision | sddf |
 | vision | dstereo |
+| vision | hand_landmark |

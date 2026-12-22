@@ -1,0 +1,88 @@
+English | [简体中文](README_cn.md)
+
+# Export and compilation
+
+<a id="source-model"></a>
+## Source models
+
+The [MediaPipe v1 archive](UPSTREAM_NOTICE.md) contains two float16 TFLite models. The exporter checks the archive and member SHA-256 values before conversion.
+
+<a id="directory"></a>
+## Files
+
+`export.py` creates the FP32 graphs. `prepare.py` writes calibration tensors and matching YAML files.
+
+<a id="toolchain-targets"></a>
+## OpenExplorer targets
+
+| Target | OE / march | Palm | Landmark | Runtime |
+| --- | --- | --- | --- | --- |
+| x5 | 1.2.8 / bayes-e | x5/palm/palm.bin | x5/landmark/landmark.bin | Python, C++ |
+| s100 | 3.7.0 / nash-e | s100/palm/palm.hbm | s100/landmark/landmark.hbm | Python, C++ |
+| s100p | 3.7.0 / nash-m | s100p/palm/palm.hbm | s100p/landmark/landmark.hbm | Python, C++ |
+| s600 | 3.7.0 / nash-p | s600/palm/palm.hbm | s600/landmark/landmark.hbm | Python, C++ |
+
+<a id="export"></a>
+## Static ONNX
+
+Run from the repository root.For a host-only FP32 run, use Python 3.11 in a virtual environment.
+
+```bash
+O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+S=samples/vision/hand_landmark
+python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
+python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
+```
+
+The exporter folds dequantization, uses fixed convolution pads and replaces channel Pad with Concat. Outputs exclude world coordinates and detector postprocessing. Both opsets use RGB float32 NCHW in [0,1]. Two seeded inputs per graph must satisfy atol=0.001, rtol=0.0001 against TFLite. See `manifest.json` for per-head errors and digests.
+
+<a id="calibration"></a>
+## Calibration
+
+Prepare two disjoint-from-evaluation image folders under `$O`. Put full scenes in `scenes` and upright square hand crops in `crops`. Use all JPEG/PNG files, at least one per folder. Aim for 100 or more representative images per stage. Select x5, s100, s100p or s600 as T.
+
+```bash
+T=x5
+python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --target "$T" --scenes "$O/scenes" --crops "$O/crops"
+```
+
+The max calibrator reads RGB CHW float32. X5 calibrates through the input adapter and needs [0,255]. S calibrates the original graph and needs [0,1]. Both runtime adapters apply 1/255 to camera pixels. Append `--coord-int16` for a separate build to set only `landmarks_conv` output to INT16. The public heads remain float32.
+
+<a id="compile"></a>
+## Compile
+
+Mount the output directory read/write in the matching OE environment. Set O to its mount path and T to the same target as above. Use X5 Mapper 1.24.3 (O2) or S horizon_tc_ui 3.5.3 (O0).
+
+```bash
+cd "$O/$T"
+for stage in palm landmark; do
+  if [ "$T" = x5 ]; then
+    hb_mapper makertbin --model-type onnx -c "$stage.yaml" || exit 1
+  else
+    hb_compile -c "$stage.yaml" || exit 1
+  fi
+done
+```
+
+<a id="validation"></a>
+## Inspect and run
+
+From the build directory check packed X5 or split S NV12 and two or three float outputs. Then follow the board command in the [Python guide](../runtime/python/README.md).
+
+```bash
+ext=hbm
+if [ "$T" = x5 ]; then ext=bin; fi
+for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$stage.$ext"; done
+```
+
+<a id="artifacts"></a>
+## Outputs
+
+All pairs require local compilation. Use the matching target directory under `$O`. No OSS models or board benchmarks are available.
+
+X5 uses `palm_11.onnx` and `landmark_11.onnx`. S uses `palm_17.onnx` and `landmark_17.onnx`. Final paths are in the target table.
+
+<a id="known-gaps"></a>
+## Deployment prerequisites
+
+Supply representative calibration data and evaluate both models on the intended board before deployment.
