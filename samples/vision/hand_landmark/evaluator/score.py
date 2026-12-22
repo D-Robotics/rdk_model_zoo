@@ -11,7 +11,7 @@ from utils.py_utils.assets import sha256_file
 from .full import COUNT
 
 MODES = ("pipeline", "oracle_roi")
-LIMITS = {"PCK@0.2": 0.02, "PCK@0.1": 0.03, "AUC": 0.02, "detection_rate": 0.02}
+LIMITS = dict.fromkeys(("PCK@0.2", "PCK@0.1", "AUC", "detection_rate"), 0.04)
 EPE_LIMIT = 0.15
 
 

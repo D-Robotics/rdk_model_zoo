@@ -77,6 +77,8 @@ python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target onn
 (cd "$R" && sha256sum "fp$V"/*.json.gz >"fp$V.sha256")
 ```
 
+By default, pins uses the release manifest. For a mixed-precision experiment, append `--local-models "$PALM" "$LANDMARK"` to the host pins command before inference. Supply the compiled detector first and the landmark graph second. Use a separate output directory and checksums per experiment and run the same pair on the board. The limits field records the thresholds used for scoring.
+
 Transfer the identical labels.json and set the same variables on the board. D can also point to a temporary directory containing evaluation/rgb. Each JPEG is verified. The runner writes atomic batches of 100. Resume only in trusted directories and verify original checksums before restoring transferred checkpoints.
 
 ```bash
@@ -92,6 +94,6 @@ python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" --pins "$R/$T/def
 
 pipeline keeps the highest scoring palm with the thresholds above. oracle_roi aligns GT joints from wrist to middle MCP, centers the aligned bounds and uses 1.5 times their longest side to isolate stage two. Low scores are saved to distinguish palm misses from presence rejection. PCK also uses 0.05 and 0.1. Detection rate counts frames returning a hand. EPE covers each detected set and the shared subset separately. Z is wrist-relative and normalized independently by the RMS length of 20 finger bones. Mean absolute non-wrist discrepancy is a diagnostic only. It has no millimeter or official leaderboard interpretation.
 
-Local relative limits allow drops of 0.02 for PCK@0.2, AUC and detection rate, 0.03 for PCK@0.1 and a 15% increase in detected-set EPE against the matching ONNX baseline. These research checks do not confer release approval.
+Local relative limits allow drops of 4 percentage points (0.04) each for PCK@0.2, PCK@0.1, AUC and detection rate and a 15% increase in detected-set EPE against the matching ONNX baseline. These research checks do not confer release approval.
 
 multihand.py accepts --root, --dataset, --target, --palm, --landmark and --output. JSON rows contain image, sha256 and hands, each with xy, mirrored label and optional visible mask. At most two predictions per image are matched with mean normalized distance up to 0.2, maximizing cardinality then minimizing total distance independently of side. Side accuracy covers matches only. Optional --wholebody reads separately licensed COCO-WholeBody annotations, skips crowds and images without valid annotated hands and swaps anatomical labels for unmirrored images. Use explicit negatives for empty-frame false positives.

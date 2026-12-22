@@ -50,6 +50,10 @@ The max calibrator reads RGB CHW float32. X5 calibrates through the input adapte
 
 Use a separate output directory and append `--palm-calibration kl` to use KL calibration only for the palm detector. Both stages default to max. Keep the landmark artifact fixed for comparison and exclude evaluation images from calibration.
 
+In a separate build directory, use `--palm-int16` to request INT16 outputs for intermediate palm Conv, PRelu and Add nodes. The four SSD projections retain compiler defaults. Inspect compiler logs and node types for INT8 fallbacks. With default max calibration, swap only the palm artifact and retest the complete pipeline and multi-hand cases.
+
+Add `--landmark-int16` to also request INT16 intermediate features in the landmark graph. Its three output projections keep their defaults unless `--coord-int16` explicitly selects the coordinate projection. Both feature options require the ONNX Python package and may increase model size and latency.
+
 <a id="compile"></a>
 ## Compile
 

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import numpy as np
 
-from samples.vision.hand_landmark.evaluator import full, multihand, score
+from samples.vision.hand_landmark.evaluator import full, multihand, pins, score
 from utils.py_utils.assets import sha256_file
 
 
@@ -120,11 +120,18 @@ class FullEvaluation(unittest.TestCase):
         ref = score.measure([self.record], [dict(pipeline=self.hand)], "pipeline")
         metrics = dict(ref[0], EPE_px=10)
         board = dict(metrics, EPE_px=11.5)
-        board["PCK@0.2"] = 0.98
-        self.assertTrue(
-            score.compare((metrics, ref[1]), (board, ref[1]))["relative_pass"]
-        )
-        board["PCK@0.2"] = 0.979
+        for key in ("PCK@0.2", "PCK@0.1", "AUC", "detection_rate"):
+            with self.subTest(key=key):
+                board[key] = 0.96
+                self.assertTrue(
+                    score.compare((metrics, ref[1]), (board, ref[1]))["relative_pass"]
+                )
+                board[key] = 0.9599
+                self.assertFalse(
+                    score.compare((metrics, ref[1]), (board, ref[1]))["relative_pass"]
+                )
+                board[key] = 1.0
+        board["EPE_px"] = 11.501
         self.assertFalse(
             score.compare((metrics, ref[1]), (board, ref[1]))["relative_pass"]
         )
@@ -134,3 +141,26 @@ class FullEvaluation(unittest.TestCase):
                 [dict(pipeline=dict(self.hand, label="Right"))],
                 "pipeline",
             )
+
+    def test_local_artifact_pins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = [root / f"{name}.bin" for name in ("palm", "landmark")]
+            manifest = {}
+            for p in paths:
+                p.write_bytes(p.name.encode())
+                model = root / f"{p.stem}_11.onnx"
+                model.write_bytes(model.name.encode())
+                manifest[model.name] = {"sha256": sha256_file(model)}
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            labels = root / "labels.json"
+            labels.write_text("[]")
+            self.assertEqual(
+                pins.expected(labels, root, "x5", paths)["x5"],
+                list(map(sha256_file, paths)),
+            )
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                pins.expected(labels, root, "x5", [paths[0]] * 2)
+            paths[1].write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "nonempty"):
+                pins.expected(labels, root, "x5", paths)

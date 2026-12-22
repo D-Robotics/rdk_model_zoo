@@ -30,6 +30,7 @@ class Calibration(unittest.TestCase):
                     scenes=root,
                     crops=root,
                     coord_int16=True,
+                    palm_int16=False,
                     palm_calibration="kl",
                 )
                 ptq.prepare(args)
@@ -67,3 +68,32 @@ class Calibration(unittest.TestCase):
             (root / "palm_17.onnx").write_bytes(b"modified")
             with self.assertRaises(ValueError):
                 ptq.prepare(args)
+
+    def test_feature_precision(self):
+        import onnx
+        from onnx.helper import make_node
+
+        for stage, layout, count in [
+            ("palm", "Transpose", 4),
+            ("landmark", "Flatten", 3),
+        ]:
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as tmp:
+                model = onnx.ModelProto()
+                nodes = model.graph.node
+                nodes.append(make_node("Conv", ["image"], ["feature"], name="feature"))
+                for i in range(count):
+                    name = f"projection_{i}"
+                    nodes.append(make_node("Conv", ["feature"], [name], name=name))
+                    nodes.append(
+                        make_node(layout, [name], [name + "_out"], name=name + "_out")
+                    )
+                path = Path(tmp) / f"{stage}.onnx"
+                onnx.save(model, path)
+                self.assertEqual(
+                    ptq.feature_precision(path, stage),
+                    {"feature": {"ON": "BPU", "OutputType": "int16"}},
+                )
+                nodes.pop()
+                onnx.save(model, path)
+                with self.assertRaisesRegex(ValueError, "projections"):
+                    ptq.feature_precision(path, stage)

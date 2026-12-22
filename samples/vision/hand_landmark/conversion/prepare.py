@@ -49,6 +49,24 @@ def recipe(target, stage, size, int16, palm_calibration="max"):
     )
 
 
+def feature_precision(path, stage):
+    """Request INT16 feature maps without forcing the final projections."""
+    import onnx
+
+    nodes = onnx.load(path).graph.node
+    # Each final projection feeds a layout conversion in the pinned export.
+    layout, count = ("Transpose", 4) if stage == "palm" else ("Flatten", 3)
+    projections = {n.input[0] for n in nodes if n.op_type == layout}
+    if sum(n.op_type == "Conv" and n.output[0] in projections for n in nodes) != count:
+        raise ValueError(f"Expected {count} {stage} projections")
+    ops = {"Conv", "PRelu", "Add", "Clip", "GlobalAveragePool"}
+    return {
+        n.name: {"ON": "BPU", "OutputType": "int16"}
+        for n in nodes
+        if n.op_type in ops and n.output[0] not in projections
+    }
+
+
 def prepare(args):
     """Use scene images for detection and already oriented crops for landmarks."""
     root = args.output_dir
@@ -82,13 +100,14 @@ def prepare(args):
             if args.target != "x5":
                 rgb /= 255.0
             rgb.tofile(cal / f"{i}.rgb")
-        (work / f"{stage}.yaml").write_text(
-            yaml.safe_dump(
-                recipe(
-                    args.target, stage, size, args.coord_int16, args.palm_calibration
-                )
-            )
+        config = recipe(
+            args.target, stage, size, args.coord_int16, args.palm_calibration
         )
+        if getattr(args, f"{stage}_int16", False):
+            config["model_parameters"].setdefault("node_info", {}).update(
+                feature_precision(root / file, stage)
+            )
+        (work / f"{stage}.yaml").write_text(yaml.safe_dump(config))
 
 
 if __name__ == "__main__":
@@ -96,6 +115,8 @@ if __name__ == "__main__":
     for name in ("output-dir", "scenes", "crops"):
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--target", choices=MARCH, required=True)
+    p.add_argument("--palm-int16", action="store_true")
+    p.add_argument("--landmark-int16", action="store_true")
     p.add_argument("--coord-int16", action="store_true")
     p.add_argument("--palm-calibration", choices=("max", "kl"), default="max")
     prepare(p.parse_args())
