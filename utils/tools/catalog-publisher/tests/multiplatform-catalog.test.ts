@@ -155,11 +155,31 @@ describe("multi-platform variant catalog", () => {
     // DStereo publishes one X5 BIN and four S HBMs (S100 x2, S600 x2) as
     // download-only variants with no benchmark rows: 63 families, 911 variants
     // and 760 benchmark rows.
-    expect(catalog.models).toHaveLength(63);
-    expect(variants).toHaveLength(911);
+    // Hand Landmarker adds a palm and landmark pair per board, without benchmark rows.
+    expect(catalog.models).toHaveLength(64);
+    expect(variants).toHaveLength(919);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
+
+    const hands = catalog.models.find((model) => model.id === "hand_landmark");
+    expect(hands?.download_scripts).toEqual(["samples/vision/hand_landmark/model/download.py"]);
+    expect(hands?.assets).toHaveLength(8);
+    expect(hands?.variants).toHaveLength(8);
+    expect(hands?.benchmarks).toEqual([]);
+    for (const board of ["x5", "s100", "s100p", "s600"]) {
+      const pair = hands?.variants?.filter((variant) => variant.hardware === board) ?? [];
+      expect(pair).toHaveLength(2);
+      const prefix = board === "x5" ? "" : board + "/";
+      const ext = board === "x5" ? "bin" : "hbm";
+      for (const [stage, task] of [["palm", "palm-detection"], ["landmark", "hand-landmark"]]) {
+        const assets = pair.find((variant) => variant.task === task)?.assets ?? [];
+        expect(assets).toHaveLength(1);
+        const asset = assets[0]!;
+        expect(asset.sha256).toMatch(/^[0-9a-f]{64}$/);
+        expect(asset.filename).toBe(`${prefix}mediapipe_${stage}_${board}_v2_${asset.sha256?.slice(0, 12)}.${ext}`);
+      }
+    }
 
     const dstereo = catalog.models.find((model) => model.id === "dstereo");
     expect(dstereo?.availability).toBe("download");
@@ -299,7 +319,7 @@ describe("multi-platform variant catalog", () => {
     // 252 after the 2026-11-05 ResNet archive build; 256 after DStereo published
     // its X5 v2.7 BIN together with the other reviewed additions.
     expect(new Set(x5Entries).size).toBe(x5Entries.length);
-    expect(x5Entries).toHaveLength(256);
+    expect(x5Entries).toHaveLength(258);
     expect(x5Entries).toContain("dstereo:DStereoV2.7_int16.bin");
     expect(x5Entries).toContain("sddf:sddf-s-sf-glu-bpu.bin");
     expect(x5Entries).toContain("sddf:sddf-m-sf-glu-bpu.bin");

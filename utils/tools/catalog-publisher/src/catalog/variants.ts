@@ -111,6 +111,8 @@ function familyFromText(value: string): { id: string; name: string } | undefined
 function taskCandidates(value: string): string[] {
   const text = normalized(value);
   const candidates: string[] = [];
+  if (/(^|[-_])palm([-_.]|$)/.test(text)) candidates.push("palm-detection");
+  if (/(^|[-_])landmark([-_.]|$)/.test(text)) candidates.push("hand-landmark");
   // Legacy *_cls_detect_* filenames are image-classification models.
   // Keep old pinned manifests readable while new assets use *_cls_* names.
   if (/(^|[-_])cls[-_]?detect([-_.]|$)/.test(text)) return ["image-classification"];
