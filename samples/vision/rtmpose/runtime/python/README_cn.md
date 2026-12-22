@@ -22,6 +22,8 @@
 
 在仓库根按[手动准备](../../model/README_cn.md)编译，将 X5 人体模型复制到下列路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
 
+在 S 系列板端按[下载说明](../../model/README_cn.md)取得模型，将示例中的 `x5` 改为实际板型，并使用对应的 HBM 路径。
+
 ```bash
 export D="$HOME/rtmpose-work"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"

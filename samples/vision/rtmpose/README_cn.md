@@ -10,12 +10,12 @@
 <a id="directory"></a>
 ## 目录
 
-`conversion/` 导出编译，`model/` 说明手动准备，`runtime/{python,cpp}/` 执行单图推理，`test_data/` 提供示例框，`evaluator/` 配对评测，`tests/` 离线回归。
+`conversion/` 导出编译，`model/` 提供下载和本地编译说明，`runtime/{python,cpp}/` 执行单图推理，`test_data/` 提供示例框，`evaluator/` 配对评测，`tests/` 离线回归。
 
 <a id="support-matrix"></a>
 ## 平台与配置档
 
-Python 和 C++ 实现下列全部组合。各组合需自行编译、上板验证，暂无 OSS 制品。
+Python 和 C++ 实现下列全部组合。X5 需本地编译。S100、S100P 和 S600 各有三个[可下载模型](model/README_cn.md)。查看[配对 AP](evaluator/README_cn.md#reference-results)和[性能数据](tests/README_cn.md#performance)。
 
 | Target | march | opset | NV12 | File |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,25 @@ Python 和 C++ 实现下列全部组合。各组合需自行编译、上板验�
 使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S UCP/DNN 3.13.6 的兼容 RDK OS 镜像。 X5 使用 OE 1.2.8，S 系列使用 3.7.0。依赖、中间模型及校准数据需预留数 GB 磁盘，内存需求随校准数量增加。
 
 <a id="quickstart"></a>
-## X5 快速体验
+## 快速体验
+
+### S100 / S100P / S600
+
+在 S 系列板端的仓库根执行。将 `TARGET` 设为 `s100`、`s100p` 或 `s600`，下载与推理使用同一板型和变体。
+
+```bash
+export D="$HOME/rtmpose-work"
+export TARGET=s100
+python3 -m pip install PyYAML
+bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 --output-dir "$D/models"
+export MODEL="$D/models/rtmpose_body_17_${TARGET}.hbm"
+```
+
+```bash
+bash samples/vision/rtmpose/runtime/python/run.sh --target "$TARGET" --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
+```
+
+### X5
 
 所有命令从仓库根执行。在 x86 Linux 主机的独立 Python 3.10 环境中导出。`D` 指向仓库外目录。
 
@@ -55,7 +73,7 @@ python3 -m pip install numpy==1.23.5 onnx==1.15.0 onnxruntime==1.19.0 opencv-pyt
 python3 -m samples.vision.rtmpose.conversion.export --target x5 --variant body-17 --output-dir "$D/export"
 ```
 
-以下九张人物裁剪图仅供流程验证。部署时使用独立且有代表性的目标图像。
+以下九张人物裁剪图仅供默认 INT8 流程验证。复测精度请参考[评测配置](evaluator/README_cn.md)，使用代表性裁剪图和 `--activation-int16`。部署时使用独立且有代表性的目标图像。
 
 ```bash
 mkdir -p "$D/people"

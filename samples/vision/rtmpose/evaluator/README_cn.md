@@ -67,7 +67,17 @@ python3 -m samples.vision.rtmpose.evaluator.evaluate score "${ARGS[@]}" --sha256
 <a id="reference-results"></a>
 ## 参考结果
 
-暂无发布分数。完成两步后对照 `board` 和 `fp32` 中的同名指标。
+COCO-WholeBody v1.0 完整验证集共 5,000 张。17 点使用 `--dataset coco` 读取同一 WholeBody JSON 的人体字段，手部与全身使用 `--dataset wholebody`。标注框共 6,352 个人体、1,859 只左手、2,097 只右手。AP 为百分制。FP32 使用 ONNX Runtime 1.19.0，两种导出按表中精度显示相同。
+
+| Target | Body AP | Left AP | Right AP | WholeBody AP |
+| --- | ---: | ---: | ---: | ---: |
+| FP32 | 72.53 | 67.14 | 62.90 | 58.96 |
+| x5 | 70.25 | 65.91 | 61.29 | 56.22 |
+| s100 | 72.03 | 67.02 | 62.39 | 58.20 |
+| s100p | 72.03 | 67.02 | 62.39 | 58.20 |
+| s600 | 72.03 | 67.03 | 62.40 | 58.20 |
+
+编译使用 `--activation-int16`，X5 和 S 人体采用 O1，S 手部与全身采用 O0。每类目标使用来自验证集的 32 张裁剪图校准。剔除全部 160 张校准候选图和 100 张调优图，剩余 4,740 张。此切片上 S 系列最大损失为 0.54 AP。X5 人体、左手、右手、全身分别损失 2.32、0.87、1.44、2.59 AP。自行编译的结果受校准集影响。
 
 <a id="boundaries"></a>
 ## 适用范围

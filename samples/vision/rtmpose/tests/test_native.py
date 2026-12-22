@@ -29,5 +29,9 @@ class Native(unittest.TestCase):
                     )
                     subprocess.run(["cmake", "--build", build, "-j2"], check=True)
                     subprocess.run(
+                        ["cmake", "--build", build, "--target", "rtmpose_bench", "-j2"],
+                        check=True,
+                    )
+                    subprocess.run(
                         ["ctest", "--output-on-failure"], cwd=build, check=True
                     )

@@ -155,11 +155,26 @@ describe("multi-platform variant catalog", () => {
     // DStereo publishes one X5 BIN and four S HBMs (S100 x2, S600 x2) as
     // download-only variants with no benchmark rows: 63 families, 911 variants
     // and 760 benchmark rows.
-    expect(catalog.models).toHaveLength(63);
-    expect(variants).toHaveLength(911);
+    // RTMPose adds nine S-series downloads and no historical benchmark rows.
+    expect(catalog.models).toHaveLength(64);
+    expect(variants).toHaveLength(920);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
+
+    const pose = catalog.models.find((model) => model.id === "rtmpose");
+    expect(pose?.download_scripts).toEqual(["samples/vision/rtmpose/model/download.sh"]);
+    expect(pose?.assets).toHaveLength(9);
+    expect(pose?.variants).toHaveLength(9);
+    expect(pose?.benchmarks).toEqual([]);
+    for (const hardware of ["s100", "s100p", "s600"]) {
+      const onBoard = pose?.variants?.filter((row) => row.hardware === hardware);
+      expect(onBoard).toHaveLength(3);
+      for (const asset of onBoard?.flatMap((row) => row.assets) ?? []) {
+        expect(asset.url).toContain(`/rdk_${hardware}/rtmpose/`);
+        expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/);
+      }
+    }
 
     const dstereo = catalog.models.find((model) => model.id === "dstereo");
     expect(dstereo?.availability).toBe("download");

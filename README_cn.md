@@ -158,7 +158,7 @@ python3 main.py \
 | 单目深度估计 | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
 | 双目深度估计 | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | 语义分割 | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
-| 自顶向下姿态估计 | RTMPose (手动编译) | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
+| 自顶向下姿态估计 | RTMPose（X5 编译，S 系列下载） | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
 | 语义分割 | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | 语义分割 | UNet ResNet 系列 | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | 语义分割 | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |

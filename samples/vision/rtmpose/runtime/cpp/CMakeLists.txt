@@ -47,3 +47,8 @@ else()
   target_link_directories(pose PUBLIC ${SDK_LIB})
   target_link_libraries(pose PUBLIC dnn ${ucp})
 endif()
+
+# Explicit target so a normal sample build stays lean.
+find_package(Threads REQUIRED)
+add_executable(rtmpose_bench EXCLUDE_FROM_ALL ${tests}/benchmark.cpp)
+target_link_libraries(rtmpose_bench PRIVATE pose Threads::Threads)

@@ -67,7 +67,17 @@ Capture stores ordered points and source hashes. The score report includes `coun
 <a id="reference-results"></a>
 ## Reference results
 
-No released scores. Compare matching keys under `board` and `fp32` after both commands.
+COCO-WholeBody v1.0 validation, all 5,000 images. The 17-point run uses `--dataset coco` with the body fields in the same WholeBody JSON. Use `--dataset wholebody` for hands and full body. GT boxes yield 6,352 persons, 1,859 left and 2,097 right hands. AP is on a 0–100 scale. FP32 is ONNX Runtime 1.19.0. Both exports round to the same AP.
+
+| Target | Body AP | Left AP | Right AP | WholeBody AP |
+| --- | ---: | ---: | ---: | ---: |
+| FP32 | 72.53 | 67.14 | 62.90 | 58.96 |
+| x5 | 70.25 | 65.91 | 61.29 | 56.22 |
+| s100 | 72.03 | 67.02 | 62.39 | 58.20 |
+| s100p | 72.03 | 67.02 | 62.39 | 58.20 |
+| s600 | 72.03 | 67.03 | 62.40 | 58.20 |
+
+Use `--activation-int16` with O1 for X5 and S body, O0 for S hands and full body. Calibration used 32 crops per subject type from this validation set. Excluding all 160 calibration candidates and 100 tuning images leaves 4,740 images. The largest S-series loss on this slice is 0.54 AP. X5 loses 2.32 body, 0.87 left, 1.44 right and 2.59 whole-body AP. Local builds depend on the calibration set.
 
 <a id="boundaries"></a>
 ## Scope

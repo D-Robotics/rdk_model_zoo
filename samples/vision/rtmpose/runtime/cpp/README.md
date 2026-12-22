@@ -50,6 +50,8 @@ export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 
 From the repository root use [manual preparation](../../model/README.md) and copy the X5 body graph to the path below. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
 
+On S boards, follow the [download instructions](../../model/README.md), replace `x5` with the actual target and use the matching HBM file.
+
 ```bash
 export D="$HOME/rtmpose-work"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"

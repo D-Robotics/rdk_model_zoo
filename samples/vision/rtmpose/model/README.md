@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # RTMPose artifacts
 
 <a id="artifacts"></a>
-## Manual builds
+## Model availability
 
 Each combination is a single top-down graph. Build locally with [conversion](../conversion/README.md).
 
@@ -23,10 +23,26 @@ Each combination is a single top-down graph. Build locally with [conversion](../
 <a id="directory"></a>
 ## Directory
 
-The README pair describes local files. Keep graphs outside this directory.
+`download.sh` runs `download.py`. The downloader reads [the S manifest](../../../../docs/release/s/models.yaml), checks SHA-256 and refuses to replace conflicting files. Keep graphs outside the repository.
 
 <a id="preparation"></a>
 ## Prepare a model
+
+### S100 / S100P / S600
+
+From the repository root on an S board, set `TARGET` to `s100`, `s100p` or `s600`. Use the same target and variant for download and inference.
+
+```bash
+export D="$HOME/rtmpose-work"
+export TARGET=s100
+python3 -m pip install PyYAML
+bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 --output-dir "$D/models"
+export MODEL="$D/models/rtmpose_body_17_${TARGET}.hbm"
+```
+
+All three arguments are required. Choose `body-17`, `hand-21` or `wholebody-133`. Pass the downloaded HBM to either runtime with `--model-path`.
+
+### X5
 
 From the repository root in the export environment set `D` as below. Prepare subject crops in `$D/people`, then run the second command block for compilation in X5 OE with the same environment variables. If downloading fails, supply the matching [pinned checkpoint](../conversion/weights.json) via `--weights FILE`.
 
@@ -58,4 +74,16 @@ Copy `$D/build/compiled/` to the board. Pass the exact file using `--model-path`
 <a id="formats-checksums"></a>
 ## Checksums
 
-Local BIN/HBM builds have `sha256: null (unknown)` in the absence of a release record. Compare `sha256sum` at both ends. Export checks the full checkpoint hash before loading.
+Locally compiled X5 BIN files have no published digest (`sha256: null (unknown)`). Verify both ends of each transfer. The downloadable HBM files use the following hashes.
+
+| HBM | SHA-256 |
+| --- | --- |
+| [rtmpose_body_17_s100.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_body_17_s100.hbm) | `d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7` |
+| [rtmpose_hand_21_s100.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_hand_21_s100.hbm) | `ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13` |
+| [rtmpose_wholebody_133_s100.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_wholebody_133_s100.hbm) | `398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd` |
+| [rtmpose_body_17_s100p.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_body_17_s100p.hbm) | `6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab` |
+| [rtmpose_hand_21_s100p.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_hand_21_s100p.hbm) | `dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275` |
+| [rtmpose_wholebody_133_s100p.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p.hbm) | `8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a` |
+| [rtmpose_body_17_s600.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_body_17_s600.hbm) | `8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c` |
+| [rtmpose_hand_21_s600.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_hand_21_s600.hbm) | `06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3` |
+| [rtmpose_wholebody_133_s600.hbm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_wholebody_133_s600.hbm) | `834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da` |
