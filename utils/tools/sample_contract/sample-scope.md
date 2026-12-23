@@ -71,3 +71,4 @@ scope.
 | vision | yoloworld |
 | vision | sddf |
 | vision | dstereo |
+| vision | rtmpose |

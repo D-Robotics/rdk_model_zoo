@@ -53,6 +53,7 @@
 | [yolo26_depth](vision/yolo26_depth/README_cn.md) | [conversion](vision/yolo26_depth/conversion/README_cn.md) | [evaluator](vision/yolo26_depth/evaluator/README_cn.md) |
 | [depth_anything_v2](vision/depth_anything_v2/README_cn.md) | [conversion](vision/depth_anything_v2/conversion/README_cn.md) | [evaluator](vision/depth_anything_v2/evaluator/README_cn.md) |
 | [dstereo](vision/dstereo/README_cn.md) | — | — |
+| [rtmpose](vision/rtmpose/README_cn.md) | [conversion](vision/rtmpose/conversion/README_cn.md) | [evaluator](vision/rtmpose/evaluator/README_cn.md) |
 | [lanenet](vision/lanenet/README_cn.md) | [conversion](vision/lanenet/conversion/README_cn.md) | [evaluator](vision/lanenet/evaluator/README_cn.md) |
 | [diffusiondrive](vision/diffusiondrive/README_cn.md) | [conversion](vision/diffusiondrive/conversion/README_cn.md) | [evaluator](vision/diffusiondrive/evaluator/README_cn.md) |
 | [bytetrack](vision/bytetrack/README_cn.md) | [conversion](vision/bytetrack/conversion/README_cn.md) | [evaluator](vision/bytetrack/evaluator/README_cn.md) |
