@@ -842,6 +842,10 @@ code, pre, kbd { font-family: var(--font-mono); }
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr) 232px;
 }
+@media (min-width: 1081px) {
+  .instrument.performance-only { grid-template-columns: 204px minmax(0, 1fr); }
+  .instrument.performance-only .inst-center { border-right: 0; }
+}
 .inst-rail {
   border-right: 1px solid var(--line);
   background: var(--panel);

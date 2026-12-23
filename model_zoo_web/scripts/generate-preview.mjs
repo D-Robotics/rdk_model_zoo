@@ -19,6 +19,7 @@ import { loadFamilyInferenceBanners } from './family-banner-assets.mjs';
 import { applyReviewedCovers } from './reviewed-cover-assets.mjs';
 import { buildPendingModels } from './pending-preview.mjs';
 import { isPublishedDownloadSource } from './model-download-policy.mjs';
+import { compilerSummary } from './oe-compiler-summary.mjs';
 import { runtimeInputProperties } from './runtime-input-properties.mjs';
 
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
@@ -351,10 +352,15 @@ const resolveInputFile = async (value, label) => {
   return path;
 };
 const oeDataCache = new Map();
-const loadOeData = async (value, label) => {
+const loadOeData = async (value, label, release, digest) => {
   const path = await resolveInputFile(value, label);
   if (oeDataCache.has(path)) return oeDataCache.get(path);
-  const oeData = JSON.parse(await readFile(path, 'utf8'));
+  const bytes = await readFile(path);
+  const oeData = JSON.parse(bytes);
+  if (oeData.compiler_report && !oeData.schema_version) {
+    if (sha256Bytes(bytes) !== digest) throw new Error(label + ' compiler report digest mismatch');
+    return compilerSummary(oeData, release);
+  }
   if (oeData.schema_version !== 1) {
     throw new Error(`${label} has unsupported schema_version: ${oeData.schema_version}`);
   }
@@ -373,6 +379,7 @@ const pendingIds = new Set((fullCatalog.models || [])
   .map(record => record.id));
 
 const taskMetadata = {
+  'hand-landmark': { id: taskRegistry.tasks['hand-landmark'].facet_id, label: taskRegistry.tasks['hand-landmark'].label_zh },
   reid: { id: 'person-reidentification', label: '行人重识别', description: '行人外观特征提取与检索模型' },
   detect: { id: 'object-detection', label: '目标检测', description: 'COCO 目标检测模型' },
   classify: { id: 'image-classification', label: '图像分类', description: '图像分类模型' },
@@ -550,6 +557,7 @@ for (const record of catalog.models || []) {
           oeData = await loadOeData(
             releaseInput.oe_data,
             `MODEL_ZOO_INPUTS.releases.${releaseId}.oe_data`,
+            release, releaseInput.oe_data_sha256,
           );
           if (oeData.provenance.artifact_sha256 !== artifact.sha256) {
             throw new Error(
@@ -704,6 +712,18 @@ for (const record of catalog.models || []) {
             }),
           },
         } : {}),
+        ...(release.download_command && sourceUrl ? {
+          samplePath: record.sample_path,
+          upstreamModelUrl: release.provenance.source_weight_url,
+          documents: {
+            runtime: sourceUrl + '/runtime/python/README_cn.md',
+            conversion: sourceUrl + '/conversion/README_cn.md',
+          },
+          documentsEn: {
+            runtime: sourceUrl + '/runtime/python/README.md',
+            conversion: sourceUrl + '/conversion/README.md',
+          },
+        } : {}),
         sample: `${record.source}/${record.family}/${record.task}/${variant.size}`,
         source: sourceUrl,
         ...(record.id === 'rtmpose/rtmpose/pose' ? {
@@ -735,6 +755,7 @@ for (const record of catalog.models || []) {
         licenseUrl: (release.license || record.model_license || record.license)?.url,
         ...(converted ? { validation: release.validation, metadataRevision: release.metadata_revision,
           releaseManifestUrl: artifact.release_manifest_url, checksumsUrl: artifact.checksums_url } : {}),
+        ...(release.download_command ? { downloadCommand: release.download_command } : {}),
         ...(release.runtime_command ? { runtimeCommand: release.runtime_command } : {}),
         shape: (variant.input.source?.shape || [1, 3, variant.input.height, variant.input.width]).join(' × '),
         reportUrl,
@@ -825,10 +846,11 @@ for (const record of catalog.models || []) {
         },
       });
       if (converted && !performance.tool) delete models.at(-1).benchmark.timing;
+      const model = release.conversion?.model || variant.model;
       properties[id] = {
-        ...(variant.model?.parameter_count ? { parameterCount: Number(variant.model.parameter_count) } : {}),
-        ...(variant.model?.gflops ? { gflops: Number(variant.model.gflops) } : {}),
-        ...(variant.model?.measurement_method ? { computeMethod: variant.model.measurement_method } : {}),
+        ...(model?.parameter_count ? { parameterCount: Number(model.parameter_count) } : {}),
+        ...(model?.gflops ? { gflops: Number(model.gflops) } : {}),
+        ...(model?.measurement_method ? { computeMethod: model.measurement_method } : {}),
         inputShape: variant.input.source?.shape || [1, 3, variant.input.height, variant.input.width],
         sourceInput: variant.input.source,
         runtimeInput: runtimeInputProperties(release, variant.input),

@@ -1,0 +1,88 @@
+{
+  "provenance": {
+    "artifact_sha256": "94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7",
+    "html_sha256": "3ac44da52748c8a2993335b1c793cfe6e88880123b85751eb8ca93f0bb291288",
+    "source_json_sha256": "99de5c7ce20954906432fef05e11f329a350c443d4e88cf71909d3456a631ae2"
+  },
+  "compiler_report": {
+    "summary": {
+      "BPU OPs per frame (effective)": 662695616,
+      "BPU OPs per run (effective)": 662695616,
+      "BPU PE number": 1,
+      "BPU core number": 1,
+      "BPU march": "B25E",
+      "DDR bytes per frame": 2819056,
+      "DDR bytes per run": 2819056,
+      "DDR bytes per second": 4808985237,
+      "DDR megabytes per frame": 2.688,
+      "DDR megabytes per run": 2.688,
+      "DDR megabytes per second": 4586.2,
+      "FPS": 1705.88,
+      "HBDK version": "3.49.15",
+      "compiling options": "-f hbir -m /tmp/tmp2nkntdcp/hand_landmarks_detector_subgraph_0.hbir -o /tmp/tmp2nkntdcp/hand_landmarks_detector_subgraph_0.hbm --march bayes-e --progressbar --O2 --core-num 1 --fast --jobs 2 --input-layout NHWC --output-layout NHWC --input-source pyramid",
+      "frame per run": 1,
+      "frame per second": 1705.88,
+      "input features": [
+        [
+          "input name",
+          "input size"
+        ],
+        [
+          "image",
+          "1x224x224x3"
+        ]
+      ],
+      "interval computing unit utilization": [
+        0.87,
+        0.977,
+        0.843,
+        0.69,
+        0.254,
+        0.347
+      ],
+      "interval computing units utilization": [
+        0.87,
+        0.977,
+        0.843,
+        0.69,
+        0.254,
+        0.347
+      ],
+      "interval loading bandwidth (megabytes/s)": [
+        1172,
+        1245,
+        3715,
+        6335,
+        6672,
+        5856
+      ],
+      "interval number": 6,
+      "interval storing bandwidth (megabytes/s)": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4
+      ],
+      "interval time (ms)": 0.1,
+      "latency (ms)": 0.59,
+      "latency (ms) by segments": [
+        0.586
+      ],
+      "latency (us)": 586.2,
+      "loaded bytes per frame": 2818016,
+      "loaded bytes per run": 2818016,
+      "model json CRC": "8bd0d636",
+      "model json file": "/tmp/tmp2nkntdcp/hand_landmarks_detector_subgraph_0.hbir",
+      "model name": "hand_landmarks_detector_subgraph_0",
+      "model param CRC": "00000000",
+      "multicore sync time (ms)": 0.0,
+      "run per second": 1705.88,
+      "runtime version": "3.15.55.0",
+      "stored bytes per frame": 1040,
+      "stored bytes per run": 1040,
+      "worst FPS": 1705.88
+    }
+  }
+}

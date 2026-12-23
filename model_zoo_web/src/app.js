@@ -10,6 +10,7 @@
     '目标检测':     { key: 'detect',     domain: 'vision',     zh: '目标检测',   en: 'Object detection' },
     '旋转框检测':   { key: 'obb',        domain: 'vision',     zh: '旋转框检测', en: 'Oriented detection' },
     '实例分割':     { key: 'seg',        domain: 'vision',     zh: '实例分割',   en: 'Instance segmentation' },
+    '手部关键点':   { key: 'hand-landmark', domain: 'vision', zh: '手部关键点', en: 'Hand landmarks' },
     '姿态估计':     { key: 'pose',       domain: 'vision',     zh: '姿态估计',   en: 'Pose estimation' },
     '图像分类':     { key: 'cls',        domain: 'vision',     zh: '图像分类',   en: 'Image classification' },
     '深度估计':     { key: 'depth',      domain: 'vision',     zh: '深度估计',   en: 'Depth estimation' },
@@ -635,7 +636,7 @@
     if (primary) {
       steps.push({
         title: t('dlStep'),
-        cmd: `wget -O ${primary.filename} \\\n  ${primary.url}`,
+        cmd: asset.downloadCommand || `wget -O ${primary.filename} \\\n  ${primary.url}`,
       });
     }
     if (asset.runtimeCommand) {
@@ -654,6 +655,7 @@
     const primaryFile = asset.assets?.[0];
     const isOfficial = asset.releaseStatus === 'official';
     const isReleased = asset.releaseStatus === 'released';
+    const isHandPair = asset.catalogId === 'hand_landmark/mediapipe_hands/hand-landmark';
     const perfList = asset.benchmark?.performance || [];
     const e2eList = asset.benchmark?.endToEnd || [];
     const accList = asset.benchmark?.accuracy || [];
@@ -688,7 +690,7 @@
       accHTML = `<div class="inst-acc-hd"><h3>OellmRuntime</h3></div>
         <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>SDK v${esc(src.sdk_version || '2.0.0')}</small></div>
         <div class="acc-tile"><span>PACKAGE SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>${esc((primaryFile?.format || 'zip').toUpperCase())}</small></div>`;
-    } else if (isReleased && perfList.length) {
+    } else if ((isReleased || (isHandPair && asset.releaseStatus === 'converted')) && perfList.length) {
       const latObj = perfList.find(p => p.metric === 'latency' && (p.concurrency || 1) === state.conc)
         || perfList.find(p => p.metric === 'latency');
       const thruObj = perfList.find(p => p.metric === 'throughput' && (p.concurrency || 1) === state.conc)
@@ -761,7 +763,7 @@
           </div>
           <div class="acc-tile"><span>${t('accRef')}</span><strong>${refNum != null ? refNum.toFixed(2) : '—'}</strong><small>${esc(metricLabel)}</small></div>
           <div class="acc-tile"><span>${t('accDev')}</span><strong class="is-accent">${devNum != null ? devNum.toFixed(2) : '—'}</strong><small>RDK ${state.chip}${deltaStr ? ` (${deltaStr})` : ''}</small></div>`;
-      } else {
+      } else if (isReleased) {
         accHTML = `<div class="inst-acc-hd"><h3>${t('accTitle')}</h3></div>
           <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>RDK ${state.chip}</small></div>
           <div class="acc-tile"><span>VALIDATION</span><strong class="is-accent">Passed</strong><small>On-Board</small></div>`;
@@ -805,7 +807,7 @@
         ${fam.coverImage ? `<div class="hero-media"><img src="${esc(fam.coverImage)}" alt="${esc(fam.name)}" onerror="this.onerror=null;this.src='assets/pending-cover.svg'"></div>` : ''}
       </section>
 
-      <section class="instrument">
+      <section class="instrument${accHTML ? '' : ' performance-only'}">
         <div class="inst-rail">
           <div class="inst-rail-title">${t('railTitle')} (${fam.variants.length})</div>
           ${fam.variants.map(v => `<button type="button" class="${v.name === variant.name ? 'is-on' : ''}" data-vname="${esc(v.name)}" title="${esc(v.name)}">${esc(railLabel(v.name, fam.name))}</button>`).join('')}
@@ -831,7 +833,7 @@
           </div>` : ''}
         </div>
 
-        <div class="inst-acc">${accHTML}</div>
+        ${accHTML ? `<div class="inst-acc">${accHTML}</div>` : ''}
       </section>
 
       <div class="detail-lower">
@@ -859,6 +861,7 @@
               <div class="spec-item"><dt>Target Hardware</dt><dd>${esc(asset.hardware || 'RDK ' + state.chip)}</dd></div>
               <div class="spec-item"><dt>Input Shape</dt><dd>${esc(asset.shape || '—')}</dd></div>
               <div class="spec-item"><dt>Precision</dt><dd>${esc(getPrecisionLabel(asset))}</dd></div>
+              ${isHandPair && asset.checksumsUrl ? `<div class="spec-item"><dt>SHA-256</dt><dd><a href="${esc(asset.checksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS ↗</a></dd></div>` : ''}
               ${asset.poseProfile ? `
               <div class="spec-item"><dt>Parameters</dt><dd>${asset.poseProfile.parameterCount.toLocaleString()} · ${asset.poseProfile.gflops.toFixed(3)} GFLOPs</dd></div>
               <div class="spec-item"><dt>SimCC</dt><dd>${asset.poseProfile.outputs.map(o => esc(o.name + ' ' + o.shape.join(' × '))).join('<br>')}</dd></div>
