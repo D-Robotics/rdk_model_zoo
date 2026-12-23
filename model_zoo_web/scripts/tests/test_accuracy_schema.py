@@ -17,10 +17,12 @@ class AccuracySchemaTest(unittest.TestCase):
             accuracy = {
                 "dataset": profile.get("dataset", "test dataset"),
                 "task": task,
-                "images": 100,
+                "images": profile.get("expected_images", 100),
                 "float_onnx": stage,
                 "runtime": stage,
             }
+            if "expected_instances" in profile:
+                accuracy["instances"] = profile["expected_instances"]
             if profile.get("evaluation_scope"):
                 accuracy["evaluation_scope"] = profile["evaluation_scope"]["value"]
             with self.subTest(task=task):
@@ -79,6 +81,24 @@ class AccuracySchemaTest(unittest.TestCase):
         accuracy["dataset"] = "DOTA test"
         with self.assertRaisesRegex(build_catalog.CatalogError, r"dataset must be DOTA val"):
             build_catalog.validate_accuracy(accuracy, "obb", "fixture.accuracy")
+
+    def test_full_split_counts_cannot_be_replaced_by_smoke_runs_or_camera_counts(self):
+        for task, profile in build_catalog.ACCURACY_SCHEMA["tasks"].items():
+            count = profile.get("expected_images")
+            if count is None:
+                continue
+            stage = {field: 0.5 for field in profile["required"]}
+            record = {"task": task, "dataset": profile.get("dataset", "test dataset"),
+                      "images": count, "float_onnx": stage, "runtime": stage}
+            if "expected_instances" in profile:
+                record["instances"] = profile["expected_instances"]
+            if profile.get("evaluation_scope"):
+                record["evaluation_scope"] = profile["evaluation_scope"]["value"]
+            build_catalog.validate_accuracy(record, task, "fixture")
+            for wrong in (1, count - 1, count * 2, str(count), True):
+                with self.subTest(task=task, count=wrong):
+                    with self.assertRaisesRegex(build_catalog.CatalogError, "images"):
+                        build_catalog.validate_accuracy({**record, "images": wrong}, task, "fixture")
 
 
 if __name__ == "__main__":

@@ -420,6 +420,10 @@ const displayNames = (record, size, variant = null) => {
       .map(part => (/^\d/.test(part) ? part : part[0].toUpperCase() + part.slice(1))).join(' ');
     return { model: record.name, variant: `${record.name} ${sizeName}` };
   }
+  if (task === 's3d') {
+    const name = family.replace(/^yolo/i, 'YOLO');
+    return { model: name + ' Stereo 3D', variant: explicitVariant || name + size + ' Stereo 3D' };
+  }
   const familyName = /^yoloe/i.test(family)
     ? family.replace(/^yoloe/i, 'YOLOE')
     : family.replace(/^yolo/i, 'YOLO');
@@ -605,6 +609,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;
