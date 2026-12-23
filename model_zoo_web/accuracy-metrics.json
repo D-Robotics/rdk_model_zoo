@@ -112,6 +112,41 @@
         }
       ]
     },
+    "ocr-rec": {
+      "expected_images": 3000,
+      "required": [
+        "exact_accuracy",
+        "casefold_accuracy"
+      ],
+      "dataset": "IIIT5K",
+      "evaluation_scope": {
+        "value": "iiit5k_test_3000_lexicon_free",
+        "labels": {
+          "zh": "IIIT5K 测试集 · 3000 张单词裁剪图 · 无词典",
+          "en": "IIIT5K test · 3000 word crops · lexicon-free"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "exact_accuracy",
+          "field": "exact_accuracy",
+          "metric": "ocr-word-exact",
+          "labels": {
+            "zh": "整词准确率（区分大小写）",
+            "en": "Exact word accuracy"
+          }
+        },
+        {
+          "receipt_field": "casefold_accuracy",
+          "field": "casefold_accuracy",
+          "metric": "ocr-word-casefold",
+          "labels": {
+            "zh": "整词准确率（忽略大小写）",
+            "en": "Case-insensitive word accuracy"
+          }
+        }
+      ]
+    },
     "obb": {
       "required": ["map_50"],
       "dataset": "DOTA val",

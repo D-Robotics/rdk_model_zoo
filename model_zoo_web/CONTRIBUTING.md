@@ -298,6 +298,7 @@ variants:
 - 明确数据集、任务和完整评测图片数量。
 - 同时记录浮点基线和板端 Runtime 结果。
 - 浮点基线必须说明真实模型阶段，例如导出的 FP32 ONNX，不能笼统写成原模型。
+- `ocr-rec` 使用 `IIIT5K` 测试集全部 3,000 张单词裁剪图，`evaluation_scope` 为 `iiit5k_test_3000_lexicon_free`。禁用词典纠错。整词完全一致和仅做 Unicode casefold 后一致的准确率均为 0 到 1 的比值，保留空格和标点。检测、裁剪和整图 OCR 精度另计。 此协议仅适用于该英文单词测试集。中文等其他语种需单独定义数据集和评测协议，文本方向分类也应单独评测。
 - COCO Detect 至少记录 mAP50-95、mAP50 和 mAP75。
 - `accuracy-metrics.json` 是 Catalog 校验、预览序列化和详情页标签共用的任务指标表；精度统一用 `[0, 1]` 比例记录。
 - 浮点评测和板端评测 receipt 到 Web `accuracy` 字段的映射如下；存在有效同集对比证据时，分别填入 `float_onnx` 与 `runtime`，不从单独的板端结果推导浮点值：
@@ -310,6 +311,7 @@ variants:
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
+  | 文字识别 | `exact_accuracy`、`casefold_accuracy` | `exact_accuracy`、`casefold_accuracy` |
 
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。

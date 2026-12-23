@@ -18,6 +18,8 @@
     'track':        { key: 'track',      domain: 'vision',     zh: '目标跟踪',   en: 'Object tracking' },
     '视觉特征提取': { key: 'embed',      domain: 'vision',     zh: '视觉特征提取', en: 'Image embedding' },
     'ocr-det':      { key: 'ocr-det',    domain: 'vision',     zh: '文字检测',   en: 'Text detection' },
+    get '文字识别'() { return this['ocr-rec']; },
+    get 'ocr-text-recognition'() { return this['ocr-rec']; },
     'ocr-rec':      { key: 'ocr-rec',    domain: 'vision',     zh: '文字识别',   en: 'Text recognition' },
     'lpr':          { key: 'lpr',        domain: 'vision',     zh: '车牌识别',   en: 'License plate recognition' },
     '人像抠图':     { key: 'matting',    domain: 'vision',     zh: '人像抠图',   en: 'Portrait matting' },

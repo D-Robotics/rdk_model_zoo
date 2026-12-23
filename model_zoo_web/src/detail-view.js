@@ -96,8 +96,8 @@
       { metric: 'detection-recall', zh: '检测召回率', en: 'Detection recall' },
     ],
     'ocr-rec': [
-      { metric: 'recognition-accuracy', zh: '识别准确率', en: 'Recognition accuracy' },
-      { metric: 'cer', zh: '字符错误率', en: 'Character error rate' },
+      { metric: 'ocr-word-exact', zh: '整词准确率（区分大小写）', en: 'Exact word accuracy' },
+      { metric: 'ocr-word-casefold', zh: '整词准确率（忽略大小写）', en: 'Case-insensitive word accuracy' },
     ],
     similarity: [
       { metric: 'clip-zeroshot-top1', zh: 'CLIP zero-shot Top-1', en: 'CLIP zero-shot Top-1' },
