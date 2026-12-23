@@ -8,7 +8,7 @@
 使用可解码的 JPEG 或 PNG，可下载下方 MediaPipe 示例图或自备图像。 以下命令从仓库根目录执行。在主机按[转换指南](../conversion/README_cn.md)导出并编译两个模型，按下列路径转存到板卡。以 X5 为例，在板端执行。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"

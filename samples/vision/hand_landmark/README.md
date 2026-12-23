@@ -37,7 +37,7 @@ Use a matching RDK Ubuntu 22.04 or 24.04 image with Python 3.10+, NumPy, OpenCV 
 Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
 python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
@@ -61,7 +61,7 @@ END
 Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"

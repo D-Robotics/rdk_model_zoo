@@ -35,7 +35,7 @@
 按[转换指南](../../conversion/README_cn.md)编译两个制品，按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。 每次构建显式指定 RDK_TARGET，X5 定义 HAND_X5。主机单测在配置时追加 `-DHAND_FAKE_SDK=ON`，构建后运行 CTest。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cmake -S "$S/runtime/cpp" -B "$O/build/x5" -DRDK_TARGET=x5 -DSDK_ROOT=/usr/hobot
 cmake --build "$O/build/x5" -j2

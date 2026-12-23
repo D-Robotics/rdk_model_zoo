@@ -25,7 +25,7 @@ The two README files describe external files.
 Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
@@ -52,7 +52,7 @@ Pass absolute paths with `--palm-model` and `--landmark-model`. For `--skip-palm
 The release manifests pin both hashes. The links below open original OE reports and board receipts.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cd "$O/x5"
 sha256sum palm/palm.bin landmark/landmark.bin > SHA256SUMS

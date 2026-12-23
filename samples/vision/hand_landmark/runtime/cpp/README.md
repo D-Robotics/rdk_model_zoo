@@ -35,7 +35,7 @@ Use CMake ≥ 3.16, C++17, OpenCV 4 development files and SDK headers and librar
 Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. Set RDK_TARGET explicitly for each build. The X5 build defines HAND_X5. For host tests append `-DHAND_FAKE_SDK=ON` and run CTest.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cmake -S "$S/runtime/cpp" -B "$O/build/x5" -DRDK_TARGET=x5 -DSDK_ROOT=/usr/hobot
 cmake --build "$O/build/x5" -j2

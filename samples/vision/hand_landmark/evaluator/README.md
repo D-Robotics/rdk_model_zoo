@@ -23,9 +23,9 @@ Use a matching RDK Ubuntu 22.04 or 24.04 image with Python 3.10+, NumPy, OpenCV 
 Run from the repository root. Set the same variables on each machine. Use read-only copies of the same images and labels. Run the first two commands on the host, the third on X5, and the comparison on the host after transferring the board output. Preserve the two printed SHA-256 values as F and B.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-D=/home/jasperxzy/work/_shared/freihand
+D="$HOME/datasets/freihand"
 E=samples.vision.hand_landmark.evaluator
 python3 -m "$E.freihand" --root "$D" --output "$O/set.json" --start 0 --count 100
 python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/float.json" predict --target onnx --palm-model "$O/palm_11.onnx" --landmark-model "$O/landmark_11.onnx"
@@ -62,8 +62,8 @@ The training subset above is a smoke check. The full protocol uses all 3,960 ima
 Prepare one manifest on the host. The example pins X5 graphs. For S100, S100P and S600 use the lowercase board name for T, V=17 and EXT=hbm. Run each opset baseline once.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
-D=/home/jasperxzy/work/_shared/datasets/FreiHAND_pub_v2_eval.zip
+O="$HOME/hand_landmark_outputs"
+D="$HOME/datasets/FreiHAND_pub_v2_eval.zip"
 E=samples.vision.hand_landmark.evaluator
 R="$O/evaluation"
 mkdir -p "$R"

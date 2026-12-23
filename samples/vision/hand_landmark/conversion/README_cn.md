@@ -28,7 +28,7 @@
 以下命令从仓库根目录执行。主机 FP32 快速体验使用 Python 3.11 虚拟环境。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
 python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"

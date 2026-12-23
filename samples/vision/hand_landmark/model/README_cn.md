@@ -25,7 +25,7 @@
 在板端仓库根目录执行。下载器依赖 PyYAML，校验两份 SHA-256，已有文件不覆盖。自行编译时跳过下载步骤。以下以 X5 为例。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
@@ -52,7 +52,7 @@ python3 -m json.tool "$O/result/hands.json"
 公开制品的 SHA-256 来自发布清单。下表链接至原始 OE 报告与板测记录。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cd "$O/x5"
 sha256sum palm/palm.bin landmark/landmark.bin > SHA256SUMS

@@ -23,9 +23,9 @@
 以下命令从仓库根目录执行。两端分别设置相同变量，使用相同的只读图像和标注。前两条 Python 命令在主机执行，第三条在 X5 执行。将板端结果传回主机后再比较。将两次 predict 打印的 SHA-256 分别保存为 F 和 B。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-D=/home/jasperxzy/work/_shared/freihand
+D="$HOME/datasets/freihand"
 E=samples.vision.hand_landmark.evaluator
 python3 -m "$E.freihand" --root "$D" --output "$O/set.json" --start 0 --count 100
 python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/float.json" predict --target onnx --palm-model "$O/palm_11.onnx" --landmark-model "$O/landmark_11.onnx"
@@ -62,8 +62,8 @@ python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/metric
 主机先生成一次清单并固定输入哈希。以下以 X5 为例。S100、S100P、S600 使用对应小写 T、V=17、EXT=hbm。每个 opset 的基线只需运行一次。
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
-D=/home/jasperxzy/work/_shared/datasets/FreiHAND_pub_v2_eval.zip
+O="$HOME/hand_landmark_outputs"
+D="$HOME/datasets/FreiHAND_pub_v2_eval.zip"
 E=samples.vision.hand_landmark.evaluator
 R="$O/evaluation"
 mkdir -p "$R"

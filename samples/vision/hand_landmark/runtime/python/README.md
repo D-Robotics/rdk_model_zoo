@@ -27,7 +27,7 @@ python3 -c "import cv2, numpy, hbm_runtime"
 Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. See the [download instructions](../../model/README.md). Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
 
 ```bash
-O=/home/jasperxzy/work/_sandbox/hand_landmark/outputs
+O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 mkdir -p "$O"
 curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
@@ -72,7 +72,7 @@ from pathlib import Path
 import cv2
 from samples.vision.hand_landmark.runtime.python.pipeline import HandPipeline
 
-root = Path("/home/jasperxzy/work/_sandbox/hand_landmark/outputs")
+root = Path.home() / "hand_landmark_outputs"
 image = cv2.imread(str(root/"hand.jpg"))
 model = HandPipeline(root/"x5/palm/palm.bin", root/"x5/landmark/landmark.bin", "x5")
 try:
