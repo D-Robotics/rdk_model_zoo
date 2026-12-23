@@ -70,15 +70,15 @@
       pendingBoxDesc: '当前可直接下载预编译产物并在板端运行，或点击下方链接查看 OE 编译器估算与逐层量化相似度报告。',
       qsTitle: '快速上手', fullGuide: '仓库源码 ↗', dlStep: '下载预编译模型', runStep: '运行板端推理 / 性能测试',
       copy: '复制', copied: '已复制', propsTitle: '技术规格',
-      resTitle: '开发资源', resSample: '示例源码 (GitHub)', resUpstream: '上游开源权重', resOeHtml: '原始 OE HTML 报告',
+      resTitle: '开发资源', resSample: '示例源码 (GitHub)', resUpstream: '上游开源权重', resOeHtml: '下载原始 OE HTML 报告',
       resEval: '精度 / 性能评测报告', resDocSample: '示例说明文档', resDocRuntime: '板端运行指南', resDocConv: '模型转换配置',
       resOfficialBench: '官方 SDK 基准文档', licTitle: '模型许可',
       dlgKicker: '获取预编译模型', dlgChip: '1. 选择目标芯片', dlgSize: '2. 选择模型变体',
       dlgVars: n => `${n} 个变体`, dlgLat: '延迟', dlgFileSz: '文件大小', dlgArt: '当前选中产物', dlgBtn: '下载模型',
-      repTitle: 'OE 转换与量化报告', repBack: '返回模型详情', repOpenHtml: '打开原始 HTML ↗',
+      repTitle: 'OE 转换与量化报告', repBack: '返回模型详情', repOpenHtml: '下载原始 HTML ↓',
       repOverview: '概览', repQuant: '逐层量化', repRaw: '原始 JSON',
       repLoading: '正在加载 OE 转换与量化报告…',
-      repError: '未能加载在线 JSON 报告（可能受网络环境影响），可直接打开原始 HTML 报告。',
+      repError: '未能加载在线 JSON 报告（可能受网络环境影响），可下载原始 HTML 报告。',
       repSearch: '搜索算子节点名或类型…', unitAll: '执行单元：全部', opAll: '算子类型：全部',
       repShowing: (n, tot) => `显示 ${n} / ${tot} 个量化节点`,
       repCompEst: '编译器估算 (Subgraphs)', repBoardMsr: '板端实测拆解',
@@ -115,15 +115,15 @@
       pendingBoxDesc: 'Precompiled artifact is ready to download and run. Inspect the live OE report below for compiler latency and cosine similarity.',
       qsTitle: 'Quick start', fullGuide: 'Sample repo ↗', dlStep: 'Download precompiled model', runStep: 'Run on-board inference / benchmark',
       copy: 'Copy', copied: 'Copied', propsTitle: 'Technical Details',
-      resTitle: 'Resources', resSample: 'Sample source (GitHub)', resUpstream: 'Upstream weights', resOeHtml: 'Original OE HTML report',
+      resTitle: 'Resources', resSample: 'Sample source (GitHub)', resUpstream: 'Upstream weights', resOeHtml: 'Download original OE HTML report',
       resEval: 'Evaluation report', resDocSample: 'Sample docs', resDocRuntime: 'Runtime guide', resDocConv: 'Conversion config',
       resOfficialBench: 'Official SDK benchmark', licTitle: 'License',
       dlgKicker: 'Precompiled Artifact', dlgChip: '1. Select chipset', dlgSize: '2. Select variant',
       dlgVars: n => `${n} variants`, dlgLat: 'Latency', dlgFileSz: 'Size', dlgArt: 'Selected artifact', dlgBtn: 'Download',
-      repTitle: 'OE Conversion & Quantization Report', repBack: 'Back to model', repOpenHtml: 'Open original HTML ↗',
+      repTitle: 'OE Conversion & Quantization Report', repBack: 'Back to model', repOpenHtml: 'Download original HTML ↓',
       repOverview: 'Overview', repQuant: 'Layer-wise quantization', repRaw: 'Raw JSON',
       repLoading: 'Loading OE conversion & quantization report…',
-      repError: 'Could not load remote JSON report. Open the original HTML report directly.',
+      repError: 'Could not load remote JSON report. Download the original HTML report.',
       repSearch: 'Search node name or op type…', unitAll: 'Execution unit: All', opAll: 'Op type: All',
       repShowing: (n, tot) => `Showing ${n} of ${tot} quantized nodes`,
       repCompEst: 'Compiler Estimate (Subgraphs)', repBoardMsr: 'On-Board Breakdown',
@@ -745,12 +745,21 @@
         const ag = accGroups[state.accIdx];
         const lblObj = RAW_DATA.accuracyMetricLabels?.[ag.metric];
         const metricLabel = lblObj ? (state.lang === 'zh' ? lblObj.zh : lblObj.en) : ag.metric;
+        const tabs = accGroups.map((group, index) => {
+          const label = RAW_DATA.accuracyMetricLabels?.[group.metric]?.[state.lang] || group.metric;
+          const short = {
+            'left-hand-ap-50-95': state.lang === 'zh' ? '左手' : 'Left',
+            'right-hand-ap-50-95': state.lang === 'zh' ? '右手' : 'Right',
+          }[group.metric] || index + 1;
+          const active = index === state.accIdx;
+          return `<button type="button" class="${active ? 'is-on' : ''}" data-accidx="${index}" aria-label="${esc(label)}" aria-pressed="${active}">${short}</button>`;
+        });
         const refNum = ag.floatVal != null ? ag.floatVal * 100 : null;
         const devNum = ag.quantVal != null ? ag.quantVal * 100 : null;
         const deltaStr = (refNum != null && devNum != null) ? (devNum - refNum >= 0 ? `+${(devNum - refNum).toFixed(2)}` : (devNum - refNum).toFixed(2)) : '';
         accHTML = `<div class="inst-acc-hd">
             <h3>${t('accTitle')}</h3>
-            ${accGroups.length > 1 ? `<div class="acc-metric-tabs">${accGroups.map((g, idx) => `<button type="button" class="${idx === state.accIdx ? 'is-on' : ''}" data-accidx="${idx}">${idx + 1}</button>`).join('')}</div>` : ''}
+            ${accGroups.length > 1 ? `<div class="acc-metric-tabs">${tabs.join('')}</div>` : ''}
           </div>
           <div class="acc-tile"><span>${t('accRef')}</span><strong>${refNum != null ? refNum.toFixed(2) : '—'}</strong><small>${esc(metricLabel)}</small></div>
           <div class="acc-tile"><span>${t('accDev')}</span><strong class="is-accent">${devNum != null ? devNum.toFixed(2) : '—'}</strong><small>RDK ${state.chip}${deltaStr ? ` (${deltaStr})` : ''}</small></div>`;
@@ -853,6 +862,10 @@
               <div class="spec-item"><dt>Input Shape</dt><dd>${esc(asset.shape || '—')}</dd></div>
               <div class="spec-item"><dt>Precision</dt><dd>${esc(getPrecisionLabel(asset))}</dd></div>
               ${isHandPair && asset.checksumsUrl ? `<div class="spec-item"><dt>SHA-256</dt><dd><a href="${esc(asset.checksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS ↗</a></dd></div>` : ''}
+              ${asset.poseProfile ? `
+              <div class="spec-item"><dt>Parameters</dt><dd>${asset.poseProfile.parameterCount.toLocaleString()} · ${asset.poseProfile.gflops.toFixed(3)} GFLOPs</dd></div>
+              <div class="spec-item"><dt>SimCC</dt><dd>${asset.poseProfile.outputs.map(o => esc(o.name + ' ' + o.shape.join(' × '))).join('<br>')}</dd></div>
+              <div class="spec-item"><dt>${state.lang === 'zh' ? '评测条件' : 'Evaluation protocol'}</dt><dd>${state.lang === 'zh' ? '标注框评测。报告另列排除校准候选与调优图像后的 ' + Number(asset.poseProfile.heldoutImages).toLocaleString() + ' 张结果。' : 'Ground-truth boxes. The report also scores ' + Number(asset.poseProfile.heldoutImages).toLocaleString() + ' images after excluding calibration candidates and tuning images.'}</dd></div>` : ''}
               <div class="spec-item"><dt>Artifact</dt><dd><code>${esc(primaryFile?.filename || '—')}</code> (${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'})</dd></div>
               ${asset.accuracyEvaluation?.dataset ? `<div class="spec-item"><dt>Eval Dataset</dt><dd>${esc(asset.accuracyEvaluation.dataset)} (${asset.accuracyEvaluation.images?.toLocaleString() || '—'} imgs)</dd></div>` : ''}
               <div class="spec-item"><dt>Sample Path</dt><dd><code>${esc(asset.samplePath || asset.sample || '—')}</code></dd></div>

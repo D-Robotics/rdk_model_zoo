@@ -15,6 +15,7 @@ export function canonicalAccuracyTask(task) {
 export function accuracyMetricLabels() {
   return Object.fromEntries(
     Object.values(accuracyMetricsSchema.tasks)
+      .flatMap(profile => [profile, ...Object.values(profile.scopes || {})])
       .flatMap(profile => profile.display)
       .map(({ metric, labels }) => [metric, labels]),
   );
@@ -22,7 +23,9 @@ export function accuracyMetricLabels() {
 
 export function accuracyRecords(task, floatAccuracy, runtimeAccuracy, accuracyMetadata = {}) {
   const canonicalTask = canonicalAccuracyTask(task);
-  const profile = accuracyMetricsSchema.tasks[canonicalTask];
+  const base = accuracyMetricsSchema.tasks[canonicalTask];
+  const scope = accuracyMetadata.evaluation_scope;
+  const profile = Object.hasOwn(base?.scopes || {}, scope) ? base.scopes[scope] : base;
   if (!profile) throw new Error(`Unsupported accuracy task: ${task}`);
   if (profile.dataset && accuracyMetadata.dataset !== profile.dataset) {
     throw new Error(`${task} accuracy dataset must be ${profile.dataset}`);

@@ -489,6 +489,9 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
         supported = ", ".join(sorted(ACCURACY_SCHEMA.get("tasks", {})))
         raise CatalogError(f"{label}: unsupported model task {task!r}; expected one of {supported}")
 
+    scope = accuracy.get("evaluation_scope")
+    if isinstance(scope, str) and scope in profile.get("scopes", {}):
+        profile = profile["scopes"][scope]
     expected_dataset = profile.get("dataset")
     if expected_dataset and accuracy["dataset"] != expected_dataset:
         raise CatalogError(f"{label}.dataset must be {expected_dataset}")
@@ -529,6 +532,9 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
         limits = {field: threshold(f"max_{field}_drop") for field in ("top1", "top5")}
         passed = all(reference[field] - board[field] <= limits[field] + 1e-12
                      for field in ("top1", "top5"))
+    elif canonical_task == "pose" and profile.get("evaluation_scope"):
+        limit = threshold("max_ap_drop")
+        passed = all(reference[field] - board[field] <= limit + 1e-12 for field in profile["required"])
     elif canonical_task == "detect":
         max_drop, min_retention = threshold("max_ap_drop"), threshold("min_ap_retention")
         passed = (reference["map_50_95"] > 0

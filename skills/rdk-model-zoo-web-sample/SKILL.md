@@ -104,6 +104,13 @@ X3 是历史平台，不写入新的网页记录。
 
 `accuracy_profile` 为 `null` 的任务还没有网页精度字段表。在 `accuracy-metrics.json` 增加由评测回执支持的字段之前，不要把这种任务标成完整，也不要借用分类或检测的 mAP 字段。
 
+## Public model assets
+
+普通公开模型使用 `https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_<platform>/<source>/<filename>`。
+附属文件位于同一桶的 `assets/rdk_<platform>/<source>/<model-stem>/v<metadata_revision>/`。
+保留历史无版本目录和原始回执。Archive 旧链接只用于追溯。登记前匿名下载并核对大小和 SHA-256。
+官方 SDK 的例外范围见上文。
+
 ## Procedure
 
 1. 读目标示例的 README、`docs/release/{x5,s}/models.yaml`，以及该示例 `conversion/` 里点名板卡的配置。示例源码以 `main` / `develop` 为准；网页分支可以不携带源码。

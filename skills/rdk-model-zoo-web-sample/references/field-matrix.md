@@ -11,7 +11,7 @@
 | `cls` | 图像分类 | `top1`、`top5` | 浮点和 Runtime 都要有。数据集按实际评测集填写，不要把 ImageNetV2 写成 ILSVRC |
 | `detect` | 目标检测 | `map_50_95`、`map_50`、`map_75` | 检测框指标 |
 | `seg` | 实例分割 | `box_ap`、`mask_ap` | 掩码是分割任务的主指标 |
-| `pose` | 姿态估计 | `keypoints_ap` | |
+| `pose` | 姿态估计 | 默认 `keypoints_ap` | COCO-WholeBody 标注框评测按 `evaluation_scope` 选择人体、左右手或全身配置。左右手应分别记录和验收 |
 | `obb` | 旋转框检测 | `map_50` | `dataset` 为 `DOTA val`，`evaluation_scope` 为 `local_dota_val_single_scale`。筛选项 id 仍是 `object-detection`，卡片文案是“旋转框检测” |
 | `semseg` | 语义分割 | 尚无字段表 | 像素类别任务。补表之前保持待补 |
 | `prompt-seg` | 提示式分割 | 尚无字段表 | 提示（点或框）属于输入合同，完整记录要写清提示如何进入模型 |

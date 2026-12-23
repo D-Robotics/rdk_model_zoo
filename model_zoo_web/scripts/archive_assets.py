@@ -1,4 +1,4 @@
-"""Prepare Archive companion assets without changing model or benchmark facts."""
+"""Prepare Web OSS companion assets without changing model or benchmark facts."""
 import argparse
 import copy
 import hashlib
