@@ -28,7 +28,8 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // count gains one (39) and the directory stays in the unmeasured set guarded below.
 // Hand Landmarker adds two X5 BINs in one sample directory. Its board measurements
 // are documented separately from the X5 benchmark manifest.
-const EXPECTED_MODEL_COUNT = 40;
+// YOLO26 ReID adds ten X5 downloads without new benchmark manifest rows.
+const EXPECTED_MODEL_COUNT = 41;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -73,6 +74,7 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["unet", "samples/vision/unet"],
   ["vargconvnet", "samples/vision/vargconvnet"],
   ["yolo26_depth", "samples/vision/yolo26_depth"],
+  ["yolo26_reid", "samples/vision/yolo26_reid"],
   ["yoloe", "samples/vision/yoloe"],
   ["yolov5", "samples/vision/yolov5"],
   ["yoloworld", "samples/vision/yoloworld"]
@@ -85,6 +87,7 @@ const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "osnet",
   "sddf",
   "vargconvnet",
+  "yolo26_reid",
   "yoloworld"
 ]);
 /**

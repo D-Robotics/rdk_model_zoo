@@ -16,12 +16,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 43
-  download_script_count: 45
-  asset_count: 258
-  downloadable_asset_count: 257
+  sample_count: 44
+  download_script_count: 46
+  asset_count: 268
+  downloadable_asset_count: 267
   manual_asset_count: 1
-  sha256_recorded_count: 155
+  sha256_recorded_count: 165
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -1675,6 +1675,86 @@ models:
     format: bin
     url: https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_x5/yolo26_depth/yolo26x_depth_bayese_768x768_nv12.bin
     sha256: 61798227fb7e0772a739b483ae5b5acd58a8e785dd7fd9aec5dcac7db0903d91
+- id: yolo26_reid
+  name: YOLO26 ReID
+  tasks:
+  - person-reidentification
+  sample_path: samples/vision/yolo26_reid
+  download_scripts:
+  - samples/vision/yolo26_reid/model/download_model.sh
+  availability: download
+  publication_status: assets-uploaded
+  assets:
+  - filename: x5/yolo26n-reid.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26n-reid.bpu_bayese_448x448_nv12.bin
+    sha256: 26799b5fb25d49e2f7f9956de6ee0560fd2dc0209dd06e7881c65b7df6850399
+    size_bytes: 3084631
+    publication_status: assets-uploaded
+  - filename: x5/yolo26n-reid-market.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26n-reid-market.bpu_bayese_448x448_nv12.bin
+    sha256: 5f0ed897834de73474df76e612761bdaa047b346eb77eb76b28bff1464fc27a0
+    size_bytes: 3084655
+    publication_status: assets-uploaded
+  - filename: x5/yolo26s-reid.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26s-reid.bpu_bayese_448x448_nv12.bin
+    sha256: 22c1fe8e085339f5e0924fa9a5a3232ca82eaa1d44f7248bc4b4220ae0e28e16
+    size_bytes: 7999834
+    publication_status: assets-uploaded
+  - filename: x5/yolo26s-reid-market.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26s-reid-market.bpu_bayese_448x448_nv12.bin
+    sha256: 85d7cd3b0b63edc2dc1cb9e4e41f5200f6be53668b4a55eac6d792368e0d5256
+    size_bytes: 7934319
+    publication_status: assets-uploaded
+  - filename: x5/yolo26m-reid.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26m-reid.bpu_bayese_448x448_nv12.bin
+    sha256: 2aeffbe08e1b654b54ed7215e3c1df187efc740d1abe5172574a614b5e59f7d4
+    size_bytes: 13177178
+    publication_status: assets-uploaded
+  - filename: x5/yolo26m-reid-market.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26m-reid-market.bpu_bayese_448x448_nv12.bin
+    sha256: 789a660ab228af615447bcd1293b82af5428e5aa9063c828d242be7f6333b8cf
+    size_bytes: 13046100
+    publication_status: assets-uploaded
+  - filename: x5/yolo26l-reid.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26l-reid.bpu_bayese_448x448_nv12.bin
+    sha256: a4c9e86b41d2cf5d393ca5dded865344343410ea1557ba9197c0a7ff10d2a5b6
+    size_bytes: 16519514
+    publication_status: assets-uploaded
+  - filename: x5/yolo26l-reid-market.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26l-reid-market.bpu_bayese_448x448_nv12.bin
+    sha256: 652aa225d30b2d9de468ce2c5ca29fc754d6ddfd3df3f3c7b2d72366a1acdb66
+    size_bytes: 16322927
+    publication_status: assets-uploaded
+  - filename: x5/yolo26x-reid.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26x-reid.bpu_bayese_448x448_nv12.bin
+    sha256: 224160cf5a0e9f4aa10fc9e11d5cfa084bcff4a575c19fab500cdffb693d755e
+    size_bytes: 34607450
+    publication_status: assets-uploaded
+  - filename: x5/yolo26x-reid-market.bpu_bayese_448x448_nv12.bin
+    format: bin
+    target: x5
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolo26_reid/yolo26x-reid-market.bpu_bayese_448x448_nv12.bin
+    sha256: bfb28a0aa66087f1028ce95283e54e96dbbad92c7f298ca412804e2b09c0a6ca
+    size_bytes: 34476399
+    publication_status: assets-uploaded
 - id: yolo26_semseg
   name: YOLO26 SemSeg
   tasks:

@@ -3,7 +3,7 @@
 # 按任务选择 Sample
 
 
-按任务查找模型、转换方法和评估程序。本页表格共列出 57 项：48 个视觉、3 个语音、1 个机器人策略和 5 个大模型/视觉语言模型示例；2 个 ACT 与 Pi0 VLA 集成在下方单独链接。完整 `samples/vision/` 目录共含 51 个样例目录，其中 `fasterrcnn`、`hobot_mot` 与 `lite_avatar` 尚未列入视觉表。
+按任务查找模型、转换方法和评估程序。本页表格共列出 60 项：51 个视觉、3 个语音、1 个机器人策略和 5 个大模型/视觉语言模型示例；2 个 ACT 与 Pi0 VLA 集成在下方单独链接。完整 `samples/vision/` 目录共含 55 个样例目录，其中 `fasterrcnn`、`hobot_mot`、`lite_avatar` 与 `yolo26_semseg` 尚未列入视觉表。
 
 ## 图像分类
 
@@ -38,6 +38,7 @@
 |---|---|---|
 | [ultralytics_yolo](vision/ultralytics_yolo/README_cn.md) | [conversion](vision/ultralytics_yolo/conversion/README_cn.md) | [evaluator](vision/ultralytics_yolo/evaluator/README_cn.md) |
 | [osnet](vision/osnet/README_cn.md) | [conversion](vision/osnet/conversion/README_cn.md) | [evaluator](vision/osnet/evaluator/README_cn.md) |
+| [YOLO26 ReID](vision/yolo26_reid/README_cn.md) | [conversion](vision/yolo26_reid/conversion/README_cn.md) | [evaluator](vision/yolo26_reid/evaluator/README_cn.md) |
 | [paddle_ocr](vision/paddle_ocr/README_cn.md) | [conversion](vision/paddle_ocr/conversion/README_cn.md) | [evaluator](vision/paddle_ocr/evaluator/README_cn.md) |
 | [yoloe](vision/yoloe/README_cn.md) | [conversion](vision/yoloe/conversion/README_cn.md) | [evaluator](vision/yoloe/evaluator/README_cn.md) |
 | [yolov5](vision/yolov5/README_cn.md) | [conversion](vision/yolov5/conversion/README_cn.md) | [evaluator](vision/yolov5/evaluator/README_cn.md) |

@@ -149,6 +149,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Image Classification | VargConvNet | X5 | [`samples/vision/vargconvnet`](./samples/vision/vargconvnet) |
 | Image Classification | ViT | S100 | [`samples/vision/vit`](./samples/vision/vit) |
 | Person Re-Identification | OSNet x1.0 | X5/S100/S100P/S600 | [`samples/vision/osnet`](./samples/vision/osnet) |
+| Person Re-Identification | YOLO26 ReID | X5/S100/S100P/S600 | [`samples/vision/yolo26_reid`](./samples/vision/yolo26_reid) |
 | Multi-Object Tracking | ByteTrack | X5/S100/S100P/S600 | [`samples/vision/bytetrack`](./samples/vision/bytetrack) |
 | Multi-Object Tracking | HobotMot (IOU 2.0) | X5/S100/S100P/S600 | [`samples/vision/hobot_mot`](./samples/vision/hobot_mot) |
 | Object Detection / Tracking | Faster R-CNN MobileNetV3-Large | X5/S100/S100P/S600 | [`samples/vision/fasterrcnn`](./samples/vision/fasterrcnn) |
@@ -262,6 +263,7 @@ rdk_model_zoo/
 │       ├── vargconvnet/         # Image classification
 │       ├── vit/                 # Image classification
 │       ├── yolo26_depth/        # Monocular depth estimation
+│       ├── yolo26_reid/         # Person re-identification
 │       ├── yolo26_semseg/       # Semantic Segmentation
 │       ├── yoloe/               # Prompt-free instance segmentation
 │       ├── yolov5/              # Object detection and v7.0 instance segmentation
