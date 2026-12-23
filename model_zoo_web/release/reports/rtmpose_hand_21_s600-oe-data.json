@@ -1,0 +1,1279 @@
+{
+  "schema_version": 1,
+  "generated_from_run": "s600-hand-21",
+  "target": {
+    "platform": "s600",
+    "march": "nash-p"
+  },
+  "toolchain": {
+    "hbdk": "4.7.5"
+  },
+  "quantization": {
+    "summary": {
+      "total_nodes": 202,
+      "measured_nodes": 114,
+      "weakest_node": {
+        "name": "/backbone/stem/stem.2/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998696,
+        "cosine": 0.293529
+      },
+      "weakest_nodes": [
+        {
+          "name": "/backbone/stem/stem.2/conv/Conv",
+          "type": "Conv",
+          "calibrated_cosine": 0.998696,
+          "cosine": 0.293529
+        },
+        {
+          "name": ".../stage1/stage1.1/short_conv/conv/Conv",
+          "type": "Conv",
+          "calibrated_cosine": 0.99852,
+          "cosine": 0.397242
+        },
+        {
+          "name": ".../stage2/stage2.1/short_conv/conv/Conv",
+          "type": "Conv",
+          "calibrated_cosine": 0.998401,
+          "cosine": 0.442673
+        }
+      ]
+    },
+    "nodes": [
+      {
+        "name": "/backbone/stem/stem.0/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999901,
+        "cosine": 0.987874
+      },
+      {
+        "name": "/backbone/stem/stem.0/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999796,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stem/stem.1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999848,
+        "cosine": 0.822332
+      },
+      {
+        "name": "/backbone/stem/stem.1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999611,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stem/stem.2/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998696,
+        "cosine": 0.293529
+      },
+      {
+        "name": "/backbone/stem/stem.2/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998715,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage1/stage1.0/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998827,
+        "cosine": 0.566006
+      },
+      {
+        "name": "/backbone/stage1/stage1.0/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999146,
+        "cosine": null
+      },
+      {
+        "name": ".../stage1/stage1.1/short_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.99852,
+        "cosine": 0.397242
+      },
+      {
+        "name": "...age1/stage1.1/short_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998496,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage1/stage1.1/main_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999337,
+        "cosine": 0.679347
+      },
+      {
+        "name": "...tage1/stage1.1/main_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999149,
+        "cosine": null
+      },
+      {
+        "name": "...ge1.1/blocks/blocks.0/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999392,
+        "cosine": 0.810928
+      },
+      {
+        "name": "....1/blocks/blocks.0/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999331,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998974,
+        "cosine": 0.822643
+      },
+      {
+        "name": "...s.0/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999167,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997949,
+        "cosine": 0.758628
+      },
+      {
+        "name": "...s.0/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995895,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage1/stage1.1/blocks/blocks.0/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.996985,
+        "cosine": 0.617447
+      },
+      {
+        "name": "...ge1.1/blocks/blocks.1/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998824,
+        "cosine": 0.82216
+      },
+      {
+        "name": "....1/blocks/blocks.1/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999085,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998955,
+        "cosine": 0.814944
+      },
+      {
+        "name": "...s.1/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999354,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997638,
+        "cosine": 0.684707
+      },
+      {
+        "name": "...s.1/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997866,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage1/stage1.1/blocks/blocks.1/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.997546,
+        "cosine": 0.765827
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/Concat",
+        "type": "Concat",
+        "calibrated_cosine": 0.997895,
+        "cosine": 0.47929
+      },
+      {
+        "name": "...tion/global_avgpool/GlobalAveragePool",
+        "type": "GlobalAveragePool",
+        "calibrated_cosine": 0.998616,
+        "cosine": 0.654418
+      },
+      {
+        "name": "...one/stage1/stage1.1/attention/fc/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997525,
+        "cosine": 0.922524
+      },
+      {
+        "name": "...e1/stage1.1/attention/act/HardSigmoid",
+        "type": "HardSigmoid",
+        "calibrated_cosine": 0.999868,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/attention/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.99779,
+        "cosine": 0.691658
+      },
+      {
+        "name": ".../stage1/stage1.1/final_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998642,
+        "cosine": 0.790964
+      },
+      {
+        "name": "...age1/stage1.1/final_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997163,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage2/stage2.0/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998885,
+        "cosine": 0.667866
+      },
+      {
+        "name": "/backbone/stage2/stage2.0/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998232,
+        "cosine": null
+      },
+      {
+        "name": ".../stage2/stage2.1/short_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998401,
+        "cosine": 0.442673
+      },
+      {
+        "name": "...age2/stage2.1/short_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998077,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage2/stage2.1/main_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999269,
+        "cosine": 0.796564
+      },
+      {
+        "name": "...tage2/stage2.1/main_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999319,
+        "cosine": null
+      },
+      {
+        "name": "...ge2.1/blocks/blocks.0/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999168,
+        "cosine": 0.814412
+      },
+      {
+        "name": "....1/blocks/blocks.0/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999298,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998412,
+        "cosine": 0.661239
+      },
+      {
+        "name": "...s.0/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998288,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998944,
+        "cosine": 0.80152
+      },
+      {
+        "name": "...s.0/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998702,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage2/stage2.1/blocks/blocks.0/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.999157,
+        "cosine": 0.852649
+      },
+      {
+        "name": "...ge2.1/blocks/blocks.1/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998943,
+        "cosine": 0.809644
+      },
+      {
+        "name": "....1/blocks/blocks.1/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.99843,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.99855,
+        "cosine": 0.785275
+      },
+      {
+        "name": "...s.1/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998446,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998495,
+        "cosine": 0.801241
+      },
+      {
+        "name": "...s.1/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.9979,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage2/stage2.1/blocks/blocks.1/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.998944,
+        "cosine": 0.838678
+      },
+      {
+        "name": "...ge2.1/blocks/blocks.2/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998908,
+        "cosine": 0.836545
+      },
+      {
+        "name": "....1/blocks/blocks.2/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997865,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.2/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999078,
+        "cosine": 0.881189
+      },
+      {
+        "name": "...s.2/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999158,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.2/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998049,
+        "cosine": 0.691244
+      },
+      {
+        "name": "...s.2/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997196,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage2/stage2.1/blocks/blocks.2/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.998331,
+        "cosine": 0.758635
+      },
+      {
+        "name": "...ge2.1/blocks/blocks.3/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999022,
+        "cosine": 0.855424
+      },
+      {
+        "name": "....1/blocks/blocks.3/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998651,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.3/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999463,
+        "cosine": 0.935465
+      },
+      {
+        "name": "...s.3/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999456,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.3/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.995917,
+        "cosine": 0.593425
+      },
+      {
+        "name": "...s.3/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995026,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage2/stage2.1/blocks/blocks.3/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.995742,
+        "cosine": 0.664693
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/Concat",
+        "type": "Concat",
+        "calibrated_cosine": 0.996565,
+        "cosine": 0.576082
+      },
+      {
+        "name": "...tion/global_avgpool/GlobalAveragePool",
+        "type": "GlobalAveragePool",
+        "calibrated_cosine": 0.997674,
+        "cosine": 0.764262
+      },
+      {
+        "name": "...one/stage2/stage2.1/attention/fc/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999586,
+        "cosine": 0.966454
+      },
+      {
+        "name": "...e2/stage2.1/attention/act/HardSigmoid",
+        "type": "HardSigmoid",
+        "calibrated_cosine": 0.999518,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/attention/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.996845,
+        "cosine": 0.562357
+      },
+      {
+        "name": ".../stage2/stage2.1/final_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997987,
+        "cosine": 0.73317
+      },
+      {
+        "name": "...age2/stage2.1/final_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996335,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage3/stage3.0/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997614,
+        "cosine": 0.754714
+      },
+      {
+        "name": "/backbone/stage3/stage3.0/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996584,
+        "cosine": null
+      },
+      {
+        "name": ".../stage3/stage3.1/short_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.996676,
+        "cosine": 0.644957
+      },
+      {
+        "name": "...age3/stage3.1/short_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996133,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage3/stage3.1/main_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998988,
+        "cosine": 0.877344
+      },
+      {
+        "name": "...tage3/stage3.1/main_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998271,
+        "cosine": null
+      },
+      {
+        "name": "...ge3.1/blocks/blocks.0/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998254,
+        "cosine": 0.836688
+      },
+      {
+        "name": "....1/blocks/blocks.0/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997282,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997576,
+        "cosine": 0.826368
+      },
+      {
+        "name": "...s.0/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997606,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997552,
+        "cosine": 0.855728
+      },
+      {
+        "name": "...s.0/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996713,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage3/stage3.1/blocks/blocks.0/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.997639,
+        "cosine": 0.812326
+      },
+      {
+        "name": "...ge3.1/blocks/blocks.1/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997771,
+        "cosine": 0.851638
+      },
+      {
+        "name": "....1/blocks/blocks.1/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996447,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997363,
+        "cosine": 0.863413
+      },
+      {
+        "name": "...s.1/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997294,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997796,
+        "cosine": 0.884721
+      },
+      {
+        "name": "...s.1/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995166,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage3/stage3.1/blocks/blocks.1/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.996974,
+        "cosine": 0.81383
+      },
+      {
+        "name": "...ge3.1/blocks/blocks.2/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998093,
+        "cosine": 0.90298
+      },
+      {
+        "name": "....1/blocks/blocks.2/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996846,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.2/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997642,
+        "cosine": 0.906402
+      },
+      {
+        "name": "...s.2/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997652,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.2/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997921,
+        "cosine": 0.910618
+      },
+      {
+        "name": "...s.2/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995558,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage3/stage3.1/blocks/blocks.2/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.996039,
+        "cosine": 0.798204
+      },
+      {
+        "name": "...ge3.1/blocks/blocks.3/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998368,
+        "cosine": 0.909404
+      },
+      {
+        "name": "....1/blocks/blocks.3/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997459,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.3/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998742,
+        "cosine": 0.933336
+      },
+      {
+        "name": "...s.3/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998634,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.3/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.996812,
+        "cosine": 0.833209
+      },
+      {
+        "name": "...s.3/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995704,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage3/stage3.1/blocks/blocks.3/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.995355,
+        "cosine": 0.784163
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/Concat",
+        "type": "Concat",
+        "calibrated_cosine": 0.995452,
+        "cosine": 0.76603
+      },
+      {
+        "name": "...tion/global_avgpool/GlobalAveragePool",
+        "type": "GlobalAveragePool",
+        "calibrated_cosine": 0.997804,
+        "cosine": 0.884193
+      },
+      {
+        "name": "...one/stage3/stage3.1/attention/fc/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.994219,
+        "cosine": 0.966771
+      },
+      {
+        "name": "...e3/stage3.1/attention/act/HardSigmoid",
+        "type": "HardSigmoid",
+        "calibrated_cosine": 0.999625,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/attention/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.995813,
+        "cosine": 0.734545
+      },
+      {
+        "name": ".../stage3/stage3.1/final_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998645,
+        "cosine": 0.906174
+      },
+      {
+        "name": "...age3/stage3.1/final_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995618,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage4/stage4.0/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997777,
+        "cosine": 0.857136
+      },
+      {
+        "name": "/backbone/stage4/stage4.0/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996463,
+        "cosine": null
+      },
+      {
+        "name": "...kbone/stage4/stage4.1/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999705,
+        "cosine": 0.980375
+      },
+      {
+        "name": "...ne/stage4/stage4.1/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999675,
+        "cosine": null
+      },
+      {
+        "name": "...ne/stage4/stage4.1/poolings.0/MaxPool",
+        "type": "MaxPool",
+        "calibrated_cosine": 0.999801,
+        "cosine": 0.990461
+      },
+      {
+        "name": "...ne/stage4/stage4.1/poolings.1/MaxPool",
+        "type": "MaxPool",
+        "calibrated_cosine": 0.999812,
+        "cosine": 0.99234
+      },
+      {
+        "name": "...ne/stage4/stage4.1/poolings.2/MaxPool",
+        "type": "MaxPool",
+        "calibrated_cosine": 0.999843,
+        "cosine": 0.992988
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/Concat",
+        "type": "Concat",
+        "calibrated_cosine": 0.999797,
+        "cosine": 0.989991
+      },
+      {
+        "name": "...kbone/stage4/stage4.1/conv2/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998852,
+        "cosine": 0.941955
+      },
+      {
+        "name": "...ne/stage4/stage4.1/conv2/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997966,
+        "cosine": null
+      },
+      {
+        "name": ".../stage4/stage4.2/short_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.995947,
+        "cosine": 0.818367
+      },
+      {
+        "name": "...age4/stage4.2/short_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.994981,
+        "cosine": null
+      },
+      {
+        "name": "...e/stage4/stage4.2/main_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998117,
+        "cosine": 0.903127
+      },
+      {
+        "name": "...tage4/stage4.2/main_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.995102,
+        "cosine": null
+      },
+      {
+        "name": "...ge4.2/blocks/blocks.0/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.997571,
+        "cosine": 0.874268
+      },
+      {
+        "name": "....2/blocks/blocks.0/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.997171,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998432,
+        "cosine": 0.915361
+      },
+      {
+        "name": "...s.0/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998362,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.0/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998861,
+        "cosine": 0.929084
+      },
+      {
+        "name": "...s.0/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996829,
+        "cosine": null
+      },
+      {
+        "name": "...ge4.2/blocks/blocks.1/conv1/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998914,
+        "cosine": 0.924612
+      },
+      {
+        "name": "....2/blocks/blocks.1/conv1/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998052,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/depthwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999187,
+        "cosine": 0.943413
+      },
+      {
+        "name": "...s.1/conv2/depthwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.999164,
+        "cosine": null
+      },
+      {
+        "name": "...ocks.1/conv2/pointwise_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998857,
+        "cosine": 0.928025
+      },
+      {
+        "name": "...s.1/conv2/pointwise_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998125,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/Concat",
+        "type": "Concat",
+        "calibrated_cosine": 0.996953,
+        "cosine": 0.856956
+      },
+      {
+        "name": "...tion/global_avgpool/GlobalAveragePool",
+        "type": "GlobalAveragePool",
+        "calibrated_cosine": 0.996885,
+        "cosine": 0.872724
+      },
+      {
+        "name": "...one/stage4/stage4.2/attention/fc/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.989425,
+        "cosine": 0.981154
+      },
+      {
+        "name": "...e4/stage4.2/attention/act/HardSigmoid",
+        "type": "HardSigmoid",
+        "calibrated_cosine": 0.999295,
+        "cosine": null
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/attention/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.996911,
+        "cosine": 0.848672
+      },
+      {
+        "name": ".../stage4/stage4.2/final_conv/conv/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.998905,
+        "cosine": 0.947727
+      },
+      {
+        "name": "...age4/stage4.2/final_conv/activate/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.996985,
+        "cosine": null
+      },
+      {
+        "name": "/head/final_layer/Conv",
+        "type": "Conv",
+        "calibrated_cosine": 0.999158,
+        "cosine": 0.971744
+      },
+      {
+        "name": "/head/Reshape",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999158,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Abs",
+        "type": "Abs",
+        "calibrated_cosine": 0.999171,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Pow",
+        "type": "Pow",
+        "calibrated_cosine": 0.998354,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/ReduceSum",
+        "type": "ReduceSum",
+        "calibrated_cosine": 0.999617,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Pow_1",
+        "type": "Pow",
+        "calibrated_cosine": 0.999905,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999905,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Mul+/head/mlp/mlp.0/Clip",
+        "type": "Mul+Clip",
+        "calibrated_cosine": 0.999905,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Div_reciprocal",
+        "type": "Reciprocal",
+        "calibrated_cosine": 0.999909,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.0/Div_mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999223,
+        "cosine": null
+      },
+      {
+        "name": "/head/mlp/mlp.1/MatMul_reshape_to_4dim",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999223,
+        "cosine": 0.972056
+      },
+      {
+        "name": "/head/mlp/mlp.1/MatMul_transpose_in",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999223,
+        "cosine": 0.972056
+      },
+      {
+        "name": "/head/mlp/mlp.1/MatMul",
+        "type": "Conv",
+        "calibrated_cosine": 0.999305,
+        "cosine": 0.9688
+      },
+      {
+        "name": "/head/mlp/mlp.1/MatMul_tranpose_output",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999306,
+        "cosine": null
+      },
+      {
+        "name": "...p.1/MatMul_reshape_to_original_output",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999306,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Abs",
+        "type": "Abs",
+        "calibrated_cosine": 0.999317,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Pow",
+        "type": "Pow",
+        "calibrated_cosine": 0.999165,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/ReduceSum",
+        "type": "ReduceSum",
+        "calibrated_cosine": 0.999949,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Pow_1",
+        "type": "Pow",
+        "calibrated_cosine": 0.999987,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999987,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Mul+/head/gau/ln/Clip",
+        "type": "Mul+Clip",
+        "calibrated_cosine": 0.999987,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Div_reciprocal",
+        "type": "Reciprocal",
+        "calibrated_cosine": 0.999985,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/ln/Div_mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999321,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/uv/MatMul_reshape_to_4dim",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999321,
+        "cosine": 0.968138
+      },
+      {
+        "name": "/head/gau/uv/MatMul_transpose_in",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999321,
+        "cosine": 0.968138
+      },
+      {
+        "name": "/head/gau/uv/MatMul",
+        "type": "Conv",
+        "calibrated_cosine": 0.999532,
+        "cosine": 0.973224
+      },
+      {
+        "name": "/head/gau/act_fn/Mul",
+        "type": "HzSwish",
+        "calibrated_cosine": 0.998968,
+        "cosine": null
+      },
+      {
+        "name": "...act_fn/Mul_output_0_reshape_Transpose",
+        "type": "Transpose",
+        "calibrated_cosine": 0.998969,
+        "cosine": 0.942542
+      },
+      {
+        "name": ".../head/gau/act_fn/Mul_output_0_Reshape",
+        "type": "Reshape",
+        "calibrated_cosine": 0.998969,
+        "cosine": 0.942542
+      },
+      {
+        "name": "/head/gau/Split",
+        "type": "Split",
+        "calibrated_cosine": 0.998438,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/Unsqueeze",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999332,
+        "cosine": 0.96949
+      },
+      {
+        "name": "/head/gau/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999438,
+        "cosine": 0.977818
+      },
+      {
+        "name": "/head/gau/Add",
+        "type": "Add",
+        "calibrated_cosine": 0.999854,
+        "cosine": 0.99317
+      },
+      {
+        "name": "/head/gau/Split_1",
+        "type": "Split",
+        "calibrated_cosine": 0.999922,
+        "cosine": 0.997535
+      },
+      {
+        "name": "/head/gau/Squeeze",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999922,
+        "cosine": 0.997535
+      },
+      {
+        "name": "/head/gau/Squeeze_1",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999798,
+        "cosine": 0.990697
+      },
+      {
+        "name": "/head/gau/Transpose",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999799,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/MatMul",
+        "type": "MatMul",
+        "calibrated_cosine": 0.999792,
+        "cosine": 0.998188
+      },
+      {
+        "name": "/head/gau/Div_mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999792,
+        "cosine": 0.998188
+      },
+      {
+        "name": "/head/gau/Relu",
+        "type": "Relu",
+        "calibrated_cosine": 0.999792,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/Mul_1",
+        "type": "Mul",
+        "calibrated_cosine": 0.999288,
+        "cosine": 0.993855
+      },
+      {
+        "name": "/head/gau/MatMul_1",
+        "type": "MatMul",
+        "calibrated_cosine": 0.999803,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/Mul_2",
+        "type": "Mul",
+        "calibrated_cosine": 0.99822,
+        "cosine": null
+      },
+      {
+        "name": "/head/gau/o/MatMul_reshape_to_4dim",
+        "type": "Reshape",
+        "calibrated_cosine": 0.99822,
+        "cosine": 0.886604
+      },
+      {
+        "name": "/head/gau/o/MatMul_transpose_in",
+        "type": "Transpose",
+        "calibrated_cosine": 0.99822,
+        "cosine": 0.886604
+      },
+      {
+        "name": "/head/gau/o/MatMul",
+        "type": "Conv",
+        "calibrated_cosine": 0.999189,
+        "cosine": 0.943856
+      },
+      {
+        "name": "/head/gau/res_scale/Mul",
+        "type": "Mul",
+        "calibrated_cosine": 0.999387,
+        "cosine": 0.968824
+      },
+      {
+        "name": "/head/gau/Add_1",
+        "type": "Add",
+        "calibrated_cosine": 0.999293,
+        "cosine": 0.950741
+      },
+      {
+        "name": "/head/cls_x/MatMul",
+        "type": "Conv",
+        "calibrated_cosine": 0.999618,
+        "cosine": 0.956608
+      },
+      {
+        "name": "/head/cls_x/MatMul_tranpose_output",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999618,
+        "cosine": null
+      },
+      {
+        "name": "...s_x/MatMul_reshape_to_original_output",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999618,
+        "cosine": 0.956608
+      },
+      {
+        "name": "/head/cls_y/MatMul",
+        "type": "Conv",
+        "calibrated_cosine": 0.999518,
+        "cosine": 0.979552
+      },
+      {
+        "name": "/head/cls_y/MatMul_tranpose_output",
+        "type": "Transpose",
+        "calibrated_cosine": 0.999518,
+        "cosine": null
+      },
+      {
+        "name": "...s_y/MatMul_reshape_to_original_output",
+        "type": "Reshape",
+        "calibrated_cosine": 0.999518,
+        "cosine": 0.979552
+      }
+    ]
+  },
+  "subgraphs": [
+    {
+      "name": "rtmpose_hand_21_s600",
+      "perf": {
+        "latency_ms": 2.5049,
+        "fps": 399.21,
+        "ddr_mb_per_frame": 86.9139404296875
+      }
+    }
+  ],
+  "aggregate": {
+    "latency_ms": 2.5049,
+    "fps_derived": 399.2175336340772,
+    "ddr_mb_per_frame": 86.9139404296875,
+    "derivation": "HBDK compiler estimate, excludes CPU"
+  },
+  "provenance": {
+    "artifact_sha256": "06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3",
+    "oe_html_sha256": "7ca1d8f4ed8f61ad5c8f8324bbc95e43a000022710a8f3a2b75066ffb53ea1a4",
+    "compiler_json_sha256": "bab437af6672ab72c87d5e18db4cd31794e15d2709d222eb222c3816f4e17ff3",
+    "node_info_sha256": "a86883a4c8ad524adc12f2ca8909e3b74a919abf9434665998d215eea16722fc"
+  }
+}

@@ -148,3 +148,17 @@ test('paired accuracy rejects invalid scope flags and mismatched comparison metr
     /do not match float\/runtime receipts/,
   );
 });
+
+test('COCO-WholeBody hand AP keeps the two sides and stages separate', () => {
+  const metadata = { dataset: 'COCO-WholeBody v1.0 val', evaluation_scope: 'coco_wholebody_gt_hand' };
+  const reference = { keypoints_lefthand_ap: 0.70, keypoints_righthand_ap: 0.64 };
+  const board = { keypoints_lefthand_ap: 0.69, keypoints_righthand_ap: 0.63 };
+  const result = accuracyRecords('pose', reference, board, metadata);
+  assert.deepEqual(result.map(x => [x.metric, x.model_stage, x.value]), [
+    ['left-hand-ap-50-95', 'float', 0.70], ['left-hand-ap-50-95', 'quantized', 0.69],
+    ['right-hand-ap-50-95', 'float', 0.64], ['right-hand-ap-50-95', 'quantized', 0.63],
+  ]);
+  assert.match(accuracyMetricLabels()[result[2].metric].zh, /右手/);
+  assert.throws(() => accuracyRecords('pose', reference, { keypoints_ap: 0.6 }, metadata));
+  assert.throws(() => accuracyRecords('pose', reference, board, { ...metadata, dataset: 'COCO' }));
+});

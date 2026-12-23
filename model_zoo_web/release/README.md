@@ -8,7 +8,7 @@ the published static site in a clean checkout.
   overlays must be produced from real model output.
 - `reports/` contains compact structured OE data used by the website report
   view. This committed JSON remains the reproducible build input; the public
-  Archive copy has identical bytes.
+  Web OSS copy has identical bytes.
 
 `assets/model-inference-banners.json` selects reviewed family/task covers.
 The 2026-11-03 set contains 19 references: 14 classifiers plus depth, DINOv2
@@ -35,22 +35,22 @@ or performance; those checks remain `not-run`. DINOv2 colors are a PCA
 projection of actual patch features, not semantic segmentation. Existing
 compatible covers are retained; unavailable models keep their placeholders.
 
-Public deployment model URLs use the verified Archive platform/sample paths.
+Public deployment model URLs use the verified Web OSS platform/sample paths.
 The published website accepts model downloads only from
-`https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_<platform>/<source>/`
+`https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_<platform>/<source>/`
 or the official `d-robotics-aitoolchain.oss-cn-beijing.aliyuncs.com/llm/` namespace.
 Historical `rdk_model_zoo` links remain source records, but do not enable a model
 download or its preparation command. Legacy models must be converted again,
 accepted and uploaded under a distinct identity before they can be registered.
-Public release/OE companions use
-`https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/assets/rdk_<platform>/<source>/<model-stem>/`.
+New public release/OE companions use
+`https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_<platform>/<source>/<model-stem>/v<metadata_revision>/`.
 Each directory contains `release.json`, the byte-preserved `release.source.json`,
 `oe_report.html`, `oe_report_data.json`, and `SHA256SUMS`. The relocated release
 preserves model, license, version and measurement facts and records its source
 manifest identity. The checksum file describes an assembled download of the
 model and four companions; the deployment model is stored separately.
 
-Existing published OSS objects remain available during the website migration.
+Keep legacy objects available while published records still reference them. The default OSS domain may force HTML downloads. The on-site report viewer reads the compact JSON.
 Uploading companion assets does not deploy the site or publish a Git branch.
 
 Paths in `inputs.json` are relative to this directory. The release build uses
@@ -69,22 +69,13 @@ never populate board performance. `released` retains the complete acceptance
 contract. Pending document records may retain their historical facts while adding
 formal `variants` under a separate `model_license` with `scope: model`.
 
-Stage frozen models and their five metadata companions on dev-server with
-`scripts/stage_converted.py`. Keep checkpoints, ONNX, BIN/HBM and model bundles
-on that server; copy only the five metadata companions to the Mac. Initiate
-uploads from the Mac with a direct SSH connection:
-
-```bash
-python3 scripts/upload_archive_model.py --manifest metadata/release.json \
-  --model /server/frozen/model.hbm --source-host dev-server \
-  --ssh-host robot@139.129.17.229 --receipt receipts/model.json
-python3 scripts/upload_archive_assets.py metadata \
-  --ssh-host robot@139.129.17.229 --receipt receipts/assets.json
-```
-
-The model uploader relays SSH stdout/stdin without a local model file and runs
-the complete anonymous HTTPS verification on dev-server. A jump is optional
-and must be selected explicitly with `--source-jump-host` / `--jump-host`.
+Prepare companion files with `scripts/archive_assets.py`. Its historical name and
+the provenance layout identifier remain stable. The destination is the
+`model-zoo-web` OSS bucket. Upload each model under `rdk_<platform>/<source>/`
+and its companion files under the returned prefix. Keep the model checksum list
+in the model directory. Use a configured OSS profile with overwrite protection.
+Read every object back over anonymous HTTPS and verify its size and SHA-256
+before registering it. Keep credentials and full reports outside Git.
 After verified upload,
 `register_converted.py --web model_zoo_web --manifest <release.json> --oe-data
 <oe_report_data.json>` registers only that variant/platform and keeps legacy
@@ -111,7 +102,7 @@ contains every HBM, a deployment descriptor, each original component OE report
 and JSON, the original connected host check, licenses and native sample commands.
 Each component retains its own ONNX/config/model identity and public HBM URL.
 `component_package.py` verifies all member bytes and the connected report before
-staging; the five companion files retain their existing Archive directory layout.
+staging; the five companion files retain their existing Web OSS directory layout.
 Upload and verify both component HBMs and the complete bundle before registration.
 Combined compiler reports leave whole-pipeline latency and FPS empty until measured.
 
