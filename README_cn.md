@@ -159,6 +159,7 @@ python3 main.py \
 | 双目深度估计 | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | 手部关键点 | MediaPipe Hands | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
 | 语义分割 | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
+| 自顶向下姿态估计 | RTMPose（X5 编译，S 系列下载） | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
 | 语义分割 | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | 语义分割 | UNet ResNet 系列 | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | 语义分割 | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -223,6 +224,7 @@ rdk_model_zoo/
 │       ├── dinov2/              # 视觉特征编码
 │       ├── dstereo/             # 双目深度估计
 │       ├── hand_landmark/       # 手掌检测与 21 点手部关键点
+│       ├── rtmpose/             # 自顶向下姿态估计
 │       ├── edgenext/            # 图像分类
 │       ├── efficient_sam/       # 提示式图像分割
 │       ├── efficientformer/     # 图像分类

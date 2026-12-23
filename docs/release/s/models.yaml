@@ -13,12 +13,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 59
-  download_script_count: 53
-  asset_count: 656
-  downloadable_asset_count: 641
+  sample_count: 60
+  download_script_count: 54
+  asset_count: 665
+  downloadable_asset_count: 650
   manual_asset_count: 15
-  sha256_recorded_count: 508
+  sha256_recorded_count: 517
   sha256_unrecorded_count: 148
   benchmark_count: 470
   performance_metric_count: 2032
@@ -3315,3 +3315,57 @@ models:
         url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV3.1.0_352x640.hbm
         sha256: 41d41d4015dc4ff5c045f01c1c436d3dcb9ff7b85b5019e79a8707c10ffffc88
         size_bytes: 350530992
+  - id: rtmpose
+    name: RTMPose
+    tasks:
+      - pose-estimation
+    sample_path: samples/vision/rtmpose
+    download_scripts:
+      - samples/vision/rtmpose/model/download.sh
+    availability: download
+    assets:
+      - filename: rtmpose_body_17_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_body_17_s100.hbm
+        sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+        size_bytes: 8205288
+      - filename: rtmpose_hand_21_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_hand_21_s100.hbm
+        sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+        size_bytes: 18794176
+      - filename: rtmpose_wholebody_133_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_wholebody_133_s100.hbm
+        sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+        size_bytes: 24337200
+      - filename: rtmpose_body_17_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_body_17_s100p.hbm
+        sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+        size_bytes: 8259056
+      - filename: rtmpose_hand_21_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_hand_21_s100p.hbm
+        sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+        size_bytes: 18925000
+      - filename: rtmpose_wholebody_133_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p.hbm
+        sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+        size_bytes: 23941952
+      - filename: rtmpose_body_17_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_body_17_s600.hbm
+        sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+        size_bytes: 8834424
+      - filename: rtmpose_hand_21_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_hand_21_s600.hbm
+        sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+        size_bytes: 21563080
+      - filename: rtmpose_wholebody_133_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_wholebody_133_s600.hbm
+        sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+        size_bytes: 26554000

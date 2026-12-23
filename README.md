@@ -159,6 +159,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
 | Hand Landmarks | MediaPipe Hands | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
 | Semantic Segmentation | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
+| Top-down Pose Estimation | RTMPose (X5 build, S download) | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | Semantic Segmentation | UNet ResNet Family | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | Semantic Segmentation | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -223,6 +224,7 @@ rdk_model_zoo/
 │       ├── dinov2/              # Vision feature encoder
 │       ├── dstereo/             # Stereo depth estimation
 │       ├── hand_landmark/       # Palm detection and 21 hand landmarks
+│       ├── rtmpose/             # Top-down Pose Estimation
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
 │       ├── efficientformer/     # Image classification

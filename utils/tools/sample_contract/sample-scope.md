@@ -71,4 +71,5 @@ scope.
 | vision | yoloworld |
 | vision | sddf |
 | vision | dstereo |
+| vision | rtmpose |
 | vision | hand_landmark |
