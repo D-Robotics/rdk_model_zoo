@@ -317,6 +317,8 @@ variants:
 - OSNet 的 ReID 使用 Market1501 单查询、L2 归一化、平方欧氏距离且无重排的完整评测；
   `evaluation_scope` 为 `market1501_single_query_l2_no_rerank`。检索 mAP 与检测 AP 使用各自字段。
 
+- `similarity` 使用 `COCO captions val2017`，`evaluation_scope` 为 `coco_val2017_5000_images_25014_captions`。以 5,000 张图像及 25,014 条描述分别作为查询，在另一侧完整集合计算 R@1、R@5、R@10。浮点与板端必须使用相同图像、标注、文本编码器与词表，并记录两侧编码器摘要。填表时将评测器的 `image_to_text.recall_1` 等嵌套字段展开为 `image_to_text_recall_1` 等六个比值。 `receipt_field` 指展开后的键。查询数分别填写 `images: 5000` 和 `captions: 25014`，按 `expected_queries` 中两项计数逐一校验。
+
 ### Runtime 性能
 
 - `threads` 表示 Runtime 提交并发数，不表示 OpenCV 或 CPU 前处理线程数。

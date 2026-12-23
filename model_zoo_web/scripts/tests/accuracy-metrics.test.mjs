@@ -37,7 +37,10 @@ test('each YOLO26 task maps its measured fields to float and quantized preview m
     const runtime = Object.fromEntries(fields.map(field => [field, float[field] - 0.05]));
     const records = accuracyRecords(task, float, runtime, {
       dataset: profile.dataset,
+      images: profile.expected_images,
+      instances: profile.expected_instances,
       evaluation_scope: profile.evaluation_scope?.value,
+      ...profile.expected_queries,
     });
 
     assert.equal(records.length, profile.display.length * 2, task);

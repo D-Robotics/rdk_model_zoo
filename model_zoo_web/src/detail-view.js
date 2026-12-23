@@ -99,9 +99,13 @@
       { metric: 'recognition-accuracy', zh: '识别准确率', en: 'Recognition accuracy' },
       { metric: 'cer', zh: '字符错误率', en: 'Character error rate' },
     ],
-    similarity: [
-      { metric: 'clip-zeroshot-top1', zh: 'CLIP zero-shot Top-1', en: 'CLIP zero-shot Top-1' },
-      { metric: 'retrieval-r-at-1', zh: '图文检索 R@1', en: 'Image-text retrieval R@1' },
+    'similarity': [
+      { metric: 'image-to-text-recall-1', zh: '图搜文 R@1', en: 'Image to text R@1' },
+      { metric: 'image-to-text-recall-5', zh: '图搜文 R@5', en: 'Image to text R@5' },
+      { metric: 'image-to-text-recall-10', zh: '图搜文 R@10', en: 'Image to text R@10' },
+      { metric: 'text-to-image-recall-1', zh: '文搜图 R@1', en: 'Text to image R@1' },
+      { metric: 'text-to-image-recall-5', zh: '文搜图 R@5', en: 'Text to image R@5' },
+      { metric: 'text-to-image-recall-10', zh: '文搜图 R@10', en: 'Text to image R@10' },
     ],
     'ov-detect': [
       { metric: 'ov-map-50-95', zh: '开放词汇 mAP50–95', en: 'Open-vocabulary mAP50–95' },
