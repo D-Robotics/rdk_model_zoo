@@ -76,8 +76,8 @@
       { metric: 'semantic-pixel-accuracy', zh: '像素准确率', en: 'Pixel accuracy' },
     ],
     'prompt-seg': [
-      { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
-      { metric: 'dice', zh: 'Dice', en: 'Dice' },
+      { metric: 'box-prompt-mean-iou', zh: '框提示平均 IoU', en: 'Box prompt mean IoU' },
+      { metric: 'box-prompt-iou-at-50', zh: 'IoU ≥ 0.50 实例占比', en: 'Instances with IoU ≥ 0.50' },
     ],
     depth: [
       { metric: 'abs-rel', zh: 'AbsRel', en: 'AbsRel' },

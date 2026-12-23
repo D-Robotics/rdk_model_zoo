@@ -309,8 +309,10 @@ variants:
   | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
   | Pose | `keypoints/AP` | `keypoints_ap` |
   | OBB | `mAP50` | `map_50` |
+  | 单框提示分割 | `mean_iou`、`iou_at_50` | `mean_iou`、`iou_at_50` |
   | ReID | `rank1`、`map` | `rank1`、`map` |
 
+- `prompt-seg` 单框协议使用 `COCO val2017`，`evaluation_scope` 为 `coco_val2017_single_gt_box_noncrowd`。浮点和板端均遍历全部 5,000 张图，按 36,335 个非 crowd 实例各提供一个真值框，填写 `images: 5000` 和 `instances: 36335`。按实例计算平均 IoU 及 IoU ≥ 0.50 的实例占比，两项均取 0 到 1 的比值。点提示和自动分割结果不能沿用该协议。
 - OBB 的 `dataset` 记为 `DOTA val`，`evaluation_scope` 必须是 `local_dota_val_single_scale`；评测范围保留在数据中供审计，详情页不展示该范围说明，不得标成官方 test 结果。
 - 网页中的精度说明必须能追溯到评测命令和输出文件。
 - `semseg` 使用完整验证集，标明 ADE20K、Cityscapes 或 VOC 及其版本。浮点与板端须使用相同的类别映射、忽略标签和缩放还原方式。mIoU 和像素准确率均填 0 到 1 的比值。

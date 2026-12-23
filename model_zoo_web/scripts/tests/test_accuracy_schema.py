@@ -17,14 +17,29 @@ class AccuracySchemaTest(unittest.TestCase):
             accuracy = {
                 "dataset": profile.get("dataset", "test dataset"),
                 "task": task,
-                "images": 100,
+                "images": profile.get("expected_images", 100),
                 "float_onnx": stage,
                 "runtime": stage,
             }
+            if "expected_instances" in profile:
+                accuracy["instances"] = profile["expected_instances"]
             if profile.get("evaluation_scope"):
                 accuracy["evaluation_scope"] = profile["evaluation_scope"]["value"]
             with self.subTest(task=task):
                 build_catalog.validate_accuracy(accuracy, task, "fixture.accuracy")
+
+    def test_prompt_masks_require_complete_single_box_coverage(self):
+        stage = {"mean_iou": 0.71, "iou_at_50": 0.8}
+        record = {"dataset": "COCO val2017", "task": "prompt-seg", "images": 5000, "instances": 36335,
+                  "evaluation_scope": "coco_val2017_single_gt_box_noncrowd",
+                  "float_onnx": stage, "runtime": stage}
+        build_catalog.validate_accuracy(record, "prompt-seg", "fixture")
+        for field, wrong in (("images", 4952), ("instances", None), ("instances", 36334),
+                             ("instances", 36336), ("evaluation_scope", "point"),
+                             ("runtime", {"mean_iou": 0.7, "dice": 0.8}),
+                             ("float_onnx", {"mean_iou": 71, "iou_at_50": 0.8})):
+            with self.subTest(field=field, value=wrong), self.assertRaises(build_catalog.CatalogError):
+                build_catalog.validate_accuracy({**record, field: wrong}, "prompt-seg", "fixture")
 
     def test_aliases_use_the_canonical_task_profile(self):
         for alias, canonical in build_catalog.ACCURACY_SCHEMA["task_aliases"].items():
