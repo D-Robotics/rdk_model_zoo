@@ -53,6 +53,7 @@ Find models, conversion instructions and evaluation programs by task. The tables
 | [yolo26_depth](vision/yolo26_depth/README.md) | [conversion](vision/yolo26_depth/conversion/README.md) | [evaluator](vision/yolo26_depth/evaluator/README.md) |
 | [depth_anything_v2](vision/depth_anything_v2/README.md) | [conversion](vision/depth_anything_v2/conversion/README.md) | [evaluator](vision/depth_anything_v2/evaluator/README.md) |
 | [dstereo](vision/dstereo/README.md) | — | — |
+| [hand_landmark](vision/hand_landmark/README.md) | [conversion](vision/hand_landmark/conversion/README.md) | [evaluator](vision/hand_landmark/evaluator/README.md) |
 | [rtmpose](vision/rtmpose/README.md) | [conversion](vision/rtmpose/conversion/README.md) | [evaluator](vision/rtmpose/evaluator/README.md) |
 | [lanenet](vision/lanenet/README.md) | [conversion](vision/lanenet/conversion/README.md) | [evaluator](vision/lanenet/evaluator/README.md) |
 | [diffusiondrive](vision/diffusiondrive/README.md) | [conversion](vision/diffusiondrive/conversion/README.md) | [evaluator](vision/diffusiondrive/evaluator/README.md) |

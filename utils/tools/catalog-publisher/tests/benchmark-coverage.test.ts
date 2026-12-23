@@ -26,7 +26,9 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // DStereo publishes five downloadable official artifacts (one X5 BIN and four S HBMs),
 // resolving an otherwise unmeasured X5 sample directory: the audited sample-directory
 // count gains one (39) and the directory stays in the unmeasured set guarded below.
-const EXPECTED_MODEL_COUNT = 39;
+// Hand Landmarker adds two X5 BINs in one sample directory. Its board measurements
+// are documented separately from the X5 benchmark manifest.
+const EXPECTED_MODEL_COUNT = 40;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -48,6 +50,7 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["fastvit", "samples/vision/fastvit"],
   ["fcos", "samples/vision/fcos"],
   ["googlenet", "samples/vision/googlenet"],
+  ["hand_landmark", "samples/vision/hand_landmark"],
   ["hgnetv2", "samples/vision/hgnetv2"],
   ["himloco", "samples/robotics/himloco"],
   ["lprnet", "samples/vision/lprnet"],
@@ -78,6 +81,7 @@ const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "clip",
   "dstereo",
   "fasterrcnn",
+  "hand_landmark",
   "osnet",
   "sddf",
   "vargconvnet",

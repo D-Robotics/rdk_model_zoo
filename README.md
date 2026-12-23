@@ -157,6 +157,7 @@ For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l
 | Monocular Depth Estimation | Depth Anything V2 | S100 | [`samples/vision/depth_anything_v2`](./samples/vision/depth_anything_v2) |
 | Monocular Depth Estimation | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
 | Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
+| Hand Landmarks | MediaPipe Hands | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
 | Semantic Segmentation | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
 | Top-down Pose Estimation | RTMPose (X5 build, S download) | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
@@ -222,6 +223,7 @@ rdk_model_zoo/
 │       ├── diffusiondrive/      # End-to-end driving planning
 │       ├── dinov2/              # Vision feature encoder
 │       ├── dstereo/             # Stereo depth estimation
+│       ├── hand_landmark/       # Palm detection and 21 hand landmarks
 │       ├── rtmpose/             # Top-down Pose Estimation
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
