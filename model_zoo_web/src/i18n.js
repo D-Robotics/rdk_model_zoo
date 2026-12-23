@@ -93,6 +93,7 @@
     '深度估计': 'Depth estimation',
     '目标跟踪': 'Object tracking',
     '视觉特征提取': 'Visual embeddings',
+    '场景文字检测': 'Scene text detection',
     '文字检测': 'Text detection',
     '文字识别': 'Text recognition',
     '文本生成': 'Text generation',

@@ -425,7 +425,7 @@ const displayNames = (record, size, variant = null) => {
     : family.replace(/^yolo/i, 'YOLO');
   // Spell tasks the way Ultralytics names them ("YOLO26 Classify",
   // "YOLO26 Segment") and keep acronyms whole: "YOLO26 OBB", not "Obb".
-  const taskName = { detect: 'Detect', cls: 'Classify', seg: 'Segment', obb: 'OBB' }[task] || task[0].toUpperCase() + task.slice(1);
+  const taskName = { detect: 'Detect', cls: 'Classify', seg: 'Segment', obb: 'OBB', 'scene-text': 'Scene Text' }[task] || task[0].toUpperCase() + task.slice(1);
   const yoloeSeries = /^yoloe(\d+)$/i.exec(family);
   const variantFamily = yoloeSeries && size.startsWith(yoloeSeries[1]) ? 'YOLOE' : familyName;
   return {
@@ -605,6 +605,8 @@ for (const record of catalog.models || []) {
       }
       const accuracyMetadata = {
         dataset: release.accuracy?.dataset,
+        images: release.accuracy?.images,
+        instances: release.accuracy?.instances,
         evaluation_scope: release.accuracy?.evaluation_scope,
       };
       const comparison = release.accuracy?.comparison;

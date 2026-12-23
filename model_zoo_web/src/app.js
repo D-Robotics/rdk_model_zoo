@@ -17,6 +17,7 @@
     '提示式分割':   { key: 'prompt-seg', domain: 'vision',     zh: '提示式分割', en: 'Promptable segmentation' },
     'track':        { key: 'track',      domain: 'vision',     zh: '目标跟踪',   en: 'Object tracking' },
     '视觉特征提取': { key: 'embed',      domain: 'vision',     zh: '视觉特征提取', en: 'Image embedding' },
+    'scene-text': { key: 'scene-text', domain: 'vision', zh: '场景文字检测', en: 'Scene text detection', facet: 'scene-text-detection' },
     'ocr-det':      { key: 'ocr-det',    domain: 'vision',     zh: '文字检测',   en: 'Text detection' },
     'ocr-rec':      { key: 'ocr-rec',    domain: 'vision',     zh: '文字识别',   en: 'Text recognition' },
     'lpr':          { key: 'lpr',        domain: 'vision',     zh: '车牌识别',   en: 'License plate recognition' },
@@ -30,6 +31,9 @@
     '语音识别':     { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
     'asr':          { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
   };
+  for (const task of Object.values(TASK_MAP)) {
+    if (task.facet) TASK_MAP[task.zh] = TASK_MAP[task.facet] = task;
+  }
 
   TASK_MAP['语义分割'] = TASK_MAP['semantic-segmentation'] = TASK_MAP.semseg;
 

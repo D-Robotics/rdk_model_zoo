@@ -70,6 +70,10 @@
       { metric: 'mask-all-map-50-95', zh: '掩码 AP50–95', en: 'Mask AP50–95' },
     ],
     pose: [{ metric: 'keypoints-all-map-50-95', zh: '关键点 AP50–95', en: 'Keypoint AP50–95' }],
+    'scene-text': [
+      { metric: 'scene-text-ap50', zh: '文字框 AP50', en: 'Text box AP50' },
+      { metric: 'scene-text-ap50-95', zh: '文字框 AP50–95', en: 'Text box AP50–95' },
+    ],
     obb: [{ metric: 'obb-map-50', zh: '旋转框 mAP50', en: 'Oriented box mAP50' }],
     semseg: [
       { metric: 'semantic-mean-iou', zh: '平均交并比 mIoU', en: 'Mean IoU' },
