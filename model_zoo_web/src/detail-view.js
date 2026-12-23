@@ -65,6 +65,10 @@
       { metric: 'top-5', zh: 'Top-5 准确率', en: 'Top-5 accuracy' },
     ],
     detect: [{ metric: 'bbox-all-map-50-95', zh: '检测 mAP50–95', en: 'Detection mAP50–95' }],
+    'mask-proposals': [
+      { metric: 'mask-proposal-ap', zh: '类别无关掩码 AP', en: 'Class-agnostic mask AP' },
+      { metric: 'mask-proposal-ar100', zh: '类别无关掩码 AR@100', en: 'Class-agnostic mask AR@100' },
+    ],
     seg: [
       { metric: 'segmentation-box-all-map-50-95', zh: '检测框 AP50–95', en: 'Box AP50–95' },
       { metric: 'mask-all-map-50-95', zh: '掩码 AP50–95', en: 'Mask AP50–95' },

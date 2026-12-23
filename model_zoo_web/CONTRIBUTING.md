@@ -299,12 +299,14 @@ variants:
 - 同时记录浮点基线和板端 Runtime 结果。
 - 浮点基线必须说明真实模型阶段，例如导出的 FP32 ONNX，不能笼统写成原模型。
 - COCO Detect 至少记录 mAP50-95、mAP50 和 mAP75。
+- `mask-proposals` 记录 FastSAM 无提示模式的类别无关掩码评测。使用 `COCO val2017` 全部 5,000 张图像，`evaluation_scope` 为 `coco_val2017_class_agnostic_masks_top100`。浮点与板端均使用 `useCats=0`、置信度阈值 0.25、NMS IoU 0.7，每张图最多保留 100 个掩码。记录掩码 AP 和 AR@100，均为 0 到 1 的比值。
 - `accuracy-metrics.json` 是 Catalog 校验、预览序列化和详情页标签共用的任务指标表；精度统一用 `[0, 1]` 比例记录。
 - 浮点评测和板端评测 receipt 到 Web `accuracy` 字段的映射如下；存在有效同集对比证据时，分别填入 `float_onnx` 与 `runtime`，不从单独的板端结果推导浮点值：
 
   | 任务 | receipt 指标 | Web 字段 |
   | --- | --- | --- |
   | Cls | `top1`、`top5` | `top1`、`top5` |
+  | 类别无关掩码提议 | `mask_ap`、`mask_ar100` | `mask_ap`、`mask_ar100` |
   | Seg | `bbox/AP`、`segm/AP` | `box_ap`、`mask_ap` |
   | SemSeg | `miou`、`pixel_accuracy` | `miou`、`pixel_accuracy` |
   | Pose | `keypoints/AP` | `keypoints_ap` |

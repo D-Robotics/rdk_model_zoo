@@ -86,6 +86,7 @@
     '行人重识别': 'Person re-identification',
     '示例源码': 'Sample source',
     '旋转框检测': 'Oriented object detection',
+    '类别无关掩码提议': 'Class-agnostic mask proposals',
     '实例分割': 'Instance segmentation',
     '语义分割': 'Semantic segmentation',
     '姿态估计': 'Pose estimation',
