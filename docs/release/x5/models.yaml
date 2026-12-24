@@ -888,15 +888,15 @@ models:
   download_scripts:
   - samples/vision/hand_landmark/model/download.py
   availability: download
-  notes: Use the matching v2 palm and landmark pair. Calibration used 12 augmented views and two crops from one scene. See model/README.md for board measurements and evaluation limits.
+  notes: Use the matching palm and landmark pair. Calibration used 12 augmented views and two crops from one scene. See model/README.md for board measurements and evaluation limits.
   assets:
-  - filename: mediapipe_palm_x5_v2_6aa49bbb30b6.bin
+  - filename: mediapipe_palm_x5.bin
     format: bin
-    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6.bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5.bin
     sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
-  - filename: mediapipe_landmark_x5_v2_94a3256166c9.bin
+  - filename: mediapipe_landmark_x5.bin
     format: bin
-    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9.bin
+    url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5.bin
     sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
 - id: paddleocr
   name: PaddleOCR

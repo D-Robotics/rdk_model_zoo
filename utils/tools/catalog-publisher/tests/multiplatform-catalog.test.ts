@@ -178,7 +178,7 @@ describe("multi-platform variant catalog", () => {
         expect(assets).toHaveLength(1);
         const asset = assets[0]!;
         expect(asset.sha256).toMatch(/^[0-9a-f]{64}$/);
-        expect(asset.filename).toBe(`${prefix}mediapipe_${stage}_${board}_v2_${asset.sha256?.slice(0, 12)}.${ext}`);
+        expect(asset.filename).toBe(`${prefix}mediapipe_${stage}_${board}.${ext}`);
       }
     }
 
