@@ -51,6 +51,7 @@ class BundleTests(unittest.TestCase):
                            input_dtypes={'img': np.uint8}, output_names=['feat'])
         self.runner.run.return_value = {'net': {'feat': np.arange(6, dtype=np.float32)}}
         self.tail = Mock()
+        self.tail.run.return_value = [np.zeros((1, 6, 1), np.float32)]
         self.tail.get_inputs.return_value = [SimpleNamespace(name='feat', shape=[1, 2, 3])]
         self.write_meta()
 
@@ -372,6 +373,17 @@ class BundleTests(unittest.TestCase):
         proto.fill(0)
         self.assertEqual(saved.shape, proto.shape)
         self.assertTrue(np.all(saved == 1))
+
+    def test_detection_passthrough_owns_predictions(self):
+        self.write_meta(nms=False)
+        raw = np.ones((1, 1, 6), np.float32)
+        self.runner.run.return_value = {'feat': raw}
+        self.tail.get_inputs.return_value = [SimpleNamespace(name='feat', shape=raw.shape)]
+        self.tail.run.side_effect = lambda _, feed: [feed['feat'].view()]
+        with bundle.RdkBundleModel(self.config(), self.runner, self.tail) as model:
+            saved, = model.infer(model.preprocess(self.image))
+        raw.fill(0)
+        np.testing.assert_array_equal(saved, 1)
 
     def test_bad_output_contracts(self):
         self.write_meta(nms=False)

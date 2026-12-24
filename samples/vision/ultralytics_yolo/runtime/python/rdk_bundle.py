@@ -377,12 +377,9 @@ class RdkBundleModel:
             feed[spec.name] = value
         try:
             result = self.tail.run(None, feed)
-            # ORT can forward a mask prototype without retaining its BPU buffer.
-            if self.contract.task == 'seg' and len(result) == 2:
-                proto = result[1]
-                if any(np.shares_memory(proto, value) for value in feed.values()):
-                    return [result[0], proto.copy()]
-            return result
+            # An identity or reshape in the tail can alias any BPU output.
+            return [out.copy() if any(np.shares_memory(out, v) for v in feed.values())
+                    else out for out in result]
         except Exception as exc:
             raise ValueError(f'tail.onnx inference failed: {exc}') from exc
 
