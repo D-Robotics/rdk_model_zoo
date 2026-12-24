@@ -861,7 +861,6 @@
               <div class="spec-item"><dt>Target Hardware</dt><dd>${esc(asset.hardware || 'RDK ' + state.chip)}</dd></div>
               <div class="spec-item"><dt>Input Shape</dt><dd>${esc(asset.shape || '—')}</dd></div>
               <div class="spec-item"><dt>Precision</dt><dd>${esc(getPrecisionLabel(asset))}</dd></div>
-              ${isHandPair && asset.checksumsUrl ? `<div class="spec-item"><dt>SHA-256</dt><dd><a href="${esc(asset.checksumsUrl)}" target="_blank" rel="noopener">SHA256SUMS ↗</a></dd></div>` : ''}
               ${asset.poseProfile ? `
               <div class="spec-item"><dt>Parameters</dt><dd>${asset.poseProfile.parameterCount.toLocaleString()} · ${asset.poseProfile.gflops.toFixed(3)} GFLOPs</dd></div>
               <div class="spec-item"><dt>SimCC</dt><dd>${asset.poseProfile.outputs.map(o => esc(o.name + ' ' + o.shape.join(' × '))).join('<br>')}</dd></div>
