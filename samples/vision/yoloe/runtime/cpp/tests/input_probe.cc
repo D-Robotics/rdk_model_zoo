@@ -44,14 +44,15 @@ int main(int argc, char **argv) {
     std::filesystem::path output = argv[6];
     if (!std::filesystem::create_directory(output))
       throw std::invalid_argument("Use new output directory");
-    for (auto plane : {std::make_pair("y.u8", &prepared.input().y),
-                       std::make_pair("uv.u8", &prepared.input().uv)}) {
-      std::ofstream file(output / plane.first, std::ios::binary);
-      file.write(reinterpret_cast<const char *>(plane.second->data()),
-                 plane.second->size());
+    const auto write_plane = [&output](const char *name, const auto &plane) {
+      std::ofstream file(output / name, std::ios::binary);
+      file.write(reinterpret_cast<const char *>(plane.data()), plane.size());
+      file.close();
       if (!file)
         throw std::runtime_error("Write failed");
-    }
+    };
+    write_plane("y.u8", prepared.input().y);
+    write_plane("uv.u8", prepared.input().uv);
     const auto &g = prepared.geometry();
     std::cout << "{\"resized\":[" << g.resized_h << "," << g.resized_w
               << "],\"padding\":[" << g.left << "," << g.top << "," << g.right

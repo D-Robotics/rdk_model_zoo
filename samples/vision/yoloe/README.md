@@ -88,7 +88,7 @@ A dry-run resolves the selection and prints a JSON preview without loading a mod
 
 Results contain original-image xyxy float32 boxes, sigmoid float32 probabilities and int64 PF class IDs. X5 E11/v8 retains full-image bool masks `[N,H,W]`; S returns per-detection ROI masks distinguished by `mask_layout`: S11 uint8 (crop to letterbox content, then return binary 0/1 after Lanczos4 and optional opening) and S26 bool. Empty boxes have shape `[0,4]`, scores/IDs `[0]`.
 
-X5 E11/v8 returns full-image masks in Python and C++ (`mask_layout=full`). Crop sigmoid probabilities at floating box boundaries on the 160×160 grid, resize bilinearly to 640×640, remove padding, resize bilinearly to source size and apply `> 0.5`. S E11/v8 and native E26 retain ROI masks. X5 64-channel DFL models keep ten FLOAT32 outputs totaling 153.12 MiB per stream. The 320 MiB CMA/ION pool supports single-stream benchmarks only. Dual stream — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
+X5 E11/v8 returns full-image masks in Python and C++ (`mask_layout=full`). Crop sigmoid probabilities at floating box boundaries on the 160×160 grid, resize bilinearly to 640×640, remove padding, resize bilinearly to source size and apply `> 0.5`. S E11/v8 and native E26 retain ROI masks. X5 64-channel DFL models keep ten FLOAT32 outputs totaling 153.12 MiB per stream. Only single-stream results are available. Two output sets alone need about 306.24 MiB of the 320 MiB CMA/ION pool, leaving about 13.76 MiB for model and runtime buffers. Dual-stream execution is unsupported in this configuration.
 
 The table below records Runtime-only performance (preprocessing/postprocessing excluded); end-to-end performance additionally includes every host-side stage:
 
