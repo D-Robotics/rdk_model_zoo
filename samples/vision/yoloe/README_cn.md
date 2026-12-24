@@ -2,6 +2,10 @@
 
 # YOLOE PF 实例分割
 
+本批通过验证的 6 档 PF 为 `11{s,m,l}` 和 `v8{s,m,l}`，覆盖 X5、S100、S100P、S600 共 24 种组合。历史目录中的已发布资产保留原有版本和验证范围。
+
+> **隔离警告（Quarantine）**　暂停使用 `26{n,s,m,l,x}` 这 5 档的新增转换结果。`ultralytics==8.4.127` 中 `one2one_cv3` 与 `lrpc.vocab` 错配，影响全部 20 种组合。须修正上游分支与词表的对应关系，重新通过权重与 ONNX 数值对照、COCO 精度及板端验证后才能解除隔离。
+
 <a id="overview"></a>
 ## 概述
 
@@ -25,6 +29,7 @@ yoloe/
 ├── evaluator/  # 评估程序与指标
 ├── model/  # 模型文件与下载脚本
 ├── runtime/  # 推理程序
+├── tests/
 ├── test_data/  # 示例输入
 ├── README.md  # 英文说明
 └── README_cn.md  # 中文说明
@@ -37,18 +42,18 @@ yoloe/
 
 | 变体 | x5 | s100 | s100p | s600 | Python | C++ |
 | --- | --- | --- | --- | --- | --- | --- |
-| 11s-native-20261102 | 已转换；未板测 | 不支持 | 不支持 | 不支持 | 浮点头 | 浮点头 |
-| 11s | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
-| 11m / 11l | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
-| 26n/s/m/l/x | 不支持 | 支持（Python）* | 支持（Python）* | 不支持 | S 发布制品* | 仅浮点输出模型† |
+| v8s/m/l | 本地 | 本地 | 本地 | 本地 | 浮点 | 浮点 |
+| 11s-native-20261102 | 已转换，未板测 | — | — | — | 浮点头 | 浮点头 |
+| 11s/m/l | 历史发布 + 本地 | 历史发布 + 本地 | 本地 | 本地 | 发布版和本地* | 仅本地浮点† |
+| 26n/s/m/l/x（新增转换已隔离） | 本地 | 历史发布 + 本地 | 历史发布 + 本地 | 本地 | 发布版和本地* | S 发布版或本地浮点† |
 
-* Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。S600 没有发布 YOLOE 模型。
+* Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。新增 S600 组合需指定本地路径。
 
-† C++ 运行时只绑定未量化 FLOAT32 NHWC 输出，仅运行显式提供 SHA-256 的本地转换浮点输出模型。已发布制品——X5 11s/m/l BIN 与 S 量化 HBM——请使用 Python 运行时运行。详见 [C++ 运行时](runtime/cpp/README_cn.md)。
+† S100 和 S100P 的 [C++ 运行时](runtime/cpp/README_cn.md)支持 YOLOE-26 发布版 INT32/INT8 对称 SCALE 输出。本地转换模型仍须提供 SHA-256 和未量化 FLOAT32 NHWC 输出。X5 和 S11 的发布版请使用 Python。
 
 权重导出与校准/配置准备工作见[转换说明](conversion/README_cn.md)。下方板测数据使用已发布制品测得；本地浮点路线在自行编译后另行测量。
 
-原生依赖、精确模型选择、构建运行命令及 ROI 结果见 [C++ 流程](runtime/cpp/README_cn.md)；下面的快速启动使用 Python。
+原生依赖、精确模型选择、构建运行命令及运行结果见 [C++ 流程](runtime/cpp/README_cn.md)；下面的快速启动使用 Python。
 
 <a id="prerequisites"></a>
 ## 环境与前提
@@ -73,7 +78,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s
 ```bash
 # cwd: repository root
 python3 samples/vision/yoloe/runtime/python/main.py --list-models
-python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n --dry-run
+python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 11s --dry-run
 ```
 
 dry-run 解析选择并以 JSON 预览显示，不加载模型、不连接板卡。X5 与 S 发布模型按各自原生运行时张量契约执行。
@@ -81,7 +86,9 @@ dry-run 解析选择并以 JSON 预览显示，不加载模型、不连接板卡
 <a id="expected-results"></a>
 ## 预期结果
 
-输出为原图 xyxy float32 框、sigmoid float32 概率和 int64 PF 类别 ID。X5 11 保留 `[N,H,W]` bool 整图掩码；S 返回逐检测 ROI 掩码，由 `mask_layout` 区分：S11 为 uint8（Lanczos 原样输出，个别像素可能为 2，非零即前景），S26 为 bool。空输出框形状为 `[0,4]`，分数和 ID 为 `[0]`。
+输出为原图 xyxy float32 框、sigmoid float32 概率和 int64 PF 类别 ID。X5 E11/v8 保留 `[N,H,W]` bool 整图掩码；S 返回逐检测 ROI 掩码，由 `mask_layout` 区分：S11 为 uint8（裁剪到 letterbox 有效内容区，经 Lanczos4 缩放和可选开运算后输出 0/1），S26 为 bool。空输出框形状为 `[0,4]`，分数和 ID 为 `[0]`。
+
+X5 E11/v8 的 Python 和 C++ 均返回整图掩码（`mask_layout=full`）。在 160×160 上按浮点框裁剪 sigmoid 概率，双线性缩放至 640×640，去除填充后再双线性缩放至原图，严格以 `> 0.5` 判定前景。S E11/v8 和原生 E26 仍使用 ROI。X5 的 64 通道 DFL 模型保留十路 FLOAT32 输出，单路占 153.12 MiB。受 320 MiB CMA/ION 物理上限约束，仅支持单路测速。 双路 — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 
 下表为 Runtime 性能（不含前后处理）；端到端性能另含各阶段主机侧开销：
 

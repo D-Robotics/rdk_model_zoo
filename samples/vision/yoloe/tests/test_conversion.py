@@ -1,5 +1,6 @@
 """Real ONNX structure checks and calibration math; compiler tests use explicit doubles."""
 
+from hashlib import sha256
 import json
 import re
 import shlex
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[4]
 LABELS = ROOT / "samples/vision/yoloe/test_data/classes.names"
 
 
-def graph(path, variant="26n", integer=False):
+def graph(path, variant="26n", integer=False, opset=17):
     import onnx
     from onnx import helper, TensorProto
 
@@ -67,7 +68,7 @@ def graph(path, variant="26n", integer=False):
                 for n, s in outputs
             ],
         ),
-        opset_imports=[helper.make_opsetid("", 17)],
+        opset_imports=[helper.make_opsetid("", opset)],
     )
     onnx.checker.check_model(model)
     onnx.save(model, path)
@@ -166,8 +167,16 @@ class ConversionTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.prepare()
 
+    def test_x5_rejects_newer_opsets_before_staging(self):
+        for opset in (12, 17):
+            with self.subTest(opset=opset):
+                graph(self.onnx, opset=opset)
+                with self.assertRaisesRegex(ValueError, "X5.*opset"):
+                    self.prepare(target="x5", local_graph=True)
+                self.assertFalse((self.root / "out").exists())
+
     def test_x5_raw_file_and_source_softmax_override(self):
-        graph(self.onnx, "11s")
+        graph(self.onnx, "11s", opset=11)
         report = self.prepare(target="x5", variant="11s")
         import yaml
 
@@ -185,6 +194,31 @@ class ConversionTests(unittest.TestCase):
                 for w in report["warnings"]
             )
         )
+
+    def test_local_pf_graph_has_no_published_asset_and_preserves_calibration_range(self):
+        import yaml
+        for board, march in (("x5", "bayes-e"), ("s100", "nash-e"), ("s100p", "nash-m"), ("s600", "nash-p")):
+            with self.subTest(board=board):
+                graph(self.onnx, opset=11 if board == "x5" else 17)
+                dest = self.root / board
+                report = self.prepare(target=board, local_graph=True, output_dir=dest)
+                self.assertIsNone(report["source_asset_id"])
+                self.assertEqual(report["status"], "config_only")
+                config = yaml.safe_load((dest / "config.yaml").read_text())
+                self.assertEqual(config["model_parameters"]["march"], march)
+                rows = json.loads((dest / "calibration.json").read_text())
+                path = dest / "calibration" / rows[0]["tensor"]
+                image = cv2.imread(str(self.images / "a.png"))
+                if board == "x5":
+                    actual = np.fromfile(path, np.float32).reshape(1, 3, 640, 640)
+                    self.assertEqual(float(actual.max()), 114)
+                    actual /= 255
+                else:
+                    actual = np.load(path, allow_pickle=False)
+                np.testing.assert_array_equal(actual, prepare_rgb(image))
+        for opts in (dict(target="other"), dict(variant="26z")):
+            with self.assertRaises(ValueError):
+                self.prepare(local_graph=True, **opts)
 
     def test_invalid_graph_vocab_target_rejected_without_output(self):
         for kwargs in [
@@ -224,6 +258,19 @@ class ConversionTests(unittest.TestCase):
             output_dir=self.root / "second", compile_model=True, compiler=str(compiler)
         )
         self.assertEqual(result["status"], "compiled_unverified")
+        for directory in ("out", "second"):
+            root = self.root / directory
+            report = json.loads((root / "conversion.json").read_text())
+            compiler_record = report["compiler"]
+            snapshot = root / compiler_record["config"]
+            self.assertEqual(snapshot.name, "config.compiled.yaml")
+            self.assertEqual(compiler_record["cwd"], ".")
+            self.assertEqual(compiler_record["argv"][-1], snapshot.name)
+            self.assertEqual(sha256(snapshot.read_bytes()).hexdigest(), compiler_record["config_sha256"])
+            final = root / "config.yaml"
+            self.assertEqual(sha256(final.read_bytes()).hexdigest(), report["config_sha256"])
+            self.assertNotEqual(snapshot.read_bytes(), final.read_bytes())
+            self.assertNotIn("/stage/", json.dumps(report))
         self.assertIsNone(result["observed_output_dtype"])
         self.assertEqual(result["board"], "not-run")
         self.assertEqual(len(result["artifact"]["sha256"]), 64)
@@ -237,9 +284,64 @@ class ConversionTests(unittest.TestCase):
         (self.images / "a.png").write_bytes(b"broken image")
         with self.assertRaisesRegex(ValueError, "Unreadable"):
             self.prepare()
-        status = json.loads((self.root / "out/conversion.json").read_text())
-        self.assertEqual(status["status"], "preparation_failed")
-        self.assertIsNone(status["compiler"])
+        self.assertFalse((self.root / "out").exists())
+
+    def test_calibration_rejects_validation_overlap(self):
+        with self.assertRaisesRegex(ValueError, "overlaps validation"):
+            self.prepare(validation_images=self.images)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_export_digest_checked_before_framework_import(self):
+        from samples.vision.yoloe.conversion.export import export_checkpoint
+        for digest in (None, "f" * 64):
+            with self.assertRaisesRegex(ValueError, "weights-sha256"):
+                export_checkpoint(weights=self.onnx,
+                                  variant="26n", output_dir=self.root / "out", weights_sha256=digest)
+        self.assertFalse((self.root / "out").exists())
+
+    def test_pf_digests_and_opsets(self):
+        from unittest.mock import patch
+        from samples.vision.yoloe.conversion import export
+
+        self.assertEqual(set(export.WEIGHTS_SHA256), set(export.VARIANTS))
+        self.assertEqual(len(set(export.WEIGHTS_SHA256.values())), 11)
+        for variant, digest in export.WEIGHTS_SHA256.items():
+            self.assertRegex(digest, r"^[0-9a-f]{64}$")
+            with patch.object(export, "sha256_file", return_value=digest):
+                self.assertEqual(export._verify_weights(self.onnx, variant, None), digest)
+            for opset in (11, 17):
+                args = export.build_parser().parse_args([
+                    "--weights", str(self.onnx), "--variant", variant, "--opset", str(opset),
+                    "--output-dir", str(self.root / "out")])
+                self.assertEqual(args.opset, opset)
+        actual = export.sha256_file(self.onnx)
+        self.assertEqual(export._verify_weights(self.onnx, "v8s", actual.upper()), actual)
+        with self.assertRaises(ValueError):
+            export._verify_weights(self.onnx, "v8s", "")
+
+    def test_local_recipes_round_trip_all_pf_variants(self):
+        import yaml
+        from samples.vision.yoloe.conversion.calibration import LocalGraph
+        from samples.vision.yoloe.conversion.configuration import make_config
+        from samples.vision.yoloe.conversion.export import VARIANTS
+
+        self.assertEqual(len(set(VARIANTS)), 11)
+        for target, march in zip(("x5", "s100", "s100p", "s600"),
+                                 ("bayes-e", "nash-e", "nash-m", "nash-p")):
+            for variant in VARIANTS:
+                config, _ = make_config(LocalGraph(target, variant), self.root, {"softmax_nodes": []})
+                encoded = yaml.safe_dump(config)
+                self.assertEqual(yaml.safe_load(encoded), config)
+                self.assertEqual(config["model_parameters"]["march"], march)
+                self.assertIn(variant, config["model_parameters"]["output_model_file_prefix"])
+                if target != "x5" and variant.startswith(("11", "v8")):
+                    compiler = config["compiler_parameters"]
+                    self.assertEqual(compiler["jobs"], 4)
+                    self.assertEqual(compiler["optimize_level"], "O2")
+                    self.assertNotIn("advice", compiler)
+                    self.assertIs(compiler["extra_params"]["output_no_padding"], False)
+                    self.assertIs(compiler["extra_params"]["input_no_padding"], True)
+                    self.assertNotIn("remove_node_name", config["model_parameters"])
 
     def test_all_fourteen_target_variants_produce_reviewable_configs(self):
         from samples.vision.yoloe.runtime.python.cli import list_models
@@ -247,7 +349,7 @@ class ConversionTests(unittest.TestCase):
         import yaml
 
         for target, variant, asset in list_models():
-            graph(self.onnx, variant)
+            graph(self.onnx, variant, opset=11 if target == "x5" else 17)
             directory = self.root / (target + "-" + variant)
             status = self.prepare(
                 target=target, variant=variant, output_dir=directory, sample_count=1
@@ -279,6 +381,7 @@ class ConversionTests(unittest.TestCase):
             self.prepare()
 
     def test_documented_preparation_commands_run_without_compiler(self):
+        graph(self.onnx, "11s", opset=17)
         blocks = []
         for language in ("README.md", "README_cn.md"):
             page = ROOT / "samples/vision/yoloe/conversion" / language
@@ -295,10 +398,10 @@ class ConversionTests(unittest.TestCase):
             argv = shlex.split(command.replace("\\\n", " "))
             replacements = {
                 "python3": sys.executable,
-                "/work/export26n/yoloe_26n_seg_pf.onnx": str(self.onnx),
-                "/work/export26n/yoloe_26n_seg_pf.names": str(LABELS),
+                "/work/export11s-s/yoloe_11s_seg_pf.onnx": str(self.onnx),
+                "/work/export11s-s/yoloe_11s_seg_pf.names": str(LABELS),
                 "/work/calibration-images": str(self.images),
-                "/work/yoloe26n-s100-config": str(self.root / language),
+                "/work/yoloe11s-s100-config": str(self.root / language),
             }
             result = subprocess.run(
                 [replacements.get(token, token) for token in argv],

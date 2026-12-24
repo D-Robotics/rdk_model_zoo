@@ -3,6 +3,8 @@
 """Strict result serialization and COCO scoring; no inferred PF-to-dataset labels."""
 
 from copy import deepcopy
+import json
+from pathlib import Path
 import numpy as np
 
 
@@ -111,8 +113,14 @@ def score_predictions(annotation, bboxes, masks, image_ids, category_ids):
         "AR_large",
     )
     for kind, rows in [("bbox", bboxes), ("segm", masks)]:
+        # loadRes mutates rows. Disk-backed batches are private and disposable.
+        if isinstance(rows, Path):
+            with rows.open() as stream:
+                rows = json.load(stream)
+        else:
+            rows = deepcopy(rows)
         if rows:
-            detections = ground_truth.loadRes(deepcopy(rows))
+            detections = ground_truth.loadRes(rows)
         else:
             detections = COCO()
             detections.dataset = {
@@ -138,4 +146,5 @@ def score_predictions(annotation, bboxes, masks, image_ids, category_ids):
             "image_ids": [int(i) for i in evaluator.params.imgIds],
             "category_ids": [int(i) for i in evaluator.params.catIds],
         }
+        del evaluator, detections, rows
     return metrics

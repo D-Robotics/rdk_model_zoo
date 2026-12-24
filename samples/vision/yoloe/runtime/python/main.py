@@ -28,6 +28,7 @@ from samples.vision.yoloe.runtime.python.cli import (
 
 
 def main(argv=None):
+    """Run one PF prediction or a model-free inspection command."""
     args = build_parser().parse_args(argv)
     try:
         if args.list_models:
@@ -47,8 +48,8 @@ def main(argv=None):
             args.score_thres,
             args.nms_thres,
             args.resize_type,
-            selection.target != "x5"
-            and selection.variant.startswith("11")
+            not selection.packed_nv12
+            and selection.variant.startswith(("11", "v8"))
             and not args.no_morph,
             args.max_det,
             not args.multi_label,
@@ -63,9 +64,10 @@ def main(argv=None):
         model = YOLOE(selection, config)
         model.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
         result = model.predict(image)
-        save_result(
-            args.img_save_path, image, result, labels, contours=not args.no_contour
-        )
+        if not args.no_save:
+            save_result(
+                args.img_save_path, image, result, labels, contours=not args.no_contour
+            )
         print_result_report(result, selection, args)
         return 0
     except (ValueError, TypeError, OSError, RuntimeError, ImportError) as exc:

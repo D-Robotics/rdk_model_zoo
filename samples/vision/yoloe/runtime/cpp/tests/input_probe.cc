@@ -22,13 +22,15 @@ int main(int argc, char **argv) {
   try {
     if (argc != 7)
       throw std::invalid_argument("usage: input_probe BGR_FILE WIDTH HEIGHT "
-                                  "11_OR_26 RESIZE_TYPE NEW_OUTPUT_DIR");
+                                  "11_OR_26_OR_11-native_OR_26-x5 RESIZE_TYPE NEW_OUTPUT_DIR");
     int width = std::stoi(argv[2]), height = std::stoi(argv[3]);
     std::string family = argv[4];
-    if (family != "11" && family != "26" && family != "11-native")
+    if (family != "11" && family != "26" && family != "11-native" &&
+        family != "26-x5")
       throw std::invalid_argument("Unknown family");
     yoloe::Config cfg;
-    cfg.protocol = family == "26" ? yoloe::Protocol::E26 : yoloe::Protocol::E11;
+    cfg.protocol = (family == "26" || family == "26-x5")
+                       ? yoloe::Protocol::E26 : yoloe::Protocol::E11;
     cfg.resize_type = std::stoi(argv[5]);
     yoloe::make_geometry(width, height, cfg.protocol, cfg.resize_type);
     cv::Mat image(height, width, CV_8UC3);
@@ -37,7 +39,7 @@ int main(int argc, char **argv) {
     if (!stream || stream.peek() != std::char_traits<char>::eof())
       throw std::invalid_argument("BGR file size mismatch");
     yoloe::YOLOE task(cfg, std::make_unique<UnusedRunner>(cfg.protocol,
-                                                       family == "11-native"));
+                                                       family == "11-native" || family == "26-x5"));
     auto prepared = task.preprocess(image);
     std::filesystem::path output = argv[6];
     if (!std::filesystem::create_directory(output))

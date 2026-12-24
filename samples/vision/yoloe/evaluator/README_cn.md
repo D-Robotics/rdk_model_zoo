@@ -2,13 +2,19 @@
 
 # YOLOE PF 评估
 
+使用 `--low-memory` 逐图写出预测，再分别加载框和掩码计算指标。板端内存有限时可同时加 `--predictions-only`，跳过 COCO 计分。输出目录必须是可创建的新目录。
 
-使用与[运行时](../runtime/python/README_cn.md)相同的后处理评估本地浮点输出模型。ONNX 后端在 CPU 执行；板端后端需要匹配的 SDK 和另行准备的浮点 BIN/HBM。本目录不下载模型/数据集，也不编译模型；已记录的 BPU 性能见参考结果一节。
+
+本地模型评估使用与[运行时](../runtime/python/README_cn.md)相同的后处理。ONNX 在 CPU 上运行。板端需要对应 SDK 和本地 BIN/HBM。评估器不下载模型或数据集，也不编译模型。
 
 <a id="dataset"></a>
 ## 数据集与类别映射
 
 使用独立验证集，格式为包含 `images`、`categories`、`annotations` 的 COCO 实例标注。图片需要整数 `id`、相对路径 `file_name`、`width`、`height`；类别需要整数 `id` 和 `name`。框/掩码计分需要有效的实例框、分割标注、面积和 crowd 标记。只导出预测时，可以提供 annotations 为空的图片/类别清单。数据准备参考统一的 [COCO](../../../../datasets/coco/README_cn.md) 指南；数据集不随本仓库提供。
+[COCO-80 映射](mapping.coco80.json)为每个 COCO 类别指定一个 PF 类别。69 个名称精确匹配，其余 11 个使用显式别名，包括 suitcase → luggage、cell phone → smartphone、dining table → dinning table。此映射用于本仓库的成对比较，不能直接等同于上游开放词表指标。全量对比时两端使用相同的映射和 `--score-thres 0.001`，省略 `--limit`。
+
+S 系列 YOLOE-11 和 v8 保留整数 ROI 的零尺寸轴和二值掩码。评测旧版输出时，裁掉零尺寸轴多出的一个缓冲像素，并将 Lanczos 非零值视为前景。其他尺寸不符仍报错，原始框和分数保持不变。
+
 
 PF 类别 ID **不是 COCO category ID**。必须提供经过检查的映射，以固定 [4585 类词表](../test_data/classes.names)为依据，同时核对源/目标名称。[mapping.example.json](mapping.example.json) 演示 person（PF 2163 → COCO 1）和 chair（PF 821 → COCO 62）；它只有两个类别，**不是完整 COCO-80 映射**。请按自己的标注类别扩展或替换：
 
@@ -37,6 +43,8 @@ evaluator/
 ├── dataset.py  # Python 脚本
 ├── engine.py  # Python 脚本
 ├── evaluate.py  # Python 脚本
+├── tests/
+├── mapping.coco80.json
 ├── mapping.example.json  # 结构化数据
 ├── requirements-host.txt  # 源码或数据文件
 └── results.py  # Python 脚本
@@ -55,7 +63,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py --help
 
 依赖包含 ONNX/ONNX Runtime、NumPy、OpenCV、SciPy、PyYAML 和 pycocotools；只有[权重导出](../conversion/README_cn.md)需要 PyTorch。板端沿用运行时前提和系统镜像提供的 `hbm_runtime`，另安装 `pycocotools`。仅导出预测也需要它完成 RLE 编码。帮助命令无需这些第三方包或板端 SDK。
 
-主机 ONNX 后端使用 `CPUExecutionProvider`，显式关闭图优化，与导出检查一致。输入为 float RGB NCHW，**不模拟 NV12 往返、量化或 BPU 执行**。主机上的 `--target` 选择按目标区分的前后处理协议，不表示当前电脑就是该板卡。板端后端会检查真实硬件身份、模型 SHA-256 和十个 float32 输出角色；已发布的 S 量化模型不能用于浮点入口。
+主机 ONNX 后端使用 `CPUExecutionProvider`，显式关闭图优化，与导出检查一致。输入为 float RGB NCHW，**不模拟 NV12 往返、量化或 BPU 执行**。主机上的 `--target` 选择按目标区分的前后处理协议，不表示当前电脑就是该板卡。板端会核验硬件、文件 SHA-256 和十路输出。文件摘要与目标板和变体的发布清单完全一致时，评估器使用该模型的运行时配置，整型输出需要有效的 SCALE 元数据。自行转换的模型仍须提供 float32 输出。
 
 <a id="command"></a>
 ## 命令
@@ -77,7 +85,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 
 只导出预测、不计分时，增加 `--predictions-only` 并使用新输出目录；仍需要 COCO 格式图片/类别清单，但可以没有真值。流程检查可加 `--limit 1`，正式验证目标 split 时移除限制。子集或只导出预测的结果仅覆盖所选范围；完整数据集精度在完整 split 上运行取得。
 
-板端评估仅在准备好兼容浮点制品、进入匹配板端环境后运行：
+在对应板卡上指定已发布的模型或自行转换的浮点输出模型。下例使用后者。
 
 ```bash
 python3 samples/vision/yoloe/evaluator/evaluate.py \
@@ -93,7 +101,7 @@ python3 samples/vision/yoloe/evaluator/evaluate.py \
 | 参数 | 默认值 | 含义 |
 | --- | --- | --- |
 | `--backend` | 必填 | `onnx` CPU 或 `board`，不自动推断 |
-| `--target`、`--variant` | 必填 | X5 11s/m/l；S100 11s 或 26n/s/m/l/x；S100P 26n/s/m/l/x |
+| `--target`, `--variant` | 必填 | X5 / S100 / S100P / S600 · v8s/m/l, 11s/m/l, 26n/s/m/l/x |
 | `--model-path`、`--model-sha256` | 必填 | 本地模型与精确 64 位 SHA-256 |
 | `--image-dir`、`--annotation`、`--category-map` | 必填 | 图片、COCO JSON、经过检查的 PF 映射 |
 | `--output-dir` | 必填 | 新目录，不覆盖原内容 |

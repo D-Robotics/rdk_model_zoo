@@ -71,7 +71,7 @@ def bgr_to_regular_nv12_planes(pixels):
     """Match X5 1.2.8 RGB2NV12Transformer's raw-float32 calibration path.
 
     Full-range coefficients, top-left UV sampling and uint8 truncation are
-    specific to the converted 11s artifact; legacy assets retain OpenCV I420.
+    used for converted 11s, X5 v8 and X5 E26. Legacy assets retain OpenCV I420.
     """
     if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8
             or pixels.ndim != 3 or pixels.shape[2] != 3
@@ -100,7 +100,7 @@ def validate_selection(selection):
     current = resolve_selection(
         selection.target,
         variant=selection.variant,
-        asset_id=selection.asset.reference,
+        asset_id=selection.source_asset_id,
         model_path=selection.model_path,
         local_float_sha256=selection.local_float_sha256,
     )
@@ -118,7 +118,7 @@ def runtime_selection(selection):
         contract=contract,
         input_shape=(640, 640),
         family="yoloe",
-        artifact_id=selection.asset.reference,
+        artifact_id=selection.source_asset_id,
     )
 
 def build_runner(selection, *, runtime_loader=None):
@@ -394,24 +394,47 @@ class YOLOE:
         else:
             pixels, context = resize_with_transform(image, (640, 640), self.cfg.resize_type)
         convert = (bgr_to_regular_nv12_planes
-                   if self.selection.variant == "11s-native-20261102"
+                   if (self.selection.variant == "11s-native-20261102" or
+                       (self.selection.packed_nv12 and self.selection.variant.startswith(("26", "v8"))))
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
         return Prepared(self.runner.prepare_input(y, uv), context)
 
     def infer(self, prepared):
-        """Exactly one runner call; return borrowed native arrays unchanged."""
+        """Run the model once.
+
+        Args:
+            prepared: Preprocessing result or native input tensors.
+
+        Returns:
+            Borrowed output arrays valid until the next runner call.
+        """
         return self.runner(
             prepared.tensors if isinstance(prepared, Prepared) else prepared
         )
 
     def postprocess(self, outputs, context):
-        """Raw outputs plus matching context -> owned original-coordinate results."""
+        """Restore detections and masks in original image coordinates.
+
+        Args:
+            outputs: Native arrays from the matching inference call.
+            context: Geometry captured while preprocessing that image.
+
+        Returns:
+            An owned Result with aligned boxes, scores, class IDs and masks.
+        """
         semantic = _semantic_outputs(self.binding, self.contract, outputs, "YOLOE PF")
         return decode_result(semantic, self.contract, self.selection, self.cfg, context)
 
     def predict(self, image):
-        """Compose the public stages, carrying this image's context explicitly."""
+        """Run all stages with image-specific geometry.
+
+        Args:
+            image: Nonempty HWC uint8 BGR image.
+
+        Returns:
+            An owned Result in the input image coordinate system.
+        """
         prepared = self.preprocess(image)
         return self.postprocess(self.infer(prepared), prepared.context)
 
@@ -460,21 +483,52 @@ def decode_result(semantic, contract, selection, cfg, context):
         boxes, scores, ids, coefficients = decode_candidates(
             ordered, cfg.score_thres, cfg.max_det, cfg.single_label
         )
-        boxes, masks = restore_masks(
-            boxes, coefficients, semantic["protos"][0], context
+        boxes, masks, keep = restore_masks(
+            boxes, coefficients, semantic["protos"][0], context, return_indices=True
         )
-        return Result(boxes, scores, ids, masks, "roi")
+        return Result(boxes, scores[keep], ids[keep], masks, "roi")
     nms = 0.7 if cfg.nms_thres is None else cfg.nms_thres
-    if selection.target == "x5":
-        values = decode_x5(semantic, contract, context, cfg.score_thres, nms)
+    if selection.packed_nv12:
+        values = decode_x5(semantic, contract, context, cfg.score_thres, nms, max_det=cfg.max_det)
         return Result(*values, "full")
     values = decode_s11(
-        semantic, contract, context, cfg.score_thres, nms, do_morph=cfg.do_morph
+        semantic, contract, context, cfg.score_thres, nms, do_morph=cfg.do_morph, max_det=cfg.max_det
     )
     return Result(*values, "roi")
 
 
-def decode_x5(outputs, contract, context, score_thres, nms_thres):
+def _nms_dfl(boxes, scores, ids, threshold):
+    """Match C++ nms_e11 class order, stable score ties and strict suppression."""
+    boxes = np.asarray(boxes, dtype=np.float32)
+    threshold = np.float32(threshold)
+    x1, y1, x2, y2 = boxes.T
+    areas = (x2 - x1) * (y2 - y1)
+    keep = []
+    for label in np.unique(ids):
+        indices = np.flatnonzero(ids == label)
+        order = indices[np.argsort(-scores[indices], kind="stable")]
+        while order.size:
+            i, rest = order[0], order[1:]
+            keep.append(i)
+            width = np.minimum(x2[i], x2[rest]) - np.maximum(x1[i], x1[rest])
+            height = np.minimum(y2[i], y2[rest]) - np.maximum(y1[i], y1[rest])
+            intersection = np.maximum(width, 0) * np.maximum(height, 0)
+            iou = intersection / (areas[i] + areas[rest] - intersection + 1e-9)
+            order = rest[iou <= threshold]
+    return np.asarray(keep, dtype=np.intp)
+
+
+def _visible_dfl(boxes, scores, ids, threshold, transform, max_det):
+    """Apply the E11/v8 cap after class-wise NMS, then discard padding-only boxes."""
+    keep = _nms_dfl(boxes, scores, ids, threshold)
+    if len(keep) > max_det:
+        keep = keep[np.argsort(-scores[keep], kind="stable")[:max_det]]
+    restored = inverse_boxes(boxes[keep], transform)
+    valid = np.all(restored[:, 2:] > restored[:, :2], axis=1)
+    return keep[valid], restored[valid]
+
+
+def decode_x5(outputs, contract, context, score_thres, nms_thres, *, max_det=300):
     """Keep source DFL/NMS, prototype probability crop and full-image bool masks.
 
     Args:
@@ -482,7 +536,8 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
         contract: Bound YOLOE-11 contract supplying the box channel count.
         context: ImageTransform of this call; supplies padding and sizes.
         score_thres: Score gate applied to objectness*class scores.
-        nms_thres: Class-agnostic NMS IoU threshold.
+        nms_thres: Classwise NMS IoU threshold.
+        max_det: Maximum candidates after NMS and before padding removal.
 
     Returns:
         Tuple of boxes (N,4) float32, scores (N,) float32, class ids (N,)
@@ -506,7 +561,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
     boxes, scores, ids, coefficients = [
         np.concatenate(x, axis=0) for x in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    keep, restored = _visible_dfl(boxes, scores, ids, nms_thres, context, max_det)
     boxes, scores, ids, coefficients = [
         x[keep] for x in (boxes, scores, ids, coefficients)
     ]
@@ -529,22 +584,18 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres):
         content = padded[top : top + rh, left : left + rw]
         masks.append(cv2.resize(content, (w, h), interpolation=cv2.INTER_LINEAR) > 0.5)
     return (
-        inverse_boxes(boxes, context),
+        restored,
         np.array(scores, dtype=np.float32, copy=True),
         np.array(ids, dtype=np.int64, copy=True),
         np.array(masks, dtype=bool).reshape(-1, h, w),
     )
 
 
-def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph):
+def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph, max_det=300):
     """S YOLOE-11 ROI decode: DFL/NMS candidates and uint8 prototype-crop masks.
 
-    Masks binarize at prototype resolution (``>0.5``), are cropped with the
-    full decoded model-space box (letterbox padding included; negative crop
-    starts keep Python slice addressing), resized to each clipped box with
-    Lanczos4 and optionally cleaned with a 5x5 morphological opening. The
-    uint8 ROI values are returned unchanged (isolated pixels can exceed 1;
-    nonzero is foreground) and a degenerate axis is kept at one pixel.
+    Clip the prototype crop to letterbox content before thresholding at
+    0.5. Restore binary support after Lanczos4 and optional 5x5 opening.
 
     Args:
         outputs: Validated semantic role mapping (see :func:`validate_semantic`).
@@ -552,11 +603,12 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
         transform: ImageTransform of this call; supplies padding and sizes.
         score_thres: Class confidence threshold on the sigmoid class scores.
         nms_thres: Classwise NMS IoU threshold.
+        max_det: Maximum candidates after NMS and before padding removal.
         do_morph: Apply the 5x5 opening after the Lanczos resize.
 
     Returns:
         Tuple of boxes (N,4) float32, scores (N,) float32, class ids (N,)
-        int64, and uint8 ROI masks (one per box, at least one pixel per axis).
+        int64, and uint8 ROI masks (one per box, including empty axes).
     """
     height, width = transform.model_size
     threshold = -np.log(1.0 / float(score_thres) - 1.0)
@@ -581,11 +633,15 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
     boxes, scores, ids, coefficients = [
         np.concatenate(x, axis=0) for x in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    keep, xyxy = _visible_dfl(boxes, scores, ids, nms_thres, transform, max_det)
     proto = outputs["protos"][0]
+    left, top, right, bottom = transform.padding
+    crops = boxes[keep].copy()
+    crops[:, ::2] = crops[:, ::2].clip(left, width - right)
+    crops[:, 1::2] = crops[:, 1::2].clip(top, height - bottom)
     masks = post.decode_masks(
         coefficients[keep],
-        boxes[keep],
+        crops,
         proto,
         width,
         height,
@@ -593,14 +649,23 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
         proto.shape[0],
         mask_thresh=0.5,
     )
-    xyxy = inverse_boxes(boxes[keep], transform)
     oh, ow = transform.original_size
-    masks = post.resize_masks_to_boxes(masks, xyxy, ow, oh, do_morph=do_morph)
+    rois = []
+    for mask, box in zip(masks, xyxy):
+        x1, y1, x2, y2 = np.clip(box, 0, (ow, oh, ow, oh)).astype(int)
+        w, h = max(0, x2 - x1), max(0, y2 - y1)
+        if not w or not h or not mask.size:
+            rois.append(np.zeros((h, w), np.uint8))
+            continue
+        roi = cv2.resize(mask, (w, h), interpolation=cv2.INTER_LANCZOS4)
+        if do_morph:
+            roi = cv2.morphologyEx(roi, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        rois.append((roi > 0).astype(np.uint8))
     return (
         np.array(xyxy, dtype=np.float32, copy=True),
         np.array(scores[keep], dtype=np.float32, copy=True),
         np.array(ids[keep], dtype=np.int64, copy=True),
-        [np.array(mask, dtype=np.uint8, copy=True) for mask in masks],
+        rois,
     )
 
 

@@ -2,10 +2,12 @@
 
 # YOLOE C++ Runtime
 
+普通推理加 `--no-save` 可跳过结果文件。X5 本地 v8s/m/l 和 26 系列使用全范围 NV12，历史 11s/m/l 沿用 I420 转换。S 系列保持分离的 Y 和 UV 输入。
+
 
 使用 `run.sh` 执行 E11/E26 无提示实例分割，或将 C++ 三阶段库嵌入应用。启动器精确选择模型，核验本机和文件身份，按显式要求构建原生程序，并保留日志、图片和掩码结果。真实 SDK 编译与板端推理按下文构建/运行说明执行。Python 入口见 [Python runtime](../python/README_cn.md)，注意其 X5 掩码协议不同。
 
-新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
+新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md#converted-x5-11s-2026-11-02)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
 
 <a id="overview"></a>
 ## C++ 推理
@@ -17,6 +19,7 @@
 
 ```text
 cpp/
+├── tests/
 ├── inc/  # 模型与 CLI 头文件：detect.hpp、cli.hpp
 ├── src/  # 五文件运行时：detect.cpp、cli.cpp、main.cpp
 ├── CMakeLists.txt  # 构建配置
@@ -31,12 +34,12 @@ cpp/
 
 | 目标 | 变体 / 默认值 | 模型前提 | 支持 |
 | --- | --- | --- | --- |
-| X5 | 11s/m/l；默认 11s | 自行转换、满足 NHWC 输出契约的浮点输出模型，显式提供 SHA-256 | 支持 |
-| S100 | 11s、26n/s/m/l/x；默认 11s | 自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
-| S100P | 26n/s/m/l/x；默认 26n | 自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
-| S600 | 无 | 无发布路线，显式拒绝 | 不支持 |
+| X5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 11s | 自行转换、满足 NHWC 输出契约的浮点输出模型，显式提供 SHA-256 | 支持 |
+| S100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 11s | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S100P | v8s/m/l, 11s/m/l, 26n/s/m/l/x；默认 26n | 26 系列发布版或自行转换的浮点输出 HBM，显式提供 SHA-256 | 支持 |
+| S600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x；显式指定变体 | 本地浮点 HBM 与 SHA-256 | 本地验证 |
 
-已发布制品请在匹配板卡上通过 [Python 运行时](../python/README_cn.md)运行：X5 已发布 11s/m/l BIN 无法通过本入口的输出绑定（`Task output requires NHWC aligned geometry.`），S 已发布 HBM 的输出为量化数据。本入口运行自行转换、十个输出均为未量化 FLOAT32 NHWC 的模型——请通过[转换流程](../../conversion/README_cn.md)准备并记录其 SHA-256。16 个发布身份仍是模型选择键；本地转换模型的发布身份即其架构参考。
+S100 和 S100P 可直接使用目录内 YOLOE-26 免提示 HBM，启动器校验 SHA-256。示例为 `bash run.sh --target s100p --variant 26n --build`。X5 已发布 11s/m/l BIN 和 S100 已发布 11s/m/l 请使用 [Python 运行时](../python/README_cn.md)。本地转换模型仍需十个未量化 FLOAT32 NHWC 输出。
 
 ## 选择、构建与运行
 
@@ -50,13 +53,13 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target x5 --variant 11s --dry-run
 bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --dry-run
 ```
 
-Dry-run 必须显式指定目标板卡，`executed`、`downloaded`、`runtime_metadata_verified` 始终为 false。S 发布制品会提示需要先完成本地浮点转换才能执行。
+Dry-run 必须显式指定目标板卡，`executed`、`downloaded`、`runtime_metadata_verified` 始终为 false。S11 整型输出需先完成本地浮点转换。
 
 在具备匹配 SDK 和 C++ 依赖的 X5 上，已发布的 11s/m/l BIN 无法通过本入口的
 输出绑定，运行这些制品请使用 Python 运行时（`python3
 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s`）。
-本原生入口只绑定十个输出均为未量化 FLOAT32 NHWC 的模型，因此在 X5——与
-S 一样——先执行转换流程并保留记录，使用转换记录中的预期摘要。将下面两个
+以下是使用本地 FLOAT32 NHWC 模型的步骤。
+先执行转换流程并保留记录，使用转换记录中的预期摘要。将下面两个
 占位符换为真实制品路径及其 64 位十六进制 SHA-256，并使用匹配的 target 与
 variant：
 
@@ -90,6 +93,7 @@ UCP 环境若无法发现匹配的 `libhbucp`，还需提供 `YOLOE_UCP_LIBRARY`
 | `--model-path` | 选定模型的标准路径，可覆盖为现有文件 |
 | `--local-float-sha256` | 自行转换浮点模型的摘要，必须同时提供 `--model-path` |
 | `--test-img` | 示例的 `test_data/office_desk.jpg`，按 BGR 解码 |
+| `--no-save` | 普通推理跳过输出目录、图片、日志与报告 |
 | `--label-file` | 示例的 `test_data/classes.names`；固定顺序的 4585 类，要求摘要一致 |
 | `--output` | `outputs/yoloe_cpp`；必须为新目录，不覆盖已有运行 |
 | `--build`、`--binary` | 显式构建或指定已构建程序，互斥 |
@@ -120,7 +124,9 @@ outputs/yoloe_cpp_x5_11s_run1/
 
 `launch-report.json` 记录发布引用、本地/发布模型类别、预期及观察摘要、生效选项、可执行程序摘要、精确子进程 argv/cwd、UTC 时间、退出码及结果文件摘要。stdout/stderr 保留原始字节，包括非 UTF-8 输出。清单没有校验值时，`publisher_checksum_verified` 保持 false，字节身份由报告中的预期/观察摘要记录。自行转换模型所对应的发布 ID 仅命名架构参考。
 
-原生 `report.json` 使用 `rdk-model-zoo/yoloe-native-run/v1` schema，包含 target/variant、模型/图片/词表摘要、图像形状、生效配置及对齐的实例。每个实例记录从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径/形状。PNG 存储值为 0/255，内存掩码为 0/1；零面积实例保留精确的空轴和 `mask: null`，不写空 PNG。`annotated.png` 是展示叠图，不是评估掩码。**所有原生掩码均为 ROI，包括 X5；Python X5 使用整图概率掩码。** 评估输入不能直接互换，需适配相应协议。
+原生 `report.json` 使用 `rdk-model-zoo/yoloe-native-run/v1` schema，包含 target/variant、模型/图片/词表摘要、图像形状、生效配置及对齐的实例。每个实例记录从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径/形状。PNG 存储值为 0/255，内存掩码为 0/1；零面积实例保留精确的空轴和 `mask: null`，不写空 PNG。`annotated.png` 是展示叠图，不是评估掩码。
+
+X5 E11/v8 的 Python 和 C++ 均返回整图掩码（`mask_layout=full`）。在 160×160 上按浮点框裁剪 sigmoid 概率，双线性缩放至 640×640，去除填充后再双线性缩放至原图，严格以 `> 0.5` 判定前景。S E11/v8 和原生 E26 仍使用 ROI。X5 的 64 通道 DFL 模型保留十路 FLOAT32 输出，单路占 153.12 MiB。受 320 MiB CMA/ION 物理上限约束，仅支持单路测速。 双路 — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 
 运行成功后读取 `report.json` 和结果文件。构建、推理或结果检查失败时，输出目录保存已有日志和失败记录；创建目录前发生的错误打印到终端。重试时选择新输出路径。原生校验错误退出码为 2；启动器保留原生正退出码，信号终止映射为 2。
 
@@ -131,7 +137,7 @@ outputs/yoloe_cpp_x5_11s_run1/
 | `launcher.py`、`run.sh` | 发布制品选择、显式构建、进程日志和运行记录 |
 | `src/main.cpp` | CLI 编排：预检门 → 输入 → 以 model/config/gate 构造 `YOLOE` → `predict` → 保存结果 |
 | `src/cli.cpp`、`inc/cli.hpp` | 严格参数解析、图片/标签逐字节读取、全新输出目录策略及报告/掩码写入 |
-| `src/detect.cpp`、`inc/detect.hpp` | 单一单元承载完整 YOLOE 模型：几何、NV12 准备、`bind_heads` 角色绑定、E11/E26 解码、ROI 掩码还原、板卡/模型/词表预检、`preprocess`/`infer`/`postprocess`/`predict` 阶段及板端 DNN 适配器（以 `YOLOE_HAS_SDK` 编译） |
+| `src/detect.cpp`、`inc/detect.hpp` | 单一单元承载完整 YOLOE 模型：几何、NV12 准备、`bind_heads` 角色绑定、E11/E26 解码、掩码还原、板卡/模型/词表预检、`preprocess`/`infer`/`postprocess`/`predict` 阶段及板端 DNN 适配器（以 `YOLOE_HAS_SDK` 编译） |
 
 浮点读取复用 Ultralytics 的共享词汇头 `inc/yolo.hpp`：`nhwc_float_plan` 要求未量化 FLOAT32、batch=1 的 NHWC、有效物理行/单元步长及足够的内存分配，`copy_float_output` 去除物理填充并拒绝非有限值。`bind_heads` 按唯一形状绑定十个逻辑输出角色；数据类型、步长和分配要求由这两个工具强制执行，模型家族与词表身份由下文的显式选择规则核验。
 
@@ -143,7 +149,7 @@ outputs/yoloe_cpp_x5_11s_run1/
 | 掩码系数 | 相同空间形状，32 通道 |
 | Prototype | 单个 `[1,160,160,32]` 张量 |
 
-调用者明确选择 E11（框通道 64）或 E26（框通道 4）；家族不符、缺失/重复角色、错误词表宽度及额外输出均拒绝。SDK 管理复用 Ultralytics 共享 DNN 后端（`inc/backend.hpp` + `src/backend.cpp`）提供的 `PackedModelOwner`、`Nv12Input`、`TaskOutputs` 及跨栈可移植的同步推理；YOLOE 语义角色在分配前校验，量化输出直接拒绝，不在后处理手动反量化。[转换说明](../../conversion/README_cn.md)给出浮点输出模型的准备方法；S 浮点 HBM 按转换说明生成。
+调用者明确选择 E11（框通道 64）或 E26（框通道 4）；家族不符、缺失/重复角色、错误词表宽度及额外输出均拒绝。SDK 管理复用 Ultralytics 共享 DNN 后端（`inc/backend.hpp` + `src/backend.cpp`）提供的 `PackedModelOwner`、`Nv12Input`、`TaskOutputs` 及跨栈可移植的同步推理；YOLOE 语义角色在分配前校验。S100 和 S100P 的 26 系列发布版支持对称 SCALE 量化。SDK 适配层按物理步长读取 INT32 检测头及 INT8 原型，校验标量或逐通道尺度并还原为浮点数。
 
 <a id="dependencies"></a>
 ## 依赖
@@ -165,7 +171,7 @@ cmake --build /tmp/yoloe-stage-core --parallel 4
 <a id="run"></a>
 ## 运行
 
-准备与目标匹配的浮点输出模型，按上方“选择、构建与运行”中的 `run.sh` 命令运行。X5、S100 和 S100P 均需自行转换模型，提供十个未量化 FLOAT32 NHWC 输出及模型 SHA-256。运行后读取输出目录中的报告、图片和 ROI 掩码；具体字段见结果说明。
+按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和掩码。
 
 <a id="parameters"></a>
 ## 候选解码
@@ -182,14 +188,14 @@ E11 边界：分数**大于等于**阈值时接受；同类框仅在 IoU **大�
 
 `restore_e26_masks` 组合 prototype logits 与系数并检查结果有限值，线性插值到 640×640，按零阈值二值化并在模型坐标裁剪，去除记录的填充，再用最近邻恢复原图尺寸，最后复制裁剪且向零取整后的 ROI。返回独立的浮点框及取值 0/1 的 `CV_8UC1` 掩码，保留空/退化实例位置。反向或非有限框、非法几何、错误 prototype 长度、非有限系数/prototype、数值溢出均失败。不执行 sigmoid、NMS、形态学或反量化。
 
-`restore_e11_masks` 实现 S11 ROI 协议：将模型框裁至实际图片内容，按 prototype 尺度向零取整边界，组合原始 prototype 值与系数，以严格大于 0.5 二值化，对二值裁剪区执行 Lanczos4 缩放，可选 5×5 矩形开运算（库默认 `do_morph=false`）。Lanczos 可能把 uint8 二值数据插成 2，最终统一将正值转为 1，因此 C++ ROI 掩码是严格的 0/1 `CV_8UC1` 图像。空框保留精确的零尺寸轴。Python S11 运行时按 uint8 原样返回 Lanczos 输出（个别像素可能为 2，非零即前景）。该协议不同于 X5 Python 的全图概率掩码流程。`do_morph` 在相同候选输入上开关 5×5 开运算。
+`restore_e11_masks` 实现 S11 ROI 协议：将模型框裁至实际图片内容，按 prototype 尺度向零取整边界，组合原始 prototype 值与系数，以严格大于 0.5 二值化，对二值裁剪区执行 Lanczos4 缩放，可选 5×5 矩形开运算（库默认 `do_morph=false`）。Python 和 C++ 均将非零像素归一为 1，输出严格二值 `uint8 {0, 1}`（`CV_8UC1`）。退化 ROI 的宽或高可为零。X5 DFL 在概率图上裁剪并还原全图掩码，E26 则插值 logits 后返回 ROI 掩码。
 
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期
 
 `YOLOE` 独占一个 `std::unique_ptr<Runner>`。构造时验证配置和后端协议，构造失败也会释放传入后端。原生构造函数 `YOLOE(SdkModel, Config, SdkPreflight)` 自行创建并持有板端适配器；注入推理执行器的构造函数供自定义后端与测试使用。后端必须返回十个独立拥有存储的紧凑语义 FLOAT32 向量，并在推理前完成硬件/制品身份与 SDK 元数据校验；基类接口本身不承担这些校验。`SdkRunner` 实现下述低层 SDK 边界。
 
-`preprocess` 返回独立紧凑 Y 平面（409600 字节）、交错 UV 平面（204800 字节）和实际几何；`infer` 恰好调用推理执行器一次，返回独立原始输出并携带对应几何；`postprocess` 返回框/分数/类别/ROI 掩码对齐的 `Instance`。不同 task 的 prepared/raw 批次不能串用，即便协议相同也会拒绝；不用自行缓存上一张图的几何。原始输出跨后续调用仍有效，结果掩码不借用 SDK 缓冲。每个推理线程分别创建一个模型实例。
+`preprocess` 返回独立紧凑 Y 平面（409600 字节）、交错 UV 平面（204800 字节）和实际几何；`infer` 恰好调用推理执行器一次，返回独立原始输出并携带对应几何；`postprocess` 返回框/分数/类别/掩码对齐的 `Instance`。不同 task 的 prepared/raw 批次不能串用，即便协议相同也会拒绝；不用自行缓存上一张图的几何。原始输出跨后续调用仍有效，结果掩码不借用 SDK 缓冲。每个推理线程分别创建一个模型实例。
 
 下面的函数展示嵌入 API 的用法；应用提供匹配的后端：
 
@@ -216,7 +222,7 @@ yoloe::Result process_image(yoloe::Config config,
 `SdkModel` 包含 `path`、`target`、`variant`；允许 X5 E11s/m/l、S100
 E11s/E26n/s/m/l/x、S100P E26n/s/m/l/x，且必须与编译使用的 SDK 栈一致。
 它检查非空模型文件、唯一具名模型、目标对应的 640×640 NV12 输入，以及十个
-有限、无量化 FLOAT32 NHWC 输出角色。物理输出顺序可以不同，返回向量始终遵循
+经 SDK 适配层还原的有限 FLOAT32 NHWC 输出角色。物理输出顺序可以不同，返回向量始终遵循
 上面的语义顺序，不暴露 SDK 缓冲区。析构顺序为输出、输入、模型；构造失败也会
 释放已获取资源。推理直接上传 Y/UV、清理输入 cache、提交/等待/释放任务，随后
 使输出 cache 可读并复制输出；不做解码或绘图。
@@ -226,7 +232,7 @@ E11s/E26n/s/m/l/x、S100P E26n/s/m/l/x，且必须与编译使用的 SDK 栈一�
 SDK 调用执行，抛异常即停止构造。内置 `make_preflight(expected_model_sha256, label_path)` 已提供本机身份和字节核验；
 启动器先选择发布制品或本地浮点文件，再将核验后的摘要传给可执行程序。
 
-调用 `make_preflight(expected_model_sha256, label_path)`，传入已准备模型的 64 位 SHA-256 和固定顺序的 PF 词表。它检查本机板卡、模型文件和摘要，以及词表。`SdkRunner` 检查目标、变体、SDK 栈和张量协议。S 目标需先按转换指南准备兼容的浮点输出 HBM，并保存转换记录。
+调用 `make_preflight(expected_model_sha256, label_path)`，传入已准备模型的 64 位 SHA-256 和固定顺序的 PF 词表。它检查本机板卡、模型文件和摘要，以及词表。`SdkRunner` 检查目标、变体、SDK 栈和张量协议。本地转换时需先按转换指南准备兼容的浮点输出 HBM，并保存转换记录。
 
 第二个完整 API 示例展示带预检的原生路径；task 自行构造并持有板端适配器：
 
@@ -264,6 +270,18 @@ cmake --build /tmp/yoloe-board-lib --parallel 4
 
 使用所选板卡 SDK 和 OpenCV 构建原生入口，按[转换指南](../../conversion/README_cn.md)准备浮点输出模型，再以匹配的 profile 和固定 4585 类词表运行启动器。
 
-每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 ROI 掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
+每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
 
-所有原生掩码在全部目标上均为 ROI 布局（包括 X5）；Python X5 使用整图概率掩码，混合评估输入前需适配协议。PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估器](../../evaluator/README_cn.md)流程。
+PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估器](../../evaluator/README_cn.md)流程。
+
+### 本地转换验证
+
+可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 v8s/m/l、11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。
+
+### 板端吞吐量
+
+在 Linux 板端直接运行原生程序。保持模型、词表、输入图和校验参数一致，每次指定新的输出目录。先加 `--pipeline-streams 1 --runtime-source-sha256 HEX64`，再改为 2 流。HEX64 填写编译用源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
+
+测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
+
+E26 的 benchmark.json 记录实际配置的 `max_det`。进行 COCO 限框测速时，单路和双路都使用 `--score-thres 0.001 --max-det 100`，全量精度评测另行记录。

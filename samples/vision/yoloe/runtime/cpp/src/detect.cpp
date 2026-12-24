@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -174,12 +175,27 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
       throw std::invalid_argument("Nonfinite prototype");
   std::vector<RestoredMask> result;
   result.reserve(candidates.size());
+  if (candidates.empty())
+    return result;
+  // Ask OpenCV for the exact INTER_NEAREST sampling coordinates once per
+  // image. Each ROI then reads the same letterboxed pixels as a full resize.
+  auto indices = [](int offset, int length, int output) {
+    cv::Mat source(1, length, CV_16UC1), resized;
+    for (int i = 0; i < length; ++i)
+      source.at<uint16_t>(0, i) = static_cast<uint16_t>(offset + i);
+    cv::resize(source, resized, {output, 1}, 0, 0, cv::INTER_NEAREST);
+    return resized;
+  };
+  const auto cols = indices(geometry.left, geometry.resized_w, geometry.width);
+  const auto rows = indices(geometry.top, geometry.resized_h, geometry.height);
+  const auto *xs = cols.ptr<uint16_t>();
+  const auto *ys = rows.ptr<uint16_t>();
+  cv::Mat raw(160, 160, CV_32FC1), canvas;
   for (const auto &candidate : candidates) {
     auto box = restore_box(candidate.box, geometry);
     for (float value : candidate.coefficients)
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite mask coefficient");
-    cv::Mat raw(160, 160, CV_32FC1);
     for (int y = 0; y < 160; ++y)
       for (int x = 0; x < 160; ++x) {
         float sum = 0;
@@ -190,19 +206,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
           throw std::invalid_argument("Mask combination overflow");
         raw.at<float>(y, x) = sum;
       }
-    cv::Mat canvas, binary(640, 640, CV_8UC1, cv::Scalar(0));
     cv::resize(raw, canvas, {640, 640}, 0, 0, cv::INTER_LINEAR);
-    for (int y = 0; y < 640; ++y)
-      for (int x = 0; x < 640; ++x)
-        binary.at<unsigned char>(y, x) =
-            canvas.at<float>(y, x) > 0 && x >= candidate.box[0] &&
-            x < candidate.box[2] && y >= candidate.box[1] &&
-            y < candidate.box[3];
-    cv::Mat content = binary(cv::Rect(geometry.left, geometry.top,
-                                      geometry.resized_w, geometry.resized_h));
-    cv::Mat full;
-    cv::resize(content, full, {geometry.width, geometry.height}, 0, 0,
-               cv::INTER_NEAREST);
     auto bound = [](float value, int limit) {
       return static_cast<int>(std::clamp(static_cast<double>(value), 0.0,
                                          static_cast<double>(limit)));
@@ -211,8 +215,17 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
     int y1 = bound(box[1], geometry.height),
         y2 = bound(box[3], geometry.height);
     cv::Mat mask(std::max(y2 - y1, 0), std::max(x2 - x1, 0), CV_8UC1);
-    if (x2 > x1 && y2 > y1)
-      mask = full(cv::Rect(x1, y1, x2 - x1, y2 - y1)).clone();
+    for (int y = y1; y < y2 && x1 < x2; ++y) {
+      const int sy = ys[y];
+      const auto *src = canvas.ptr<float>(sy);
+      auto *dst = mask.ptr<uint8_t>(y - y1);
+      const bool inside = sy >= candidate.box[1] && sy < candidate.box[3];
+      for (int x = x1; x < x2; ++x) {
+        const int sx = xs[x];
+        dst[x - x1] = inside && sx >= candidate.box[0] &&
+                      sx < candidate.box[2] && src[sx] > 0;
+      }
+    }
     result.push_back({box, mask});
   }
   return result;
@@ -221,7 +234,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
 std::vector<RestoredMask>
 restore_e11_masks(const std::vector<RawDetection> &candidates,
                   const std::vector<float> &proto, const Geometry &geometry,
-                  bool do_morph) {
+                  bool do_morph, bool full) {
   validate_geometry(geometry);
   if (geometry.protocol != Protocol::E11 || proto.size() != 160 * 160 * 32)
     throw std::invalid_argument(
@@ -236,6 +249,36 @@ restore_e11_masks(const std::vector<RawDetection> &candidates,
     for (float value : candidate.coefficients)
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite mask coefficient");
+    if (full) {
+      // Crop probabilities with half-open floating bounds before interpolation.
+      cv::Mat probability = cv::Mat::zeros(160, 160, CV_32F);
+      const auto &b = candidate.box;
+      for (int y = 0; y < 160; ++y) {
+        if (4 * y < b[1] || 4 * y >= b[3])
+          continue;
+        for (int x = 0; x < 160; ++x) {
+          if (4 * x < b[0] || 4 * x >= b[2])
+            continue;
+          const float *pixel = proto.data() + (160 * y + x) * 32;
+          float logit = 0;
+          for (int c = 0; c < 32; ++c)
+            logit += candidate.coefficients[c] * pixel[c];
+          if (!std::isfinite(logit))
+            throw std::invalid_argument("Mask combination overflow");
+          probability.at<float>(y, x) = yolo::sigmoid(logit);
+        }
+      }
+      cv::Mat padded, restored, mask;
+      cv::resize(probability, padded, {640, 640}, 0, 0, cv::INTER_LINEAR);
+      const cv::Rect content(geometry.left, geometry.top, geometry.resized_w,
+                             geometry.resized_h);
+      cv::resize(padded(content), restored, {geometry.width, geometry.height},
+                 0, 0, cv::INTER_LINEAR);
+      cv::threshold(restored, restored, 0.5, 1, cv::THRESH_BINARY);
+      restored.convertTo(mask, CV_8U);
+      result.push_back({box, mask});
+      continue;
+    }
     // Clip to actual image content before the prototype crop, excluding
     // padding.
     int left = static_cast<int>(
@@ -321,6 +364,14 @@ std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
             candidate_iou(candidates[ids[i]], candidates[ids[j]]) > threshold)
           suppressed[j] = true;
     }
+  }
+  // Preserve legacy class order unless the PF limit is actually exceeded.
+  const size_t limit = Config{}.max_det;
+  if (kept.size() > limit) {
+    std::stable_sort(kept.begin(), kept.end(), [](const auto &a, const auto &b) {
+      return a.score > b.score;
+    });
+    kept.resize(limit);
   }
   return kept;
 }
@@ -502,6 +553,8 @@ std::vector<RawDetection> decode(const std::vector<Tensor> &tensors,
     for (float value : detection.box)
       if (!std::isfinite(value))
         throw std::invalid_argument("Decoded box overflow");
+    if (detection.box[2] <= detection.box[0] || detection.box[3] <= detection.box[1])
+      continue;
     result.push_back(detection);
   }
   return result;
@@ -548,7 +601,7 @@ std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
 }
 
 Result decode_result(const Heads &heads, const Geometry &geometry,
-                     const Config &cfg) {
+                     const Config &cfg, bool full_masks) {
   validate_config(cfg);
   validate_geometry(geometry);
   if (geometry.protocol != cfg.protocol ||
@@ -560,9 +613,14 @@ Result decode_result(const Heads &heads, const Geometry &geometry,
                                      cfg.nms_threshold.value_or(0.7f))
                         : decode_e26(heads, cfg.score_threshold, cfg.max_det,
                                      cfg.single_label);
+  candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+      [&](const auto &candidate) {
+        const auto b = restore_box(candidate.box, geometry);
+        return b[2] <= b[0] || b[3] <= b[1];
+      }), candidates.end());
   auto masks =
       cfg.protocol == Protocol::E11
-          ? restore_e11_masks(candidates, heads[9], geometry, cfg.do_morph)
+          ? restore_e11_masks(candidates, heads[9], geometry, cfg.do_morph, full_masks)
           : restore_e26_masks(candidates, heads[9], geometry);
   Result result;
   result.reserve(candidates.size());
@@ -635,7 +693,7 @@ RawBatch YOLOE::infer(const Prepared &input) {
 Result YOLOE::postprocess(const RawBatch &raw) const {
   if (raw.owner_ != identity_)
     throw std::invalid_argument("Raw outputs belong to another task");
-  return decode_result(raw.outputs_, raw.geometry_, config_);
+  return decode_result(raw.outputs_, raw.geometry_, config_, runner_->full_masks());
 }
 Result YOLOE::predict(const cv::Mat &image) {
   return postprocess(infer(preprocess(image)));
@@ -650,7 +708,7 @@ void checked(int rc, const char *action) {
                              " failed: " + std::to_string(rc));
 }
 Protocol model_protocol(const SdkModel &model) {
-  const bool e11 = model.variant.rfind("11", 0) == 0;
+  const bool e11 = model.variant.rfind("11", 0) == 0 || model.variant.rfind("v8", 0) == 0;
   if (!supported_native_model(model))
     throw std::invalid_argument("Unsupported YOLOE target/variant pair");
 #ifdef YOLO_DNN_STACK_X5
@@ -666,20 +724,111 @@ Protocol model_protocol(const SdkModel &model) {
 }
 } // namespace
 
+namespace {
+struct HeadPlan {
+  yolo::OutputShape shape;
+  yolo::FloatOutputPlan floating{};
+  size_t row = 0, cell = 0, required = 0;
+  std::vector<float> scales;
+};
+
+HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
+  HeadPlan plan;
+#ifdef YOLO_DNN_STACK_UCP
+  if (allow_scale && p.quantiType == SCALE) {
+    const auto *dim = p.validShape.dimensionSize;
+    if (p.validShape.numDimensions != 4 || dim[0] != 1 || dim[1] <= 0 ||
+        dim[2] <= 0 || dim[3] <= 0 || dim[3] > 4585 || p.alignedByteSize <= 0)
+      throw std::invalid_argument("Invalid YOLOE SCALE shape");
+    plan.shape = {dim[1], dim[2], dim[3]};
+    const bool proto = dim[1] == 160;
+    const int width = proto ? 1 : 4;
+    if (p.tensorType != (proto ? HB_DNN_TENSOR_TYPE_S8 : HB_DNN_TENSOR_TYPE_S32) ||
+        p.stride[3] != width || p.stride[2] < width * dim[3] ||
+        p.stride[1] <= 0 || p.stride[0] <= 0)
+      throw std::invalid_argument("Invalid YOLOE integer layout");
+    plan.cell = p.stride[2];
+    plan.row = p.stride[1];
+    const size_t bytes = p.alignedByteSize;
+    const size_t line = yolo::checked_span(plan.cell, dim[2] - 1,
+                                           width * dim[3], bytes);
+    plan.required = yolo::checked_span(plan.row, dim[1] - 1, line, bytes);
+    if (plan.row < line || size_t(p.stride[0]) < plan.required)
+      throw std::invalid_argument("Overlapping YOLOE strides");
+    const auto &q = p.scale;
+    if (!q.scaleData || (q.scaleLen != 1 &&
+        (q.scaleLen != dim[3] || p.quantizeAxis != 3)) ||
+        (q.zeroPointLen && (!q.zeroPointData ||
+          (q.zeroPointLen != 1 && q.zeroPointLen != dim[3]))))
+      throw std::invalid_argument("Invalid YOLOE scale metadata");
+    for (int i = 0; i < q.zeroPointLen; ++i)
+      if (q.zeroPointData[i] != 0)
+        throw std::invalid_argument("Expected symmetric YOLOE quantization");
+    for (int c = 0; c < dim[3]; ++c) {
+      float scale = q.scaleData[q.scaleLen == 1 ? 0 : c];
+      if (!std::isfinite(scale) || scale <= 0)
+        throw std::invalid_argument("Invalid YOLOE scale");
+      plan.scales.push_back(scale);
+    }
+    return plan;
+  }
+#else
+  (void)allow_scale;
+#endif
+  plan.floating = yolo::bind_float_nhwc(p);
+  plan.shape = plan.floating.shape;
+  return plan;
+}
+
+template <class T>
+std::vector<float> unpack(const void *data, const HeadPlan &plan) {
+  const auto &s = plan.shape;
+  std::vector<float> result(size_t(s.h) * s.w * s.c);
+  float *dst = result.data();
+  for (int y = 0; y < s.h; ++y)
+    for (int x = 0; x < s.w; ++x) {
+      const auto *src = static_cast<const uint8_t *>(data) +
+                        y * plan.row + x * plan.cell;
+      for (int c = 0; c < s.c; ++c) {
+        T value;
+        std::memcpy(&value, src + c * sizeof(T), sizeof(T));
+        float decoded = value * plan.scales[c];
+        if (!std::isfinite(decoded))
+          throw std::invalid_argument("Nonfinite YOLOE output");
+        *dst++ = decoded;
+      }
+    }
+  return result;
+}
+
+std::vector<float> copy_head(const void *data, size_t bytes, const HeadPlan &plan) {
+  if (plan.scales.empty())
+    return yolo::copy_float_output(data, bytes, plan.floating);
+  if (!data || bytes < plan.required)
+    throw std::invalid_argument("Missing or short YOLOE output");
+  return plan.shape.h == 160 ? unpack<int8_t>(data, plan)
+                             : unpack<int32_t>(data, plan);
+}
+} // namespace
+
 struct SdkRunner::Impl {
   Protocol family;
+  bool full_masks = false;
   bool full_range = false;
   yolo::PackedModelOwner packed;
   hbDNNHandle_t model = nullptr;
   yolo::InputPlan plan;
   yolo::Nv12Input input;
-  yolo::TaskOutputs output;
+  yolo::BasicTaskOutputs<HeadPlan> output;
   std::array<int, 10> roles{};
 };
 SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
     : impl_(std::make_unique<Impl>()) {
   impl_->family = model_protocol(spec);
-  impl_->full_range = spec.variant == "11s-native-20261102";
+  impl_->full_masks = spec.target == "x5" && impl_->family == Protocol::E11;
+  impl_->full_range = spec.variant == "11s-native-20261102" ||
+                      (spec.target == "x5" && (impl_->family == Protocol::E26 ||
+                       spec.variant.rfind("v8", 0) == 0));
   if (!preflight)
     throw std::invalid_argument(
         "Provide board/artifact preflight before SDK use");
@@ -710,17 +859,20 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
       impl_->plan.input_w != 640)
     throw std::invalid_argument("Expected target-specific 640x640 NV12: " +
                                 error);
-  impl_->output.bind(
+  const bool allow_scale = !spec.local_float && impl_->family == Protocol::E26 &&
+                           (spec.target == "s100" || spec.target == "s100p");
+  impl_->output.bind_with(
       impl_->model, 10, [&](const std::vector<yolo::OutputShape> &shapes) {
         impl_->roles =
             bind_heads(shapes, impl_->family == Protocol::E11 ? 64 : 4);
-      });
+      }, [&](const hbDNNTensorProperties &p) { return plan_head(p, allow_scale); });
   if (!impl_->input.allocate(impl_->model, impl_->plan))
     throw std::runtime_error("Cannot allocate YOLOE input");
   impl_->output.allocate();
 }
 SdkRunner::~SdkRunner() = default;
 Protocol SdkRunner::protocol() const { return impl_->family; }
+bool SdkRunner::full_masks() const { return impl_->full_masks; }
 bool SdkRunner::full_range_nv12() const { return impl_->full_range; }
 Heads SdkRunner::infer(const Nv12Input &input) {
   if (!impl_->input.upload_planes(impl_->plan, input.y.data(), input.y.size(),
@@ -730,7 +882,7 @@ Heads SdkRunner::infer(const Nv12Input &input) {
   checked(yolo::infer_sync(impl_->output.tensors(), impl_->input.tensors(),
                            impl_->input.input_count(), impl_->model),
           "Inference");
-  auto physical = impl_->output.read();
+  auto physical = impl_->output.read_with(copy_head);
   Heads result;
   for (size_t i = 0; i < result.size(); ++i)
     result[i] = std::move(physical.at(impl_->roles[i]));

@@ -64,7 +64,10 @@ class Runner {
 public:
   virtual ~Runner() = default;
   virtual Protocol protocol() const = 0;
+  /// Select full-range NV12 conversion for deployments that require it.
   virtual bool full_range_nv12() const { return false; }
+  /// Return true for the X5 DFL probability mask protocol.
+  virtual bool full_masks() const { return false; }
   virtual Heads infer(const Nv12Input &input) = 0;
 };
 
@@ -72,6 +75,7 @@ public:
 // float-output deployment.
 struct SdkModel {
   std::string path, target, variant;
+  bool local_float = false;
 };
 inline bool supported_native_model(const SdkModel &model) {
   if (model.variant == "11s-native-20261102")
@@ -81,6 +85,11 @@ inline bool supported_native_model(const SdkModel &model) {
   const bool e26 = model.variant == "26n" || model.variant == "26s" ||
                    model.variant == "26m" || model.variant == "26l" ||
                    model.variant == "26x";
+  const bool v8 = model.variant == "v8s" || model.variant == "v8m" ||
+                  model.variant == "v8l";
+  if (model.local_float)
+    return (v8 || e11 || e26) && (model.target == "x5" || model.target == "s100" ||
+                           model.target == "s100p" || model.target == "s600");
   return (model.target == "x5" && e11) ||
          (model.target == "s100" && (model.variant == "11s" || e26)) ||
          (model.target == "s100p" && e26);
@@ -161,7 +170,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
 std::vector<RestoredMask>
 restore_e11_masks(const std::vector<RawDetection> &candidates,
                   const std::vector<float> &proto, const Geometry &geometry,
-                  bool do_morph = false);
+                  bool do_morph = false, bool full = false);
 
 namespace detail {
 float candidate_iou(const RawDetection &a, const RawDetection &b);
@@ -176,8 +185,8 @@ std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
 std::vector<RawDetection>
 decode_e11(const std::array<std::vector<float>, 10> &outputs,
            float score_threshold = 0.25f, float nms_threshold = 0.7f);
-// E26 (raw-v1): direct LTRB distances, strict top-K over anchors (optionally
-// expanded to multiple classes per anchor), no NMS.
+/// Decode direct LTRB after top-K selection and strict score filtering.
+/// Discard inverted and zero-area boxes without replacing them or applying NMS.
 std::vector<RawDetection>
 decode_e26(const std::array<std::vector<float>, 10> &outputs,
            float threshold = 0.25f, int max_det = 300,
@@ -185,14 +194,15 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs,
 
 // Semantic order: (class, box, coefficients) at strides 8/16/32, prototype.
 // Physical output order is deliberately not part of the contract. This only
-// binds logical roles; use nhwc_float_plan/copy_float_output at the SDK
-// boundary to require unquantized FLOAT32 and validate physical
-// strides/allocation.
+// binds logical roles. The SDK validates strides, capacity and dtype.
 std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
                                int box_channels);
 
+/// Drop boxes with no visible area after clipping before restoring masks.
+/// A positive continuous box may still have a zero-sized integer S11 ROI axis.
+/// Full masks select X5 DFL probability cropping. S11 and E26 use ROI masks.
 Result decode_result(const Heads &heads, const Geometry &geometry,
-                     const Config &cfg);
+                     const Config &cfg, bool full_masks = false);
 
 // Board DNN adapter over the ultralytics_yolo shared backend; compiled only
 // in SDK builds (YOLOE_HAS_SDK) and link-time replaced by host fixtures
@@ -205,6 +215,7 @@ public:
   SdkRunner &operator=(const SdkRunner &) = delete;
   Protocol protocol() const override;
   bool full_range_nv12() const override;
+  bool full_masks() const override;
   Heads infer(const Nv12Input &input) override;
 
 private:

@@ -318,7 +318,8 @@ inline bool write_benchmark_json(const std::string& path,
                                  size_t outputs_per_frame,
                                  size_t completed_frames,
                                  double aggregate_wall_ms) {
-  const bool supports_limit = meta.output_kind == "detections" ||
+  const bool supports_limit = meta.output_kind == "instances" ||
+                              meta.output_kind == "detections" ||
                               meta.output_kind == "instance_masks" ||
                               meta.output_kind == "rotated_boxes";
   const bool has_thresholds = supports_limit || meta.output_kind == "pose_instances";
@@ -386,7 +387,7 @@ inline bool write_benchmark_json(const std::string& path,
                  ? ""
                  : "  \"score_threshold\": " +
                        std::to_string(meta.score_threshold) + ",\n")
-         << (!has_thresholds
+         << (!has_thresholds || (meta.output_kind == "instances" && meta.nms_threshold < 0)
                  ? ""
                  : "  \"nms_threshold\": " +
                        std::to_string(meta.nms_threshold) + ",\n")

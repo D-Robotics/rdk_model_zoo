@@ -80,11 +80,9 @@ def make_config(selection, root, graph):
             quant_config={"op_config": {"softmax": {"qtype": "int8"}}},
         )
         compiler.update(
-            extra_params={"input_no_padding": True, "output_no_padding": True},
+            extra_params={"input_no_padding": True, "output_no_padding": False},
             debug=True,
-            advice=1,
             optimize_level="O2",
-            jobs=15,
         )
     return {
         "model_parameters": model,

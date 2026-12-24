@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Dense PF export adapters; preserve the checkpoint and upstream backbone routing."""
 
-import torch
-from torch import nn
-import torch.nn.functional as F
+from functools import cache
 
-VARIANTS = ("11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
+VARIANTS = ("v8s", "v8m", "v8l", "11s", "11m", "11l", "26n", "26s", "26m", "26l", "26x")
 OUTPUT_NAMES = tuple(
     f"{kind}_{stride}" for stride in (8, 16, 32) for kind in ("cls", "box", "mces")
 ) + ("protos",)
@@ -14,6 +12,9 @@ OUTPUT_NAMES = tuple(
 
 def validate_head(head, variant):
     """Validate structural PF semantics before taking any raw export branch."""
+    import torch
+    from torch import nn
+
     if variant not in VARIANTS:
         raise ValueError(f"Unsupported PF variant: {variant}")
     direct = variant.startswith("26")
@@ -57,69 +58,83 @@ def validate_head(head, variant):
         raise ValueError("Missing prototype branch.")
 
 
-class RawPFHead(nn.Module):
-    """Return NHWC logits, box channels, coefficients and prototypes, without filtering."""
+@cache
+def _modules():
+    import torch.nn.functional as F
+    from torch import nn
 
-    def __init__(self, head, variant):
-        super().__init__()
-        validate_head(head, variant)
-        self.head = head
-        self.direct = variant.startswith("26")
+    class RawPFHead(nn.Module):
+        """Return NHWC logits, box channels, coefficients and prototypes, without filtering."""
 
-    def forward(self, features):
-        head = self.head
-        prefix = "one2one_" if self.direct else ""
-        outputs = []
-        for i in range(3):
-            feature = features[i]
-            cls = getattr(head, prefix + "cv3")[i](feature)
-            loc = getattr(head, prefix + "cv2")[i](feature)
-            vocab = head.lrpc[i].vocab
-            scores = (
-                F.conv2d(cls, vocab.weight[:, :, None, None], vocab.bias)
-                if isinstance(vocab, nn.Linear)
-                else vocab(cls)
-            )
-            boxes = head.lrpc[i].loc(loc)
-            coefficients = getattr(head, prefix + "cv5")[i](feature)
-            outputs.extend(
-                value.permute(0, 2, 3, 1).contiguous()
-                for value in (scores, boxes, coefficients)
-            )
-        proto = (
-            head.proto(features[:3], return_semantic=False)
-            if self.direct
-            else head.proto(features[0])
-        )
-        outputs.append(proto.permute(0, 2, 3, 1).contiguous())
-        return tuple(outputs)
+        def __init__(self, head, variant):
+            super().__init__()
+            validate_head(head, variant)
+            self.head = head
+            self.direct = variant.startswith("26")
 
-
-class RawPFModel(nn.Module):
-    """Keep model.<index> node names and the source model's saved-layer graph routing."""
-
-    def __init__(self, network, variant):
-        super().__init__()
-        self.model = network.model
-        self.save = set(network.save)
-        self.head_from = network.model[-1].f
-        self.raw_head = RawPFHead(network.model[-1], variant)
-
-    def features(self, x):
-        saved = []
-        for layer in self.model[:-1]:
-            if layer.f != -1:
-                x = (
-                    saved[layer.f]
-                    if isinstance(layer.f, int)
-                    else [x if i == -1 else saved[i] for i in layer.f]
+        def forward(self, features):
+            head = self.head
+            prefix = "one2one_" if self.direct else ""
+            outputs = []
+            for i in range(3):
+                feature = features[i]
+                cls = getattr(head, prefix + "cv3")[i](feature)
+                loc = getattr(head, prefix + "cv2")[i](feature)
+                vocab = head.lrpc[i].vocab
+                scores = (
+                    F.conv2d(cls, vocab.weight[:, :, None, None], vocab.bias)
+                    if isinstance(vocab, nn.Linear)
+                    else vocab(cls)
                 )
-            x = layer(x)
-            saved.append(x if layer.i in self.save else None)
-        return [x if i == -1 else saved[i] for i in self.head_from]
+                boxes = head.lrpc[i].loc(loc)
+                coefficients = getattr(head, prefix + "cv5")[i](feature)
+                outputs.extend(
+                    value.permute(0, 2, 3, 1).contiguous()
+                    for value in (scores, boxes, coefficients)
+                )
+            proto = (
+                head.proto(features[:3], return_semantic=False)
+                if self.direct
+                else head.proto(features[0])
+            )
+            outputs.append(proto.permute(0, 2, 3, 1).contiguous())
+            return tuple(outputs)
 
-    def forward(self, x):
-        return self.raw_head(self.features(x))
+
+    class RawPFModel(nn.Module):
+        """Keep model.<index> node names and the source model's saved-layer graph routing."""
+
+        def __init__(self, network, variant):
+            super().__init__()
+            self.model = network.model
+            self.save = set(network.save)
+            self.head_from = network.model[-1].f
+            self.raw_head = RawPFHead(network.model[-1], variant)
+
+        def features(self, x):
+            saved = []
+            for layer in self.model[:-1]:
+                if layer.f != -1:
+                    x = (
+                        saved[layer.f]
+                        if isinstance(layer.f, int)
+                        else [x if i == -1 else saved[i] for i in layer.f]
+                    )
+                x = layer(x)
+                saved.append(x if layer.i in self.save else None)
+            return [x if i == -1 else saved[i] for i in self.head_from]
+
+        def forward(self, x):
+            return self.raw_head(self.features(x))
+
+    return {"RawPFHead": RawPFHead, "RawPFModel": RawPFModel}
+
+
+def __getattr__(name):
+    """Load PyTorch module classes only when requested by the exporter."""
+    if name in ("RawPFHead", "RawPFModel"):
+        return _modules()[name]
+    raise AttributeError(name)
 
 
 def compare_selected_rows(actual, reference, actual_keys, reference_keys):
@@ -128,6 +143,8 @@ def compare_selected_rows(actual, reference, actual_keys, reference_keys):
     This never accepts an added/dropped anchor or class as a near tie. Raw export
     outputs do not contain Top-K order, so that order is reported separately.
     """
+    import torch
+
     actual_keys, reference_keys = actual_keys.flatten(), reference_keys.flatten()
     if (
         actual_keys.numel() != reference_keys.numel()
@@ -155,6 +172,8 @@ def compare_selected_rows(actual, reference, actual_keys, reference_keys):
 
 def reference_outputs(wrapper, sample):
     """Check all raw/decoded anchors against upstream; inspect Top-K identities separately."""
+    import torch
+
     with torch.inference_mode():
         features = wrapper.features(sample)
         expected = wrapper.raw_head(features)

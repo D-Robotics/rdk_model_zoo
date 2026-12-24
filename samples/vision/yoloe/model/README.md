@@ -2,6 +2,8 @@ English | [简体中文](README_cn.md)
 
 # YOLOE model artifacts
 
+Use `--local-graph` to prepare local float-output conversions for v8s/m/l, 11s/m/l and 26n/s/m/l/x PF. Pass the compiled model with `--model-path` and a trusted `--local-float-sha256`. The downloader handles catalog assets only.
+
 <a id="artifacts"></a>
 ## Artifacts
 
@@ -26,6 +28,7 @@ These are the 16 original published artifacts. The Python runtime supports the p
 | `s:yoloe26_seg:nash-m/yoloe_26l_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26l | native SCALE outputs (Python) |
 | `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26x | native SCALE outputs (Python) |
 
+<a id="converted-x5-11s-2026-11-02"></a>
 ## Converted X5 11s (2026-11-02)
 
 The independent variant `11s-native-20261102` selects `x5:yoloe:yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin` (12,841,075 bytes; SHA-256 `352e8b8e4b445a8223c2a76a7fdad5594b3317a6ea04e47cd70bdc2066fdc7df`). It preserves all ten NHWC FLOAT32 heads and the fixed 4585-class vocabulary. OE X5 1.2.8 completed with 200 real COCO calibration images; the host export passed the original gates on three real images and seed-0 random input. Input is full-range packed NV12 matching the SDK calibration transformer (float32 coefficients, uint8 truncation, top-left chroma sampling); the BIN graph descriptor is INT8 NHWC `[1,640,640,3]`, while the source ONNX input is FLOAT32 NCHW `[1,3,640,640]`. Preprocessing keeps native linear letterbox, truncated dimensions, padding 127 and RGB /255 once.
@@ -41,6 +44,7 @@ The complete OE report contains all ten output cosine diagnostics (0.798033–0.
 model/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
+├── converted_assets.json
 ├── download.py  # Prepare model files
 ├── download.sh  # Model preparation command
 └── vocabulary.py  # Python script

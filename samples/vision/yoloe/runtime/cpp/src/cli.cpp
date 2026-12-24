@@ -50,12 +50,13 @@ CliOptions parse_cli(int argc, char **argv) {
     options.help = true;
     return options;
   }
-  const std::set<std::string> flags{"--no-morph", "--no-contour",
-                                    "--multi-label"};
+  const std::set<std::string> flags{"--local-float", "--no-morph", "--no-contour",
+                                    "--multi-label", "--no-save"};
   const std::set<std::string> values{
       "--target",    "--variant",     "--model-path", "--model-sha256",
       "--test-img",  "--label-file",  "--output",     "--score-thres",
-      "--nms-thres", "--resize-type", "--max-det"};
+      "--nms-thres", "--resize-type", "--max-det",
+      "--pipeline-streams", "--runtime-source-sha256"};
   std::map<std::string, std::string> args;
   for (int i = 1; i < argc; ++i) {
     std::string key = argv[i];
@@ -69,12 +70,18 @@ CliOptions parse_cli(int argc, char **argv) {
       throw std::invalid_argument("Unknown or incomplete argument: " + key);
     args[key] = argv[++i];
   }
+  options.save_result = !args.count("--no-save");
+  if (!options.save_result && args.count("--pipeline-streams"))
+    throw std::invalid_argument("--no-save is for normal inference only");
+  if (options.save_result && args["--output"].empty())
+    throw std::invalid_argument("Required argument: --output");
   for (const auto &key :
        {"--target", "--variant", "--model-path", "--model-sha256", "--test-img",
-        "--label-file", "--output"})
+        "--label-file"})
     if (!args.count(key) || args[key].empty())
       throw std::invalid_argument(std::string("Required argument: ") + key);
   options.model = {args["--model-path"], args["--target"], args["--variant"]};
+  options.model.local_float = args.count("--local-float") != 0;
   if (!supported_native_model(options.model))
     throw std::invalid_argument("Unsupported YOLOE target/variant pair");
   options.model_sha256 = args["--model-sha256"];
@@ -101,18 +108,27 @@ CliOptions parse_cli(int argc, char **argv) {
     options.config.resize_type = integer(args["--resize-type"]);
   if (args.count("--max-det"))
     options.config.max_det = integer(args["--max-det"]);
+  if (args.count("--pipeline-streams") || args.count("--runtime-source-sha256")) {
+    const auto streams = args["--pipeline-streams"];
+    options.source_sha256 = args["--runtime-source-sha256"];
+    if ((streams != "1" && streams != "2") || options.source_sha256.size() != 64 ||
+        options.source_sha256.find_first_not_of("0123456789abcdef") != std::string::npos)
+      throw std::invalid_argument("Benchmark requires 1 or 2 streams and lowercase source SHA256");
+    options.streams = integer(streams);
+  }
   validate_config(options.config);
   return options;
 }
 std::string cli_help() {
   return R"(YOLOE native FLOAT32 PF segmentation
-Required: --target x5|s100|s100p --variant 11s|11m|11l|26n|26s|26m|26l|26x|11s-native-20261102
-  --model-path FILE --model-sha256 HEX64 --test-img FILE --label-file FILE --output NEW_DIR
-Not every target/variant pair is supported. S models need separately converted float outputs.
+Required: --target x5|s100|s100p|s600 --variant v8s|v8m|v8l|11s|11m|11l|26n|26s|26m|26l|26x|11s-native-20261102
+  --model-path FILE --model-sha256 HEX64 --test-img FILE --label-file FILE (--output NEW_DIR | --no-save)
+Use --local-float for unpublished combinations with a verified model digest. S100/S100P YOLOE-26 also accept published SCALE heads.
 Options: --score-thres 0.25 --nms-thres 0.7 (E11 only) --resize-type 1
   --max-det 300 --multi-label (E26 only) --no-morph --no-contour --help
+Benchmark only: --pipeline-streams 1|2 --runtime-source-sha256 HEX64 writes benchmark.json.
 S E11 CLI enables 5x5 opening by default; the library default is off.
-Output: report.json, annotated.png, masks/*.png (0/255 ROI masks; empty ROI has no PNG).
+Output: report.json, annotated.png, masks/*.png (0/255 full masks for X5 E11/v8, otherwise ROI; empty ROI has no PNG).
 No downloads or board identity override. Use launcher.py for publication selection and run logs.
 )";
 }
@@ -164,7 +180,7 @@ void write_image(const fs::path &path, const cv::Mat &image) {
     throw std::runtime_error("Cannot save image: " + path.string());
 }
 void validate_result(const Instance &item, const cv::Mat &image,
-                     size_t classes) {
+                     size_t classes, bool full) {
   if (item.label < 0 || static_cast<size_t>(item.label) >= classes ||
       !std::isfinite(item.score) || item.score < 0 || item.score > 1)
     throw std::invalid_argument("Invalid instance class/score");
@@ -174,13 +190,13 @@ void validate_result(const Instance &item, const cv::Mat &image,
       throw std::invalid_argument("Invalid restored box");
   if (item.box[2] < item.box[0] || item.box[3] < item.box[1] ||
       item.mask.type() != CV_8UC1 ||
-      item.mask.cols != int(item.box[2]) - int(item.box[0]) ||
-      item.mask.rows != int(item.box[3]) - int(item.box[1]))
-    throw std::invalid_argument("ROI mask geometry differs from box");
+      item.mask.cols != (full ? image.cols : int(item.box[2]) - int(item.box[0])) ||
+      item.mask.rows != (full ? image.rows : int(item.box[3]) - int(item.box[1])))
+    throw std::invalid_argument("Mask geometry differs from layout");
   for (int y = 0; y < item.mask.rows; ++y)
     for (int x = 0; x < item.mask.cols; ++x)
       if (item.mask.at<uint8_t>(y, x) > 1)
-        throw std::invalid_argument("ROI masks must contain only 0/1");
+        throw std::invalid_argument("Masks must contain only 0/1");
 }
 } // namespace
 CliInputs load_cli_inputs(const CliOptions &options) {
@@ -213,13 +229,16 @@ void create_output_directory(const std::string &name) {
 }
 void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
                       const Result &result) {
+  if (!options.save_result) return;
   fs::path output(options.output);
   if (inputs.image.empty() || inputs.labels.size() != 4585 ||
       !fs::is_directory(output) || !fs::is_empty(output))
     throw std::invalid_argument(
         "Expected valid inputs and an empty new output directory");
+  const bool full = options.model.target == "x5" &&
+                    options.config.protocol == Protocol::E11;
   for (const auto &item : result)
-    validate_result(item, inputs.image, inputs.labels.size());
+    validate_result(item, inputs.image, inputs.labels.size(), full);
   fs::create_directory(output / "masks");
   auto canvas = inputs.image.clone();
 #if defined(YOLOE_HOST_FIXTURE)
@@ -240,7 +259,8 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
          << ",\n  \"vocabulary_sha256\": " << quote(inputs.vocabulary_sha256)
          << ",\n  \"image_shape\": [" << inputs.image.rows << ", "
          << inputs.image.cols
-         << ", 3],\n  \"mask_layout\": \"roi\",\n  \"mask_encoding\": "
+         << ", 3],\n  \"mask_layout\": " << quote(full ? "full" : "roi")
+         << ",\n  \"mask_encoding\": "
             "\"png-uint8-0-or-255\",\n  \"image_saved\": \"annotated.png\",\n  "
             "\"config\": {\"score_threshold\": "
          << options.config.score_threshold << ", \"nms_threshold\": ";
@@ -272,7 +292,7 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
       name << "masks/" << std::setw(6) << std::setfill('0') << i << ".png";
       mask_name = name.str();
       write_image(output / mask_name, item.mask * 255);
-      auto view = canvas(cv::Rect(x, y, item.mask.cols, item.mask.rows));
+      auto view = full ? canvas : canvas(cv::Rect(x, y, item.mask.cols, item.mask.rows));
       cv::Mat mixed;
       cv::addWeighted(view, 0.6, cv::Mat(view.size(), view.type(), color), 0.4,
                       0, mixed);

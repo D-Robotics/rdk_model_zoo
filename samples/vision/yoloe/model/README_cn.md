@@ -2,6 +2,8 @@
 
 # YOLOE 模型制品
 
+v8s/m/l、11s/m/l 和 26n/s/m/l/x PF 均可通过 `--local-graph` 准备本地浮点输出转换。通过运行入口传入 `--model-path` 和可信的 `--local-float-sha256`。下载脚本只处理清单内制品。
+
 <a id="artifacts"></a>
 ## 制品
 
@@ -26,6 +28,7 @@
 | `s:yoloe26_seg:nash-m/yoloe_26l_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26l | 原生 SCALE outputs (Python) |
 | `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26x | 原生 SCALE outputs (Python) |
 
+<a id="converted-x5-11s-2026-11-02"></a>
 ## 新转换的 X5 11s（2026-11-02）
 
 独立变体 `11s-native-20261102` 对应 `x5:yoloe:yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin`，大小 12,841,075 字节，SHA-256 为 `352e8b8e4b445a8223c2a76a7fdad5594b3317a6ea04e47cd70bdc2066fdc7df`。保留完整十个 NHWC FLOAT32 输出头和固定 4585 类词表。OE X5 1.2.8 使用 200 张真实 COCO 图片完成校准；浮点导出按原门禁通过三张实图及 seed-0 随机输入。运行输入为与 SDK 校准转换器一致的 full-range packed NV12（float32 系数、uint8 截断、左上角色度采样）；BIN 图描述符为 INT8 NHWC `[1,640,640,3]`，源 ONNX 输入为 FLOAT32 NCHW `[1,3,640,640]`。预处理保持原生线性等比缩放、截断尺寸、127 填充和一次 RGB /255。
@@ -41,6 +44,7 @@
 model/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
+├── converted_assets.json
 ├── download.py  # 准备模型文件
 ├── download.sh  # 模型准备命令
 └── vocabulary.py  # Python 脚本

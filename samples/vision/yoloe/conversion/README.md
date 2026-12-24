@@ -2,6 +2,12 @@ English | [简体中文](README_cn.md)
 
 # YOLOE PF conversion
 
+Use `--opset 11` for X5 and `--opset 17` for S. All 11 PF variants have pinned digests. Override the expected digest with `--weights-sha256` for a trusted custom checkpoint. The examples use `UPSTREAM_NOTICE.md` including the observed 11s digest. Add `--validation-images /work/val2017` during preparation to reject SHA-256 overlap with calibration images.
+
+The six validated PF variants `11{s,m,l}` and `v8{s,m,l}` cover 24 combinations across X5, S100, S100P and S600. Previously published catalog assets retain their original versions and validation scope.
+
+> **Quarantine warning** — Do not use new conversions of the five `26{n,s,m,l,x}` variants. A mismatch between `one2one_cv3` and `lrpc.vocab` in `ultralytics==8.4.127` affects all 20 combinations. Release requires a corrected upstream branch and vocabulary mapping, renewed checkpoint-to-ONNX numerical comparisons, COCO accuracy checks and board validation.
+
 <a id="source-model"></a>
 ## Source Model
 
@@ -16,6 +22,10 @@ Recipes for the three routes — X5 E11, S E11 and S E26 — are provided below.
 conversion/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
+├── recipes/
+├── tests/
+├── converted.json
+├── converted_targets_20261103.json
 ├── calibration.py  # Python script
 ├── configuration.py  # Python script
 ├── contract.py  # Python script
@@ -34,11 +44,15 @@ conversion/
 | `--target` | `--variant` | March | Compiler | Calibration |
 | --- | --- | --- | --- | --- |
 | x5 | 11s, 11m, 11l | bayes-e | `hb_mapper makertbin` | raw RGB float32, 0..255 |
-| s100 | 11s | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
+| s100 | 11s/m/l | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
 | s100 | 26n, 26s, 26m, 26l, 26x | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
 | s100p | 26n, 26s, 26m, 26l, 26x | nash-m | `hb_compile` | NPY RGB float32, 0..1 |
+| x5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | bayes-e | `hb_mapper makertbin` | raw RGB float32, 0..255 |
+| s100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-e | `hb_compile` | NPY RGB float32, 0..1 |
+| s100p | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-m | `hb_compile` | NPY RGB float32, 0..1 |
+| s600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x (`--local-graph`) | nash-p | `hb_compile` | NPY RGB float32, 0..1 |
 
-All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. S600, X5 E26 and S100P E11 are rejected; there is no cross-target fallback. The preparation entry supports all 14 target/variant combinations. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
+All inputs are static `[1,3,640,640]` RGB float32 in the ONNX graph. Runtime input is NV12. Rows marked `--local-graph` prepare local float outputs independently of the catalog. The X5 recipe provides an 11s YAML and documents a second attention override required for 11l; applying those policies to real models needs compiler validation. Toolchain versions by route: the S E26 recipe uses the validated OE 3.7.0 CPU container; the S E11 quantized recipe requires D-Robotics OpenExplorer >= 3.0.31 and Ultralytics >= 8.3.0; the float export route pins its dependencies in `requirements-export.txt`.
 
 General OE resources: [OE environment documentation](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview) and [toolchain download](https://toolchain.d-robotics.cc/).
 
@@ -66,24 +80,26 @@ Install the separate export dependencies first (Ultralytics is pinned to the E26
 python3 -m pip install -r samples/vision/yoloe/conversion/requirements-export.txt
 python3 samples/vision/yoloe/conversion/export.py --help
 python3 samples/vision/yoloe/conversion/export.py \
+  --opset 11 --weights-sha256 292bdf157a9ec7315f34b567cb93467c5043cd1889a1cc18abbfdeb88d7a948d \
   --weights /work/checkpoints/yoloe-11s-seg-pf.pt --variant 11s \
   --output-dir /work/export11s --test-image samples/vision/yoloe/test_data/office_desk.jpg
 python3 samples/vision/yoloe/conversion/export.py \
-  --weights /work/checkpoints/yoloe-26n-seg-pf.pt --variant 26n \
-  --output-dir /work/export26n --test-image samples/vision/yoloe/test_data/office_desk.jpg
+  --opset 17 --weights-sha256 292bdf157a9ec7315f34b567cb93467c5043cd1889a1cc18abbfdeb88d7a948d \
+  --weights /work/checkpoints/yoloe-11s-seg-pf.pt --variant 11s \
+  --output-dir /work/export11s-s --test-image samples/vision/yoloe/test_data/office_desk.jpg
 ```
 
-`--weights`, `--variant` and `--output-dir` are required. The eight variants are 11s/m/l and 26n/s/m/l/x. `--threads` defaults to 2 and must be positive. If `--test-image` is omitted, validation uses a CPU random tensor with seed 0; an image is recommended for a meaningful model comparison. No checkpoint download or compiler runs implicitly. Existing output directories are rejected. An export failure exits nonzero (2 for handled input/validation errors) and, once preparation starts, preserves `export.json` with the failed stage rather than reporting success.
+`--weights`, `--variant` and `--output-dir` are required. The 11 variants are v8s/m/l, 11s/m/l and 26n/s/m/l/x. `--threads` defaults to 2 and must be positive. If `--test-image` is omitted, validation uses a CPU random tensor with seed 0; an image is recommended for a meaningful model comparison. No checkpoint download or compiler runs implicitly. Existing output directories are rejected. An export failure exits nonzero (2 for handled input/validation errors) without publishing partial files.
 
 For a release candidate, repeat `--validation-image <image>` to add real images and use
 `--validate-random` to include the native seed-0 random tensor alongside `--test-image`.
 All cases use the same exported ONNX graph and retain the original raw-anchor, decoded,
 prototype and E26 selected-identity gates. `export.json` records each planned case;
 `status=float_checked` requires every case to pass. The single-image/default behavior
-remains available. Public input versions for the current 11s/X5 and 26n/S100 candidates
+remains available. Public input versions for the historical 11s/X5 and 26n/S100 exports
 are recorded in [UPSTREAM_NOTICE.md](UPSTREAM_NOTICE.md).
 
-E11 uses the source cv2/cv3/cv5 branches, DFL16 and opset 11. E26 uses one2one branches, direct LTRB and opset 17. Linear vocabulary weights are applied as equivalent dense 1x1 convolutions without replacing checkpoint parameters; existing vocabulary convolutions are retained. Raw heads return all anchors and ten NHWC tensors, with no proposal filtering. Backbone layer routing and `model.<index>` node names are preserved for X5 attention configuration.
+v8 and E11 use cv2/cv3/cv5 branches and DFL16. E26 uses one2one branches and direct LTRB. Without an explicit opset, v8/E11 default to 11 and E26 to 17. For S boards, re-export v8/E11 with `--opset 17`. Linear vocabulary weights are applied as equivalent dense 1x1 convolutions without replacing checkpoint parameters; existing vocabulary convolutions are retained. Raw heads return all anchors and ten NHWC tensors, with no proposal filtering. Backbone layer routing and `model.<index>` node names are preserved for X5 attention configuration.
 
 For both families, the exporter compares all raw anchors, decoded pre-Top-K tensors and prototypes with the original static PF head (rtol/atol 1e-4), checks the ONNX graph, then compares all ten ONNX Runtime CPU outputs with PyTorch (rtol/atol 2e-3). The comparison uses `ORT_DISABLE_ALL` to evaluate the exported graph with CPU fusion disabled. It writes `yoloe_<variant>_seg_pf.onnx`, `yoloe_<variant>_seg_pf.names` and `export.json`; the record includes checkpoint/input/ONNX/vocabulary hashes, dependency versions, per-output maximum absolute errors and `status=float_checked`. The export is platform-independent — no hardware march is embedded; the march is selected by the later target-specific preparation and compile steps.
 
@@ -109,19 +125,19 @@ Supply representative JPG/JPEG/PNG/BMP images with `--cal-images`. The script re
 
 Geometry is shared with runtime: E11 uses letterbox with truncated resized dimensions and padding 127; E26 uses rounded resized dimensions and padding 114. Both convert BGR to RGB and NCHW. The output formats differ by toolchain:
 
-- **X5:** `.rgb` contains raw float32 values in 0..255, without a file header. `preprocess_on=False`, `norm_type=data_scale` and `scale_value=1/255` tell Mapper how normalization is incorporated. See [X5 calibration rules](https://developer.d-robotics.cc/oe_x5_doc/cn/oe_mapper/source/ptq/ptq_usage/prepare_calibration_data.html).
+- **X5:** `.bin` contains raw float32 values in 0..255, without a file header. `preprocess_on=False`, `norm_type=data_scale` and `scale_value=1/255` tell Mapper how normalization is incorporated. See [X5 calibration rules](https://developer.d-robotics.cc/oe_x5_doc/cn/oe_mapper/source/ptq/ptq_usage/prepare_calibration_data.html).
 - **S:** `.npy` contains float32 values in 0..1, matching the original float model. The runtime NV12 path still needs `scale_value=1/255`; calibration NPY input and runtime image input are different stages, so this is not double normalization. See [S calibration rules](https://developer.d-robotics.cc/oe_s_doc/en/guide/ptq/ptq_usage/prepare_data).
 
 ```bash
 # cwd: repository root; all /work paths are user-supplied inputs or new outputs
 python3 samples/vision/yoloe/conversion/prepare.py \
-  --onnx /work/export26n/yoloe_26n_seg_pf.onnx \
-  --names /work/export26n/yoloe_26n_seg_pf.names \
-  --target s100 --variant 26n --cal-images /work/calibration-images \
-  --sample-count 100 --output-dir /work/yoloe26n-s100-config
+  --onnx /work/export11s-s/yoloe_11s_seg_pf.onnx \
+  --names /work/export11s-s/yoloe_11s_seg_pf.names \
+  --target s100 --variant 11s --cal-images /work/calibration-images \
+  --sample-count 100 --output-dir /work/yoloe11s-s100-config
 ```
 
-This command performs preparation only and reports `status=config_only`; no compiler runs. For E11, replace ONNX/names with the E11 outputs and select `--variant 11s --target x5` or `s100`. Other supported sizes follow the table. Every invocation needs a new output directory, including a later compile invocation. A failed partial directory is preserved for diagnosis.
+This command performs preparation only and reports `status=config_only`; no compiler runs. For X5, use the opset 11 files from `/work/export11s` and select `--target x5`. Other supported sizes follow the table. Every invocation needs a new output directory, including a later compile invocation. A failed preparation leaves no partial directory. Compiler failures retain their log and status.
 
 <a id="compile"></a>
 ## Compile
@@ -131,13 +147,15 @@ Add `--compile` in the matching OE environment. `--compiler` optionally selects 
 ```bash
 # cwd: repository root inside the S OE environment
 python3 samples/vision/yoloe/conversion/prepare.py \
-  --onnx /work/export26n/yoloe_26n_seg_pf.onnx \
-  --names /work/export26n/yoloe_26n_seg_pf.names \
-  --target s100 --variant 26n --cal-images /work/calibration-images \
-  --output-dir /work/yoloe26n-s100-build --compile
+  --onnx /work/export11s-s/yoloe_11s_seg_pf.onnx \
+  --names /work/export11s-s/yoloe_11s_seg_pf.names \
+  --target s100 --variant 11s --cal-images /work/calibration-images \
+  --output-dir /work/yoloe11s-s100-build --compile
 ```
 
-The generated command is `hb_compile -c <absolute config.yaml>` on S, or `hb_mapper makertbin --model-type onnx --config <absolute config.yaml>` on X5, with the preparation directory as cwd. The YAML references the ONNX, vocabulary and calibration inputs by absolute path; run the preparation inside the compiler's filesystem/container so every referenced input is accessible there.
+The generated command is `hb_compile -c <absolute config.compiled.yaml>` on S, or `hb_mapper makertbin --model-type onnx --config <absolute config.compiled.yaml>` on X5, with the preparation directory as cwd. The YAML references the ONNX, vocabulary and calibration inputs by absolute path; run the preparation inside the compiler's filesystem/container so every referenced input is accessible there.
+
+In `conversion.json`, `compiler.cwd` and `compiler.argv` are relative to the report directory. `compiler.config_sha256` identifies the original `config.compiled.yaml` snapshot with staging paths. For reuse, use `config.yaml` and the top-level `config_sha256`.
 
 The S OE 3.7.0 CPU container validated for the E26 recipe:
 
@@ -150,14 +168,14 @@ docker run --rm -it --shm-size=2g \
   registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
 ```
 
-| Policy | X5 E11 | S E11 | S E26 |
+| Policy | X5 v8 / E11 / E26 | S v8 / E11 | S E26 |
 | --- | --- | --- | --- |
 | Calibration | default | default, Softmax int8 | KL, all-node int8 |
-| Compile | latency, O3, core 1, jobs 4 | latency, O2, core 1, jobs 15, advice 1 | latency, O2, core 1, jobs 4 |
-| Padding | pyramid input | input/output no-padding | input no-padding, output padding permitted |
+| Compile | latency, O3, core 1, jobs 4 | latency, O2, core 1, jobs 4 | latency, O2, core 1, jobs 4 |
+| Padding | pyramid input | input no-padding, output padding permitted | input no-padding, output padding permitted |
 | Output-removal requests | none | none | none |
 
-The X5 int16 attention override is added only for actual ONNX nodes: `/model.10/m/m.0/attn/Softmax` for all E11 sizes and additionally `/model.10/m/m.1/attn/Softmax` for 11l. Each missing expected node is named in a `source attention node absent:...` warning. Use the override only with the matching graph node. The S E11 quantized recipe `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` uses NV12 runtime input with `scale_value 0.003921568627451`, default calibration with a softmax-int8 `quant_config`, latency/O2, `jobs: 15`, `advice: 1`, and input/output no-padding; its active `remove_node_name` list uses the v8 head numbering (`/model.23/...`) while YOLOE-11 heads live under `/model.22/...`, so those removal names do not match an 11-series graph. The float route omits removal entirely. [S model modification rules](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify) explain how those options remove boundary operators. Omission expresses float-output intent; final compiler metadata must still verify it.
+The X5 int16 attention override is added only for actual ONNX nodes: `/model.10/m/m.0/attn/Softmax` for all E11 sizes and additionally `/model.10/m/m.1/attn/Softmax` for 11l. Each missing expected node is named in a `source attention node absent:...` warning. Use the override only with the matching graph node. The upstream S E11 quantized recipe `config_ultralytics_YOLOE_Seg_YUV420SP_NV12.yaml` uses NV12 runtime input with `scale_value 0.003921568627451`, default calibration with a softmax-int8 `quant_config`, latency/O2, `jobs: 15`, `advice: 1`, and input/output no-padding; its active `remove_node_name` list uses the v8 head numbering (`/model.23/...`) while YOLOE-11 heads live under `/model.22/...`, so those removal names do not match an 11-series graph. The float route uses four jobs, permits output padding and omits both advice and output removal. [S model modification rules](https://developer.d-robotics.cc/oe_s_doc/guide/model_deployment_guidance/model_deployment_principle_process/model_modify) explain how those options remove boundary operators. Omission expresses float-output intent; final compiler metadata must still verify it.
 
 <a id="validation"></a>
 ## Validation
@@ -176,7 +194,7 @@ Inspect the compiled model metadata and compare all ten outputs against the floa
 ```bash
 # cwd: repository root on the matching board; replace the path and digest
 python3 samples/vision/yoloe/runtime/python/main.py \
-  --target s100 --variant 26n --model-path /work/model.hbm \
+  --target s100 --variant 11s --model-path /work/model.hbm \
   --local-float-sha256 REPLACE_WITH_64_HEX_SHA256
 ```
 
@@ -200,7 +218,7 @@ This independent variant targets S100/nash-e with O1. Existing recipes remain av
 
 - `model`: [26n_native_cal32_20261103_o1_s100_model.yaml](recipes/26n_native_cal32_20261103_o1_s100_model.yaml)
 
-Keep all ten output and vocabulary gates in the fixed 8.4.127 exporter. Native `prepare.py --target s100 --variant 26n --sample-count 32` consumes the separately frozen 32-image directory. The 200-image KL attempt hit its 40 GiB memory cap; the new calibration subset is a separate attempt with an explicit O1 filename.
+> **Historical 26n recipe (quarantined).** The original 8.4.127 export retained all ten output and vocabulary checks. Native `prepare.py --target s100 --variant 26n --sample-count 32` consumes the separately frozen 32-image directory. The 200-image KL attempt hit its 40 GiB memory cap; the new calibration subset is a separate attempt with an explicit O1 filename.
 
 From the working directory in the matching OE 3.7.0 container, run `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml` for each component. Board checks remain `not-run`.
 
@@ -232,3 +250,13 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Local PF graph conversion
+
+Use `--local-graph` to prepare YOLOE-v8 s/m/l, YOLOE-11 s/m/l or YOLOE-26 n/s/m/l/x for X5, S100, S100P or S600. This checks the graph and fixed 4,585-class vocabulary, leaves `source_asset_id` null and creates no download entry. Run from the repository root with verified local exports.
+
+```bash
+python3 -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 11s --onnx /work/export11s/yoloe_11s_seg_pf.onnx --names /work/export11s/yoloe_11s_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
+```
+
+X5 uses opset 11 and raw RGB float32 calibration data in the 0 to 255 range. S100, S100P and S600 use opset 17 for E26, E11 and v8 with NPY values in the 0 to 1 range. Both use padding value 114 for E26. Pass `--compile` in the corresponding OE environment and verify the resulting artifact on the board separately.

@@ -28,6 +28,7 @@ from samples.vision.yoloe.runtime.python.cli import (
 
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-save", dest="save_result", action="store_false", default=True, help="Skip output and launch records.")
     parser.add_argument(
         "--target", choices=("auto", "x5", "s100", "s100p", "s600"), default="auto"
     )
@@ -108,16 +109,24 @@ def native_command(args, selection, binary, result_dir, digest):
     for name in ("no_morph", "no_contour", "multi_label"):
         if getattr(args, name):
             command.append("--" + name.replace("_", "-"))
+    if not args.save_result:
+        command.append("--no-save")
+    if selection.local_float:
+        command.append("--local-float")
     return command
 
 
 def write_record(output, record):
+    if output is None:
+        return
     temporary = output / "launch-report.json.tmp"
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(output / "launch-report.json")
 
 
 def run_logged(command, name, output, record):
+    if output is None:
+        return subprocess.run(command, cwd=ROOT, check=False)
     run = {
         "argv": command,
         "cwd": str(ROOT),
@@ -176,7 +185,10 @@ def verify_result(result_dir, record):
         "model_sha256": record["model_sha256"],
         "image_sha256": record["input_sha256"],
         "vocabulary_sha256": LABELS_SHA256,
-        "mask_layout": "roi",
+        "mask_layout": (
+            "full" if record["target"] == "x5" and record["variant"].startswith(("11", "v8"))
+            else "roi"
+        ),
         "image_saved": "annotated.png",
     }
     if any(report.get(key) != value for key, value in expected.items()):
@@ -251,8 +263,8 @@ def main(argv=None):
             args.score_thres,
             args.nms_thres,
             args.resize_type,
-            selection.target != "x5"
-            and selection.variant.startswith("11")
+            not selection.packed_nv12
+            and selection.variant.startswith(("11", "v8"))
             and not args.no_morph,
             args.max_det,
             not args.multi_label,
@@ -274,9 +286,9 @@ def main(argv=None):
             "schema": "rdk-model-zoo/yoloe-native-launch/v1",
             "target": selection.target,
             "variant": selection.variant,
-            "source_asset_id": selection.asset.reference,
+            "source_asset_id": selection.source_asset_id,
             "model_kind": "local-float" if selection.local_float else "published",
-            "publisher_sha256": selection.asset.sha256,
+            "publisher_sha256": selection.asset.sha256 if selection.asset else None,
             "publisher_checksum_verified": False,
             "local_float_sha256": selection.local_float_sha256,
             "config": asdict(config),
@@ -291,15 +303,20 @@ def main(argv=None):
             "processes": [],
             "status": "prepared",
         }
+        native = selection.published_float or selection.local_float or (
+            selection.target in ("s100", "s100p")
+            and selection.variant.startswith("26")
+            and selection.asset.sha256 is not None
+        )
         if args.dry_run:
             record["status"] = (
                 "requires local floating-output conversion"
-                if not (selection.published_float or selection.local_float)
+                if not native
                 else "metadata validation required"
             )
             print(json.dumps(record, indent=2))
             return 0
-        if not selection.published_float and not selection.local_float:
+        if not native:
             raise ValueError(
                 "Published S YOLOE outputs are quantized; prepare and identify a local floating-output model first"
             )
@@ -324,7 +341,7 @@ def main(argv=None):
             raise ValueError(f"Missing or empty image: {image}")
         if sha256_file(labels) != LABELS_SHA256:
             raise ValueError("Vocabulary SHA-256 mismatch")
-        if (
+        if args.save_result and (
             args.output.expanduser().is_symlink()
             or destination.exists()
             or destination.is_symlink()
@@ -334,8 +351,9 @@ def main(argv=None):
             raise ValueError(
                 "Native executable missing; use --build on the target SDK or supply --binary"
             )
-        destination.mkdir(parents=True)
-        output = destination
+        if args.save_result:
+            destination.mkdir(parents=True)
+        output = destination if args.save_result else None
         record.update(
             model_sha256=digest,
             input_sha256=sha256_file(image),
@@ -379,6 +397,8 @@ def main(argv=None):
             record["status"] = "failed"
             write_record(output, record)
             return result.returncode if result.returncode > 0 else 2
+        if not args.save_result:
+            return 0
         record["result_sha256"] = verify_result(output / "result", record)
         record.update(status="completed", runtime_metadata_verified=True)
         write_record(output, record)

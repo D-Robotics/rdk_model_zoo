@@ -52,6 +52,27 @@ int main() {
   tied = yoloe::detail::nms_e11({a, b}, 0.7f);
   EXPECT(tied.size() == 1);
   EXPECT(tied[0].coefficients[0] == 17);
+  std::vector<yoloe::RawDetection> many(301, a);
+  for (int i = 0; i < 301; ++i) {
+    many[i].label = i;
+    many[i].score = i / 301.f;
+  }
+  auto limited = yoloe::detail::nms_e11(many, .7f);
+  EXPECT(limited.size() == 300 && limited.front().label == 300 && limited.back().label == 1);
+  a.box = {0, 0, 3, 2};
+  b.box = {1, 0, 4, 2};
+  auto duplicate = a;
+  duplicate.coefficients[0] = 42;
+  tied = yoloe::detail::nms_e11({a, duplicate, b}, .5f);
+  EXPECT(tied.size() == 2);
+  EXPECT(tied[0].coefficients[0] == 17 && tied[1].coefficients[0] == 99);
+  many.assign(301, a);
+  for (int i = 0; i < 301; ++i)
+    many[i].coefficients[0] = i;
+  limited = yoloe::detail::nms_e11(many, 1.f);
+  EXPECT(limited.size() == 300);
+  for (int i = 0; i < 300; ++i)
+    EXPECT(limited[i].coefficients[0] == i);
   b.box = {100, 100, 110, 110};
   EXPECT(yoloe::detail::nms_e11({a, b}, 0.f).size() == 2);
   rejects([&] { yoloe::decode_e11(outputs, 0.f, 0.7f); });

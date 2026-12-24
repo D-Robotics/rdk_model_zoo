@@ -2,7 +2,9 @@
 
 # YOLOE Python 运行时
 
-新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
+普通推理加 `--no-save` 可跳过结果文件。X5 本地 v8s/m/l 和 26 系列使用全范围 NV12，历史 11s/m/l 沿用 I420 转换。S 系列保持分离的 Y 和 UV 输入。
+
+新转换的 X5 制品通过 `--target x5 --variant 11s-native-20261102` 显式选择，保留完整十个 FLOAT32 输出头，并使用该制品专用的 full-range NV12 输入转换。精确身份见[模型说明](../../model/README_cn.md#converted-x5-11s-2026-11-02)。旧默认选项和历史实测保持不变；该制品尚无板端精度或性能测量。
 
 <a id="overview"></a>
 ## Python 推理
@@ -49,19 +51,20 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m --
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--target` | str | `auto` | 执行目标；auto 读取本地身份 |
-| `--variant` | str | `null` | 11s/m/l 或 26n/s/m/l/x；按目标推导缺省 |
+| `--variant` | str | `null` | v8s/m/l、11s/m/l 或 26n/s/m/l/x；按目标推导缺省 |
 | `--asset-id` | str | `null` | 精确源发布 ID |
 | `--model-path` | str | `null` | 原发布文件或另行转换浮点文件 |
 | `--local-float-sha256` | str | `null` | 本地浮点转换文件哈希；必须配合路径 |
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | 输入 BGR 图片 |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | 哈希固定的 4585 类词表 |
+| `--no-save` | flag | `false` | 默认保存，指定此参数关闭保存 |
 | `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | 叠加框与掩码的输出图片 |
 | `--score-thres` | float | `0.25` | 严格大于此 sigmoid 概率 |
 | `--nms-thres` | float | `null` | 11 缺省 0.7；26 禁止设置 |
 | `--resize-type` | int | `1` | 11：0 拉伸/1 letterbox；26 只允许 1 |
 | `--no-morph` | flag | `false` | 关闭 S11 命令行默认的形态学开运算 |
 | `--no-contour` | flag | `false` | 关闭掩码轮廓线 |
-| `--max-det` | int | `300` | 26 的最大候选数 1..8400；11 不应用截断 |
+| `--max-det` | int | `300` | 26 的最大候选数 1..8400；11/v8 在 NMS 后最多保留 300 个框 |
 | `--multi-label` | flag | `false` | 仅 26，允许同一 anchor 多类别 |
 | `--priority` | int | `0` | 调度优先级 0..255 |
 | `--bpu-cores` | int | `[0]` | 非负 BPU 核编号；合法板端范围由 SDK 判断 |
@@ -73,7 +76,7 @@ X5 11 先将置信阈值夹紧至 `[1e-6,1-1e-6]`，再转为 logit；S11/26 直
 <a id="results"></a>
 ## 结果
 
-`Result.boxes` 为 float32 `[N,4]` 原图连续 xyxy 像素坐标，裁剪到 `[0,W]/[0,H]`；`scores` 是 `[N]` float32 sigmoid 概率；`class_ids` 是 `[N]` int64 固定词表 ID，不能直接用作 COCO 类别 ID。`masks` 在 X5 为 bool `[N,H,W]`（`mask_layout="full"`）。S 返回 N 个逐检测 ROI（`mask_layout="roi"`）：S11 为 uint8，坐标截断成整数后截取，退化轴至少保留 1 像素，数值为 Lanczos 原样输出（个别像素可能为 2，非零即前景）；S26 为 bool。返回数据独立拥有内存。
+`Result.boxes` 为 float32 `[N,4]` 原图连续 xyxy 像素坐标，裁剪到 `[0,W]/[0,H]`；`scores` 是 `[N]` float32 sigmoid 概率；`class_ids` 是 `[N]` int64 固定词表 ID，不能直接用作 COCO 类别 ID。X5 DFL 裁剪概率图后返回全图 bool `[N,H,W]` 掩码（`mask_layout="full"`）。S11 和 E26 按检测框返回 ROI（`mask_layout="roi"`）。S11 将框坐标截断为整数，退化 ROI 的宽或高可为零，输出严格为二值 `uint8 {0, 1}`。E26 输出 bool。结果独立拥有内存。
 
 CLI 保存彩色叠加图（默认 `test_data/result.jpg`），并打印包含 `target`、`variant`、`count`、`class_ids`、`scores`、`mask_layout`、`image_saved`（所保存叠加图的路径）七个键的 JSON 报告。`Result.boxes` 属于 Python `predict` API；CLI JSON 不含 boxes，也不单独保存掩码图文件。CLI 入口组织为：`main.py` 解析选择、构造 `Config`、构造 `YOLOE`（模型自行加载推理执行器）、调用一次 `predict` 并渲染结果；`cli.py` 负责参数、发布资产选择/列表、`--list-models`/`--dry-run` 模式、输入加载与 JSON 报告/叠加图渲染。绑定、Runner 与解码等全部模型阶段位于 `yoloe.py`。
 
@@ -107,7 +110,7 @@ infer 只调用一次推理执行器，保留输出原生数据类型；postproc
 
 S26 使用 split NV12 Y `[1,640,640,1]` 与 UV `[1,320,320,2]`；分类、box、掩码系数为 int32，proto 为 int8。S11 分类为 float32，DFL box 与掩码系数为 int32，proto 为 int16。逐通道 SCALE 按描述符声明的 axis 广播，标量 SCALE 作用于整个张量。
 
-postprocess 必须收到匹配的上下文。11 使用 DFL 与 NMS；X5 在低分辨率裁剪掩码概率后两次线性插值，S11 返回 uint8 ROI 掩码（非零即前景，Lanczos 数值原样保留，个别像素可能为 2）。26 在 640 尺寸插值 logits 后二值化，去 padding 并最近邻还原，返回 bool ROI 掩码。框按实际整数缩放的横纵比例还原。每次 `predict` 自带本次图像的上下文串联三阶段；每张图调用一次。
+postprocess 必须收到匹配的上下文。E11/v8 使用 DFL 与 NMS；X5 在低分辨率裁剪掩码概率后两次线性插值，S11 在 Lanczos4 和可选开运算后将非零像素归一为 1，保留 ROI 的零尺寸轴。26 在 640 尺寸插值 logits 后二值化，去 padding 并最近邻还原，返回 bool ROI 掩码。框按实际整数缩放的横纵比例还原。每次 `predict` 自带本次图像的上下文串联三阶段；每张图调用一次。
 
 需要中间张量时可以显式调用三个阶段；它与 `predict` 等价，同样只执行一次推理：
 
@@ -150,3 +153,7 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### 本地转换验证
+
+可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 v8s/m/l、11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。

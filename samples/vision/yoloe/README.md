@@ -2,6 +2,10 @@ English | [简体中文](README_cn.md)
 
 # YOLOE PF instance segmentation
 
+The six validated PF variants `11{s,m,l}` and `v8{s,m,l}` cover 24 combinations across X5, S100, S100P and S600. Previously published catalog assets retain their original versions and validation scope.
+
+> **Quarantine warning** — Do not use new conversions of the five `26{n,s,m,l,x}` variants. A mismatch between `one2one_cv3` and `lrpc.vocab` in `ultralytics==8.4.127` affects all 20 combinations. Release requires a corrected upstream branch and vocabulary mapping, renewed checkpoint-to-ONNX numerical comparisons, COCO accuracy checks and board validation.
+
 <a id="overview"></a>
 ## Overview
 
@@ -25,6 +29,7 @@ yoloe/
 ├── evaluator/  # Evaluation commands and metrics
 ├── model/  # Model files and download scripts
 ├── runtime/  # Python and native inference implementations
+├── tests/
 ├── test_data/  # Example inputs
 ├── README.md  # English instructions
 └── README_cn.md  # Chinese instructions
@@ -37,18 +42,18 @@ Checkpoint export, conversion preparation and evaluation workflows are documente
 
 | Variant | x5 | s100 | s100p | s600 | Python | C++ |
 | --- | --- | --- | --- | --- | --- | --- |
-| 11s-native-20261102 | converted; board not tested | not-supported | not-supported | not-supported | float heads | float heads |
-| 11s | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
-| 11m / 11l | supported | supported (Python)* | not-supported | not-supported | X5/S published* | float-output model only† |
-| 26n/s/m/l/x | not-supported | supported (Python)* | supported (Python)* | not-supported | S published* | float-output model only† |
+| v8s/m/l | local | local | local | local | float | float |
+| 11s-native-20261102 | converted, board untested | — | — | — | float heads | float heads |
+| 11s/m/l | catalog + local | catalog + local | local | local | catalog and local* | local float only† |
+| 26n/s/m/l/x (new conversions quarantined) | local | catalog + local | catalog + local | local | catalog and local* | S catalog or local float† |
 
-* Python supports the published S11 mixed float32/int32/int16 outputs and S26 int32/int8 outputs. Integer heads require valid runtime SCALE metadata; postprocess dequantizes them before running the same logit/sigmoid decode as the float heads. Optional local float models require an explicit SHA-256. S100 11m and 11l are published artifacts and have no latency row in this repository. S600 has no published YOLOE model.
+* Python supports the published S11 mixed float32/int32/int16 outputs and S26 int32/int8 outputs. Integer heads require valid runtime SCALE metadata; postprocess dequantizes them before running the same logit/sigmoid decode as the float heads. Optional local float models require an explicit SHA-256. S100 11m and 11l are published artifacts and have no latency row in this repository. Use explicit local paths for new S600 profiles.
 
-† The C++ runtime binds only unquantized FLOAT32 NHWC outputs and runs locally converted floating-output models with an explicit SHA-256. Published artifacts — the X5 11s/m/l BINs and the S quantized HBMs — run with the Python runtime. See the [C++ runtime](runtime/cpp/README.md).
+† The [C++ runtime](runtime/cpp/README.md) accepts S100/S100P catalog YOLOE-26 INT32/INT8 symmetric SCALE outputs. Local conversions require unquantized FLOAT32 NHWC outputs and an explicit SHA-256. Use Python for published X5 and S11 artifacts.
 
 Checkpoint export and calibration/configuration preparation are provided under [conversion](conversion/README.md). The board results below were measured with the published artifacts; a locally converted float model is measured after its own compile.
 
-For native prerequisites, exact model selection, build/run commands and saved ROI results, see the [C++ workflow](runtime/cpp/README.md). The quick start below uses Python.
+For native prerequisites, exact model selection, build/run commands and saved results, see the [C++ workflow](runtime/cpp/README.md). The quick start below uses Python.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -73,7 +78,7 @@ Host inspection:
 ```bash
 # cwd: repository root
 python3 samples/vision/yoloe/runtime/python/main.py --list-models
-python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n --dry-run
+python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 11s --dry-run
 ```
 
 A dry-run resolves the selection and prints a JSON preview without loading a model or contacting a board. Published X5 and S selections use their native runtime tensor contracts.
@@ -81,7 +86,9 @@ A dry-run resolves the selection and prints a JSON preview without loading a mod
 <a id="expected-results"></a>
 ## Expected Results
 
-Results contain original-image xyxy float32 boxes, sigmoid float32 probabilities and int64 PF class IDs. X5 11 retains full-image bool masks `[N,H,W]`; S returns per-detection ROI masks distinguished by `mask_layout`: S11 uint8 (Lanczos output as-is, isolated pixels can read 2, nonzero is foreground) and S26 bool. Empty boxes have shape `[0,4]`, scores/IDs `[0]`.
+Results contain original-image xyxy float32 boxes, sigmoid float32 probabilities and int64 PF class IDs. X5 E11/v8 retains full-image bool masks `[N,H,W]`; S returns per-detection ROI masks distinguished by `mask_layout`: S11 uint8 (crop to letterbox content, then return binary 0/1 after Lanczos4 and optional opening) and S26 bool. Empty boxes have shape `[0,4]`, scores/IDs `[0]`.
+
+X5 E11/v8 returns full-image masks in Python and C++ (`mask_layout=full`). Crop sigmoid probabilities at floating box boundaries on the 160×160 grid, resize bilinearly to 640×640, remove padding, resize bilinearly to source size and apply `> 0.5`. S E11/v8 and native E26 retain ROI masks. X5 64-channel DFL models keep ten FLOAT32 outputs totaling 153.12 MiB per stream. The 320 MiB CMA/ION pool supports single-stream benchmarks only. Dual stream — `unsupported (X5 320 MiB CMA/ION physical limit for 2×153.12 MiB F32 outputs)`.
 
 The table below records Runtime-only performance (preprocessing/postprocessing excluded); end-to-end performance additionally includes every host-side stage:
 
