@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "kind": "board-disparity-panel",
+  "source": "dstereo",
+  "commit": "ce6f7b09a5d86256b855bf0386093bc54f0b3476",
+  "input": "samples/vision/dstereo/test_data/left.png",
+  "right_input": "samples/vision/dstereo/test_data/right.png",
+  "result": "samples/vision/dstereo/test_data/result_s600_v3_1.png",
+  "documented_in": "samples/vision/dstereo/README.md",
+  "board": "s600-64g",
+  "platform": "s600",
+  "variant": "v3.1",
+  "model_file": "S600_DStereoV3.1.0_352x640.hbm",
+  "model_url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV3.1.0_352x640.hbm",
+  "checkpoint_sha256": "41d41d4015dc4ff5c045f01c1c436d3dcb9ff7b85b5019e79a8707c10ffffc88",
+  "runtime": "display-composition",
+  "dataset_accuracy": "not-run",
+  "visualization": {
+    "crop_xyxy": [
+      320,
+      0,
+      960,
+      720
+    ],
+    "panel_size": [
+      835,
+      941
+    ],
+    "divider_px": 2,
+    "method": "Left image and Turbo disparity, Lanczos resampling, WebP quality 94 method 6"
+  },
+  "files": {
+    "samples/vision/dstereo/test_data/left.png": {
+      "sha256": "ed7bbae41c96cce46ea9ed367f1ecd5dffec981e44561e8aec12cc215dc6805c",
+      "size_bytes": 2316860
+    },
+    "samples/vision/dstereo/test_data/result_s600_v3_1.png": {
+      "sha256": "6afdc773e57365a05614c14240d94a48052cafb8deea46a0d8af1ae85d1103d1",
+      "size_bytes": 313850
+    },
+    "samples/vision/dstereo/test_data/right.png": {
+      "sha256": "4c441163f8b2f73cc23e600fff29609d679b89ce73b1d2d55b49d0fff0ae1325",
+      "size_bytes": 2331410
+    },
+    "banner.webp": {
+      "sha256": "302c8ee458d6217e2fd70230dc65e5cc0bf4c21eebef4c276e5189d8fca88c78",
+      "size_bytes": 480034
+    }
+  }
+}
