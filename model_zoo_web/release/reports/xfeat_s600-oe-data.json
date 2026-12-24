@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "generated_from_run": "xfeat-s600-a2adee68c19a",
+  "target": {
+    "platform": "s600",
+    "march": "nash-p"
+  },
+  "toolchain": {
+    "hbdk": "4.7.5"
+  },
+  "quantization": {
+    "summary": {
+      "total_nodes": 59,
+      "measured_nodes": 57,
+      "weakest_node": {
+        "name": "...ad/keypoint_head.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.985571,
+        "calibrated_cosine": 0.997411
+      },
+      "weakest_nodes": [
+        {
+          "name": "...ad/keypoint_head.2/layer/layer.0/Conv",
+          "type": "Conv",
+          "cosine": 0.985571,
+          "calibrated_cosine": 0.997411
+        },
+        {
+          "name": "...ad/keypoint_head.2/layer/layer.2/Relu",
+          "type": "Relu",
+          "cosine": 0.985571,
+          "calibrated_cosine": 0.995571
+        },
+        {
+          "name": "/block3/block3.2/layer/layer.0/Conv",
+          "type": "Conv",
+          "cosine": 0.990985,
+          "calibrated_cosine": 0.995742
+        },
+        {
+          "name": "/block3/block3.2/layer/layer.2/Relu",
+          "type": "Relu",
+          "cosine": 0.990985,
+          "calibrated_cosine": 0.995536
+        },
+        {
+          "name": "/block3/block3.1/layer/layer.0/Conv",
+          "type": "Conv",
+          "cosine": 0.991682,
+          "calibrated_cosine": 0.996934
+        }
+      ],
+      "dtype_counts": {
+        "si8": 33,
+        "si16": 23,
+        "f32": 1
+      }
+    },
+    "nodes": [
+      {
+        "name": "/Conv",
+        "type": "Conv",
+        "cosine": 0.998065,
+        "calibrated_cosine": 1.00006
+      },
+      {
+        "name": "/block1/block1.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998494,
+        "calibrated_cosine": 0.999913
+      },
+      {
+        "name": "/block1/block1.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.998494,
+        "calibrated_cosine": 0.999584
+      },
+      {
+        "name": "/block1/block1.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997177,
+        "calibrated_cosine": 0.999615
+      },
+      {
+        "name": "/block1/block1.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997177,
+        "calibrated_cosine": 0.999126
+      },
+      {
+        "name": "/block1/block1.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995883,
+        "calibrated_cosine": 0.999222
+      },
+      {
+        "name": "/block1/block1.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995883,
+        "calibrated_cosine": 0.998723
+      },
+      {
+        "name": "/block1/block1.3/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.994721,
+        "calibrated_cosine": 0.998967
+      },
+      {
+        "name": "/block1/block1.3/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994721,
+        "calibrated_cosine": 0.998496
+      },
+      {
+        "name": "/skip1/skip1.0/AveragePool",
+        "type": "AveragePool",
+        "cosine": 0.997889,
+        "calibrated_cosine": 0.99996
+      },
+      {
+        "name": "/skip1/skip1.1/Conv",
+        "type": "Conv",
+        "cosine": 0.996948,
+        "calibrated_cosine": 0.99999
+      },
+      {
+        "name": "/block1/block1.3/layer/layer.0/Conv+/Add",
+        "type": "Conv+Add",
+        "cosine": 0.996948,
+        "calibrated_cosine": 0.999716
+      },
+      {
+        "name": "/block2/block2.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99538,
+        "calibrated_cosine": 0.999078
+      },
+      {
+        "name": "/block2/block2.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99538,
+        "calibrated_cosine": 0.998799
+      },
+      {
+        "name": "/block2/block2.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.994972,
+        "calibrated_cosine": 0.998761
+      },
+      {
+        "name": "/block2/block2.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994972,
+        "calibrated_cosine": 0.998195
+      },
+      {
+        "name": "/block3/block3.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99261,
+        "calibrated_cosine": 0.99727
+      },
+      {
+        "name": "/block3/block3.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99261,
+        "calibrated_cosine": 0.996502
+      },
+      {
+        "name": "/block3/block3.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.991682,
+        "calibrated_cosine": 0.996934
+      },
+      {
+        "name": "/block3/block3.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.991682,
+        "calibrated_cosine": 0.996702
+      },
+      {
+        "name": "/block3/block3.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.990985,
+        "calibrated_cosine": 0.995742
+      },
+      {
+        "name": "/block3/block3.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.990985,
+        "calibrated_cosine": 0.995536
+      },
+      {
+        "name": "/block4/block4.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99462,
+        "calibrated_cosine": 0.997435
+      },
+      {
+        "name": "/block4/block4.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99462,
+        "calibrated_cosine": 0.997694
+      },
+      {
+        "name": "/block4/block4.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995221,
+        "calibrated_cosine": 0.998066
+      },
+      {
+        "name": "/block4/block4.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995221,
+        "calibrated_cosine": 0.997741
+      },
+      {
+        "name": "/block4/block4.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995427,
+        "calibrated_cosine": 0.998083
+      },
+      {
+        "name": "/block4/block4.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995427,
+        "calibrated_cosine": 0.997578
+      },
+      {
+        "name": "/block5/block5.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995979,
+        "calibrated_cosine": 0.997962
+      },
+      {
+        "name": "/block5/block5.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995979,
+        "calibrated_cosine": 0.997954
+      },
+      {
+        "name": "/block5/block5.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995897,
+        "calibrated_cosine": 0.998257
+      },
+      {
+        "name": "/block5/block5.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995897,
+        "calibrated_cosine": 0.998026
+      },
+      {
+        "name": "/block5/block5.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.994857,
+        "calibrated_cosine": 0.998112
+      },
+      {
+        "name": "/block5/block5.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994857,
+        "calibrated_cosine": 0.997742
+      },
+      {
+        "name": "/block5/block5.3/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.994492,
+        "calibrated_cosine": 0.997279
+      },
+      {
+        "name": "/block5/block5.3/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994492,
+        "calibrated_cosine": 0.997414
+      },
+      {
+        "name": "/Resize",
+        "type": "Resize",
+        "cosine": 0.996169,
+        "calibrated_cosine": 0.997789
+      },
+      {
+        "name": "/Add_1",
+        "type": "Add",
+        "cosine": 0.994652,
+        "calibrated_cosine": 0.997135
+      },
+      {
+        "name": "/Resize_1",
+        "type": "Resize",
+        "cosine": 0.995686,
+        "calibrated_cosine": 0.997967
+      },
+      {
+        "name": "/Add_2",
+        "type": "Add",
+        "cosine": 0.996676,
+        "calibrated_cosine": 0.998277
+      },
+      {
+        "name": "...ion/block_fusion.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.993743,
+        "calibrated_cosine": 0.996656
+      },
+      {
+        "name": "...ion/block_fusion.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.993743,
+        "calibrated_cosine": 0.996661
+      },
+      {
+        "name": "...ion/block_fusion.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99548,
+        "calibrated_cosine": 0.997382
+      },
+      {
+        "name": "...ion/block_fusion.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99548,
+        "calibrated_cosine": 0.997617
+      },
+      {
+        "name": "/Conv_1",
+        "type": "Conv",
+        "cosine": 0.998096,
+        "calibrated_cosine": 0.99999
+      },
+      {
+        "name": "...ad/keypoint_head.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998507,
+        "calibrated_cosine": 0.999369
+      },
+      {
+        "name": "...ad/keypoint_head.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.998507,
+        "calibrated_cosine": 0.999308
+      },
+      {
+        "name": "...ad/keypoint_head.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99365,
+        "calibrated_cosine": 0.999361
+      },
+      {
+        "name": "...ad/keypoint_head.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99365,
+        "calibrated_cosine": 0.998548
+      },
+      {
+        "name": "...ad/keypoint_head.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.985571,
+        "calibrated_cosine": 0.997411
+      },
+      {
+        "name": "...ad/keypoint_head.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.985571,
+        "calibrated_cosine": 0.995571
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.3/Conv",
+        "type": "Conv",
+        "cosine": 0.992046,
+        "calibrated_cosine": 0.997176
+      },
+      {
+        "name": "...ead/heatmap_head.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.992174,
+        "calibrated_cosine": 0.995158
+      },
+      {
+        "name": "...ead/heatmap_head.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.992174,
+        "calibrated_cosine": 0.995407
+      },
+      {
+        "name": "...ead/heatmap_head.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.991766,
+        "calibrated_cosine": 0.995642
+      },
+      {
+        "name": "...ead/heatmap_head.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.991766,
+        "calibrated_cosine": 0.995804
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.2/Conv",
+        "type": "Conv",
+        "cosine": 0.99726,
+        "calibrated_cosine": 0.998843
+      }
+    ]
+  },
+  "subgraphs": [
+    {
+      "name": "xfeat_s600",
+      "perf": {
+        "latency_ms": 2.2727,
+        "fps": 440.01,
+        "ddr_mb_per_frame": 81.7745361328125
+      }
+    }
+  ],
+  "aggregate": {
+    "latency_ms": 2.2727,
+    "fps_derived": 440.0052800633608,
+    "ddr_mb_per_frame": 81.7745361328125,
+    "derivation": "HBDK compiler estimate, excludes CPU"
+  },
+  "provenance": {
+    "artifact_sha256": "a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21",
+    "oe_html_sha256": "287a71e7272b1b157c3c048d976e8c299c1a918ec7261912b4b35005b9fc0502",
+    "compiler_json_sha256": "c24c4c342d2e9e33aa1191efcfd4ebfd45ed7403d67bedc6875b9db503f37915",
+    "node_info_sha256": "8de56627ad68d1694adac332587c8d41ea34477e3533168ed57af4dea3942e8a"
+  }
+}

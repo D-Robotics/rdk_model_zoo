@@ -11,6 +11,7 @@
     '旋转框检测':   { key: 'obb',        domain: 'vision',     zh: '旋转框检测', en: 'Oriented detection' },
     '实例分割':     { key: 'seg',        domain: 'vision',     zh: '实例分割',   en: 'Instance segmentation' },
     '手部关键点':   { key: 'hand-landmark', domain: 'vision', zh: '手部关键点', en: 'Hand landmarks' },
+    '局部特征匹配': { key: 'feature-matching', domain: 'vision', zh: '局部特征匹配', en: 'Local feature matching' },
     '姿态估计':     { key: 'pose',       domain: 'vision',     zh: '姿态估计',   en: 'Pose estimation' },
     '图像分类':     { key: 'cls',        domain: 'vision',     zh: '图像分类',   en: 'Image classification' },
     '深度估计':     { key: 'depth',      domain: 'vision',     zh: '深度估计',   en: 'Depth estimation' },
@@ -744,6 +745,11 @@
         const tabs = accGroups.map((group, index) => {
           const label = RAW_DATA.accuracyMetricLabels?.[group.metric]?.[state.lang] || group.metric;
           const short = {
+            'hpatches-mha-1px': '1px',
+            'hpatches-mha-3px': '3px',
+            'hpatches-mha-5px': '5px',
+            'hpatches-repeatability': state.lang === 'zh' ? '重复率' : 'Rep.',
+            'hpatches-matching-score': state.lang === 'zh' ? '匹配' : 'Score',
             'left-hand-ap-50-95': state.lang === 'zh' ? '左手' : 'Left',
             'right-hand-ap-50-95': state.lang === 'zh' ? '右手' : 'Right',
           }[group.metric] || index + 1;

@@ -532,6 +532,11 @@ def validate_accuracy(value: Any, task: str, label: str) -> None:
         limits = {field: threshold(f"max_{field}_drop") for field in ("top1", "top5")}
         passed = all(reference[field] - board[field] <= limits[field] + 1e-12
                      for field in ("top1", "top5"))
+    elif canonical_task == "feature-matching":
+        if accuracy["images"] != 696:
+            raise CatalogError(f"{label} requires the complete HPatches evaluation (696 images)")
+        limit = threshold("max_metric_drop")
+        passed = all(reference[field] - board[field] <= limit + 1e-12 for field in profile["required"])
     elif canonical_task == "pose" and profile.get("evaluation_scope"):
         limit = threshold("max_ap_drop")
         passed = all(reference[field] - board[field] <= limit + 1e-12 for field in profile["required"])

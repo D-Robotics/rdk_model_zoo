@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "generated_from_run": "xfeat-x5-a493056b2e43",
+  "target": {
+    "platform": "x5",
+    "march": "bayes-e"
+  },
+  "toolchain": {
+    "hbdk": "3.49.15"
+  },
+  "quantization": {
+    "summary": {
+      "total_nodes": 60,
+      "measured_nodes": 60,
+      "weakest_node": {
+        "name": "/keypoint_head/keypoint_head.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.983819
+      },
+      "weakest_nodes": [
+        {
+          "name": "/keypoint_head/keypoint_head.2/layer/layer.2/Relu",
+          "type": "Relu",
+          "cosine": 0.983819
+        },
+        {
+          "name": "/keypoint_head/keypoint_head.2/layer/layer.0/Conv",
+          "type": "Conv",
+          "cosine": 0.990715
+        },
+        {
+          "name": "/keypoint_head/keypoint_head.3/Conv",
+          "type": "Conv",
+          "cosine": 0.990718
+        },
+        {
+          "name": "/heatmap_head/heatmap_head.0/layer/layer.0/Conv",
+          "type": "Conv",
+          "cosine": 0.992857
+        },
+        {
+          "name": "/heatmap_head/heatmap_head.0/layer/layer.2/Relu",
+          "type": "Relu",
+          "cosine": 0.993348
+        }
+      ],
+      "dtype_counts": {
+        "int8": 35,
+        "int16": 1
+      }
+    },
+    "nodes": [
+      {
+        "name": "HZ_PREPROCESS_FOR_image",
+        "type": "HzPreprocess",
+        "cosine": 0.999978
+      },
+      {
+        "name": "/Conv",
+        "type": "Conv",
+        "cosine": 0.999944
+      },
+      {
+        "name": "/block1/block1.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.999085
+      },
+      {
+        "name": "/block1/block1.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.998636
+      },
+      {
+        "name": "/block1/block1.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998916
+      },
+      {
+        "name": "/block1/block1.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.998444
+      },
+      {
+        "name": "/block1/block1.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998541
+      },
+      {
+        "name": "/block1/block1.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997982
+      },
+      {
+        "name": "/block1/block1.3/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998238
+      },
+      {
+        "name": "/block1/block1.3/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997632
+      },
+      {
+        "name": "/skip1/skip1.0/AveragePool",
+        "type": "Conv",
+        "cosine": 0.999943
+      },
+      {
+        "name": "/skip1/skip1.1/Conv",
+        "type": "Conv",
+        "cosine": 0.999988
+      },
+      {
+        "name": "/Add",
+        "type": "Add",
+        "cosine": 0.999616
+      },
+      {
+        "name": "/block2/block2.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998727
+      },
+      {
+        "name": "/block2/block2.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.99844
+      },
+      {
+        "name": "/block2/block2.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998391
+      },
+      {
+        "name": "/block2/block2.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997524
+      },
+      {
+        "name": "/block3/block3.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.996307
+      },
+      {
+        "name": "/block3/block3.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994865
+      },
+      {
+        "name": "/block3/block3.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99554
+      },
+      {
+        "name": "/block3/block3.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995032
+      },
+      {
+        "name": "/block3/block3.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.993894
+      },
+      {
+        "name": "/block3/block3.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.993963
+      },
+      {
+        "name": "/block4/block4.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.99624
+      },
+      {
+        "name": "/block4/block4.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.996698
+      },
+      {
+        "name": "/block4/block4.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997198
+      },
+      {
+        "name": "/block4/block4.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.996862
+      },
+      {
+        "name": "/block4/block4.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997396
+      },
+      {
+        "name": "/block4/block4.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.996885
+      },
+      {
+        "name": "/block5/block5.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997375
+      },
+      {
+        "name": "/block5/block5.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997387
+      },
+      {
+        "name": "/block5/block5.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997787
+      },
+      {
+        "name": "/block5/block5.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997565
+      },
+      {
+        "name": "/block5/block5.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.997769
+      },
+      {
+        "name": "/block5/block5.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997382
+      },
+      {
+        "name": "/block5/block5.3/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.996799
+      },
+      {
+        "name": "/block5/block5.3/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.997025
+      },
+      {
+        "name": "/Resize",
+        "type": "Resize",
+        "cosine": 0.997307
+      },
+      {
+        "name": "/Add_1",
+        "type": "Add",
+        "cosine": 0.996258
+      },
+      {
+        "name": "/Resize_1",
+        "type": "Resize",
+        "cosine": 0.99774
+      },
+      {
+        "name": "/Add_2",
+        "type": "Add",
+        "cosine": 0.99762
+      },
+      {
+        "name": "/block_fusion/block_fusion.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.995548
+      },
+      {
+        "name": "/block_fusion/block_fusion.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995482
+      },
+      {
+        "name": "/block_fusion/block_fusion.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.996375
+      },
+      {
+        "name": "/block_fusion/block_fusion.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.996663
+      },
+      {
+        "name": "/block_fusion/block_fusion.2/Conv",
+        "type": "Conv",
+        "cosine": 0.996947
+      },
+      {
+        "name": "/Conv_1",
+        "type": "Conv",
+        "cosine": 0.999922
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998664
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.998029
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.998028
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.995029
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.2/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.990715
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.2/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.983819
+      },
+      {
+        "name": "/keypoint_head/keypoint_head.3/Conv",
+        "type": "Conv",
+        "cosine": 0.990718
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.0/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.992857
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.0/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.993348
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.1/layer/layer.0/Conv",
+        "type": "Conv",
+        "cosine": 0.993806
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.1/layer/layer.2/Relu",
+        "type": "Relu",
+        "cosine": 0.994016
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.2/Conv",
+        "type": "Conv",
+        "cosine": 0.998263
+      },
+      {
+        "name": "/heatmap_head/heatmap_head.3/Sigmoid",
+        "type": "Sigmoid",
+        "cosine": 0.997795
+      }
+    ]
+  },
+  "subgraphs": [
+    {
+      "name": "main_graph_subgraph_0",
+      "perf": {
+        "latency_ms": 5.7926,
+        "fps": 172.63,
+        "ddr_mb_per_frame": 36.91424560546875
+      }
+    }
+  ],
+  "aggregate": {
+    "latency_ms": 5.7926,
+    "fps_derived": 172.63405034008906,
+    "ddr_mb_per_frame": 36.91424560546875,
+    "derivation": "HBDK compiler estimate, excludes CPU"
+  },
+  "provenance": {
+    "artifact_sha256": "a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934",
+    "oe_html_sha256": "7084b7a608ff0b6a18672ec4008bf94c798aa29d1168d019bc11d26857fb739a",
+    "compiler_json_sha256": "c797e4e5a407bf9d4c0ab702de3778c47a048e5877b82ca10fb906fab2180c09",
+    "node_info_sha256": "5206857aaf08e2e4f98760f826bfa1e4e9013412ffd86cbe47920a0a2a25100b"
+  }
+}

@@ -5,6 +5,70 @@
     "segment": "seg"
   },
   "tasks": {
+    "feature-matching": {
+      "required": [
+        "mha_1px",
+        "mha_3px",
+        "mha_5px",
+        "repeatability",
+        "matching_score"
+      ],
+      "dataset": "HPatches",
+      "evaluation_scope": {
+        "value": "hpatches_full_1_to_2_6",
+        "labels": {
+          "zh": "116 个序列 · 580 对",
+          "en": "116 sequences · 580 pairs"
+        }
+      },
+      "display": [
+        {
+          "receipt_field": "MHA@1px",
+          "field": "mha_1px",
+          "metric": "hpatches-mha-1px",
+          "labels": {
+            "zh": "MHA@1px",
+            "en": "MHA@1px"
+          }
+        },
+        {
+          "receipt_field": "MHA@3px",
+          "field": "mha_3px",
+          "metric": "hpatches-mha-3px",
+          "labels": {
+            "zh": "MHA@3px",
+            "en": "MHA@3px"
+          }
+        },
+        {
+          "receipt_field": "MHA@5px",
+          "field": "mha_5px",
+          "metric": "hpatches-mha-5px",
+          "labels": {
+            "zh": "MHA@5px",
+            "en": "MHA@5px"
+          }
+        },
+        {
+          "receipt_field": "Repeatability",
+          "field": "repeatability",
+          "metric": "hpatches-repeatability",
+          "labels": {
+            "zh": "重复率",
+            "en": "Repeatability"
+          }
+        },
+        {
+          "receipt_field": "Matching Score",
+          "field": "matching_score",
+          "metric": "hpatches-matching-score",
+          "labels": {
+            "zh": "匹配得分",
+            "en": "Matching Score"
+          }
+        }
+      ]
+    },
     "reid": {
       "required": [
         "rank1",
