@@ -6,6 +6,9 @@
 本目录把 Ultralytics 浮点模型导出为 ONNX，再编译为共用 Python Sample
 使用的目标 BPU 制品。导出和编译在主机执行，不能在板端运行。导出覆盖
 YOLOv8/YOLO11 的 DFL 检测和 YOLO26 的直接 LTRB 检测；下文同时列出分类、分割、姿态和 OBB 导出入口。
+本目录同时记录 Ultralytics 官方 `format="rdk"` 与 Ultralytics Platform
+云端导出方式（仅 RDK X5）。Python Runtime 可直接加载导出目录、其中的
+`metadata.yaml` 或与其同级的 `.bin`，详见[导出与兼容性说明](#ultralytics-rdk-export)。
 
 <a id="source-model"></a>
 
@@ -559,6 +562,86 @@ YOLOv8/YOLO11 检测使用三层 DFL 输出契约；YOLO26 检测使用直接 LT
   `--overwrite`。
 * **编译失败：** 使用 `--save-cache` 重跑，检查唯一工作区的 `config.yaml`、
   标定文件和编译器日志。默认失败工作区也会保留。
+
+<a id="ultralytics-rdk-export"></a>
+## Ultralytics 官方 RDK 导出（format="rdk"）与 Ultralytics Platform
+
+### 导出路线选择对比
+
+| 导出路线 | 适用板卡 | 主机环境 | 输出产物 | 板端依赖 | 与本仓 Runtime 兼容性 |
+| --- | --- | --- | --- | --- | --- |
+| Model Zoo 原生链路（`export_monkey_patch.py` + `mapper.py`） | `RDK X5, S100, S100P, S600` | 训练/导出环境 + X5/S OE Docker（或 X5 `rdkx5-yolo-mapper`） | 单个 `.bin`（X5）或 `.hbm`（S），NV12 输入 + NHWC 原始头输出 | Python 使用 hbm_runtime（及 runtime/python 依赖）；C++ 使用板端 DNN SDK / OpenCV（S 系列还需 hbucp）；两者均无需 ONNX Runtime | 原生兼容本仓 `runtime/{python,cpp}/` 与 `evaluator/` |
+| Ultralytics 本地 `format="rdk"` | `仅 RDK X5 (bayes-e, INT8)` | x86-64 Linux + `ultralytics>=8.4.236` + 独立 Python 3.10 venv（`rdkx5-yolo-mapper`） | `<model>_rdk_model/` 目录（`<model>.bin` + `metadata.yaml` + 可选 `tail.onnx`） | `detect/segment/pose/obb` 需 `hbm_runtime` + `onnxruntime`；`classify/depth/semseg` 无 `tail.onnx` | X5 Python Runtime 支持导出目录、`metadata.yaml` 或与其同级的 `.bin`，可省略 `--task` 自动推断。裸 `.bin`、C++ Runtime、S100/S100P/S600 与 Evaluator 仍需原生链路。 |
+| Ultralytics Platform 云端导出 | `仅 RDK X5 (bayes-e, INT8)` | 零本地工具链（浏览器云端编译） | 同上的打包压缩包 | 同上 | X5 Python Runtime 支持导出目录、`metadata.yaml` 或与其同级的 `.bin`，可省略 `--task` 自动推断。裸 `.bin`、C++ Runtime、S100/S100P/S600 与 Evaluator 仍需原生链路。 |
+
+### 1. 本地一键导出（`format="rdk"`，仅 RDK X5）
+
+在 x86-64 Linux 上，将 `rdkx5-yolo-mapper` 装在独立的 Python 3.10
+虚拟环境（避免其固定老版本依赖与新版 `ultralytics` 冲突），并把其 `bin/`
+加入 `PATH`；主导出环境安装 `ultralytics>=8.4.236`、`onnx`、`onnxslim`、
+`onnxruntime`：
+
+```bash
+python3.10 -m venv rdk-mapper
+rdk-mapper/bin/pip install rdkx5-yolo-mapper
+export PATH="$PATH:$PWD/rdk-mapper/bin"
+hb_mapper --version
+```
+
+导出命令（CLI 与 Python）：
+
+```bash
+yolo export model=yolo26n.pt format=rdk data=coco8.yaml
+```
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+model.export(format="rdk", data="coco8.yaml")
+```
+
+`format="rdk"` 自动启用 INT8 量化，`data=coco8.yaml` 仅适用于流程冒烟验证；
+生产部署建议使用至少 300 张代表性场景图的数据集配置。覆盖 Ultralytics
+7 类视觉任务（detect、segment、semseg、depth、classify、pose、obb）。导出
+产物可在 x86-64 Linux 上用 `rdkx5-sim` 做本地仿真检查。
+
+### 2. Ultralytics Platform 云端导出（免本地环境，仅 RDK X5）
+
+无需本地搭建 Linux、Python 3.10 或 `hb_mapper`：在 Ultralytics Platform
+中打开已训练或托管模型的 **Export** 页签，选择 **D-Robotics RDK**，由云端
+worker 使用任务默认校准数据集完成 INT8 编译，并直接下载
+`<model>_rdk_model/` 压缩包。
+
+### 3. 产物结构与本仓 Runtime 兼容性边界
+
+导出的 `<model>_rdk_model/` 目录包含：
+
+- `<model>.bin`：NV12 输入，BPU INT8 模型。
+- `metadata.yaml`：类别名（`names`）、任务（`task`）、`imgsz`、`stride`
+  及导出参数。
+- `tail.onnx`：对 `detect/segment/pose/obb`，将框解码与后处理拆分到 CPU
+  FP32 ONNX Runtime 执行；`classify/depth/semseg` 不生成 `tail.onnx`。
+
+明确提醒（防踩坑）：
+
+- `format="rdk"` 为 export-only 集成，不能在桌面直接用
+  `YOLO("<model>_rdk_model")` 推理/验证；
+- **请保留导出目录中的配套文件。** 缺少同级 `metadata.yaml` 时，Python
+  会将 `.bin` 交给原生 NHWC 绑定，分类模型会重复执行 Softmax。
+  - 检测/分割/姿态/OBB 的 `.bin` 输出中间头张量（如 `out0..outN`）供
+    `tail.onnx` 消费，不满足本仓 NHWC DFL / direct-LTRB 绑定；
+  - 分类任务直接输出形状为 `(1, C, 1, 1)` 的类别概率（例如 1000 类
+    ImageNet 模型为 `(1, 1000, 1, 1)`），而本仓原生分类路径期望 raw logits
+    并在运行时做 Softmax。
+- 在 RDK X5 上运行 `runtime/python/main.py --platform x5 --model-path <path>`。
+  可传入 `<model>_rdk_model/`、其中的 `metadata.yaml` 或与其同级的 `.bin`。
+  省略 `--task` 时自动从元数据推断任务。`detect/seg/pose/obb` 必须保留同级
+  `tail.onnx`，`cls` 禁止包含该文件。详见 [Python Runtime](../runtime/python/README_cn.md#rdk-bundle)。
+- 无同级元数据的裸 `.bin`、C++ Runtime、S100/S100P/S600、本仓 Evaluator、`semantic`/`depth` 任务、
+  INT16 量化或自定义校准策略仍使用上文 Model Zoo 原生转换流程。
+
+官方参考文档：<https://docs.ultralytics.com/integrations/rdk/>。
 
 
 ## S100 YOLOv13 iMoonLab 导出与量化

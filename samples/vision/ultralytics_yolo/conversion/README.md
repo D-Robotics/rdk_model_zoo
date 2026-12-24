@@ -8,6 +8,10 @@ then into the target BPU artifact used by the shared Python sample. Export and
 compilation run on a host; they are not board runtime operations. Export covers
 YOLOv8/YOLO11 DFL detection and YOLO26 direct-LTRB detection; classification,
 segmentation, pose and OBB export entries are also listed below.
+This directory also documents Ultralytics official `format="rdk"` and
+Ultralytics Platform cloud export (RDK X5 only). The Python runtime accepts
+the export directory, its `metadata.yaml` or a sibling `.bin`. See
+[export compatibility](#ultralytics-rdk-export).
 
 <a id="source-model"></a>
 
@@ -627,6 +631,97 @@ of the runtime README for the runtime detection protocol.
 * **Compiler failed:** rerun with `--save-cache`; inspect the unique workspace
   `config.yaml`, calibration files, and compiler log. A failed workspace is
   retained by default for this purpose.
+
+<a id="ultralytics-rdk-export"></a>
+## Ultralytics official RDK export (format="rdk") and Ultralytics Platform
+
+### Export route comparison
+
+| Export route | Supported boards | Host environment | Output artifacts | Board dependencies | Compatibility with this repository's runtime |
+| --- | --- | --- | --- | --- | --- |
+| Model Zoo native pipeline (`export_monkey_patch.py` + `mapper.py`) | `RDK X5, S100, S100P, S600` | Training/export environment + X5/S OE Docker (or X5 `rdkx5-yolo-mapper`) | Single `.bin` (X5) or `.hbm` (S), NV12 input + NHWC raw-head output | Python uses hbm_runtime (plus runtime/python deps); C++ uses board DNN SDK / OpenCV (and hbucp on S-series); neither requires ONNX Runtime | Natively compatible with this repository's `runtime/{python,cpp}/` and `evaluator/` |
+| Ultralytics local `format="rdk"` | `RDK X5 only (bayes-e, INT8)` | x86-64 Linux + `ultralytics>=8.4.236` + isolated Python 3.10 venv (`rdkx5-yolo-mapper`) | `<model>_rdk_model/` directory (`<model>.bin` + `metadata.yaml` + optional `tail.onnx`) | `detect/segment/pose/obb` require `hbm_runtime` + `onnxruntime`; `classify/depth/semseg` have no `tail.onnx` | X5 Python accepts the directory, `metadata.yaml` or a sibling `.bin` and infers the task unless specified. Standalone `.bin` files, C++, S100/S100P/S600 and the evaluator require the native pipeline. |
+| Ultralytics Platform cloud export | `RDK X5 only (bayes-e, INT8)` | No local toolchain (browser-based cloud compilation) | Same packaged archive as above | Same as above | X5 Python accepts the directory, `metadata.yaml` or a sibling `.bin` and infers the task unless specified. Standalone `.bin` files, C++, S100/S100P/S600 and the evaluator require the native pipeline. |
+
+### 1. Local one-step export (`format="rdk"`, RDK X5 only)
+
+On x86-64 Linux, install `rdkx5-yolo-mapper` in a separate Python 3.10
+virtual environment (to avoid conflicts between its pinned older dependencies
+and the newer `ultralytics` package), and add its `bin/` directory to `PATH`;
+install `ultralytics>=8.4.236`, `onnx`, `onnxslim`, and `onnxruntime` in the
+main export environment:
+
+```bash
+python3.10 -m venv rdk-mapper
+rdk-mapper/bin/pip install rdkx5-yolo-mapper
+export PATH="$PATH:$PWD/rdk-mapper/bin"
+hb_mapper --version
+```
+
+Export command (CLI and Python):
+
+```bash
+yolo export model=yolo26n.pt format=rdk data=coco8.yaml
+```
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+model.export(format="rdk", data="coco8.yaml")
+```
+
+`format="rdk"` enables INT8 quantization automatically. `data=coco8.yaml` is
+suitable only for pipeline smoke testing; production deployment should use a
+dataset configuration with at least 300 representative images. It
+covers all seven Ultralytics vision tasks (detect, segment, semseg, depth,
+classify, pose, obb). Exported artifacts can be checked locally on x86-64
+Linux with `rdkx5-sim`.
+
+### 2. Ultralytics Platform cloud export (no local environment, RDK X5 only)
+
+No local Linux setup, Python 3.10 environment, or `hb_mapper` is required:
+open the **Export** tab of a trained or hosted model in Ultralytics Platform,
+select **D-Robotics RDK**, and let the cloud worker complete INT8 compilation
+using the task's default calibration dataset, then download the
+`<model>_rdk_model/` archive directly.
+
+### 3. Artifact layout and compatibility boundaries with this repository's runtime
+
+The exported `<model>_rdk_model/` directory contains:
+
+- `<model>.bin`: NV12 input, BPU INT8 model.
+- `metadata.yaml`: class names (`names`), `task`, `imgsz`, `stride`, and
+  export parameters.
+- `tail.onnx`: for `detect/segment/pose/obb`, box decoding and postprocessing
+  are split out and executed on CPU FP32 ONNX Runtime;
+  `classify/depth/semseg` do not generate `tail.onnx`.
+
+Important notes (to avoid pitfalls):
+
+- `format="rdk"` is an export-only integration; you cannot directly run
+  inference/validation on desktop with `YOLO("<model>_rdk_model")`.
+- **Keep the exported files together.** Without a sibling `metadata.yaml`,
+  Python uses the native NHWC binding for the `.bin` and would apply Softmax
+  twice for classification.
+  - For detection/segmentation/pose/OBB, the `.bin` outputs intermediate head
+    tensors (such as `out0..outN`) for `tail.onnx` to consume, and does not
+    satisfy this repository's NHWC DFL / direct-LTRB binding;
+  - Classification outputs class probabilities directly with shape
+    `(1, C, 1, 1)` (for example, `(1, 1000, 1, 1)` for 1000-class ImageNet
+    models), whereas this repository's native classification path expects raw
+    logits and applies Softmax at runtime.
+- On RDK X5, run `runtime/python/main.py --platform x5 --model-path <path>`.
+  Pass `<model>_rdk_model/`, its `metadata.yaml` or a sibling `.bin`.
+  Omit `--task` to infer the task from metadata. Keep `tail.onnx` in the same
+  directory for `detect/seg/pose/obb`. The `cls` task rejects it.
+  See the [Python runtime guide](../runtime/python/README.md#rdk-bundle).
+- Standalone `.bin` files without metadata, C++ Runtime, S100/S100P/S600,
+  this repository's evaluator, `semantic`/`depth`
+  tasks, INT16 quantization, or custom calibration policies still use the
+  Model Zoo native conversion flow above.
+
+Official reference: <https://docs.ultralytics.com/integrations/rdk/>.
 
 
 ## S100 YOLOv13 iMoonLab export and quantization

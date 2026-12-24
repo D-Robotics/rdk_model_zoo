@@ -135,6 +135,7 @@ YOLO26 检测效果示例（类别 ID 与分数）：
 - [test_data](test_data/README_cn.md) — 随仓输入图片、显示标签表与效果示例.
 
 在 `runtime/python/` 中，`main.py` 是命令行入口，`cli.py` 负责参数声明、发布资产选择与结果打印，`backend.py` 负责模型加载与张量绑定，任务文件（`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`）实现各任务的前处理、推理与后处理。检测 DFL 与 YOLO26 direct LTRB 使用不同协议，详见 [检测输入/输出](runtime/python/README_cn.md#detection-io)。输入几何来自模型元数据或显式回退值。YOLO26 OBB 使用弧度；X5 类别内 NMS/裁剪与 S 系列目标不同。
+`rdk_bundle.py` 负责加载通过 `--model-path` 传入的 Ultralytics 官方 X5 `*_rdk_model/` 导出目录。
 
 <a id="license"></a>
 ## 许可与来源
@@ -166,3 +167,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+- RDK X5 上可通过 `runtime/python/main.py --platform x5 --model-path <path>`
+  运行 Ultralytics 官方 `format="rdk"` 或 Ultralytics Platform 导出的模型。
+  传入导出目录、其中的 `metadata.yaml` 或与其同级的 `.bin` 即可。
+  省略 `--task` 时自动从元数据推断任务（`detect/seg/pose/obb` 需 `onnxruntime`，详见
+  [runtime/python/README_cn.md#rdk-bundle](runtime/python/README_cn.md#rdk-bundle)
+  与
+  [conversion/README_cn.md#ultralytics-rdk-export](conversion/README_cn.md#ultralytics-rdk-export)）；
+  单独 `.bin` 文件、C++ Runtime、S100/S100P/S600 及本仓 Evaluator 仍使用
+  Model Zoo 原生转换流程。

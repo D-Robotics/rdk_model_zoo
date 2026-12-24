@@ -135,6 +135,7 @@ YOLO26 detection visualization with class IDs and scores:
 - [test_data](test_data/README.md) — Bundled input images, display-label tables and example visualizations.
 
 In `runtime/python/`, `main.py` is the command-line entry, `cli.py` handles options, published-asset selection and result printing, `backend.py` loads the model and binds tensors, and the task files (`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`) implement each task's preprocessing, inference and postprocessing. Detection DFL and YOLO26 direct LTRB are separate protocols; see the [detection input/output](runtime/python/README.md#detection-io). Input geometry comes from model metadata or an explicit fallback. YOLO26 OBB uses radians; X5 class-aware NMS/clipping differs from S-series targets.
+`rdk_bundle.py` loads Ultralytics official X5 `*_rdk_model/` export directories passed through `--model-path`.
 
 <a id="license"></a>
 ## License and provenance
@@ -170,3 +171,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+- On RDK X5, run Ultralytics `format="rdk"` or Ultralytics Platform exports with
+  `runtime/python/main.py --platform x5 --model-path <path>`. Pass the export
+  directory, its `metadata.yaml` or a `.bin` beside it. Omit `--task` to infer
+  the task from metadata (`detect/seg/pose/obb` require `onnxruntime`, see
+  [runtime/python/README.md#rdk-bundle](runtime/python/README.md#rdk-bundle)
+  and
+  [conversion/README.md#ultralytics-rdk-export](conversion/README.md#ultralytics-rdk-export));
+  standalone `.bin` files, the C++ runtime, S100/S100P/S600, and this
+  repository's evaluator still use the Model Zoo native conversion flow.

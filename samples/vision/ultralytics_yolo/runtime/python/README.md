@@ -19,6 +19,7 @@ python/
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── obb.py  # Rotated-box task and rotated NMS decode
 ├── pose.py  # Pose task and keypoint decode
+├── rdk_bundle.py  # X5 Ultralytics format="rdk" bundle loader and optional tail.onnx decode
 ├── run.sh  # Locate the Python entry and forward arguments
 └── segment.py  # Segmentation tasks and mask decode
 ```
@@ -39,8 +40,15 @@ load `hbm_runtime`, use `--dry-run` or `--list-models` with an explicit
 `--platform`. `--download` prepares the selected Manifest asset and exits.
 
 The board image needs Python 3, NumPy, OpenCV, SciPy, and its matching
-`hbm_runtime` module. Model files and the test image must be readable by the
-calling user. Prepare the selected target’s model before inference.
+`hbm_runtime` module. Parsing `metadata.yaml`, including host `--dry-run`
+validation and running an Ultralytics RDK bundle on RDK X5, needs **PyYAML**.
+Model files and the test image must be readable by the calling user. Prepare
+the selected target’s model before inference.
+
+On RDK X5, running an Ultralytics official `format="rdk"` export directory
+through `--model-path <model>_rdk_model/` also needs `onnxruntime` (CPU) for
+`detect`/`seg`/`pose`/`obb` to execute `tail.onnx`; `cls` needs no
+`onnxruntime`.
 
 <a id="usage"></a>
 ## Shortest detection run
@@ -91,8 +99,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 `--family` and `--model-size` select a published Manifest combination; omit
 the size to use that family/platform's default. `--asset-id` accepts the exact
 `group:sample:filename` reference printed by `--list-models`. `--model-path`
-selects a local artifact and does not download it; custom filenames should be
-paired with `--family` so the decoder is known.
+selects a local artifact without downloading it. For a custom `.bin` or `.hbm`
+file, the CLI defaults to `yolo11` if it cannot infer the family from the
+filename. We recommend setting `--family` explicitly to match the model's
+decoding protocol. For an Ultralytics RDK bundle directory
+(`--model-path <model>_rdk_model/`), `metadata.yaml` determines the task and
+decode mode independently of `--family`.
 
 The common task names are `detect`, `seg`, `pose`, `cls`, and `obb` where the
 selected family publishes them. YOLOv8/YOLO11 detection uses three feature
@@ -121,15 +133,15 @@ The Default column shows parser values. `null` means resolved later from platfor
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `--platform` / `--target` | str | `null` | Auto-detect board; auto/x5/s100/s100p/s600. Explicit preparation can select another target; inference cannot. |
-| `--task` | str | `detect` | detect/seg/pose/cls/obb; availability depends on family. |
-| `--family` | str | `null` | Infer recognized local filename, otherwise yolo11. Conflicting explicit family is rejected. |
+| `--task` | str | `detect` | detect/seg/pose/cls/obb, depending on family. For RDK bundles, omit this option to infer the task from `metadata.yaml`. |
+| `--family` | str | `null` | For single `.bin` or `.hbm` files, the CLI infers the family from the filename and falls back to `yolo11`. We recommend specifying `--family` for custom models. A value that conflicts with a recognized filename is rejected. RDK bundle directories use `metadata.yaml` for the task and decode mode independently of `--family`. |
 | `--model-size` | str | `null` | Family/task default from the published inventory; see model README. |
 | `--direct-ltrb` | flag | `false` | Manual YOLOv9c/e segmentation only. |
-| `--model-path` | str | `null` | Explicit compiled file; never automatically downloaded. |
+| `--model-path` | str | `null` | Local compiled `.bin`/`.hbm` file or, on RDK X5, an Ultralytics `format="rdk"` export directory, its `metadata.yaml` or a `<model>.bin` beside that file. Explicit paths never trigger a download. |
 | `--asset-id` | str | `null` | Exact group:sample:filename reference; constrains manifest selection. |
 | `--input-shape` | HxW | `null` | Fallback input H×W only when runtime metadata is absent. |
 | `--test-img` | str | `samples/vision/ultralytics_yolo/test_data/bus.jpg` | Readable BGR image loaded by OpenCV. |
-| `--label-file` | str | `null` | Official defaults: COCO for detect/seg, a single `person` label for pose, ImageNet for cls, DOTA for obb. An explicit `--model-path` is a custom model: without this option the label-rendering paths show class IDs (pose drawing stays scores/keypoints — no class text); with it, the label count must equal the bound model's classes (json dict/list and line formats supported). |
+| `--label-file` | str | `null` | Official published default models use built-in default labels: COCO for detect/seg, a single `person` label for pose, ImageNet for cls, DOTA for obb. An explicit local single-file `.bin`/`.hbm` custom model without this option shows class IDs only (pose drawing stays scores/keypoints — no class text). An Ultralytics RDK bundle directory without this option reads `names` from `metadata.yaml` automatically; an explicit `--label-file` still takes precedence. When given, the label count must equal the bound model's classes (json dict/list and line formats supported). |
 | `--img-save-path` | str | `result.jpg` | Rendered detect/seg/pose/obb image, relative to caller cwd; cls does not write it. |
 | `--score-thres` | float | `0.25` | Detection confidence filter; not used by classification. |
 | `--nms-thres` | float | `null` | Resolve by target/task; X5 detection 0.70, S detection 0.45. S YOLOv10 detection is NMS-free. |
@@ -162,6 +174,59 @@ bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --
   --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
+
+<a id="rdk-bundle"></a>
+## Ultralytics format="rdk" bundles (RDK X5)
+
+`--model-path` also accepts an Ultralytics official `format="rdk"` or
+Ultralytics Platform export directory on RDK X5. Only `--platform x5` is
+supported; S100/S100P/S600 are explicitly rejected. The supported tasks are
+`detect`, `seg`, `pose`, `obb`, and `cls` (`semantic`/`depth` are outside this
+sample). Both raw predictions with external NMS (top-level `end2end: false`
+in current metadata or legacy `args.nms: null`) and NMS-free end-to-end
+output (`end2end: true` or legacy `args.nms: false`, such as YOLO26) are
+supported.
+`cls` takes Top-K directly over the already-softmaxed probabilities without a
+second Softmax.
+
+Parsing `metadata.yaml`, for both host `--dry-run` validation and running the
+bundle on RDK X5, requires **PyYAML**. Running a bundle on the board needs
+`onnxruntime` (CPU) for `detect`/`seg`/`pose`/`obb` to execute `tail.onnx`;
+`cls` needs no `onnxruntime`.
+
+Pass the `<model>_rdk_model/` directory, its `metadata.yaml` or a `<model>.bin`
+beside that file to `--model-path`. Directory and metadata paths require exactly
+one `.bin` in the directory. An explicit `.bin` path selects that file and
+raises an error if it is missing.
+
+Omit `--task` to infer the task from `metadata.yaml` (`segment` maps to `seg`
+and `classify` to `cls`). An explicit task that disagrees with the metadata
+raises an error. A `.bin` copied out without a sibling `metadata.yaml` follows
+the native NHWC binding path, which is incompatible with Ultralytics RDK exports.
+
+Without `--label-file`, class names are read from `names` in `metadata.yaml`;
+an explicit `--label-file` still takes precedence and its class count is
+validated against the bundle. Bundle paths are mutually exclusive with
+`--direct-ltrb` and `--asset-id`; `--input-shape` and `--classes-num`, when
+given, must not conflict with `metadata.yaml`.
+
+```bash
+# Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
+python samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
+python samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \
+  --test-img samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --img-save-path /tmp/yolo26n-rdk-bundle.jpg
+```
+
+For library use, `inspect_rdk_bundle` validates the local export without
+loading either runtime, and `RdkBundleModel` with `RdkBundleConfig` runs the
+same preprocess/infer/postprocess stages and returns the native task result.
 
 <a id="results"></a>
 ## Results

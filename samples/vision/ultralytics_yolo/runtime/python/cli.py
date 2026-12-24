@@ -757,6 +757,13 @@ def family_listing(profile: PlatformProfile) -> List[Dict[str, object]]:
 resolve_model_path = model_path
 
 
+def _validate_task(profile, family, task):
+    """Check registry support without importing inference dependencies."""
+    spec = family_registry(profile).get(family)
+    if spec is None or task not in spec.tasks:
+        raise UnsupportedAssetError(f'{profile.key}/{family} does not support task {task}.')
+
+
 def get_task_types(profile, family, task):
     """Return the task model class and its config class for one family/task.
 
@@ -772,9 +779,7 @@ def get_task_types(profile, family, task):
         UnsupportedAssetError: If the family is unknown or does not publish
             the requested task.
     """
-    spec = family_registry(profile).get(family)
-    if spec is None or task not in spec.tasks:
-        raise UnsupportedAssetError(f'{profile.key}/{family} does not support task {task}.')
+    _validate_task(profile, family, task)
     if task == 'detect':
         if is_nms_free(profile, family):
             from samples.vision.ultralytics_yolo.runtime.python.detect import YoloV10Detect, YoloV10DetectConfig
@@ -823,6 +828,13 @@ def prepare_runtime_model(profile, args):
         UnsupportedAssetError: If the family/task combination is not published.
         ValueError: If DFL-only overrides are requested for a YOLO26 model.
     """
+    if getattr(args, 'bundle_info', None):
+        from samples.vision.ultralytics_yolo.runtime.python.rdk_bundle import RdkBundleConfig, RdkBundleModel
+
+        return RdkBundleModel, RdkBundleConfig(
+            args.bundle_info, profile, resize_type=args.resize_type,
+            score_thres=args.score_thres, topk=args.topk, nkpt=args.nkpt,
+            nms_thres=profile.nms_thres if args.nms_thres is None else args.nms_thres)
     Model, Config = get_task_types(profile, args.family, args.task)
     kw = dict(model_path=args.model_path, platform=profile, input_shape=args.input_shape,
               resize_type=args.resize_type if args.resize_type is not None else runtime_resize(profile, args.family, args.task))
@@ -909,6 +921,14 @@ _IMAGENET_LABELS = os.path.join(_TEST_DATA_DIR, "imagenet_classes.names")
 _OBB_LABELS = os.path.join(_TEST_DATA_DIR, "ultralytics_dota_classes.names")
 
 
+class _TrackExplicitTaskAction(argparse.Action):
+    """Distinguish an explicit task, including detect, from the parser default."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        namespace._task_explicit = True
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser.
 
@@ -924,9 +944,10 @@ def build_parser() -> argparse.ArgumentParser:
                              'detected from /sys/class/boardinfo. Preparation '
                              'may select any target; inference requires matching '
                              'local board identity.')
-    parser.add_argument('--task', type=str, default=DEFAULT_TASK,
+    parser.set_defaults(_task_explicit=False)
+    parser.add_argument('--task', type=str, default=DEFAULT_TASK, action=_TrackExplicitTaskAction,
                         choices=list(SUPPORTED_TASKS),
-                        help='Task type.')
+                        help='Task type. RDK bundles infer it from metadata.yaml when omitted.')
     parser.add_argument('--family', type=str, default=None,
                         help='Model family, for example yolo11, yolov8, '
                              'yolov10 or yolov5u.')
@@ -934,7 +955,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help='Model scale, for example n, s, m, l, x. '
                              'Defaults to the family default of the platform.')
     parser.add_argument('--model-path', type=str, default=None,
-                        help='Path to a compiled model. Overrides the resolved '
+                        help='Compiled model, X5 RDK export directory or metadata.yaml. Overrides the resolved '
                              'default path and is never downloaded.')
     parser.add_argument('--direct-ltrb', action='store_true',
                         help='Use a manual 640x640 YOLOv9c/e COCO segmentation export instead of the published DFL model.')
@@ -1095,6 +1116,33 @@ def describe_plan(profile: PlatformProfile, args) -> dict:
     Raises:
         UnsupportedAssetError: If the platform publishes no such asset.
     """
+    bundle_path = False
+    if args.model_path:
+        from samples.vision.ultralytics_yolo.runtime.python.rdk_bundle import (
+            inspect_rdk_bundle, is_rdk_bundle_path,
+        )
+
+        bundle_path = is_rdk_bundle_path(args.model_path)
+        if os.path.isdir(args.model_path) and not bundle_path:
+            raise UnsupportedAssetError('Expected metadata.yaml in the RDK bundle directory.')
+
+    if bundle_path:
+        if profile.key != 'x5':
+            raise UnsupportedAssetError('Ultralytics format="rdk" supports RDK X5 only.')
+        if args.direct_ltrb or args.asset_id:
+            raise UnsupportedAssetError('RDK bundles conflict with --direct-ltrb and --asset-id.')
+        info = inspect_rdk_bundle(args.model_path)
+        if not getattr(args, '_task_explicit', True):
+            args.task = info.task
+        elif args.task != info.task:
+            raise UnsupportedAssetError(f'Bundle task {info.source_task} requires --task {info.task}.')
+        if args.input_shape not in (None, info.imgsz) or args.classes_num not in (None, info.classes):
+            raise UnsupportedAssetError('--input-shape or --classes-num conflicts with metadata.yaml.')
+        args.bundle_info = info
+        if args.resize_type is None:
+            args.resize_type = default_resize_type(profile, args.task)
+        return dict(bundle=info, filename=info.bin_path.name, path=str(info.bin_path),
+                    explicit=True, present=True, url=None, asset_reference=None)
     if getattr(args, 'direct_ltrb', False):
         if (args.family != 'yolov9' or args.task != 'seg' or not args.model_path
                 or args.asset_id or args.download or args.model_size not in (None, 'c', 'e')):
@@ -1114,7 +1162,7 @@ def describe_plan(profile: PlatformProfile, args) -> dict:
     if args.family and inferred and args.family != inferred:
         raise UnsupportedAssetError("--family conflicts with --model-path filename.")
     args.family = args.family or inferred or DEFAULT_FAMILY
-    get_task_types(profile, args.family, args.task)
+    _validate_task(profile, args.family, args.task)
     if args.model_path:
         return {
             "asset_reference": args.asset_id,
@@ -1152,6 +1200,15 @@ def print_dry_run(profile: PlatformProfile, args, plan: dict) -> None:
     print("[dry-run] No model is downloaded and no inference is run.")
     print(f"  platform        : {profile.key} ({profile.march})")
     print(f"  task            : {args.task}")
+    if plan.get('bundle'):
+        info = plan['bundle']
+        mode = 'N/A' if info.task == 'cls' else ('NMS-free' if info.nms is False else 'raw')
+        print(f"  .bin            : {info.bin_path}")
+        print(f"  tail.onnx       : {info.tail_path or 'absent'}")
+        print(f"  metadata.yaml   : task={info.source_task} imgsz={info.imgsz} classes={info.classes}")
+        print(f"  decode mode     : {mode}")
+        print(f"  resize policy   : {args.resize_type}")
+        return
     print(f"  family          : {args.family}")
     if getattr(args, 'direct_ltrb', False):
         print("  box encoding    : direct LTRB (manual, COCO 80)")
