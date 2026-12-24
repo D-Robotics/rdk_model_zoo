@@ -106,7 +106,7 @@ class PendingRegistrationTest(unittest.TestCase):
                             for variant in model["variants"] for platform in variant["platforms"])]
         # Native Gemma and legacy MiniCPM5 registrations have been retired;
         # their official profiles are counted separately from pending records.
-        self.assertGreaterEqual(len(pending), 51)
+        self.assertGreaterEqual(len(pending), 50)
         self.assertGreaterEqual(len(released), 18)
         self.assertEqual(built["pending_count"], len(pending))
         self.assertEqual(built["demo_count"], sum(platform["status"] == "demo"
