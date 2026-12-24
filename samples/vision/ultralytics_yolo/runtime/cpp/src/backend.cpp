@@ -83,17 +83,28 @@ bool split_properties(hbDNNTensorProperties &p, int h, int w, int channels) {
 }
 // One path resolves both probe and allocation metadata, before any allocation.
 bool inspect(hbDNNHandle_t model, InputPlan &plan,
-             hbDNNTensorProperties (&properties)[2], std::string *error) {
+             hbDNNTensorProperties (&properties)[2], std::string *error,
+             const int *view = nullptr) {
   auto fail = [&](const char *text) {
     if (error)
       *error = text;
     return false;
   };
   int32_t count = 0;
-  if (hbDNNGetInputCount(&count, model) != 0 || (count != 1 && count != 2))
+  if (hbDNNGetInputCount(&count, model) != 0)
+    return fail("Cannot query input count");
+  if (view) {
+    if (count != 2 && count != 4)
+      return fail("Expected two NV12 views");
+    for (int i = 0; i < count / 2; ++i)
+      if (view[i] < 0 || view[i] >= count)
+        return fail("Invalid stereo input index");
+    count /= 2;
+  }
+  if (count != 1 && count != 2)
     return fail("Expected one packed or two split NV12 inputs");
   for (int i = 0; i < count; ++i)
-    if (hbDNNGetInputTensorProperties(&properties[i], model, i) != 0)
+    if (hbDNNGetInputTensorProperties(&properties[i], model, view ? view[i] : i) != 0)
       return fail("Cannot query NV12 input descriptor");
   if (count == 1) {
 #if defined(YOLO_DNN_STACK_X5)
@@ -187,11 +198,16 @@ InputPlan probe_input_protocol(hbDNNHandle_t model, std::string *error) {
   return plan;
 }
 bool Nv12Input::allocate(hbDNNHandle_t model, const InputPlan &plan) {
+  return allocate_impl(model, &plan, nullptr);
+}
+bool Nv12Input::allocate_impl(hbDNNHandle_t model, const InputPlan *expected,
+                              const int *view) {
   release();
   InputPlan actual;
   hbDNNTensorProperties properties[2]{};
   std::string error;
-  if (!inspect(model, actual, properties, &error) || !same_plan(plan, actual)) {
+  if (!inspect(model, actual, properties, &error, view) ||
+      (expected && !same_plan(*expected, actual))) {
     std::cerr << "[ERROR] NV12 allocation contract: " << error << std::endl;
     return false;
   }

@@ -820,3 +820,21 @@ hrt_model_exec model_info --model_file bpu_outputs/yolo13n_detect_nashe_640x640_
 - `--quantized` defaults to int8, with int16 available; `--jobs` defaults to 16 and `--save-cache` to false. Inspect target-specific optimization choices using `mapper.py --platform x5 --toolchain-help` or the appropriate S target. Use the compiler version specified for the selected target.
 - The container images linked in this guide are documented environment examples; select an image matching your target's toolchain requirements.
 - Validate fresh artifacts with the binding check, a matching-board inference run and applicable dataset/reference comparisons (see [Validation](#validation)).
+
+### KITTI Chen stereo compilation
+
+Use the dedicated mapper inside the target compiler container. It checks
+the two ordered 384×1248 inputs and 84-channel output and samples 32
+matching pairs from images/train/left and images/train/right. Both views
+share resize geometry, padding 114 and the same sample order. X5 uses
+raw float32 RGB CHW. The S series uses normalized NumPy input files.
+
+```bash
+python3 samples/vision/ultralytics_yolo/conversion/mapper_stereo.py \
+  --platform x5 --onnx /models/yolo26n-s3d.x5.onnx \
+  --root /datasets/kitti-stereo-chen --ws /work/stereo-n-x5
+```
+
+Specify a new workspace. Use the opset 11 graph for X5. The workspace
+retains config.yaml, pairs.json, calibration tensors and compiler logs.
+Use `--prepare-only` to inspect paired data without invoking the compiler.

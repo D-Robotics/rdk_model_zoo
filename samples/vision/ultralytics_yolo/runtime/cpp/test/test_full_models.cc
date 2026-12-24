@@ -21,6 +21,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "backend.hpp"
+#include "stereo.hpp"
 #include "yolo.hpp"
 
 namespace {
@@ -689,6 +690,21 @@ void run_obb() {
 
 int main() {
   try {
+    const cv::Mat left(375, 1242, CV_8UC3, cv::Scalar(1, 2, 3));
+    const cv::Mat right(375, 1242, CV_8UC3, cv::Scalar(4, 5, 6));
+    const auto pair = stereo::canvases(left, right);
+    for (int i = 0; i < 2; ++i) {
+      const auto &image = pair[i];
+      if (image.size() != cv::Size(1248, 384) ||
+          image.at<cv::Vec3b>(2, 0) != cv::Vec3b(114, 114, 114) ||
+          image.at<cv::Vec3b>(3, 0) != (i ? cv::Vec3b(4, 5, 6) : cv::Vec3b(1, 2, 3)) ||
+          image.at<cv::Vec3b>(380, 0) != cv::Vec3b(114, 114, 114))
+        throw std::runtime_error("Incorrect stereo view order or padding");
+    }
+    try {
+      stereo::canvases(left, right.row(0));
+      throw std::runtime_error("Accepted mismatched stereo views");
+    } catch (const std::invalid_argument &) {}
     run_detect();
     run_segment();
     run_pose();
