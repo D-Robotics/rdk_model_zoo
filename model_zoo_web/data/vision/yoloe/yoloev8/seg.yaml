@@ -15,7 +15,7 @@ license:
   url: https://www.apache.org/licenses/LICENSE-2.0
   scope: sample-code
 sample_path: samples/vision/yoloe
-sample_revision: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+sample_revision: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
 variants:
 - size: s
   display_name: YOLOE-v8s-Seg-PF
@@ -47,6 +47,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant v8s --model-path yoloe_v8s_seg_pf_bayese_640x640_nv12_float.bin --local-float-sha256 c99e80986dca2f3ca56ca94a246d0224b23a29dc5709c4cb211e86f3a758eeda --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: bin
       march: bayes-e
@@ -139,11 +140,10 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5 single-stream only: 10-head FP32 outputs require ~153.12 MiB per stream, exceeding the 320 MiB
-        CMA/ION pool for 2-stream execution.'
+      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
       onnx_sha256: 7f9274fde5553652072a44a9f75a7178c31618bbb0b2fd027c356c6126742d14
       build_id: x5-v8s-w2x
@@ -158,6 +158,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100 --variant v8s --model-path yoloe_v8s_seg_pf_nashe_640x640_nv12_float.hbm --local-float-sha256 4d2ef5d7540e3be41a69ed90c57ebebd20111ee920b3c5365f5e2c290349923f --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-e
@@ -303,8 +304,8 @@ variants:
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 1000.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
       onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
       build_id: s100-v8s-w2s
@@ -319,6 +320,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100p --variant v8s --model-path yoloe_v8s_seg_pf_nashm_640x640_nv12_float.hbm --local-float-sha256 92ee38468b3d7c5fedc3dc90f0040efca1e9bf2fb0cab457a5be152e82161a5b --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-m
@@ -464,8 +466,8 @@ variants:
         cpu_frequency_mhz: 2000.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
       onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
       build_id: s100p-v8s-w2s
@@ -480,6 +482,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s600 --variant v8s --model-path yoloe_v8s_seg_pf_nashp_640x640_nv12_float.hbm --local-float-sha256 4b52748df0a39810c65d8966c4b8d3d420d258c94aa81b4536d2f9f6f1ebd64c --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-p
@@ -625,8 +628,8 @@ variants:
         cpu_frequency_mhz: 2100.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
       onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
       build_id: s600-v8s-w3s
@@ -663,6 +666,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant v8m --model-path yoloe_v8m_seg_pf_bayese_640x640_nv12_float.bin --local-float-sha256 6f06c7b58cc032e2a10d0b4cb0dd52788187b8b04110c14116d422fda91bbe75 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: bin
       march: bayes-e
@@ -755,11 +759,10 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5 single-stream only: 10-head FP32 outputs require ~153.12 MiB per stream, exceeding the 320 MiB
-        CMA/ION pool for 2-stream execution.'
+      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
       onnx_sha256: fc8fdb38ebfd984796a97fd181dcc7a7632db1e0939704ea5b35a917bdbf5f5e
       build_id: x5-v8m-r2
@@ -774,6 +777,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100 --variant v8m --model-path yoloe_v8m_seg_pf_nashe_640x640_nv12_float.hbm --local-float-sha256 51decf4b3442dd0af54811d974a74f9e475f711022e88f0cedcb7e74f40822e6 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-e
@@ -919,8 +923,8 @@ variants:
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 1000.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
       onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
       build_id: s100-v8m-w2s
@@ -935,6 +939,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100p --variant v8m --model-path yoloe_v8m_seg_pf_nashm_640x640_nv12_float.hbm --local-float-sha256 294ea31f8dcebd1755ef601ec69b19772bf3229a39f54d34129f092bedab81da --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-m
@@ -1080,8 +1085,8 @@ variants:
         cpu_frequency_mhz: 2000.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
       onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
       build_id: s100p-v8m-w2s
@@ -1096,6 +1101,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s600 --variant v8m --model-path yoloe_v8m_seg_pf_nashp_640x640_nv12_float.hbm --local-float-sha256 7a779273d1c2d6303ea2e4f39d7a9dfc06a71b5fd58f27e566cae08e9143c317 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-p
@@ -1241,8 +1247,8 @@ variants:
         cpu_frequency_mhz: 2100.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
       onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
       build_id: s600-v8m-w3s
@@ -1279,6 +1285,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant v8l --model-path yoloe_v8l_seg_pf_bayese_640x640_nv12_float.bin --local-float-sha256 c20b6e9c7b882b75d53f80cee998d244bc749faf285614bbe0288bcec16f9a89 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: bin
       march: bayes-e
@@ -1371,11 +1378,10 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5 single-stream only: 10-head FP32 outputs require ~153.12 MiB per stream, exceeding the 320 MiB
-        CMA/ION pool for 2-stream execution.'
+      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
       onnx_sha256: 91e1304f9e9b2aac8c02df591edfa947fe855017bac64426cad656be7f5f2db0
       build_id: x5-v8l-w2x
@@ -1390,6 +1396,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100 --variant v8l --model-path yoloe_v8l_seg_pf_nashe_640x640_nv12_float.hbm --local-float-sha256 898c0b352e986982c6682f4273c7ecf982eae0e0aba1b6ff613981e8143feb87 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-e
@@ -1535,8 +1542,8 @@ variants:
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 1000.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
       onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
       build_id: s100-v8l-w3s
@@ -1551,6 +1558,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s100p --variant v8l --model-path yoloe_v8l_seg_pf_nashm_640x640_nv12_float.hbm --local-float-sha256 c0bfe0900c56e08e945f0c6db7f5c917820b8418ebd5776f2ed8f59f6628bc88 --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-m
@@ -1696,8 +1704,8 @@ variants:
         cpu_frequency_mhz: 2000.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
       onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
       build_id: s100p-v8l-w3s
@@ -1712,6 +1720,7 @@ variants:
     status: released
     released_at: '2026-12-24'
     metadata_revision: 1
+    runtime_command: bash samples/vision/yoloe/runtime/python/run.sh --target s600 --variant v8l --model-path yoloe_v8l_seg_pf_nashp_640x640_nv12_float.hbm --local-float-sha256 e1e65455913099f005b1b44bbf45f45fd35ef6cc4d3c9bcc5711309e31d4651f --test-img samples/vision/yoloe/test_data/office_desk.jpg
     artifact:
       format: hbm
       march: nash-p
@@ -1857,8 +1866,8 @@ variants:
         cpu_frequency_mhz: 2100.0
         bpu_frequency_mhz: 1500.0
     provenance:
-      repository_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
-      sample_source_commit: 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
       onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
       build_id: s600-v8l-w3s

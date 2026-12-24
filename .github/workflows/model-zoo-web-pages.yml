@@ -47,11 +47,6 @@ jobs:
           git cat-file -e 0c3462c66a8fe89d3cf8fe63bbe6c124d2dbe066^{commit} || git fetch --no-tags origin refs/pull/221/head
           git cat-file -e 0c3462c66a8fe89d3cf8fe63bbe6c124d2dbe066^{commit}
 
-      - name: Fetch pinned YOLOE PF sample from PR 218
-        run: |
-          git cat-file -e 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6^{commit} || git fetch --no-tags origin refs/pull/218/head
-          git cat-file -e 6160ca0147e828bda53f84a4d9d6cbd9f909cdb6^{commit}
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
