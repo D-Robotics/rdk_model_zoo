@@ -1,0 +1,2347 @@
+{
+  "schema_version": 1,
+  "generated_from_run": "runs/s100/yolov5l-seg-01",
+  "target": {
+    "platform": "s100",
+    "march": "nash-e"
+  },
+  "toolchain": {
+    "hbdk": "4.7.5"
+  },
+  "quantization": {
+    "summary": {
+      "total_nodes": 255,
+      "measured_nodes": 254,
+      "weakest_node": {
+        "name": "/model.20/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.824242,
+        "dtype": "si8",
+        "cosine": 0.867238,
+        "calibrated_cosine": 0.889147
+      }
+    },
+    "nodes": [
+      {
+        "name": "/model.0/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 1.0,
+        "dtype": "si8",
+        "cosine": 0.976288,
+        "calibrated_cosine": 0.998395
+      },
+      {
+        "name": "/model.0/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 43.910984,
+        "dtype": "si8",
+        "cosine": 0.969301,
+        "calibrated_cosine": 0.998064
+      },
+      {
+        "name": "/model.1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 38.549583,
+        "dtype": "si8",
+        "cosine": 0.898345,
+        "calibrated_cosine": 0.997525
+      },
+      {
+        "name": "/model.1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 47.119686,
+        "dtype": "si8",
+        "cosine": 0.889003,
+        "calibrated_cosine": 0.995482
+      },
+      {
+        "name": "/model.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 34.478714,
+        "dtype": "si8",
+        "cosine": 0.983746,
+        "calibrated_cosine": 0.997899
+      },
+      {
+        "name": "/model.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 17.663763,
+        "dtype": "si8",
+        "cosine": 0.986135,
+        "calibrated_cosine": 0.997226
+      },
+      {
+        "name": "/model.2/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.258466,
+        "dtype": "si8",
+        "cosine": 0.900453,
+        "calibrated_cosine": 0.986033
+      },
+      {
+        "name": "/model.2/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 15.819801,
+        "dtype": "si8",
+        "cosine": 0.905045,
+        "calibrated_cosine": 0.977645
+      },
+      {
+        "name": "/model.2/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 9.00787,
+        "dtype": "si8",
+        "cosine": 0.942327,
+        "calibrated_cosine": 0.982631
+      },
+      {
+        "name": "/model.2/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.484231,
+        "dtype": "si8",
+        "cosine": 0.955146,
+        "calibrated_cosine": 0.982482
+      },
+      {
+        "name": "/model.2/m/m.0/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 4.258466,
+        "dtype": "si8",
+        "cosine": 0.97953,
+        "calibrated_cosine": 0.993224
+      },
+      {
+        "name": "/model.2/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.809354,
+        "dtype": "si8",
+        "cosine": 0.911988,
+        "calibrated_cosine": 0.971343
+      },
+      {
+        "name": "/model.2/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 10.318773,
+        "dtype": "si8",
+        "cosine": 0.891638,
+        "calibrated_cosine": 0.959272
+      },
+      {
+        "name": "/model.2/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.172074,
+        "dtype": "si8",
+        "cosine": 0.93082,
+        "calibrated_cosine": 0.970485
+      },
+      {
+        "name": "/model.2/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.83283,
+        "dtype": "si8",
+        "cosine": 0.931344,
+        "calibrated_cosine": 0.965573
+      },
+      {
+        "name": "/model.2/m/m.1/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 5.809354,
+        "dtype": "si8",
+        "cosine": 0.976379,
+        "calibrated_cosine": 0.990826
+      },
+      {
+        "name": "/model.2/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.210725,
+        "dtype": "si8",
+        "cosine": 0.937598,
+        "calibrated_cosine": 0.973906
+      },
+      {
+        "name": "/model.2/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.55914,
+        "dtype": "si8",
+        "cosine": 0.938236,
+        "calibrated_cosine": 0.976199
+      },
+      {
+        "name": "/model.2/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.816417,
+        "dtype": "si8",
+        "cosine": 0.922139,
+        "calibrated_cosine": 0.971472
+      },
+      {
+        "name": "/model.2/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.767825,
+        "dtype": "si8",
+        "cosine": 0.924514,
+        "calibrated_cosine": 0.973265
+      },
+      {
+        "name": "/model.2/m/m.2/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 8.210725,
+        "dtype": "si8",
+        "cosine": 0.974313,
+        "calibrated_cosine": 0.990842
+      },
+      {
+        "name": "/model.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 34.478714,
+        "dtype": "si8",
+        "cosine": 0.9467,
+        "calibrated_cosine": 0.995244
+      },
+      {
+        "name": "/model.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 28.927977,
+        "dtype": "si8",
+        "cosine": 0.943509,
+        "calibrated_cosine": 0.991763
+      },
+      {
+        "name": "/model.2/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 9.911381,
+        "dtype": "si8",
+        "cosine": 0.969964,
+        "calibrated_cosine": 0.991099
+      },
+      {
+        "name": "/model.2/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 9.911381,
+        "dtype": "si8",
+        "cosine": 0.939977,
+        "calibrated_cosine": 0.982375
+      },
+      {
+        "name": "/model.2/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.898491,
+        "dtype": "si8",
+        "cosine": 0.895459,
+        "calibrated_cosine": 0.96801
+      },
+      {
+        "name": "/model.3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.638175,
+        "dtype": "si8",
+        "cosine": 0.93905,
+        "calibrated_cosine": 0.975806
+      },
+      {
+        "name": "/model.3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.461589,
+        "dtype": "si8",
+        "cosine": 0.92577,
+        "calibrated_cosine": 0.966479
+      },
+      {
+        "name": "/model.4/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.741048,
+        "dtype": "si8",
+        "cosine": 0.963003,
+        "calibrated_cosine": 0.980067
+      },
+      {
+        "name": "/model.4/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 3.671261,
+        "dtype": "si8",
+        "cosine": 0.96252,
+        "calibrated_cosine": 0.980437
+      },
+      {
+        "name": "/model.4/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 2.988419,
+        "dtype": "si8",
+        "cosine": 0.931772,
+        "calibrated_cosine": 0.959476
+      },
+      {
+        "name": "/model.4/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.642394,
+        "dtype": "si8",
+        "cosine": 0.918563,
+        "calibrated_cosine": 0.949686
+      },
+      {
+        "name": "/model.4/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.137004,
+        "dtype": "si8",
+        "cosine": 0.956555,
+        "calibrated_cosine": 0.968523
+      },
+      {
+        "name": "/model.4/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.659565,
+        "dtype": "si8",
+        "cosine": 0.916138,
+        "calibrated_cosine": 0.925151
+      },
+      {
+        "name": "/model.4/m/m.0/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 2.988419,
+        "dtype": "si8",
+        "cosine": 0.936526,
+        "calibrated_cosine": 0.953271
+      },
+      {
+        "name": "/model.4/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.452083,
+        "dtype": "si8",
+        "cosine": 0.918877,
+        "calibrated_cosine": 0.944369
+      },
+      {
+        "name": "/model.4/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.192933,
+        "dtype": "si8",
+        "cosine": 0.905442,
+        "calibrated_cosine": 0.942908
+      },
+      {
+        "name": "/model.4/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.387426,
+        "dtype": "si8",
+        "cosine": 0.956201,
+        "calibrated_cosine": 0.9725
+      },
+      {
+        "name": "/model.4/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.808836,
+        "dtype": "si8",
+        "cosine": 0.930408,
+        "calibrated_cosine": 0.953949
+      },
+      {
+        "name": "/model.4/m/m.1/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 3.452083,
+        "dtype": "si8",
+        "cosine": 0.926728,
+        "calibrated_cosine": 0.948226
+      },
+      {
+        "name": "/model.4/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.244966,
+        "dtype": "si8",
+        "cosine": 0.921787,
+        "calibrated_cosine": 0.945374
+      },
+      {
+        "name": "/model.4/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.099826,
+        "dtype": "si8",
+        "cosine": 0.903682,
+        "calibrated_cosine": 0.939637
+      },
+      {
+        "name": "/model.4/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.805119,
+        "dtype": "si8",
+        "cosine": 0.946586,
+        "calibrated_cosine": 0.965075
+      },
+      {
+        "name": "/model.4/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.151755,
+        "dtype": "si8",
+        "cosine": 0.928636,
+        "calibrated_cosine": 0.958098
+      },
+      {
+        "name": "/model.4/m/m.2/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 4.244966,
+        "dtype": "si8",
+        "cosine": 0.925078,
+        "calibrated_cosine": 0.949647
+      },
+      {
+        "name": "/model.4/m/m.3/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.850379,
+        "dtype": "si8",
+        "cosine": 0.942867,
+        "calibrated_cosine": 0.964255
+      },
+      {
+        "name": "/model.4/m/m.3/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.346959,
+        "dtype": "si8",
+        "cosine": 0.904415,
+        "calibrated_cosine": 0.941983
+      },
+      {
+        "name": "/model.4/m/m.3/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.934322,
+        "dtype": "si8",
+        "cosine": 0.939698,
+        "calibrated_cosine": 0.960054
+      },
+      {
+        "name": "/model.4/m/m.3/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.478725,
+        "dtype": "si8",
+        "cosine": 0.927877,
+        "calibrated_cosine": 0.955859
+      },
+      {
+        "name": "/model.4/m/m.3/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 5.850379,
+        "dtype": "si8",
+        "cosine": 0.927336,
+        "calibrated_cosine": 0.952804
+      },
+      {
+        "name": "/model.4/m/m.4/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.334834,
+        "dtype": "si8",
+        "cosine": 0.950141,
+        "calibrated_cosine": 0.969689
+      },
+      {
+        "name": "/model.4/m/m.4/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.997731,
+        "dtype": "si8",
+        "cosine": 0.907143,
+        "calibrated_cosine": 0.943072
+      },
+      {
+        "name": "/model.4/m/m.4/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.650958,
+        "dtype": "si8",
+        "cosine": 0.935862,
+        "calibrated_cosine": 0.956805
+      },
+      {
+        "name": "/model.4/m/m.4/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.470608,
+        "dtype": "si8",
+        "cosine": 0.927374,
+        "calibrated_cosine": 0.952467
+      },
+      {
+        "name": "/model.4/m/m.4/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 7.334834,
+        "dtype": "si8",
+        "cosine": 0.927948,
+        "calibrated_cosine": 0.953657
+      },
+      {
+        "name": "/model.4/m/m.5/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.037722,
+        "dtype": "si8",
+        "cosine": 0.951883,
+        "calibrated_cosine": 0.970229
+      },
+      {
+        "name": "/model.4/m/m.5/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.292164,
+        "dtype": "si8",
+        "cosine": 0.900192,
+        "calibrated_cosine": 0.937741
+      },
+      {
+        "name": "/model.4/m/m.5/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.641616,
+        "dtype": "si8",
+        "cosine": 0.923163,
+        "calibrated_cosine": 0.948508
+      },
+      {
+        "name": "/model.4/m/m.5/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.505573,
+        "dtype": "si8",
+        "cosine": 0.908966,
+        "calibrated_cosine": 0.938976
+      },
+      {
+        "name": "/model.4/m/m.5/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 8.037722,
+        "dtype": "si8",
+        "cosine": 0.926125,
+        "calibrated_cosine": 0.952306
+      },
+      {
+        "name": "/model.4/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.741048,
+        "dtype": "si8",
+        "cosine": 0.920461,
+        "calibrated_cosine": 0.951814
+      },
+      {
+        "name": "/model.4/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.283593,
+        "dtype": "si8",
+        "cosine": 0.939196,
+        "calibrated_cosine": 0.975218
+      },
+      {
+        "name": "/model.4/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 8.879809,
+        "dtype": "si8",
+        "cosine": 0.931018,
+        "calibrated_cosine": 0.960845
+      },
+      {
+        "name": "/model.4/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.879809,
+        "dtype": "si8",
+        "cosine": 0.959555,
+        "calibrated_cosine": 0.977505
+      },
+      {
+        "name": "/model.4/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.864182,
+        "dtype": "si8",
+        "cosine": 0.93347,
+        "calibrated_cosine": 0.969006
+      },
+      {
+        "name": "/model.5/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.833331,
+        "dtype": "si8",
+        "cosine": 0.955885,
+        "calibrated_cosine": 0.975607
+      },
+      {
+        "name": "/model.5/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.548099,
+        "dtype": "si8",
+        "cosine": 0.940117,
+        "calibrated_cosine": 0.967443
+      },
+      {
+        "name": "/model.6/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.702545,
+        "dtype": "si8",
+        "cosine": 0.964014,
+        "calibrated_cosine": 0.979127
+      },
+      {
+        "name": "/model.6/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.946934,
+        "dtype": "si8",
+        "cosine": 0.964327,
+        "calibrated_cosine": 0.984904
+      },
+      {
+        "name": "/model.6/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.885262,
+        "dtype": "si8",
+        "cosine": 0.969786,
+        "calibrated_cosine": 0.987629
+      },
+      {
+        "name": "/model.6/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.301146,
+        "dtype": "si8",
+        "cosine": 0.961491,
+        "calibrated_cosine": 0.98401
+      },
+      {
+        "name": "/model.6/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.110305,
+        "dtype": "si8",
+        "cosine": 0.984731,
+        "calibrated_cosine": 0.99269
+      },
+      {
+        "name": "/model.6/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.193166,
+        "dtype": "si8",
+        "cosine": 0.975087,
+        "calibrated_cosine": 0.985172
+      },
+      {
+        "name": "/model.6/m/m.0/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 5.885262,
+        "dtype": "si8",
+        "cosine": 0.959579,
+        "calibrated_cosine": 0.980959
+      },
+      {
+        "name": "/model.6/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.851199,
+        "dtype": "si8",
+        "cosine": 0.965941,
+        "calibrated_cosine": 0.983462
+      },
+      {
+        "name": "/model.6/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.888398,
+        "dtype": "si8",
+        "cosine": 0.949522,
+        "calibrated_cosine": 0.973661
+      },
+      {
+        "name": "/model.6/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.037354,
+        "dtype": "si8",
+        "cosine": 0.974462,
+        "calibrated_cosine": 0.984178
+      },
+      {
+        "name": "/model.6/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.345195,
+        "dtype": "si8",
+        "cosine": 0.959908,
+        "calibrated_cosine": 0.976124
+      },
+      {
+        "name": "/model.6/m/m.1/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 5.851199,
+        "dtype": "si8",
+        "cosine": 0.955745,
+        "calibrated_cosine": 0.978241
+      },
+      {
+        "name": "/model.6/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.982246,
+        "dtype": "si8",
+        "cosine": 0.964521,
+        "calibrated_cosine": 0.982158
+      },
+      {
+        "name": "/model.6/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.741274,
+        "dtype": "si8",
+        "cosine": 0.944601,
+        "calibrated_cosine": 0.970544
+      },
+      {
+        "name": "/model.6/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.844496,
+        "dtype": "si8",
+        "cosine": 0.968788,
+        "calibrated_cosine": 0.979671
+      },
+      {
+        "name": "/model.6/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.220102,
+        "dtype": "si8",
+        "cosine": 0.948732,
+        "calibrated_cosine": 0.966011
+      },
+      {
+        "name": "/model.6/m/m.2/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 5.982246,
+        "dtype": "si8",
+        "cosine": 0.952723,
+        "calibrated_cosine": 0.97506
+      },
+      {
+        "name": "/model.6/m/m.3/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.437762,
+        "dtype": "si8",
+        "cosine": 0.964582,
+        "calibrated_cosine": 0.981139
+      },
+      {
+        "name": "/model.6/m/m.3/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.59516,
+        "dtype": "si8",
+        "cosine": 0.941203,
+        "calibrated_cosine": 0.967134
+      },
+      {
+        "name": "/model.6/m/m.3/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.587014,
+        "dtype": "si8",
+        "cosine": 0.962396,
+        "calibrated_cosine": 0.974445
+      },
+      {
+        "name": "/model.6/m/m.3/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.981032,
+        "dtype": "si8",
+        "cosine": 0.938369,
+        "calibrated_cosine": 0.956661
+      },
+      {
+        "name": "/model.6/m/m.3/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 6.437762,
+        "dtype": "si8",
+        "cosine": 0.950729,
+        "calibrated_cosine": 0.972791
+      },
+      {
+        "name": "/model.6/m/m.4/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.112013,
+        "dtype": "si8",
+        "cosine": 0.963988,
+        "calibrated_cosine": 0.980599
+      },
+      {
+        "name": "/model.6/m/m.4/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.413309,
+        "dtype": "si8",
+        "cosine": 0.939996,
+        "calibrated_cosine": 0.96611
+      },
+      {
+        "name": "/model.6/m/m.4/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.465622,
+        "dtype": "si8",
+        "cosine": 0.963354,
+        "calibrated_cosine": 0.977202
+      },
+      {
+        "name": "/model.6/m/m.4/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.891839,
+        "dtype": "si8",
+        "cosine": 0.946427,
+        "calibrated_cosine": 0.966439
+      },
+      {
+        "name": "/model.6/m/m.4/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 7.112013,
+        "dtype": "si8",
+        "cosine": 0.950504,
+        "calibrated_cosine": 0.972185
+      },
+      {
+        "name": "/model.6/m/m.5/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.852961,
+        "dtype": "si8",
+        "cosine": 0.963662,
+        "calibrated_cosine": 0.979927
+      },
+      {
+        "name": "/model.6/m/m.5/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.477599,
+        "dtype": "si8",
+        "cosine": 0.938223,
+        "calibrated_cosine": 0.965095
+      },
+      {
+        "name": "/model.6/m/m.5/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.697292,
+        "dtype": "si8",
+        "cosine": 0.959555,
+        "calibrated_cosine": 0.972843
+      },
+      {
+        "name": "/model.6/m/m.5/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.965755,
+        "dtype": "si8",
+        "cosine": 0.939665,
+        "calibrated_cosine": 0.95872
+      },
+      {
+        "name": "/model.6/m/m.5/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 7.852961,
+        "dtype": "si8",
+        "cosine": 0.949482,
+        "calibrated_cosine": 0.970788
+      },
+      {
+        "name": "/model.6/m/m.6/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.647117,
+        "dtype": "si8",
+        "cosine": 0.962961,
+        "calibrated_cosine": 0.978716
+      },
+      {
+        "name": "/model.6/m/m.6/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.658504,
+        "dtype": "si8",
+        "cosine": 0.934415,
+        "calibrated_cosine": 0.960781
+      },
+      {
+        "name": "/model.6/m/m.6/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.739617,
+        "dtype": "si8",
+        "cosine": 0.952609,
+        "calibrated_cosine": 0.967439
+      },
+      {
+        "name": "/model.6/m/m.6/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.588338,
+        "dtype": "si8",
+        "cosine": 0.934605,
+        "calibrated_cosine": 0.95389
+      },
+      {
+        "name": "/model.6/m/m.6/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 8.647117,
+        "dtype": "si8",
+        "cosine": 0.948249,
+        "calibrated_cosine": 0.968839
+      },
+      {
+        "name": "/model.6/m/m.7/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 9.824041,
+        "dtype": "si8",
+        "cosine": 0.962242,
+        "calibrated_cosine": 0.977353
+      },
+      {
+        "name": "/model.6/m/m.7/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.917963,
+        "dtype": "si8",
+        "cosine": 0.928491,
+        "calibrated_cosine": 0.955297
+      },
+      {
+        "name": "/model.6/m/m.7/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.838204,
+        "dtype": "si8",
+        "cosine": 0.946788,
+        "calibrated_cosine": 0.962385
+      },
+      {
+        "name": "/model.6/m/m.7/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.202922,
+        "dtype": "si8",
+        "cosine": 0.932754,
+        "calibrated_cosine": 0.952078
+      },
+      {
+        "name": "/model.6/m/m.7/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 9.824041,
+        "dtype": "si8",
+        "cosine": 0.947611,
+        "calibrated_cosine": 0.967903
+      },
+      {
+        "name": "/model.6/m/m.8/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 11.230968,
+        "dtype": "si8",
+        "cosine": 0.967969,
+        "calibrated_cosine": 0.980977
+      },
+      {
+        "name": "/model.6/m/m.8/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.188538,
+        "dtype": "si8",
+        "cosine": 0.920611,
+        "calibrated_cosine": 0.949446
+      },
+      {
+        "name": "/model.6/m/m.8/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.041803,
+        "dtype": "si8",
+        "cosine": 0.933725,
+        "calibrated_cosine": 0.952966
+      },
+      {
+        "name": "/model.6/m/m.8/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.550427,
+        "dtype": "si8",
+        "cosine": 0.917489,
+        "calibrated_cosine": 0.942256
+      },
+      {
+        "name": "/model.6/m/m.8/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 11.230968,
+        "dtype": "si8",
+        "cosine": 0.944408,
+        "calibrated_cosine": 0.964513
+      },
+      {
+        "name": "/model.6/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.702545,
+        "dtype": "si8",
+        "cosine": 0.944861,
+        "calibrated_cosine": 0.971174
+      },
+      {
+        "name": "/model.6/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 9.783978,
+        "dtype": "si8",
+        "cosine": 0.949459,
+        "calibrated_cosine": 0.976371
+      },
+      {
+        "name": "/model.6/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 11.988568,
+        "dtype": "si8",
+        "cosine": 0.946054,
+        "calibrated_cosine": 0.96842
+      },
+      {
+        "name": "/model.6/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 11.988568,
+        "dtype": "si8",
+        "cosine": 0.970773,
+        "calibrated_cosine": 0.983103
+      },
+      {
+        "name": "/model.6/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.587033,
+        "dtype": "si8",
+        "cosine": 0.943023,
+        "calibrated_cosine": 0.968524
+      },
+      {
+        "name": "/model.7/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.522986,
+        "dtype": "si8",
+        "cosine": 0.962778,
+        "calibrated_cosine": 0.977383
+      },
+      {
+        "name": "/model.7/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.922888,
+        "dtype": "si8",
+        "cosine": 0.9502,
+        "calibrated_cosine": 0.969079
+      },
+      {
+        "name": "/model.8/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.643092,
+        "dtype": "si8",
+        "cosine": 0.96494,
+        "calibrated_cosine": 0.976847
+      },
+      {
+        "name": "/model.8/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.597814,
+        "dtype": "si8",
+        "cosine": 0.955753,
+        "calibrated_cosine": 0.971513
+      },
+      {
+        "name": "/model.8/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.272156,
+        "dtype": "si8",
+        "cosine": 0.96154,
+        "calibrated_cosine": 0.975
+      },
+      {
+        "name": "/model.8/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.604679,
+        "dtype": "si8",
+        "cosine": 0.959997,
+        "calibrated_cosine": 0.975435
+      },
+      {
+        "name": "/model.8/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.418965,
+        "dtype": "si8",
+        "cosine": 0.974231,
+        "calibrated_cosine": 0.98242
+      },
+      {
+        "name": "/model.8/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.51475,
+        "dtype": "si8",
+        "cosine": 0.96673,
+        "calibrated_cosine": 0.977742
+      },
+      {
+        "name": "/model.8/m/m.0/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 6.272156,
+        "dtype": "si8",
+        "cosine": 0.959484,
+        "calibrated_cosine": 0.974651
+      },
+      {
+        "name": "/model.8/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.799308,
+        "dtype": "si8",
+        "cosine": 0.965487,
+        "calibrated_cosine": 0.979156
+      },
+      {
+        "name": "/model.8/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.808386,
+        "dtype": "si8",
+        "cosine": 0.954589,
+        "calibrated_cosine": 0.971729
+      },
+      {
+        "name": "/model.8/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.192011,
+        "dtype": "si8",
+        "cosine": 0.973053,
+        "calibrated_cosine": 0.983211
+      },
+      {
+        "name": "/model.8/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.041117,
+        "dtype": "si8",
+        "cosine": 0.966038,
+        "calibrated_cosine": 0.979307
+      },
+      {
+        "name": "/model.8/m/m.1/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 6.799308,
+        "dtype": "si8",
+        "cosine": 0.962508,
+        "calibrated_cosine": 0.976896
+      },
+      {
+        "name": "/model.8/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.389709,
+        "dtype": "si8",
+        "cosine": 0.967396,
+        "calibrated_cosine": 0.98025
+      },
+      {
+        "name": "/model.8/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.113431,
+        "dtype": "si8",
+        "cosine": 0.954501,
+        "calibrated_cosine": 0.970061
+      },
+      {
+        "name": "/model.8/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.552517,
+        "dtype": "si8",
+        "cosine": 0.967214,
+        "calibrated_cosine": 0.977135
+      },
+      {
+        "name": "/model.8/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.25026,
+        "dtype": "si8",
+        "cosine": 0.961363,
+        "calibrated_cosine": 0.972498
+      },
+      {
+        "name": "/model.8/m/m.2/Add",
+        "type": "Add",
+        "on": "BPU",
+        "threshold": 8.389709,
+        "dtype": "si8",
+        "cosine": 0.966084,
+        "calibrated_cosine": 0.97803
+      },
+      {
+        "name": "/model.8/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.643092,
+        "dtype": "si8",
+        "cosine": 0.951023,
+        "calibrated_cosine": 0.968271
+      },
+      {
+        "name": "/model.8/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.719059,
+        "dtype": "si8",
+        "cosine": 0.949783,
+        "calibrated_cosine": 0.969307
+      },
+      {
+        "name": "/model.8/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 8.857265,
+        "dtype": "si8",
+        "cosine": 0.962071,
+        "calibrated_cosine": 0.975879
+      },
+      {
+        "name": "/model.8/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 8.857265,
+        "dtype": "si8",
+        "cosine": 0.967943,
+        "calibrated_cosine": 0.978489
+      },
+      {
+        "name": "/model.8/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.198933,
+        "dtype": "si8",
+        "cosine": 0.958103,
+        "calibrated_cosine": 0.970908
+      },
+      {
+        "name": "/model.9/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.283607,
+        "dtype": "si8",
+        "cosine": 0.961178,
+        "calibrated_cosine": 0.97143
+      },
+      {
+        "name": "/model.9/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.159429,
+        "dtype": "si8",
+        "cosine": 0.960583,
+        "calibrated_cosine": 0.970662
+      },
+      {
+        "name": "/model.9/m/MaxPool",
+        "type": "MaxPool",
+        "on": "BPU",
+        "threshold": 5.114888,
+        "dtype": "si8",
+        "cosine": 0.979909,
+        "calibrated_cosine": 0.98412
+      },
+      {
+        "name": "/model.9/m_1/MaxPool",
+        "type": "MaxPool",
+        "on": "BPU",
+        "threshold": 5.114888,
+        "dtype": "si8",
+        "cosine": 0.987409,
+        "calibrated_cosine": 0.989914
+      },
+      {
+        "name": "/model.9/m_2/MaxPool",
+        "type": "MaxPool",
+        "on": "BPU",
+        "threshold": 5.114888,
+        "dtype": "si8",
+        "cosine": 0.992068,
+        "calibrated_cosine": 0.994072
+      },
+      {
+        "name": "/model.9/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 5.114888,
+        "dtype": "si8",
+        "cosine": 0.986963,
+        "calibrated_cosine": 0.989743
+      },
+      {
+        "name": "/model.9/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.237649,
+        "dtype": "si8",
+        "cosine": 0.966634,
+        "calibrated_cosine": 0.973686
+      },
+      {
+        "name": "/model.9/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.060206,
+        "dtype": "si8",
+        "cosine": 0.951429,
+        "calibrated_cosine": 0.96255
+      },
+      {
+        "name": "/model.10/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.740118,
+        "dtype": "si8",
+        "cosine": 0.971578,
+        "calibrated_cosine": 0.978524
+      },
+      {
+        "name": "/model.10/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.652267,
+        "dtype": "si8",
+        "cosine": 0.943589,
+        "calibrated_cosine": 0.95532
+      },
+      {
+        "name": "/model.11/Resize",
+        "type": "Resize",
+        "on": "BPU",
+        "threshold": 7.648635,
+        "dtype": "si8",
+        "cosine": 0.942622,
+        "calibrated_cosine": 0.955275
+      },
+      {
+        "name": "/model.12/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 7.648635,
+        "dtype": "si8",
+        "cosine": 0.942601,
+        "calibrated_cosine": 0.958438
+      },
+      {
+        "name": "/model.13/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.923896,
+        "dtype": "si8",
+        "cosine": 0.961351,
+        "calibrated_cosine": 0.971646
+      },
+      {
+        "name": "/model.13/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.557005,
+        "dtype": "si8",
+        "cosine": 0.94266,
+        "calibrated_cosine": 0.958306
+      },
+      {
+        "name": "/model.13/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.331972,
+        "dtype": "si8",
+        "cosine": 0.9528,
+        "calibrated_cosine": 0.965861
+      },
+      {
+        "name": "/model.13/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.075337,
+        "dtype": "si8",
+        "cosine": 0.939299,
+        "calibrated_cosine": 0.955355
+      },
+      {
+        "name": "/model.13/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.051571,
+        "dtype": "si8",
+        "cosine": 0.954642,
+        "calibrated_cosine": 0.966724
+      },
+      {
+        "name": "/model.13/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.524504,
+        "dtype": "si8",
+        "cosine": 0.934022,
+        "calibrated_cosine": 0.950937
+      },
+      {
+        "name": "/model.13/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.757772,
+        "dtype": "si8",
+        "cosine": 0.944597,
+        "calibrated_cosine": 0.959418
+      },
+      {
+        "name": "/model.13/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.793681,
+        "dtype": "si8",
+        "cosine": 0.916224,
+        "calibrated_cosine": 0.93776
+      },
+      {
+        "name": "/model.13/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.663446,
+        "dtype": "si8",
+        "cosine": 0.940595,
+        "calibrated_cosine": 0.955994
+      },
+      {
+        "name": "/model.13/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.523933,
+        "dtype": "si8",
+        "cosine": 0.917146,
+        "calibrated_cosine": 0.936879
+      },
+      {
+        "name": "/model.13/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.04238,
+        "dtype": "si8",
+        "cosine": 0.933057,
+        "calibrated_cosine": 0.949232
+      },
+      {
+        "name": "/model.13/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.286141,
+        "dtype": "si8",
+        "cosine": 0.899022,
+        "calibrated_cosine": 0.924071
+      },
+      {
+        "name": "/model.13/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.639232,
+        "dtype": "si8",
+        "cosine": 0.932138,
+        "calibrated_cosine": 0.948359
+      },
+      {
+        "name": "/model.13/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.962058,
+        "dtype": "si8",
+        "cosine": 0.908578,
+        "calibrated_cosine": 0.930397
+      },
+      {
+        "name": "/model.13/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.923896,
+        "dtype": "si8",
+        "cosine": 0.959126,
+        "calibrated_cosine": 0.967898
+      },
+      {
+        "name": "/model.13/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.540499,
+        "dtype": "si8",
+        "cosine": 0.950334,
+        "calibrated_cosine": 0.964724
+      },
+      {
+        "name": "/model.13/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 5.865945,
+        "dtype": "si8",
+        "cosine": 0.9275,
+        "calibrated_cosine": 0.945989
+      },
+      {
+        "name": "/model.13/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.865945,
+        "dtype": "si8",
+        "cosine": 0.950955,
+        "calibrated_cosine": 0.964113
+      },
+      {
+        "name": "/model.13/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.75953,
+        "dtype": "si8",
+        "cosine": 0.934418,
+        "calibrated_cosine": 0.953101
+      },
+      {
+        "name": "/model.14/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.769019,
+        "dtype": "si8",
+        "cosine": 0.947919,
+        "calibrated_cosine": 0.962739
+      },
+      {
+        "name": "/model.14/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.771904,
+        "dtype": "si8",
+        "cosine": 0.936352,
+        "calibrated_cosine": 0.952278
+      },
+      {
+        "name": "/model.15/Resize",
+        "type": "Resize",
+        "on": "BPU",
+        "threshold": 5.47953,
+        "dtype": "si8",
+        "cosine": 0.936375,
+        "calibrated_cosine": 0.952254
+      },
+      {
+        "name": "/model.16/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 5.47953,
+        "dtype": "si8",
+        "cosine": 0.93522,
+        "calibrated_cosine": 0.957724
+      },
+      {
+        "name": "/model.17/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.195457,
+        "dtype": "si8",
+        "cosine": 0.968827,
+        "calibrated_cosine": 0.979498
+      },
+      {
+        "name": "/model.17/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.422194,
+        "dtype": "si8",
+        "cosine": 0.969508,
+        "calibrated_cosine": 0.979445
+      },
+      {
+        "name": "/model.17/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 2.777443,
+        "dtype": "si8",
+        "cosine": 0.956292,
+        "calibrated_cosine": 0.970803
+      },
+      {
+        "name": "/model.17/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.54019,
+        "dtype": "si8",
+        "cosine": 0.962245,
+        "calibrated_cosine": 0.974096
+      },
+      {
+        "name": "/model.17/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.639503,
+        "dtype": "si8",
+        "cosine": 0.942682,
+        "calibrated_cosine": 0.960829
+      },
+      {
+        "name": "/model.17/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.659942,
+        "dtype": "si8",
+        "cosine": 0.937223,
+        "calibrated_cosine": 0.956088
+      },
+      {
+        "name": "/model.17/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.760063,
+        "dtype": "si8",
+        "cosine": 0.938343,
+        "calibrated_cosine": 0.95706
+      },
+      {
+        "name": "/model.17/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.419816,
+        "dtype": "si8",
+        "cosine": 0.924242,
+        "calibrated_cosine": 0.948654
+      },
+      {
+        "name": "/model.17/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.873445,
+        "dtype": "si8",
+        "cosine": 0.933486,
+        "calibrated_cosine": 0.953598
+      },
+      {
+        "name": "/model.17/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 4.958195,
+        "dtype": "si8",
+        "cosine": 0.925857,
+        "calibrated_cosine": 0.949188
+      },
+      {
+        "name": "/model.17/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.922178,
+        "dtype": "si8",
+        "cosine": 0.94007,
+        "calibrated_cosine": 0.958276
+      },
+      {
+        "name": "/model.17/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.594586,
+        "dtype": "si8",
+        "cosine": 0.917664,
+        "calibrated_cosine": 0.943309
+      },
+      {
+        "name": "/model.17/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 3.909248,
+        "dtype": "si8",
+        "cosine": 0.92812,
+        "calibrated_cosine": 0.948115
+      },
+      {
+        "name": "/model.17/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.005146,
+        "dtype": "si8",
+        "cosine": 0.931217,
+        "calibrated_cosine": 0.950969
+      },
+      {
+        "name": "/model.17/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.195457,
+        "dtype": "si8",
+        "cosine": 0.960295,
+        "calibrated_cosine": 0.972847
+      },
+      {
+        "name": "/model.17/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 5.747108,
+        "dtype": "si8",
+        "cosine": 0.966147,
+        "calibrated_cosine": 0.977036
+      },
+      {
+        "name": "/model.17/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 5.696809,
+        "dtype": "si8",
+        "cosine": 0.949515,
+        "calibrated_cosine": 0.964629
+      },
+      {
+        "name": "/model.17/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.696809,
+        "dtype": "si8",
+        "cosine": 0.929008,
+        "calibrated_cosine": 0.949057
+      },
+      {
+        "name": "/model.17/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 20.058529,
+        "dtype": "si8",
+        "cosine": 0.939483,
+        "calibrated_cosine": 0.956026
+      },
+      {
+        "name": "/model.18/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 20.052982,
+        "dtype": "si8",
+        "cosine": 0.935977,
+        "calibrated_cosine": 0.951078
+      },
+      {
+        "name": "/model.18/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.06825,
+        "dtype": "si8",
+        "cosine": 0.925234,
+        "calibrated_cosine": 0.944049
+      },
+      {
+        "name": "/model.19/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 5.762633,
+        "dtype": "si8",
+        "cosine": 0.930215,
+        "calibrated_cosine": 0.947708
+      },
+      {
+        "name": "/model.20/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.762633,
+        "dtype": "si8",
+        "cosine": 0.92912,
+        "calibrated_cosine": 0.945824
+      },
+      {
+        "name": "/model.20/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.054993,
+        "dtype": "si8",
+        "cosine": 0.916916,
+        "calibrated_cosine": 0.934539
+      },
+      {
+        "name": "/model.20/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.691517,
+        "dtype": "si8",
+        "cosine": 0.916889,
+        "calibrated_cosine": 0.933583
+      },
+      {
+        "name": "/model.20/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.032699,
+        "dtype": "si8",
+        "cosine": 0.90217,
+        "calibrated_cosine": 0.921436
+      },
+      {
+        "name": "/model.20/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.763787,
+        "dtype": "si8",
+        "cosine": 0.913147,
+        "calibrated_cosine": 0.930105
+      },
+      {
+        "name": "/model.20/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.873847,
+        "dtype": "si8",
+        "cosine": 0.892199,
+        "calibrated_cosine": 0.911605
+      },
+      {
+        "name": "/model.20/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.860281,
+        "dtype": "si8",
+        "cosine": 0.89902,
+        "calibrated_cosine": 0.916721
+      },
+      {
+        "name": "/model.20/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.733487,
+        "dtype": "si8",
+        "cosine": 0.870059,
+        "calibrated_cosine": 0.891488
+      },
+      {
+        "name": "/model.20/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.036987,
+        "dtype": "si8",
+        "cosine": 0.908804,
+        "calibrated_cosine": 0.924724
+      },
+      {
+        "name": "/model.20/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.410064,
+        "dtype": "si8",
+        "cosine": 0.889181,
+        "calibrated_cosine": 0.906708
+      },
+      {
+        "name": "/model.20/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.339491,
+        "dtype": "si8",
+        "cosine": 0.90437,
+        "calibrated_cosine": 0.9198
+      },
+      {
+        "name": "/model.20/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.824242,
+        "dtype": "si8",
+        "cosine": 0.867238,
+        "calibrated_cosine": 0.889147
+      },
+      {
+        "name": "/model.20/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.626233,
+        "dtype": "si8",
+        "cosine": 0.901706,
+        "calibrated_cosine": 0.919605
+      },
+      {
+        "name": "/model.20/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.872731,
+        "dtype": "si8",
+        "cosine": 0.900955,
+        "calibrated_cosine": 0.920082
+      },
+      {
+        "name": "/model.20/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.762633,
+        "dtype": "si8",
+        "cosine": 0.941276,
+        "calibrated_cosine": 0.958697
+      },
+      {
+        "name": "/model.20/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.656521,
+        "dtype": "si8",
+        "cosine": 0.943234,
+        "calibrated_cosine": 0.958408
+      },
+      {
+        "name": "/model.20/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 7.096304,
+        "dtype": "si8",
+        "cosine": 0.922516,
+        "calibrated_cosine": 0.939622
+      },
+      {
+        "name": "/model.20/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.096304,
+        "dtype": "si8",
+        "cosine": 0.923003,
+        "calibrated_cosine": 0.940018
+      },
+      {
+        "name": "/model.20/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 20.354685,
+        "dtype": "si8",
+        "cosine": 0.934183,
+        "calibrated_cosine": 0.948754
+      },
+      {
+        "name": "/model.21/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 20.348688,
+        "dtype": "si8",
+        "cosine": 0.951786,
+        "calibrated_cosine": 0.961784
+      },
+      {
+        "name": "/model.21/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.867153,
+        "dtype": "si8",
+        "cosine": 0.948437,
+        "calibrated_cosine": 0.959743
+      },
+      {
+        "name": "/model.22/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 7.409256,
+        "dtype": "si8",
+        "cosine": 0.946147,
+        "calibrated_cosine": 0.957419
+      },
+      {
+        "name": "/model.23/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.409256,
+        "dtype": "si8",
+        "cosine": 0.954392,
+        "calibrated_cosine": 0.963575
+      },
+      {
+        "name": "/model.23/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.17582,
+        "dtype": "si8",
+        "cosine": 0.950066,
+        "calibrated_cosine": 0.959503
+      },
+      {
+        "name": "/model.23/m/m.0/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.840659,
+        "dtype": "si8",
+        "cosine": 0.952764,
+        "calibrated_cosine": 0.961543
+      },
+      {
+        "name": "/model.23/m/m.0/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.362172,
+        "dtype": "si8",
+        "cosine": 0.948563,
+        "calibrated_cosine": 0.958233
+      },
+      {
+        "name": "/model.23/m/m.0/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.235933,
+        "dtype": "si8",
+        "cosine": 0.962197,
+        "calibrated_cosine": 0.969691
+      },
+      {
+        "name": "/model.23/m/m.0/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.205166,
+        "dtype": "si8",
+        "cosine": 0.950423,
+        "calibrated_cosine": 0.959603
+      },
+      {
+        "name": "/model.23/m/m.1/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.458623,
+        "dtype": "si8",
+        "cosine": 0.94441,
+        "calibrated_cosine": 0.954356
+      },
+      {
+        "name": "/model.23/m/m.1/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.779977,
+        "dtype": "si8",
+        "cosine": 0.938703,
+        "calibrated_cosine": 0.949361
+      },
+      {
+        "name": "/model.23/m/m.1/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.245312,
+        "dtype": "si8",
+        "cosine": 0.953245,
+        "calibrated_cosine": 0.961704
+      },
+      {
+        "name": "/model.23/m/m.1/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.671168,
+        "dtype": "si8",
+        "cosine": 0.945295,
+        "calibrated_cosine": 0.954737
+      },
+      {
+        "name": "/model.23/m/m.2/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 6.974833,
+        "dtype": "si8",
+        "cosine": 0.954452,
+        "calibrated_cosine": 0.961697
+      },
+      {
+        "name": "/model.23/m/m.2/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 7.803554,
+        "dtype": "si8",
+        "cosine": 0.938899,
+        "calibrated_cosine": 0.948814
+      },
+      {
+        "name": "/model.23/m/m.2/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 5.697057,
+        "dtype": "si8",
+        "cosine": 0.953624,
+        "calibrated_cosine": 0.961444
+      },
+      {
+        "name": "/model.23/m/m.2/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.538267,
+        "dtype": "si8",
+        "cosine": 0.953492,
+        "calibrated_cosine": 0.961394
+      },
+      {
+        "name": "/model.23/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.409256,
+        "dtype": "si8",
+        "cosine": 0.949822,
+        "calibrated_cosine": 0.960035
+      },
+      {
+        "name": "/model.23/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 8.097116,
+        "dtype": "si8",
+        "cosine": 0.949518,
+        "calibrated_cosine": 0.959241
+      },
+      {
+        "name": "/model.23/Concat",
+        "type": "Concat",
+        "on": "BPU",
+        "threshold": 7.090631,
+        "dtype": "si8",
+        "cosine": 0.951348,
+        "calibrated_cosine": 0.960181
+      },
+      {
+        "name": "/model.23/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 7.090631,
+        "dtype": "si8",
+        "cosine": 0.95768,
+        "calibrated_cosine": 0.965777
+      },
+      {
+        "name": "/model.23/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 16.40543,
+        "dtype": "si8",
+        "cosine": 0.962172,
+        "calibrated_cosine": 0.969877
+      },
+      {
+        "name": "/model.24/proto/cv1/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 20.052982,
+        "dtype": "si8",
+        "cosine": 0.952076,
+        "calibrated_cosine": 0.966018
+      },
+      {
+        "name": "/model.24/proto/cv1/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.227313,
+        "dtype": "si8",
+        "cosine": 0.936401,
+        "calibrated_cosine": 0.955215
+      },
+      {
+        "name": "/model.24/proto/upsample/Resize",
+        "type": "Resize",
+        "on": "BPU",
+        "threshold": 4.727914,
+        "dtype": "si8",
+        "cosine": 0.936442,
+        "calibrated_cosine": 0.955269
+      },
+      {
+        "name": "/model.24/proto/cv2/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.727914,
+        "dtype": "si8",
+        "cosine": 0.951807,
+        "calibrated_cosine": 0.966236
+      },
+      {
+        "name": "/model.24/proto/cv2/act/Mul",
+        "type": "HzSwish",
+        "on": "BPU",
+        "threshold": 6.281854,
+        "dtype": "si8",
+        "cosine": 0.931449,
+        "calibrated_cosine": 0.950018
+      },
+      {
+        "name": "/model.24/proto/cv3/conv/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 4.42006,
+        "dtype": "si16",
+        "cosine": 0.948871,
+        "calibrated_cosine": 0.962261
+      },
+      {
+        "name": "/model.24/proto/cv3/act/Mul",
+        "type": "HzSwish",
+        "on": "--",
+        "threshold": 4.876244,
+        "dtype": "--",
+        "cosine": null,
+        "calibrated_cosine": 0.967856
+      },
+      {
+        "name": "/model.24/m.0/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 20.052982,
+        "dtype": "si32",
+        "cosine": 0.999033,
+        "calibrated_cosine": 0.999285
+      },
+      {
+        "name": "/model.24/m.1/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 20.348688,
+        "dtype": "si32",
+        "cosine": 0.999257,
+        "calibrated_cosine": 0.999453
+      },
+      {
+        "name": "/model.24/m.2/Conv",
+        "type": "Conv",
+        "on": "BPU",
+        "threshold": 16.388577,
+        "dtype": "si32",
+        "cosine": 0.999523,
+        "calibrated_cosine": 0.999638
+      },
+      {
+        "name": "/model.24/Transpose",
+        "type": "Transpose",
+        "on": "BPU",
+        "threshold": null,
+        "dtype": "f32",
+        "cosine": 0.999032,
+        "calibrated_cosine": 0.999284
+      },
+      {
+        "name": "/model.24/Transpose_1",
+        "type": "Transpose",
+        "on": "BPU",
+        "threshold": null,
+        "dtype": "f32",
+        "cosine": 0.999256,
+        "calibrated_cosine": 0.999453
+      },
+      {
+        "name": "/model.24/Transpose_2",
+        "type": "Transpose",
+        "on": "BPU",
+        "threshold": null,
+        "dtype": "f32",
+        "cosine": 0.999523,
+        "calibrated_cosine": 0.999638
+      },
+      {
+        "name": "/model.24/Transpose_3",
+        "type": "Transpose",
+        "on": "BPU",
+        "threshold": 4.839341,
+        "dtype": "f32",
+        "cosine": 0.955112,
+        "calibrated_cosine": 0.967855
+      }
+    ]
+  },
+  "subgraphs": [
+    {
+      "name": "model_nashe_640x640_nv12",
+      "perf": {
+        "latency_ms": 8.6009,
+        "fps": 116.27,
+        "ddr_mb_per_frame": 113.51385498046875
+      }
+    }
+  ],
+  "aggregate": {
+    "latency_ms": 8.6009,
+    "fps_derived": 116.26690230092201,
+    "ddr_mb_per_frame": 113.51385498046875,
+    "derivation": "sum of compiler subgraph estimates, excludes CPU"
+  },
+  "provenance": {
+    "artifact_sha256": "a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31",
+    "oe_html_sha256": "52db0162d0554cd53af8cfb7cde08592425f9b68810186a81ae3f455e48ca012",
+    "files": {
+      "model_nashe_640x640_nv12.json": "6f21d46d6ed5467fc9995bf78e4eb0a0b99c4153b99b0d4e82aaafdb7604a783",
+      "model_nashe_640x640_nv12_node_info.csv": "a78318a4ea8614bd2e4a88a75e54ea55700bf05e17e09d6aab3ec978358cce80"
+    }
+  }
+}

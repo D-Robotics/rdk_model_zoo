@@ -1,0 +1,4642 @@
+schema_version: 1
+id: yolov5/yolov5/seg
+name: YOLOv5 Seg
+domain: vision
+source: yolov5
+provider: ultralytics
+family: yolov5
+task: seg
+description:
+  zh: "YOLOv5 v7.0 Segment 在 CSPDarknet 主干与 FPN/PAN 锚框检测头之外预测掩码系数，结合原型掩码生成实例分割结果。"
+  en: "YOLOv5 v7.0 Segment adds a mask-coefficient branch to its CSPDarknet and FPN/PAN anchor heads, combining coefficients with prototype masks for instance segmentation."
+license:
+  name: GPL-3.0
+  url: https://www.gnu.org/licenses/gpl-3.0.en.html
+sample_path: samples/vision/yolov5
+variants:
+- size: n
+  model:
+    parameter_count: 1991549
+    gflops: 7.187456
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 × THOP MACs for 1×3×640×640, THOP
+      2.2.6
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox pad 114
+  platforms:
+  - platform: x5
+    status: released
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+      size_bytes: 2825173
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.269402447504021
+        mask_ap: 0.2260029303149214
+      runtime:
+        box_ap: 0.2416117176024105
+        mask_ap: 0.20641552303931096
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 14.022177333333333
+        observed_min_latency_ms: 13.897
+        observed_max_latency_ms: 19.511999
+        aggregate_fps: 71.270173
+      - threads: 2
+        average_latency_ms: 14.582349666666666
+        observed_min_latency_ms: 14.273
+        observed_max_latency_ms: 26.288
+        aggregate_fps: 136.681296
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 314945.942689
+        metrics_ms:
+          preprocess:
+            mean: 1.824917
+            p50: 1.800409
+            p95: 1.899434
+            min: 1.754284
+            max: 3.5799
+          runtime:
+            mean: 81.842797
+            p50: 81.851302
+            p95: 81.981591
+            min: 81.64299
+            max: 82.575986
+          postprocess:
+            mean: 441.128853
+            p50: 441.095316
+            p95: 441.539401
+            min: 439.996095
+            max: 443.14124
+          end_to_end:
+            mean: 524.796567
+            p50: 524.711608
+            p95: 525.262371
+            min: 523.677492
+            max: 528.17493
+        throughput_fps: 1.905089
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 314400.216412
+        metrics_ms:
+          preprocess:
+            mean: 2.00981
+            p50: 1.897574
+            p95: 2.201771
+            min: 1.836866
+            max: 11.084157
+          runtime:
+            mean: 82.26434
+            p50: 82.321865
+            p95: 82.705375
+            min: 81.688951
+            max: 85.902475
+          postprocess:
+            mean: 439.432734
+            p50: 439.741826
+            p95: 441.349744
+            min: 435.984959
+            max: 449.437315
+          end_to_end:
+            mean: 523.706883
+            p50: 523.964285
+            p95: 525.837793
+            min: 520.11515
+            max: 533.755014
+        throughput_fps: 3.816791
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      onnx_sha256: c90cbd755b47a3cd86d21a3e1edf8d741b3389ea854048b773d392a6a29b61f3
+      build_id: runs/x5/yolov5n-seg-02
+      oe_reports:
+        work/.ultralytics-yolo-y8n1s0we/bpu_model_output/main_graph_subgraph_0.html: 41c47898f91c72ec86d40c3c514e15363fb19e678be75867ad50af1296d48a6c
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-seg.pt
+      config_sha256: 85204f67994aa279d355efd5d8f9c05a956feb09351935830c12af54d2c6ce64
+      toolchain_image: openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
+      toolchain_image_id: sha256:9c536e7bbdcaf842ab68f7f335185aa61ef5c2536ee61e6f53fc7a45f1bf81c0
+      precision_policy: int8
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 15c766573d7452fd7b9e96ff669ff4c75c033ebb25f583dcfff391c19489d20d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+  - platform: s100
+    status: released
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+      size_bytes: 15702040
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.269402447504021
+        mask_ap: 0.2260029303149214
+      runtime:
+        box_ap: 0.24195611801865563
+        mask_ap: 0.20786419044012058
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.748385
+        observed_min_latency_ms: 1.704
+        observed_max_latency_ms: 2.155
+        aggregate_fps: 564.289
+      - threads: 2
+        average_latency_ms: 2.922528333333333
+        observed_min_latency_ms: 2.208
+        observed_max_latency_ms: 3.579
+        aggregate_fps: 677.323
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 102830.982838
+        metrics_ms:
+          preprocess:
+            mean: 0.683903
+            p50: 0.679206
+            p95: 0.717249
+            min: 0.661948
+            max: 0.845515
+          runtime:
+            mean: 15.855125
+            p50: 15.809134
+            p95: 16.024198
+            min: 15.728615
+            max: 17.07324
+          postprocess:
+            mean: 154.810824
+            p50: 154.758773
+            p95: 155.128519
+            min: 154.414728
+            max: 156.749256
+          end_to_end:
+            mean: 171.349852
+            p50: 171.284827
+            p95: 171.768249
+            min: 170.898229
+            max: 173.233843
+        throughput_fps: 5.834817
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 102870.920805
+        metrics_ms:
+          preprocess:
+            mean: 0.741992
+            p50: 0.721837
+            p95: 0.775113
+            min: 0.654452
+            max: 2.926355
+          runtime:
+            mean: 15.910681
+            p50: 15.860235
+            p95: 16.213421
+            min: 15.612923
+            max: 17.355613
+          postprocess:
+            mean: 154.754837
+            p50: 154.686539
+            p95: 155.069341
+            min: 154.420706
+            max: 159.237208
+          end_to_end:
+            mean: 171.407511
+            p50: 171.331649
+            p95: 172.016235
+            min: 170.849789
+            max: 176.076467
+        throughput_fps: 11.665104
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      onnx_sha256: e22073059f28968deb84d05a43e8c4b4b9e4a741fa04ae75ddb60208fd2b5822
+      build_id: runs/s100/yolov5n-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-vgiifbuw/bpu_model_output/model_nashe_640x640_nv12.html: 39293dcebf2d7cb05b35efcf2e0539e7c8926c71c804cedee5f5683c9a919ed0
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-seg.pt
+      config_sha256: 2acf5147656f03d82a4c43c83d5b9e71cbb9aa7fed2d34bb770e91d7eeaa3efb
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+  - platform: s100p
+    status: released
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+      size_bytes: 15620888
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.269402447504021
+        mask_ap: 0.2260029303149214
+      runtime:
+        box_ap: 0.24195611801865563
+        mask_ap: 0.20786419044012058
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.3831583333333333
+        observed_min_latency_ms: 1.343
+        observed_max_latency_ms: 1.95
+        aggregate_fps: 712.101
+      - threads: 2
+        average_latency_ms: 2.2741366666666667
+        observed_min_latency_ms: 1.644
+        observed_max_latency_ms: 2.712
+        aggregate_fps: 869.724
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 77471.090561
+        metrics_ms:
+          preprocess:
+            mean: 0.529232
+            p50: 0.525908
+            p95: 0.548596
+            min: 0.511408
+            max: 1.025867
+          runtime:
+            mean: 12.325597
+            p50: 12.296677
+            p95: 12.44845
+            min: 12.218823
+            max: 12.666836
+          postprocess:
+            mean: 116.232982
+            p50: 116.212996
+            p95: 116.397011
+            min: 115.907635
+            max: 120.154349
+          end_to_end:
+            mean: 129.087812
+            p50: 129.059331
+            p95: 129.293345
+            min: 128.706196
+            max: 133.075059
+        throughput_fps: 7.744824
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 77534.764006
+        metrics_ms:
+          preprocess:
+            mean: 0.554133
+            p50: 0.548871
+            p95: 0.581034
+            min: 0.508133
+            max: 1.663602
+          runtime:
+            mean: 12.436662
+            p50: 12.426744
+            p95: 12.654832
+            min: 11.87021
+            max: 14.031422
+          postprocess:
+            mean: 116.199099
+            p50: 116.178894
+            p95: 116.39189
+            min: 115.920437
+            max: 118.658631
+          end_to_end:
+            mean: 129.189894
+            p50: 129.151893
+            p95: 129.512697
+            min: 128.542546
+            max: 131.688013
+        throughput_fps: 15.476929
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      onnx_sha256: e22073059f28968deb84d05a43e8c4b4b9e4a741fa04ae75ddb60208fd2b5822
+      build_id: runs/s100p/yolov5n-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-nspdg1nb/bpu_model_output/model_nashm_640x640_nv12.html: 29113684d8d0ff8284e56db4453974340d1ec7fc931b3b9c39e9615350754b85
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-seg.pt
+      config_sha256: 43b6a44c135f78963f51d6b5bb1d691c4e8985c8135ecd0c88c8fbc5f0f94a8a
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+  - platform: s600
+    status: released
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+      size_bytes: 4089824
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.269402447504021
+        mask_ap: 0.2260029303149214
+      runtime:
+        box_ap: 0.24252681724970096
+        mask_ap: 0.20840407407926265
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 0.82427
+        observed_min_latency_ms: 0.803
+        observed_max_latency_ms: 1.163
+        aggregate_fps: 1188.432
+      - threads: 2
+        average_latency_ms: 1.15517
+        observed_min_latency_ms: 0.968
+        observed_max_latency_ms: 1.689
+        aggregate_fps: 1699.986
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 181699.281526
+        metrics_ms:
+          preprocess:
+            mean: 0.434668
+            p50: 0.424787
+            p95: 0.521076
+            min: 0.413575
+            max: 0.622376
+          runtime:
+            mean: 15.302619
+            p50: 15.348053
+            p95: 15.487524
+            min: 15.054603
+            max: 15.904653
+          postprocess:
+            mean: 287.068153
+            p50: 286.924806
+            p95: 287.507994
+            min: 286.504883
+            max: 296.158232
+          end_to_end:
+            mean: 302.805439
+            p50: 302.67711
+            p95: 303.327881
+            min: 302.060037
+            max: 312.11706
+        throughput_fps: 3.302159
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 181895.203627
+        metrics_ms:
+          preprocess:
+            mean: 0.462736
+            p50: 0.430238
+            p95: 0.530926
+            min: 0.412825
+            max: 5.614701
+          runtime:
+            mean: 15.238019
+            p50: 15.180628
+            p95: 15.533837
+            min: 14.943228
+            max: 16.509578
+          postprocess:
+            mean: 287.415643
+            p50: 287.403004
+            p95: 287.716004
+            min: 287.004227
+            max: 288.382929
+          end_to_end:
+            mean: 303.116398
+            p50: 303.069106
+            p95: 303.559881
+            min: 302.61708
+            max: 308.721457
+        throughput_fps: 6.597205
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      onnx_sha256: e22073059f28968deb84d05a43e8c4b4b9e4a741fa04ae75ddb60208fd2b5822
+      build_id: runs/s600/yolov5n-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-hfxp3dji/bpu_model_output/model_nashp_640x640_nv12.html: f5d3810a760d148e1cf52d27ea29b13e591824dc0f903919ffd3120e053206bd
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:1ee00e5e14e3863898c5446c62734776759e29be08fd1c174774992f7aaa9985
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-seg.pt
+      config_sha256: 341ce46c43a05818de8c4aa86caa8d13928fd6873f398e8a6517d309e3e575e7
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+- size: s
+  model:
+    parameter_count: 7621277
+    gflops: 26.5842688
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 × THOP MACs for 1×3×640×640, THOP
+      2.2.6
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox pad 114
+  platforms:
+  - platform: x5
+    status: released
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+      size_bytes: 8133590
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.37161302787876505
+        mask_ap: 0.3070604169917491
+      runtime:
+        box_ap: 0.3540631952713031
+        mask_ap: 0.2971224301769304
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 19.88502833333333
+        observed_min_latency_ms: 19.777
+        observed_max_latency_ms: 25.593
+        aggregate_fps: 50.253731
+      - threads: 2
+        average_latency_ms: 20.854730666666665
+        observed_min_latency_ms: 20.288
+        observed_max_latency_ms: 36.970001
+        aggregate_fps: 95.570179
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 313208.521594
+        metrics_ms:
+          preprocess:
+            mean: 1.820117
+            p50: 1.796247
+            p95: 1.906265
+            min: 1.762414
+            max: 2.757913
+          runtime:
+            mean: 87.74969
+            p50: 87.746063
+            p95: 87.855547
+            min: 87.608376
+            max: 88.016876
+          postprocess:
+            mean: 432.327868
+            p50: 432.369349
+            p95: 432.680157
+            min: 431.751349
+            max: 435.570511
+          end_to_end:
+            mean: 521.897674
+            p50: 521.935785
+            p95: 522.276349
+            min: 521.25739
+            max: 525.401843
+        throughput_fps: 1.915657
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 314928.838207
+        metrics_ms:
+          preprocess:
+            mean: 1.990774
+            p50: 1.941934
+            p95: 2.107272
+            min: 1.845081
+            max: 11.124026
+          runtime:
+            mean: 87.886996
+            p50: 87.84798
+            p95: 88.159011
+            min: 87.470543
+            max: 95.731573
+          postprocess:
+            mean: 434.824562
+            p50: 434.649511
+            p95: 435.641654
+            min: 433.905952
+            max: 437.397674
+          end_to_end:
+            mean: 524.702332
+            p50: 524.45967
+            p95: 525.469517
+            min: 523.766552
+            max: 536.265617
+        throughput_fps: 3.810385
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      onnx_sha256: 172c850203dfd56b678830361a9e154ee081ed569d190a44ee9d6a32c25a163c
+      build_id: runs/x5/yolov5s-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-embv5idv/bpu_model_output/main_graph_subgraph_0.html: aa288b3868debd5a3d3a583b64f285efef07639f14cb3f3b6548798a6b01504b
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5s-seg.pt
+      config_sha256: 8ed499e2f9192ea7a7fad06f349329e0c340706d5733c5b6c532d7cffcc0477a
+      toolchain_image: openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
+      toolchain_image_id: sha256:9c536e7bbdcaf842ab68f7f335185aa61ef5c2536ee61e6f53fc7a45f1bf81c0
+      precision_policy: int8
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: c833a5e2bde3d2f1545bb53681ab9d951bc75f59d182c8a64500ef8feb1e177c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+  - platform: s100
+    status: released
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+      size_bytes: 21747040
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.37161302787876505
+        mask_ap: 0.3070604169917491
+      runtime:
+        box_ap: 0.35552150137487615
+        mask_ap: 0.29771177048389436
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 2.6825133333333335
+        observed_min_latency_ms: 2.63
+        observed_max_latency_ms: 3.238
+        aggregate_fps: 370.379
+      - threads: 2
+        average_latency_ms: 4.776096666666667
+        observed_min_latency_ms: 2.984
+        observed_max_latency_ms: 5.3
+        aggregate_fps: 415.793
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 102558.140555
+        metrics_ms:
+          preprocess:
+            mean: 0.683323
+            p50: 0.67803
+            p95: 0.711889
+            min: 0.665031
+            max: 1.21449
+          runtime:
+            mean: 16.772209
+            p50: 16.721655
+            p95: 16.955257
+            min: 16.6473
+            max: 18.701879
+          postprocess:
+            mean: 153.439513
+            p50: 153.380945
+            p95: 153.777366
+            min: 153.139094
+            max: 157.879164
+          end_to_end:
+            mean: 170.895045
+            p50: 170.825778
+            p95: 171.282434
+            min: 170.555702
+            max: 175.226948
+        throughput_fps: 5.85034
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 102671.44126
+        metrics_ms:
+          preprocess:
+            mean: 0.729947
+            p50: 0.718147
+            p95: 0.771866
+            min: 0.66591
+            max: 2.061428
+          runtime:
+            mean: 16.917628
+            p50: 16.85855
+            p95: 17.273456
+            min: 16.553515
+            max: 19.603574
+          postprocess:
+            mean: 153.409038
+            p50: 153.324998
+            p95: 153.843647
+            min: 153.022365
+            max: 157.101628
+          end_to_end:
+            mean: 171.056613
+            p50: 170.967945
+            p95: 171.660287
+            min: 170.405019
+            max: 175.006336
+        throughput_fps: 11.687768
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      onnx_sha256: 3f52ec828cd06be6804db8306b1338556889396f61a9c6b8f06c715ec54c9095
+      build_id: runs/s100/yolov5s-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-8_ly4vty/bpu_model_output/model_nashe_640x640_nv12.html: a77804b805c85e7b479bf8390330b96b48b143d9eee105297971f18aaba4d5fd
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5s-seg.pt
+      config_sha256: 053125a3daf97ce298eb183284865667a79bb656b19a0ed8ec52ca25e00f00fc
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+  - platform: s100p
+    status: released
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+      size_bytes: 21623136
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.37161302787876505
+        mask_ap: 0.3070604169917491
+      runtime:
+        box_ap: 0.35552150137487615
+        mask_ap: 0.29771177048389436
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.9847249999999999
+        observed_min_latency_ms: 1.942
+        observed_max_latency_ms: 2.318
+        aggregate_fps: 498.975
+      - threads: 2
+        average_latency_ms: 3.4660233333333332
+        observed_min_latency_ms: 2.219
+        observed_max_latency_ms: 3.953
+        aggregate_fps: 571.909
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 77188.35824
+        metrics_ms:
+          preprocess:
+            mean: 0.52825
+            p50: 0.52602
+            p95: 0.542636
+            min: 0.512632
+            max: 0.732461
+          runtime:
+            mean: 12.956635
+            p50: 12.924246
+            p95: 13.075038
+            min: 12.865493
+            max: 13.525731
+          postprocess:
+            mean: 115.131591
+            p50: 115.094729
+            p95: 115.351816
+            min: 114.936592
+            max: 116.29552
+          end_to_end:
+            mean: 128.616475
+            p50: 128.597201
+            p95: 128.889306
+            min: 128.357763
+            max: 129.864424
+        throughput_fps: 7.773193
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 77261.6473
+        metrics_ms:
+          preprocess:
+            mean: 0.565152
+            p50: 0.558033
+            p95: 0.610167
+            min: 0.508258
+            max: 1.387945
+          runtime:
+            mean: 12.992017
+            p50: 12.985264
+            p95: 13.213247
+            min: 12.491381
+            max: 14.825066
+          postprocess:
+            mean: 115.17388
+            p50: 115.147362
+            p95: 115.349256
+            min: 114.895826
+            max: 118.703627
+          end_to_end:
+            mean: 128.73105
+            p50: 128.689477
+            p95: 129.021428
+            min: 128.237029
+            max: 132.3684
+        throughput_fps: 15.531639
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      onnx_sha256: 3f52ec828cd06be6804db8306b1338556889396f61a9c6b8f06c715ec54c9095
+      build_id: runs/s100p/yolov5s-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-8jt8ps46/bpu_model_output/model_nashm_640x640_nv12.html: d547c47ae47954312a6ad50dcddfd9112c1891f6a14eb6a1a3edb4985e44c35a
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5s-seg.pt
+      config_sha256: e3c9068861ab7a7fd3a979335269d32d8651a5e564ccc8d4b63c2b00393072ed
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+  - platform: s600
+    status: released
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+      size_bytes: 10003888
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.37161302787876505
+        mask_ap: 0.3070604169917491
+      runtime:
+        box_ap: 0.3551404266585659
+        mask_ap: 0.2976470393381362
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.1737783333333334
+        observed_min_latency_ms: 1.15
+        observed_max_latency_ms: 1.455
+        aggregate_fps: 838.729
+      - threads: 2
+        average_latency_ms: 1.850725
+        observed_min_latency_ms: 1.462
+        observed_max_latency_ms: 2.3
+        aggregate_fps: 1068.068
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 181313.079364
+        metrics_ms:
+          preprocess:
+            mean: 0.450264
+            p50: 0.42475
+            p95: 0.525439
+            min: 0.412925
+            max: 8.298452
+          runtime:
+            mean: 15.590341
+            p50: 15.617065
+            p95: 15.801553
+            min: 15.370653
+            max: 15.992678
+          postprocess:
+            mean: 286.121344
+            p50: 286.066087
+            p95: 286.637668
+            min: 285.560925
+            max: 287.09
+          end_to_end:
+            mean: 302.161949
+            p50: 302.119816
+            p95: 302.694951
+            min: 301.430903
+            max: 309.963956
+        throughput_fps: 3.309193
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 182002.775042
+        metrics_ms:
+          preprocess:
+            mean: 0.456042
+            p50: 0.429925
+            p95: 0.533995
+            min: 0.41225
+            max: 4.36865
+          runtime:
+            mean: 15.697174
+            p50: 15.708278
+            p95: 15.932105
+            min: 15.329378
+            max: 17.570953
+          postprocess:
+            mean: 286.894442
+            p50: 286.710999
+            p95: 287.582644
+            min: 286.147423
+            max: 288.177199
+          end_to_end:
+            mean: 303.047658
+            p50: 302.895939
+            p95: 303.805227
+            min: 302.207901
+            max: 307.435827
+        throughput_fps: 6.593306
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      onnx_sha256: 3f52ec828cd06be6804db8306b1338556889396f61a9c6b8f06c715ec54c9095
+      build_id: runs/s600/yolov5s-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-uf8f9qn_/bpu_model_output/model_nashp_640x640_nv12.html: 6d318fc14afe06f4ab840cd3d2e977dc93be2659f564b1fb145f8726db3b92ee
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:78558867515e9d9654c52ed87c40c22d90a983bea63450c611cbd8c2b13e3aa2
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5s-seg.pt
+      config_sha256: f50f3119d78573288c73ac095aefc4eb0c41e04b039b27e8fcf0fd885e3e8a10
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+- size: m
+  model:
+    parameter_count: 21990397
+    gflops: 71.2517632
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 × THOP MACs for 1×3×640×640, THOP
+      2.2.6
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox pad 114
+  platforms:
+  - platform: x5
+    status: released
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+      size_bytes: 21830614
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.44003018967412805
+        mask_ap: 0.35474628372100725
+      runtime:
+        box_ap: 0.42616320455409396
+        mask_ap: 0.3502984862563698
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 35.498887333333336
+        observed_min_latency_ms: 35.382
+        observed_max_latency_ms: 40.983002
+        aggregate_fps: 28.159376
+      - threads: 2
+        average_latency_ms: 51.97182333333333
+        observed_min_latency_ms: 41.525002
+        observed_max_latency_ms: 67.264
+        aggregate_fps: 38.370718
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 321880.026727
+        metrics_ms:
+          preprocess:
+            mean: 1.802067
+            p50: 1.786623
+            p95: 1.871414
+            min: 1.753331
+            max: 2.455622
+          runtime:
+            mean: 103.3594
+            p50: 103.356431
+            p95: 103.44106
+            min: 103.192534
+            max: 103.879659
+          postprocess:
+            mean: 431.194981
+            p50: 432.073154
+            p95: 432.324423
+            min: 429.037161
+            max: 432.582986
+          end_to_end:
+            mean: 536.356448
+            p50: 537.212166
+            p95: 537.535915
+            min: 534.137443
+            max: 538.020976
+        throughput_fps: 1.864049
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 322527.17372
+        metrics_ms:
+          preprocess:
+            mean: 1.910563
+            p50: 1.887081
+            p95: 2.036147
+            min: 1.768247
+            max: 4.915577
+          runtime:
+            mean: 103.955392
+            p50: 103.471574
+            p95: 106.190157
+            min: 103.161325
+            max: 126.925211
+          postprocess:
+            mean: 431.499288
+            p50: 431.99921
+            p95: 432.386827
+            min: 428.314571
+            max: 433.043273
+          end_to_end:
+            mean: 537.365243
+            p50: 537.373886
+            p95: 537.848143
+            min: 534.617642
+            max: 563.949644
+        throughput_fps: 3.720617
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      onnx_sha256: 0b596534b53f3bda6817895b27fcfc45d394088496598b79aa9a53b07f477f48
+      build_id: runs/x5/yolov5m-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-cabqpcnl/bpu_model_output/main_graph_subgraph_0.html: 42cd1a7245e23f6aaf59db74098cfa30307934a7fd4be550ff25e613b4e13a5f
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5m-seg.pt
+      config_sha256: b58e1dad8ae70beaa484a575d33a870fd90239e2a4e2fe34108ec1a1663e90ff
+      toolchain_image: openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
+      toolchain_image_id: sha256:9c536e7bbdcaf842ab68f7f335185aa61ef5c2536ee61e6f53fc7a45f1bf81c0
+      precision_policy: int8
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 408c4be9be35af250b47bdd90f1bd8d260b5da83bc704eaf87eff0e8e0accd19
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5m_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+  - platform: s100
+    status: released
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+      size_bytes: 36673152
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.44003018967412805
+        mask_ap: 0.35474628372100725
+      runtime:
+        box_ap: 0.42708405224074036
+        mask_ap: 0.3508073228382773
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 4.617305
+        observed_min_latency_ms: 4.548
+        observed_max_latency_ms: 5.127
+        aggregate_fps: 215.397
+      - threads: 2
+        average_latency_ms: 8.606339666666667
+        observed_min_latency_ms: 4.854
+        observed_max_latency_ms: 9.077
+        aggregate_fps: 231.058
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 103342.756072
+        metrics_ms:
+          preprocess:
+            mean: 0.696329
+            p50: 0.677954
+            p95: 0.713065
+            min: 0.663029
+            max: 9.481726
+          runtime:
+            mean: 18.654236
+            p50: 18.604717
+            p95: 18.866758
+            min: 18.524232
+            max: 20.221033
+          postprocess:
+            mean: 152.853067
+            p50: 152.799749
+            p95: 153.147352
+            min: 152.544049
+            max: 155.273987
+          end_to_end:
+            mean: 172.203632
+            p50: 172.120505
+            p95: 172.616547
+            min: 171.868624
+            max: 180.771614
+        throughput_fps: 5.805922
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 103445.729217
+        metrics_ms:
+          preprocess:
+            mean: 0.72865
+            p50: 0.719329
+            p95: 0.756807
+            min: 0.665578
+            max: 3.531216
+          runtime:
+            mean: 18.814009
+            p50: 18.762574
+            p95: 19.149498
+            min: 18.427319
+            max: 22.176864
+          postprocess:
+            mean: 152.816765
+            p50: 152.748372
+            p95: 153.077798
+            min: 152.511893
+            max: 156.217958
+          end_to_end:
+            mean: 172.359424
+            p50: 172.263962
+            p95: 172.916915
+            min: 171.82082
+            max: 176.865554
+        throughput_fps: 11.600286
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      onnx_sha256: ffde8c4e646f75a6c87f267550b6de0befc274424a024cf36c21dfb7858c4528
+      build_id: runs/s100/yolov5m-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-k_a3wkpu/bpu_model_output/model_nashe_640x640_nv12.html: aa70708c18af2c460a808ca504bb2ac6929095df547e40de6129139877acf1dc
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5m-seg.pt
+      config_sha256: a36d882a99281ac729e3ed484c9d12eacf06292586fe581e37b726d0df397070
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+  - platform: s100p
+    status: released
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+      size_bytes: 36620672
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.44003018967412805
+        mask_ap: 0.35474628372100725
+      runtime:
+        box_ap: 0.42708405224074036
+        mask_ap: 0.3508073228382773
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.430966666666667
+        observed_min_latency_ms: 3.368
+        observed_max_latency_ms: 3.878
+        aggregate_fps: 289.625
+      - threads: 2
+        average_latency_ms: 6.340746666666667
+        observed_min_latency_ms: 3.663
+        observed_max_latency_ms: 6.792
+        aggregate_fps: 313.733
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 77772.000717
+        metrics_ms:
+          preprocess:
+            mean: 0.526472
+            p50: 0.524232
+            p95: 0.542809
+            min: 0.506196
+            max: 0.675544
+          runtime:
+            mean: 14.353239
+            p50: 14.381075
+            p95: 14.460237
+            min: 14.228952
+            max: 14.965719
+          postprocess:
+            mean: 114.710556
+            p50: 114.691423
+            p95: 114.921157
+            min: 114.44882
+            max: 116.53922
+          end_to_end:
+            mean: 129.590267
+            p50: 129.564227
+            p95: 129.861265
+            min: 129.22374
+            max: 131.473138
+        throughput_fps: 7.714859
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 77827.130135
+        metrics_ms:
+          preprocess:
+            mean: 0.573484
+            p50: 0.563683
+            p95: 0.609464
+            min: 0.51892
+            max: 2.610503
+          runtime:
+            mean: 14.422559
+            p50: 14.407764
+            p95: 14.643874
+            min: 13.90798
+            max: 16.95818
+          postprocess:
+            mean: 114.673823
+            p50: 114.646619
+            p95: 114.875976
+            min: 114.412354
+            max: 117.113296
+          end_to_end:
+            mean: 129.669866
+            p50: 129.629927
+            p95: 129.973466
+            min: 129.063193
+            max: 132.828761
+        throughput_fps: 15.418788
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      onnx_sha256: ffde8c4e646f75a6c87f267550b6de0befc274424a024cf36c21dfb7858c4528
+      build_id: runs/s100p/yolov5m-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-oksmg040/bpu_model_output/model_nashm_640x640_nv12.html: fb6dea310ad5aa9ca9997d9260ef7e080c29a164937458a08f8991850db1477e
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5m-seg.pt
+      config_sha256: 52033b9d96a7d9efba5d66bb30c2aced87c5da6b8fb85a1558d73fc9fca70c90
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+  - platform: s600
+    status: released
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+      size_bytes: 24967344
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.44003018967412805
+        mask_ap: 0.35474628372100725
+      runtime:
+        box_ap: 0.42665058947054313
+        mask_ap: 0.350657531680665
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 2.435888333333333
+        observed_min_latency_ms: 2.409
+        observed_max_latency_ms: 2.761
+        aggregate_fps: 408.387
+      - threads: 2
+        average_latency_ms: 4.366443333333334
+        observed_min_latency_ms: 2.78
+        observed_max_latency_ms: 4.882
+        aggregate_fps: 455.195
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 181894.208676
+        metrics_ms:
+          preprocess:
+            mean: 0.454746
+            p50: 0.426566
+            p95: 0.518958
+            min: 0.413603
+            max: 7.405606
+          runtime:
+            mean: 16.7325
+            p50: 16.756889
+            p95: 16.916652
+            min: 16.519524
+            max: 17.076578
+          postprocess:
+            mean: 285.942855
+            p50: 285.912364
+            p95: 286.365597
+            min: 285.420218
+            max: 286.728713
+          end_to_end:
+            mean: 303.1301
+            p50: 303.104457
+            p95: 303.610517
+            min: 302.419946
+            max: 309.820137
+        throughput_fps: 3.298621
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 182849.129709
+        metrics_ms:
+          preprocess:
+            mean: 0.468503
+            p50: 0.430678
+            p95: 0.533913
+            min: 0.413603
+            max: 8.254236
+          runtime:
+            mean: 16.800475
+            p50: 16.814788
+            p95: 16.983798
+            min: 16.397848
+            max: 18.334062
+          postprocess:
+            mean: 287.102498
+            p50: 286.590839
+            p95: 289.615849
+            min: 285.998488
+            max: 297.292824
+          end_to_end:
+            mean: 304.371476
+            p50: 303.921799
+            p95: 307.120446
+            min: 303.114921
+            max: 315.082182
+        throughput_fps: 6.562788
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      onnx_sha256: ffde8c4e646f75a6c87f267550b6de0befc274424a024cf36c21dfb7858c4528
+      build_id: runs/s600/yolov5m-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-d9q4fksx/bpu_model_output/model_nashp_640x640_nv12.html: 1a6fb1d1227533e70e6dc616ead88fe1b630b1929262d070594fe28eb51a37d9
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:2a66141ea97b14c2ccb6440d442c0757ff03e51b4e311904b3629b0249a4dc4f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5m-seg.pt
+      config_sha256: 1b805fcd1f612decf39553d8a7a0690ac47746d63e35921e9e49e460986a7911
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+- size: l
+  model:
+    parameter_count: 47924957
+    gflops: 148.3726848
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 × THOP MACs for 1×3×640×640, THOP
+      2.2.6
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox pad 114
+  platforms:
+  - platform: x5
+    status: released
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+      size_bytes: 46144470
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.484413964154312
+        mask_ap: 0.3866851567400639
+      runtime:
+        box_ap: 0.4688600876079152
+        mask_ap: 0.380294986958997
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 63.36667
+        observed_min_latency_ms: 63.250999
+        observed_max_latency_ms: 69.001999
+        aggregate_fps: 15.777126
+      - threads: 2
+        average_latency_ms: 107.611468
+        observed_min_latency_ms: 69.688004
+        observed_max_latency_ms: 123.226997
+        aggregate_fps: 18.534912
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 338167.130911
+        metrics_ms:
+          preprocess:
+            mean: 1.809883
+            p50: 1.785165
+            p95: 1.894033
+            min: 1.746456
+            max: 3.352204
+          runtime:
+            mean: 131.213569
+            p50: 131.193369
+            p95: 131.388013
+            min: 131.046244
+            max: 131.61237
+          postprocess:
+            mean: 430.472624
+            p50: 429.582915
+            p95: 432.560715
+            min: 429.012978
+            max: 432.859512
+          end_to_end:
+            mean: 563.496076
+            p50: 562.64826
+            p95: 565.55421
+            min: 562.019012
+            max: 565.994337
+        throughput_fps: 1.774271
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 339450.599283
+        metrics_ms:
+          preprocess:
+            mean: 1.992169
+            p50: 1.893455
+            p95: 2.168155
+            min: 1.846415
+            max: 10.871819
+          runtime:
+            mean: 131.349248
+            p50: 131.172722
+            p95: 131.666369
+            min: 130.796785
+            max: 182.565884
+          postprocess:
+            mean: 432.107932
+            p50: 432.078341
+            p95: 432.598886
+            min: 431.21468
+            max: 435.206213
+          end_to_end:
+            mean: 565.449349
+            p50: 565.286271
+            p95: 565.793939
+            min: 564.127793
+            max: 619.662513
+        throughput_fps: 3.535124
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      onnx_sha256: 956c5dff6d1c4f8940360f25672a1bd5d4b15b85fa5030deab68a4bc66535384
+      build_id: runs/x5/yolov5l-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-pc5ucdx5/bpu_model_output/main_graph_subgraph_0.html: 522421b7f6205f3d62cf557c58c3c4ca0375b000408f5e4564fe8247aae938b0
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5l-seg.pt
+      config_sha256: 50482b5ae6ffc0c9edaa73af81726c44a48cfc76c3ff022293e95d1f52ed5334
+      toolchain_image: openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
+      toolchain_image_id: sha256:9c536e7bbdcaf842ab68f7f335185aa61ef5c2536ee61e6f53fc7a45f1bf81c0
+      precision_policy: int8
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 968d228c6295b7b821aeb70613eb5508b937c770840556bf0d9365a541e56736
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5l_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+  - platform: s100
+    status: released
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+      size_bytes: 63225216
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.484413964154312
+        mask_ap: 0.3866851567400639
+      runtime:
+        box_ap: 0.46820135740477503
+        mask_ap: 0.3805840944534834
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 9.28307
+        observed_min_latency_ms: 9.17
+        observed_max_latency_ms: 9.773
+        aggregate_fps: 107.41
+      - threads: 2
+        average_latency_ms: 17.899338333333333
+        observed_min_latency_ms: 9.452
+        observed_max_latency_ms: 18.344
+        aggregate_fps: 111.232
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 106242.128444
+        metrics_ms:
+          preprocess:
+            mean: 0.68656
+            p50: 0.680161
+            p95: 0.714857
+            min: 0.665699
+            max: 1.643273
+          runtime:
+            mean: 23.352229
+            p50: 23.275767
+            p95: 23.662822
+            min: 23.183591
+            max: 24.067266
+          postprocess:
+            mean: 152.996893
+            p50: 152.908613
+            p95: 153.338014
+            min: 152.766682
+            max: 156.004886
+          end_to_end:
+            mean: 177.035681
+            p50: 176.948763
+            p95: 177.522703
+            min: 176.693047
+            max: 179.986003
+        throughput_fps: 5.647477
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 106384.699703
+        metrics_ms:
+          preprocess:
+            mean: 0.723021
+            p50: 0.718874
+            p95: 0.75574
+            min: 0.662674
+            max: 2.727946
+          runtime:
+            mean: 23.533019
+            p50: 23.448721
+            p95: 23.926583
+            min: 23.141397
+            max: 31.628661
+          postprocess:
+            mean: 152.993244
+            p50: 152.919325
+            p95: 153.258103
+            min: 152.664745
+            max: 157.354115
+          end_to_end:
+            mean: 177.249284
+            p50: 177.13865
+            p95: 177.793787
+            min: 176.679117
+            max: 186.482744
+        throughput_fps: 11.279818
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      onnx_sha256: 4114601847c270b53770af6cd3c1497cc5c482765747002686173392dca1dfae
+      build_id: runs/s100/yolov5l-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-2lk9jvvc/bpu_model_output/model_nashe_640x640_nv12.html: 52db0162d0554cd53af8cfb7cde08592425f9b68810186a81ae3f455e48ca012
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5l-seg.pt
+      config_sha256: 8d0de04064ff8ed3b42263fc17d9de1a0d28848ea2a74f855611ecf3e7b07026
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+  - platform: s100p
+    status: released
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+      size_bytes: 63695232
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.484413964154312
+        mask_ap: 0.3866851567400639
+      runtime:
+        box_ap: 0.46820135740477503
+        mask_ap: 0.3805840944534834
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 6.436441666666667
+        observed_min_latency_ms: 6.36
+        observed_max_latency_ms: 6.846
+        aggregate_fps: 154.85
+      - threads: 2
+        average_latency_ms: 12.296378333333333
+        observed_min_latency_ms: 6.602
+        observed_max_latency_ms: 12.844
+        aggregate_fps: 161.835
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 79642.291315
+        metrics_ms:
+          preprocess:
+            mean: 0.533008
+            p50: 0.526541
+            p95: 0.554664
+            min: 0.514704
+            max: 1.066183
+          runtime:
+            mean: 17.315017
+            p50: 17.288719
+            p95: 17.442869
+            min: 17.220295
+            max: 18.678006
+          postprocess:
+            mean: 114.858803
+            p50: 114.78756
+            p95: 115.171681
+            min: 114.65003
+            max: 118.804314
+          end_to_end:
+            mean: 132.706828
+            p50: 132.632057
+            p95: 133.040163
+            min: 132.444305
+            max: 137.052564
+        throughput_fps: 7.533686
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 79834.690886
+        metrics_ms:
+          preprocess:
+            mean: 0.582337
+            p50: 0.570129
+            p95: 0.62784
+            min: 0.531479
+            max: 1.347459
+          runtime:
+            mean: 17.48048
+            p50: 17.446655
+            p95: 17.776809
+            min: 16.950114
+            max: 23.087308
+          postprocess:
+            mean: 114.944739
+            p50: 114.871869
+            p95: 115.302171
+            min: 114.62967
+            max: 117.902686
+          end_to_end:
+            mean: 133.007556
+            p50: 132.912336
+            p95: 133.490324
+            min: 132.321191
+            max: 139.482076
+        throughput_fps: 15.03106
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      onnx_sha256: 4114601847c270b53770af6cd3c1497cc5c482765747002686173392dca1dfae
+      build_id: runs/s100p/yolov5l-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-cvurx8lx/bpu_model_output/model_nashm_640x640_nv12.html: 3309d77d0c172889c6595ec747ac5aab26f768e50029e015e0ca953957f829a9
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5l-seg.pt
+      config_sha256: 5505fe2191b3dc5448183a7a814d9337884caf87fd684f1a3efb78d8b877d5fc
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+  - platform: s600
+    status: released
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+      size_bytes: 51808552
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.484413964154312
+        mask_ap: 0.3866851567400639
+      runtime:
+        box_ap: 0.46801561716185847
+        mask_ap: 0.38046138226164344
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 4.254708333333333
+        observed_min_latency_ms: 4.223
+        observed_max_latency_ms: 4.601
+        aggregate_fps: 234.097
+      - threads: 2
+        average_latency_ms: 7.9936066666666665
+        observed_min_latency_ms: 4.632
+        observed_max_latency_ms: 8.588
+        aggregate_fps: 249.019
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 183421.183804
+        metrics_ms:
+          preprocess:
+            mean: 0.456753
+            p50: 0.426689
+            p95: 0.525426
+            min: 0.414176
+            max: 8.427669
+          runtime:
+            mean: 18.574676
+            p50: 18.583527
+            p95: 18.761779
+            min: 18.33584
+            max: 20.484446
+          postprocess:
+            mean: 286.644193
+            p50: 285.945888
+            p95: 286.528896
+            min: 285.445325
+            max: 310.755597
+          end_to_end:
+            mean: 305.675623
+            p50: 304.934567
+            p95: 305.62759
+            min: 304.247488
+            max: 331.322463
+        throughput_fps: 3.27116
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 183308.435682
+        metrics_ms:
+          preprocess:
+            mean: 0.457041
+            p50: 0.432076
+            p95: 0.533158
+            min: 0.412426
+            max: 2.423381
+          runtime:
+            mean: 18.631183
+            p50: 18.619046
+            p95: 18.927762
+            min: 18.246896
+            max: 19.878848
+          postprocess:
+            mean: 286.380145
+            p50: 286.368338
+            p95: 286.663855
+            min: 285.940115
+            max: 287.587854
+          end_to_end:
+            mean: 305.468369
+            p50: 305.435411
+            p95: 305.853248
+            min: 304.922206
+            max: 308.453429
+        throughput_fps: 6.546344
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: 06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      onnx_sha256: 4114601847c270b53770af6cd3c1497cc5c482765747002686173392dca1dfae
+      build_id: runs/s600/yolov5l-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-kzzy2ow9/bpu_model_output/model_nashp_640x640_nv12.html: f61639802f3658bd471b42e61b98fe9330ffd218d7e4e99ee46eb3425d4270e2
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:06fb9b8403a16d2b08db33b879790b5b68871b395166eef2ed2b37c82605580f
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5l-seg.pt
+      config_sha256: e24a5026dec2f33227d1e7d9a443ca9f03bd674616cfce506acc80701419469c
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+- size: x
+  model:
+    parameter_count: 88819517
+    gflops: 266.5977856
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 × THOP MACs for 1×3×640×640, THOP
+      2.2.6
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox pad 114
+  platforms:
+  - platform: x5
+    status: released
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+      size_bytes: 84351957
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.5010448458412483
+        mask_ap: 0.3985520269648473
+      runtime:
+        box_ap: 0.4580503804128587
+        mask_ap: 0.3816859242841055
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 103.35645066666666
+        observed_min_latency_ms: 103.255997
+        observed_max_latency_ms: 109.056999
+        aggregate_fps: 9.673582
+      - threads: 2
+        average_latency_ms: 187.267731
+        observed_min_latency_ms: 109.762001
+        observed_max_latency_ms: 203.248993
+        aggregate_fps: 10.651896
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 361691.621744
+        metrics_ms:
+          preprocess:
+            mean: 1.818642
+            p50: 1.811555
+            p95: 1.888593
+            min: 1.748867
+            max: 2.139616
+          runtime:
+            mean: 171.232611
+            p50: 171.222598
+            p95: 171.363818
+            min: 171.098975
+            max: 171.621138
+          postprocess:
+            mean: 429.661353
+            p50: 430.519099
+            p95: 430.892203
+            min: 427.31575
+            max: 431.275532
+          end_to_end:
+            mean: 602.712605
+            p50: 603.543359
+            p95: 603.936729
+            min: 600.404008
+            max: 604.387
+        throughput_fps: 1.658872
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 362628.250806
+        metrics_ms:
+          preprocess:
+            mean: 1.969557
+            p50: 1.903554
+            p95: 2.134331
+            min: 1.773618
+            max: 4.904605
+          runtime:
+            mean: 171.664669
+            p50: 171.261643
+            p95: 174.43662
+            min: 170.713082
+            max: 262.258384
+          postprocess:
+            mean: 430.049483
+            p50: 430.489792
+            p95: 431.018747
+            min: 426.863311
+            max: 432.070038
+          end_to_end:
+            mean: 603.683708
+            p50: 603.760033
+            p95: 604.284427
+            min: 599.612326
+            max: 697.60161
+        throughput_fps: 3.309174
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 68b926c4faa3d773631dd45fb0bbbc2ceb660065db268c73a1cc825dcc6a4f73
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      onnx_sha256: 179aba9b015552babaebffe2fe5167f755f62eedfca537edfe77ea9c103758ed
+      build_id: runs/x5/yolov5x-seg-02
+      oe_reports:
+        work/.ultralytics-yolo-bymavp7x/bpu_model_output/main_graph_subgraph_0.html: ccf4c3421ae7abd7b103fdcd49ddeac8084f8021e4b0f050d1ed20351d8a339d
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5x-seg.pt
+      config_sha256: d903dc2bb78c1873e52ef1820c1dccef84a47e92eee2e00f636f395f639954ed
+      toolchain_image: openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
+      toolchain_image_id: sha256:9c536e7bbdcaf842ab68f7f335185aa61ef5c2536ee61e6f53fc7a45f1bf81c0
+      precision_policy: int8
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: a368890bc63a7924c76de2842de6c9180da2b42362cd230f8d70b46b274aa2c1
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5x_tag_v7.0_seg_640x640_bayese_nv12/v1/evidence.json
+  - platform: s100
+    status: released
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+      size_bytes: 105452240
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.5010448458412483
+        mask_ap: 0.3985520269648473
+      runtime:
+        box_ap: 0.4826977687552603
+        mask_ap: 0.392414752232517
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 16.503749333333335
+        observed_min_latency_ms: 16.353001
+        observed_max_latency_ms: 16.921
+        aggregate_fps: 60.483
+      - threads: 2
+        average_latency_ms: 32.273505
+        observed_min_latency_ms: 16.672001
+        observed_max_latency_ms: 32.730999
+        aggregate_fps: 61.745
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 110437.865368
+        metrics_ms:
+          preprocess:
+            mean: 0.682703
+            p50: 0.679525
+            p95: 0.712739
+            min: 0.663175
+            max: 0.786
+          runtime:
+            mean: 30.584949
+            p50: 30.50264
+            p95: 30.937472
+            min: 30.354302
+            max: 32.479574
+          postprocess:
+            mean: 152.761759
+            p50: 152.694803
+            p95: 153.014516
+            min: 152.550019
+            max: 155.089853
+          end_to_end:
+            mean: 184.029411
+            p50: 183.963555
+            p95: 184.523417
+            min: 183.651024
+            max: 186.643754
+        throughput_fps: 5.432919
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 110712.751271
+        metrics_ms:
+          preprocess:
+            mean: 0.716402
+            p50: 0.713363
+            p95: 0.755181
+            min: 0.65375
+            max: 2.497101
+          runtime:
+            mean: 30.853564
+            p50: 30.731096
+            p95: 31.248889
+            min: 30.340333
+            max: 45.932863
+          postprocess:
+            mean: 152.876368
+            p50: 152.794734
+            p95: 153.221053
+            min: 152.532928
+            max: 156.54885
+          end_to_end:
+            mean: 184.446334
+            p50: 184.288717
+            p95: 185.334715
+            min: 183.772783
+            max: 200.423107
+        throughput_fps: 10.83886
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: dddcd563c2132026cf4f90b76d3ab4c3b5098eb8b19b7cab7e0d6d4482e20ed4
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      onnx_sha256: 9590d98155707447351fb0f90da936f274b661d1e83c561699ec3e01b985d40b
+      build_id: runs/s100/yolov5x-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-feslkqiv/bpu_model_output/model_nashe_640x640_nv12.html: e76b48168fa89aff8fd80cf02d3cd74ad7a629406aecc4a0590025f1d65f2d75
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5x-seg.pt
+      config_sha256: ae3dc85370ee646d6f8e50dfff6808505a27af451cac932dcd79513d2f45b6dc
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12/v1/evidence.json
+  - platform: s100p
+    status: released
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+      size_bytes: 105819856
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.5010448458412483
+        mask_ap: 0.3985520269648473
+      runtime:
+        box_ap: 0.4826977687552603
+        mask_ap: 0.392414752232517
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 11.579106666666666
+        observed_min_latency_ms: 11.474
+        observed_max_latency_ms: 11.924
+        aggregate_fps: 86.176
+      - threads: 2
+        average_latency_ms: 22.539745333333332
+        observed_min_latency_ms: 11.745
+        observed_max_latency_ms: 22.896
+        aggregate_fps: 88.395
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 82615.202114
+        metrics_ms:
+          preprocess:
+            mean: 0.529367
+            p50: 0.527019
+            p95: 0.552825
+            min: 0.514581
+            max: 0.626282
+          runtime:
+            mean: 22.424496
+            p50: 22.40372
+            p95: 22.552271
+            min: 22.346094
+            max: 22.667526
+          postprocess:
+            mean: 114.708713
+            p50: 114.68402
+            p95: 114.883619
+            min: 114.505002
+            max: 120.749865
+          end_to_end:
+            mean: 137.662576
+            p50: 137.633483
+            p95: 137.874806
+            min: 137.411787
+            max: 143.753516
+        throughput_fps: 7.262586
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 82870.923515
+        metrics_ms:
+          preprocess:
+            mean: 0.547936
+            p50: 0.551599
+            p95: 0.57481
+            min: 0.502742
+            max: 1.319905
+          runtime:
+            mean: 22.690562
+            p50: 22.645933
+            p95: 22.93185
+            min: 22.043505
+            max: 33.210457
+          postprocess:
+            mean: 114.820876
+            p50: 114.789342
+            p95: 115.031588
+            min: 114.483889
+            max: 116.96961
+          end_to_end:
+            mean: 138.059374
+            p50: 137.989564
+            p95: 138.430845
+            min: 137.312492
+            max: 149.520409
+        throughput_fps: 14.48035
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: 74c828f2f1cf8a2b651b017ce9236d3c633f47913fccc84871c8edbc194b1470
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      onnx_sha256: 9590d98155707447351fb0f90da936f274b661d1e83c561699ec3e01b985d40b
+      build_id: runs/s100p/yolov5x-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-4n615_kz/bpu_model_output/model_nashm_640x640_nv12.html: bb302ad9dacd7f244ccf7f80ae16983b64899f94577c80eb1b0063de802a3741
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5x-seg.pt
+      config_sha256: 84649f5063eb4d66597184237621a61fec1c333912bb739413a3ec1fb54383c6
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12/v1/evidence.json
+  - platform: s600
+    status: released
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+      size_bytes: 94994912
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/SHA256SUMS
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.5010448458412483
+        mask_ap: 0.3985520269648473
+      runtime:
+        box_ap: 0.4828040985540286
+        mask_ap: 0.39269515163710866
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 7.622118333333333
+        observed_min_latency_ms: 7.574
+        observed_max_latency_ms: 7.919
+        aggregate_fps: 130.758
+      - threads: 2
+        average_latency_ms: 14.702011666666667
+        observed_min_latency_ms: 7.915
+        observed_max_latency_ms: 15.179
+        aggregate_fps: 135.447
+      end_to_end:
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 185256.960678
+        metrics_ms:
+          preprocess:
+            mean: 0.463504
+            p50: 0.428825
+            p95: 0.529703
+            min: 0.412575
+            max: 5.81974
+          runtime:
+            mean: 21.963977
+            p50: 21.985462
+            p95: 22.154827
+            min: 21.719115
+            max: 23.250474
+          postprocess:
+            mean: 286.306082
+            p50: 285.865187
+            p95: 286.622696
+            min: 285.419424
+            max: 305.552272
+          end_to_end:
+            mean: 308.733564
+            p50: 308.277145
+            p95: 312.080988
+            min: 307.641463
+            max: 329.286697
+        throughput_fps: 3.238745
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yolov5_v7_segment_cpp
+        timing_scope: in_memory_bgr_to_instance_masks
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 185621.97526
+        metrics_ms:
+          preprocess:
+            mean: 0.467206
+            p50: 0.431376
+            p95: 0.534206
+            min: 0.412401
+            max: 5.327243
+          runtime:
+            mean: 22.061727
+            p50: 22.046632
+            p95: 22.463705
+            min: 21.708099
+            max: 23.565839
+          postprocess:
+            mean: 286.584042
+            p50: 286.378991
+            p95: 286.823912
+            min: 285.804932
+            max: 314.114172
+          end_to_end:
+            mean: 309.112975
+            p50: 308.882097
+            p95: 309.527836
+            min: 308.154118
+            max: 337.317809
+        throughput_fps: 6.464752
+        max_det: 100
+        score_threshold: 0.001
+        nms_threshold: 0.6
+        executable_sha256: b57c126cc34f5d22a1d91187d90be48427f061d02ff6d6f71fd889ecb6a63c15
+        tool: yolov5_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: d52c19235e157573c5d427dae82b2e802b9357ff
+      source_checkpoint_sha256: a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      onnx_sha256: 9590d98155707447351fb0f90da936f274b661d1e83c561699ec3e01b985d40b
+      build_id: runs/s600/yolov5x-seg-01
+      oe_reports:
+        work/.ultralytics-yolo-hpn5bt6g/bpu_model_output/model_nashp_640x640_nv12.html: cd2148087dbc4e5231af189fcfd37318455879ee27858404afeea2d61e83a9f9
+      runtime_source_commit: 77792940a3d4c60b1893fcc24f1365a6f473f479
+      conversion_source_commit: 023354781a358673a81b32ed5bb158dce5130689
+      checkpoint_revision: sha256:a7f2c881dd1e82b305875de01c44ad28c12807f58dcd2be41ef6544166e4c3e0
+      source_weight_url: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5x-seg.pt
+      config_sha256: 62ed2ad29a3ed9d41bd9b858d32e1a5a824776a62982808f09d426342f94cc77
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
+      toolchain_image_id: sha256:c6b9dc0a061844245dafd661cc23cba67208d50942a0dc2717f2fd3f24f5bf01
+      precision_policy: int8-int16
+    released_at: '2026-12-22'
+    metadata_revision: 1
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: pred_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 351
+      - name: pred_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 351
+      - name: pred_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 351
+      - name: proto
+        dtype: float32
+        shape:
+        - 1
+        - 160
+        - 160
+        - 32
+    validation:
+      artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        accuracy:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_1:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        runtime_2:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_1:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+        cpp_2:
+          artifact_sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12/v1/evidence.json
+sample_revision: d52c19235e157573c5d427dae82b2e802b9357ff
