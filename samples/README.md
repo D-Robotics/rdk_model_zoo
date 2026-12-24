@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Choose a sample by task
 
 
-Find models, conversion instructions and evaluation programs by task. The tables on this page list 57 entries: 48 vision, 3 speech, 1 robotics policy and 5 language/VLM samples; the two ACT and Pi0 VLA integrations are linked separately below. The complete `samples/vision/` directory contains 51 sample directories, including `fasterrcnn`, `hobot_mot` and `lite_avatar`, which are not yet listed in the vision tables.
+Find models, conversion instructions and evaluation programs by task. The tables on this page list 61 entries: 52 vision, 3 speech, 1 robotics policy and 5 language/VLM samples; the two ACT and Pi0 VLA integrations are linked separately below. The complete `samples/vision/` directory contains 56 sample directories, including `fasterrcnn`, `hobot_mot`, `lite_avatar` and `yolo26_semseg`, which are not yet listed in the vision tables.
 
 ## Image classification
 
@@ -38,6 +38,7 @@ Find models, conversion instructions and evaluation programs by task. The tables
 |---|---|---|
 | [ultralytics_yolo](vision/ultralytics_yolo/README.md) | [conversion](vision/ultralytics_yolo/conversion/README.md) | [evaluator](vision/ultralytics_yolo/evaluator/README.md) |
 | [osnet](vision/osnet/README.md) | [conversion](vision/osnet/conversion/README.md) | [evaluator](vision/osnet/evaluator/README.md) |
+| [YOLO26 ReID](vision/yolo26_reid/README.md) | [conversion](vision/yolo26_reid/conversion/README.md) | [evaluator](vision/yolo26_reid/evaluator/README.md) |
 | [paddle_ocr](vision/paddle_ocr/README.md) | [conversion](vision/paddle_ocr/conversion/README.md) | [evaluator](vision/paddle_ocr/evaluator/README.md) |
 | [yoloe](vision/yoloe/README.md) | [conversion](vision/yoloe/conversion/README.md) | [evaluator](vision/yoloe/evaluator/README.md) |
 | [yolov5](vision/yolov5/README.md) | [conversion](vision/yolov5/conversion/README.md) | [evaluator](vision/yolov5/evaluator/README.md) |

@@ -199,6 +199,12 @@ CTEST_PROJECTS = (
         "note": "X5 and UCP SDK doubles with OpenCV",
     },
     {
+        "name": "yolo26-reid-cpp-tests",
+        "source": "samples/vision/yolo26_reid/tests/cpp",
+        "requires_opencv": True,
+        "note": "X5 and UCP SDK doubles with OpenCV",
+    },
+    {
         "name": "gemma4-e2b-native",
         "source": "samples/llm/gemma4-e2b/tests/native",
         "requires_opencv": True,

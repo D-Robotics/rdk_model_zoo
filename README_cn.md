@@ -149,6 +149,7 @@ python3 main.py \
 | 图像分类 | VargConvNet | X5 | [`samples/vision/vargconvnet`](./samples/vision/vargconvnet) |
 | 图像分类 | ViT | S100 | [`samples/vision/vit`](./samples/vision/vit) |
 | 行人重识别 | OSNet x1.0 | X5/S100/S100P/S600 | [`samples/vision/osnet`](./samples/vision/osnet) |
+| 行人重识别 | YOLO26 ReID | X5/S100/S100P/S600 | [`samples/vision/yolo26_reid`](./samples/vision/yolo26_reid) |
 | 多目标跟踪 | ByteTrack | X5/S100/S100P/S600 | [`samples/vision/bytetrack`](./samples/vision/bytetrack) |
 | 多目标跟踪 | HobotMot（IOU 2.0） | X5/S100/S100P/S600 | [`samples/vision/hobot_mot`](./samples/vision/hobot_mot) |
 | 目标检测 / 行人跟踪 | Faster R-CNN MobileNetV3-Large | X5/S100/S100P/S600 | [`samples/vision/fasterrcnn`](./samples/vision/fasterrcnn) |
@@ -264,6 +265,7 @@ rdk_model_zoo/
 │       ├── vargconvnet/         # 图像分类
 │       ├── vit/                 # 图像分类
 │       ├── yolo26_depth/        # 单目深度估计
+│       ├── yolo26_reid/         # 行人重识别
 │       ├── yolo26_semseg/       # 语义分割
 │       ├── yoloe/               # 免提示实例分割
 │       ├── yolov5/              # 目标检测与 v7.0 实例分割
