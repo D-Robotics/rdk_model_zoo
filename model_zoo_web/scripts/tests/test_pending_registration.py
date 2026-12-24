@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import unittest
 from unittest import mock
@@ -24,6 +25,41 @@ def document_only_clip():
 
 
 class PendingRegistrationTest(unittest.TestCase):
+    def test_board_panel_binds_both_inputs_result_and_banner(self):
+        path = catalog.DATA_ROOT / "vision/dstereo/dstereo/depth.yaml"
+        record = yaml.safe_load(path.read_text())
+        hero = record["hero_visual"]
+        revision = record["sample_revision"]
+        receipt = json.loads((catalog.ROOT / hero["predictions_source"]).read_text())
+
+        def validate():
+            catalog._validate_hero_visual(record, str(path), revision,
+                                          lambda source, label: catalog.blob_text(source, label, revision))
+
+        validate()
+        for changes, error in (
+            ({"right_input": receipt["result"], "result": receipt["right_input"]}, "right_input"),
+            ({"board": "x5-8g", "variant": "v2.4"}, "board.*platform"),
+            ({"board": "x5-8g"}, "board.*platform"),
+            ({"variant": "v2.4"}, "model_file.*variant"),
+            ({"result": receipt["result"].replace("s600", "s100")}, "result.*expected"),
+            ({"platform": "x5", "board": "x5-8g"}, "documented download"),
+        ):
+            with self.subTest(changes=changes), mock.patch.dict(receipt, changes), \
+                    mock.patch.object(catalog.json, "loads", return_value=receipt):
+                with self.assertRaisesRegex(catalog.CatalogError, error):
+                    validate()
+
+        for name, identity in receipt["files"].items():
+            with self.subTest(name=name), mock.patch.dict(identity, sha256="0" * 64), \
+                    mock.patch.object(catalog.json, "loads", return_value=receipt):
+                with self.assertRaisesRegex(catalog.CatalogError, "identity mismatch"):
+                    validate()
+        with mock.patch.dict(receipt, checkpoint_sha256="0" * 64), \
+                mock.patch.object(catalog.json, "loads", return_value=receipt):
+            with self.assertRaisesRegex(catalog.CatalogError, "documented download"):
+                validate()
+
     def test_host_cover_retains_its_actual_inference_revision(self):
         path = catalog.DATA_ROOT / "vision/convnext/convnext/cls.yaml"
         record = yaml.safe_load(path.read_text())
