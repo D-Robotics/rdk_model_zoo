@@ -73,4 +73,5 @@ scope.
 | vision | sddf |
 | vision | dstereo |
 | vision | rtmpose |
+| vision | xfeat |
 | vision | hand_landmark |

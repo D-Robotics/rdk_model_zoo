@@ -29,7 +29,7 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // Hand Landmarker adds two X5 BINs in one sample directory. Its board measurements
 // are documented separately from the X5 benchmark manifest.
 // YOLO26 ReID adds ten X5 downloads without new benchmark manifest rows.
-const EXPECTED_MODEL_COUNT = 41;
+const EXPECTED_MODEL_COUNT = 42;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -73,6 +73,7 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["ultralytics_yolo", "samples/vision/ultralytics_yolo"],
   ["unet", "samples/vision/unet"],
   ["vargconvnet", "samples/vision/vargconvnet"],
+  ["xfeat", "samples/vision/xfeat"],
   ["yolo26_depth", "samples/vision/yolo26_depth"],
   ["yolo26_reid", "samples/vision/yolo26_reid"],
   ["yoloe", "samples/vision/yoloe"],
@@ -87,6 +88,7 @@ const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "osnet",
   "sddf",
   "vargconvnet",
+  "xfeat",
   "yolo26_reid",
   "yoloworld"
 ]);

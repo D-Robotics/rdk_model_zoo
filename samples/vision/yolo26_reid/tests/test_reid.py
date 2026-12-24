@@ -38,6 +38,21 @@ class Fake:
 
 
 class Runtime(TestCase):
+    def test_infer_owns_reused_output(self):
+        for target in ("x5", "s100", "s100p", "s600"):
+            with mock.patch.object(reid, "RuntimeSession", Fake):
+                model = reid.Yolo26ReID("fake", target)
+            buffer = np.ones((1, 512), np.float32)
+            model.session.run = mock.Mock(return_value={"m": {"o": buffer}})
+            inputs = model.preprocess(np.zeros((20, 8, 3), np.uint8))
+            first = model.infer(inputs)
+            buffer.fill(2)
+            second = model.infer(inputs)
+            model.close()
+            buffer.fill(0)
+            np.testing.assert_array_equal(first["m"]["o"], 1)
+            np.testing.assert_array_equal(second["m"]["o"], 2)
+
     def test_stages(self):
         for target in ("x5", "s100", "s100p", "s600"):
             with mock.patch.object(reid, "RuntimeSession", Fake):

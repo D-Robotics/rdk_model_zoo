@@ -93,7 +93,7 @@ finally:
 
 `preprocess(image)` 接受非空的 HWC `uint8` BGR 数组，用 `cv2.resize` 直接拉伸到 448×448（忽略宽高比，仅存在拉伸模式 0），再经 `bgr_to_nv12_planes` 转为 NV12，返回 `{model_name: tensors}`。X5 使用单个打包输入 `images`，内容为拼接后的 Y 与 UV 字节（共 448×672 个 NV12 字节）。S100/S100P/S600 使用两个分离输入，名称为 `y`/`uv` 或 `images_y`/`images_uv`，形状分别为 `(1, 448, 448, 1)` 与 `(1, 224, 224, 2)`，类型为 `uint8`。
 
-`infer(inputs)` 要求会话已打开，通过 `RuntimeSession.run` 同步提交一帧，返回 SDK 映射，该映射在下一次运行或 `close()` 前有效。构造时要求模型数恰为 1、输出数为 1，输出形状为 `(1, 512)`、`(1, 512, 1, 1)` 或 `(1, 1, 1, 512)`，输出类型为 `float32`、`int8`、`int16` 或 `int32`；S 系列目标还允许 `uint8`。整数输出需要有效的 `SCALE` 量化元数据，scale 长度为 1 或 512。
+`infer(inputs)` 要求会话已打开，通过 `RuntimeSession.run` 同步提交一帧，返回独立复制的输出映射，在后续运行或 `close()` 后仍然有效。构造时要求模型数恰为 1、输出数为 1，输出形状为 `(1, 512)`、`(1, 512, 1, 1)` 或 `(1, 1, 1, 512)`，输出类型为 `float32`、`int8`、`int16` 或 `int32`；S 系列目标还允许 `uint8`。整数输出需要有效的 `SCALE` 量化元数据，scale 长度为 1 或 512。
 
 `postprocess(outputs)` 校验输出形状与类型是否与绑定描述符一致，将整数张量反量化为 `float64`，重塑为 `(1, 512)` 并除以 float64 L2 范数。描述符不匹配、存在非有限值或范数为零时抛出 `ValueError`，成功时返回归调用方所有的 `(1, 512)` `float64` 数组。`predict(image)` 依次串接 `preprocess` → `infer` → `postprocess`。
 

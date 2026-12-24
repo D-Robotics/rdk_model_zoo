@@ -157,9 +157,12 @@ describe("multi-platform variant catalog", () => {
     // and 760 benchmark rows.
     // RTMPose adds nine S-series downloads and no historical benchmark rows.
     // Hand Landmarker adds a palm and landmark pair per board, without benchmark rows.
-    expect(catalog.models).toHaveLength(65);
     // YOLO26 ReID adds ten variants on each of four boards.
-    expect(variants).toHaveLength(968);
+    // XFeat adds one artifact per supported board. Its measurements live in Web.
+    const xfeat = catalog.models.find((model) => model.id === "xfeat");
+    expect(xfeat?.variants?.map((v) => v.hardware).sort()).toEqual(["s100", "s100p", "s600", "x5"]);
+    expect(catalog.models).toHaveLength(66);
+    expect(variants).toHaveLength(972);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
@@ -179,7 +182,7 @@ describe("multi-platform variant catalog", () => {
         expect(assets).toHaveLength(1);
         const asset = assets[0]!;
         expect(asset.sha256).toMatch(/^[0-9a-f]{64}$/);
-        expect(asset.filename).toBe(`${prefix}mediapipe_${stage}_${board}_v2_${asset.sha256?.slice(0, 12)}.${ext}`);
+        expect(asset.filename).toBe(`${prefix}mediapipe_${stage}_${board}.${ext}`);
       }
     }
 
@@ -335,8 +338,9 @@ describe("multi-platform variant catalog", () => {
     // 252 after the 2026-11-05 ResNet archive build; 256 after DStereo published
     // its X5 v2.7 BIN together with the other reviewed additions.
     expect(new Set(x5Entries).size).toBe(x5Entries.length);
-    expect(x5Entries).toHaveLength(268);
+    expect(x5Entries).toHaveLength(269);
     expect(x5Entries.filter((entry) => entry.startsWith("yolo26_reid:"))).toHaveLength(10);
+    expect(x5Entries).toContain("xfeat:xfeat_x5.bin");
     expect(x5Entries).toContain("dstereo:DStereoV2.7_int16.bin");
     expect(x5Entries).toContain("sddf:sddf-s-sf-glu-bpu.bin");
     expect(x5Entries).toContain("sddf:sddf-m-sf-glu-bpu.bin");

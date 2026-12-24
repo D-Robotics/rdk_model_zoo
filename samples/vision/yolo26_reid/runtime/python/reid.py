@@ -141,17 +141,18 @@ class Yolo26ReID:
             inputs: Packed or split tensors owned by the caller.
 
         Returns:
-            SDK mapping borrowed until the next run or close.
+            Owned output mapping valid across subsequent runs and close().
         """
         if self.session is None:
             raise RuntimeError("Session closed")
-        return self.session.run(inputs)
+        raw = self.session.run(inputs)[self.model_name][self.output]
+        return {self.model_name: {self.output: np.array(raw, copy=True)}}
 
     def postprocess(self, outputs):
         """Decode the bound output and normalize in double precision.
 
         Args:
-            outputs: Borrowed model and tensor mapping from infer.
+            outputs: Owned model and tensor mapping from infer.
 
         Returns:
             Independent float64 unit vector shaped (1, 512).
