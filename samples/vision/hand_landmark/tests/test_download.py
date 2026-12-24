@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from samples.vision.hand_landmark.model.download import pair
+from samples.vision.hand_landmark.model.download import EXAMPLE, main, pair
 from utils.py_utils.assets import download_asset
 
 
@@ -20,10 +20,22 @@ class Download(unittest.TestCase):
                 self.assertEqual(path.suffix, ".bin" if target == "x5" else ".hbm")
                 self.assertIn(f"/rdk_{target}/hand_landmark/", asset.url)
                 self.assertTrue(
-                    asset.url.endswith(f"_{target}_v2_{asset.sha256[:12]}{path.suffix}")
+                    asset.url.endswith(f"/mediapipe_{path.stem}_{target}{path.suffix}")
                 )
+                self.assertRegex(asset.sha256, r"^[0-9a-f]{64}$")
                 hashes.add(asset.sha256)
         self.assertEqual(len(hashes), 8)
+
+    def test_example_is_optional(self):
+        for flag in ([], ["--with-image"]):
+            argv = ["download.py", "--target", "x5", "--output-dir", "out", *flag]
+            with patch("sys.argv", argv), patch(
+                "samples.vision.hand_landmark.model.download.download_asset"
+            ) as download, patch("builtins.print"):
+                main()
+                self.assertEqual(download.call_count, 2 + len(flag))
+                if flag:
+                    download.assert_called_with(EXAMPLE, Path("out/hand.jpg"))
 
     def test_preserves_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp, patch(

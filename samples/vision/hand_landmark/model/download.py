@@ -6,7 +6,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-from utils.py_utils.assets import download_asset, list_assets
+from utils.py_utils.assets import Asset, download_asset, list_assets
+
+EXAMPLE = Asset(
+    "example", "hand_landmark", "hand.jpg", "jpg",
+    "https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg",
+    "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12",
+)
 
 
 def pair(target):
@@ -15,8 +21,8 @@ def pair(target):
     assets = list_assets("x5" if target == "x5" else "s", "hand_landmark")
     result = {}
     for stage in ("palm", "landmark"):
-        prefix = f"mediapipe_{stage}_{target}_v2_"
-        (asset,) = [a for a in assets if Path(a.filename).name.startswith(prefix)]
+        filename = f"mediapipe_{stage}_{target}.{ext}"
+        (asset,) = [a for a in assets if Path(a.filename).name == filename]
         if not asset.sha256 or asset.format != ext or not asset.url:
             raise ValueError(f"Incomplete manifest entry for {stage} on {target}")
         result[Path(target) / stage / f"{stage}.{ext}"] = asset
@@ -29,8 +35,12 @@ def main():
         "--target", choices=("x5", "s100", "s100p", "s600"), required=True
     )
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--with-image", action="store_true", help="Also download the example hand.jpg")
     args = parser.parse_args()
-    for path, asset in pair(args.target).items():
+    assets = pair(args.target)
+    if args.with_image:
+        assets[Path(EXAMPLE.filename)] = EXAMPLE
+    for path, asset in assets.items():
         dest = args.output_dir / path
         print(download_asset(asset, dest), dest)
 

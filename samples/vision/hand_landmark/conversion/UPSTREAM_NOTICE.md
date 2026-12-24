@@ -27,7 +27,7 @@ See “Licensed under” on page 2 of the
 [Google model card](https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/74806d5014cdd5bd6ce94a80a0e4e93ae4cf2f9b/Model%20Card%20Hand%20Tracking%20%28Lite_Full%29%20with%20Fairness%20Oct%202021.pdf)
 (SHA-256 `43127ff8a92e22717f0d8c30dab3efef4641a29cbf50b15ae3de001be94ab76b`).
 
-The v2 deployment graphs use post-training quantization. The X5 palm graph
+The published deployment graphs use post-training quantization. The X5 palm graph
 also splits selected PReLU slopes and expands four depthwise convolutions.
 Include the [license text](../../../../LICENSE) and applicable notices with
 redistributions. Evaluation datasets and example photographs have separate terms.

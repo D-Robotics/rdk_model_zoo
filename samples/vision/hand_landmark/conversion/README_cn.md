@@ -63,7 +63,7 @@ python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_
 
 在 `$O` 下准备独立于评测集的图像目录，`scenes` 放完整场景，`crops` 放已摆正的正方形手部裁剪图。使用目录内全部 JPEG/PNG，每目录至少一张，建议各准备 100 张以上代表性图像。T 可选 x5、s100、s100p 或 s600。
 
-要匹配 v2 的图和精度配置，X5 导出时添加 `--x5-palm split-dense`，生成配方时仅添加 `--palm-int16`，关键点模型保持原版。S 系列使用原始 opset 17 导出，在生成配方时添加 `--palm-int16 --landmark-int16`。两者都使用 max 校准。下方基础命令使用工具链默认精度。更换校准图会改变制品。
+要匹配已发布模型的图和精度配置，X5 导出时添加 `--x5-palm split-dense`，生成配方时仅添加 `--palm-int16`，关键点模型保持原版。S 系列使用原始 opset 17 导出，在生成配方时添加 `--palm-int16 --landmark-int16`。两者都使用 max 校准。下方基础命令使用工具链默认精度。更换校准图会改变制品。
 
 ```bash
 T=x5
@@ -108,7 +108,7 @@ for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$s
 <a id="artifacts"></a>
 ## 产物
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。v2 用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。从 v1 升级请换用空目录。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。使用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。更换模型时请换用空目录。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
 
 X5 使用 `palm_11.onnx` 和 `landmark_11.onnx`，S 使用 `palm_17.onnx` 和 `landmark_17.onnx`。最终路径见板卡表。
 
