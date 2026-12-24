@@ -1051,6 +1051,7 @@ code, pre, kbd { font-family: var(--font-mono); }
 }
 .evaluation-note { flex-basis: auto; width: 100%; color: var(--ink-3); line-height: 1.5; overflow-wrap: anywhere; }
 .inst-acc-hd {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1073,6 +1074,8 @@ code, pre, kbd { font-family: var(--font-mono); }
   border: 1px solid var(--line);
   background: var(--card);
 }
+.acc-metric-tabs:has([data-accidx="4"]) { flex-wrap: wrap; }
+.acc-metric-tabs:has([data-accidx="4"]) button { padding-inline: 4px; white-space: nowrap; }
 .acc-metric-tabs button.is-on {
   background: var(--accent-soft);
   color: var(--accent-text);

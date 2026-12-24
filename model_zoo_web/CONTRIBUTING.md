@@ -604,3 +604,10 @@ SAM 的 encoder/decoder、Faster R-CNN 的 PartA/PartB 必须作为完整
 ONNX/config/ABI 与报告身份，以及实际串联对照的权重和全部 ONNX。
 上传并匿名回读整包和所有组件后才登记。组合流水线未测的延迟、FPS 保持空值，
 不累加各组件编译估算填入板端性能。详细步骤见 Workbench Guide v2.14 第 11.8 节。
+
+### XFeat 的 HPatches 评测
+
+`feature-matching` 使用完整 HPatches 的 116 个序列、696 张图像。每个序列的首帧与其余五帧配对，共 580 对。
+`hpatches_full_1_to_2_6` 记录 `mha_1px`、`mha_3px`、`mha_5px`、`repeatability` 和 `matching_score`。
+逐项检查相对同输入 FP32 ONNX 的绝对降幅，候选配方在 `thresholds.max_metric_drop` 中记录实际采用的上限。
+Runtime 和 C++ 吞吐只覆盖单图模型执行和单图特征提取各自的范围。复用特征进行双图匹配的时间单独记录在评测证据中。
