@@ -4,6 +4,10 @@
 
 X5 使用 `--opset 11`，S 系列使用 `--opset 17`。11 档 PF 均按变体校验内置 SHA-256。自定义权重用 `--weights-sha256` 指定可信摘要。示例摘要来自 `UPSTREAM_NOTICE.md`，11s 为实测摘要。准备时加 `--validation-images /work/val2017`，校准图与验证图 SHA-256 重合即终止。
 
+本批通过验证的 6 档 PF 为 `11{s,m,l}` 和 `v8{s,m,l}`，覆盖 X5、S100、S100P、S600 共 24 种组合。历史目录中的已发布资产保留原有版本和验证范围。
+
+> **隔离警告（Quarantine）**　暂停使用 `26{n,s,m,l,x}` 这 5 档的新增转换结果。`ultralytics==8.4.127` 中 `one2one_cv3` 与 `lrpc.vocab` 错配，影响全部 20 种组合。须修正上游分支与词表的对应关系，重新通过权重与 ONNX 数值对照、COCO 精度及板端验证后才能解除隔离。
+
 <a id="source-model"></a>
 ## 源模型
 
@@ -78,9 +82,9 @@ python3 samples/vision/yoloe/conversion/export.py \
   --weights /work/checkpoints/yoloe-11s-seg-pf.pt --variant 11s \
   --output-dir /work/export11s --test-image samples/vision/yoloe/test_data/office_desk.jpg
 python3 samples/vision/yoloe/conversion/export.py \
-  --opset 17 --weights-sha256 ae805a9ac11c85214588b32da8248d68a516e1d071465e1e86a03cbfadb66ba7 \
-  --weights /work/checkpoints/yoloe-26n-seg-pf.pt --variant 26n \
-  --output-dir /work/export26n --test-image samples/vision/yoloe/test_data/office_desk.jpg
+  --opset 17 --weights-sha256 292bdf157a9ec7315f34b567cb93467c5043cd1889a1cc18abbfdeb88d7a948d \
+  --weights /work/checkpoints/yoloe-11s-seg-pf.pt --variant 11s \
+  --output-dir /work/export11s-s --test-image samples/vision/yoloe/test_data/office_desk.jpg
 ```
 
 `--weights`、`--variant`、`--output-dir` 必填；支持 v8s/m/l、11s/m/l、26n/s/m/l/x 共 11 种变体。`--threads` 默认 2，必须为正整数。不传 `--test-image` 时使用 seed 0 的 CPU 随机输入；建议提供图片，让对照结果更有实际意义。不隐式下载权重或编译，拒绝复用已有输出目录。导出失败非零退出（已处理的输入/校验错误为 2），失败时不会发布部分文件。
@@ -108,7 +112,7 @@ E26 还要求选中的 `(anchor, class)` 集合与上游完全一致，再按这
 `--validate-random` 在 `--test-image` 之外加入原生 seed-0 随机输入。所有输入检查
 同一份 ONNX 图，保留原有全部 raw anchors、解码、prototype 与 E26 Top-K 身份集合
 门禁。`export.json` 逐例记录计划和结果，所有输入通过后才写 `status=float_checked`；
-原有单图/默认行为保持可用。11s/X5 与 26n/S100 候选的公开输入版本与许可见
+原有单图/默认行为保持可用。11s/X5 与 26n/S100 历史导出的公开输入版本与许可见
 [UPSTREAM_NOTICE.md](UPSTREAM_NOTICE.md)。
 
 <a id="calibration"></a>
@@ -124,13 +128,13 @@ E26 还要求选中的 `(anchor, class)` 集合与上游完全一致，再按这
 ```bash
 # cwd: repository root; all /work paths are user-supplied inputs or new outputs
 python3 samples/vision/yoloe/conversion/prepare.py \
-  --onnx /work/export26n/yoloe_26n_seg_pf.onnx \
-  --names /work/export26n/yoloe_26n_seg_pf.names \
-  --target s100 --variant 26n --cal-images /work/calibration-images \
-  --sample-count 100 --output-dir /work/yoloe26n-s100-config
+  --onnx /work/export11s-s/yoloe_11s_seg_pf.onnx \
+  --names /work/export11s-s/yoloe_11s_seg_pf.names \
+  --target s100 --variant 11s --cal-images /work/calibration-images \
+  --sample-count 100 --output-dir /work/yoloe11s-s100-config
 ```
 
-该命令只做准备，报告 `status=config_only`，不调用编译器。E11 改用对应导出的 ONNX/names，选择 `--variant 11s --target x5` 或 `s100`，其他尺寸按表选择。每次调用都要求新的输出目录，后续加编译也不能复用旧目录；准备失败时清理临时目录。
+该命令只做准备，报告 `status=config_only`，不调用编译器。X5 使用 `/work/export11s` 中的 opset 11 文件并选择 `--target x5`，其他尺寸按表选择。每次调用都要求新的输出目录，后续加编译也不能复用旧目录；准备失败时清理临时目录。
 
 <a id="compile"></a>
 ## 编译
@@ -140,13 +144,15 @@ python3 samples/vision/yoloe/conversion/prepare.py \
 ```bash
 # cwd: repository root inside the S OE environment
 python3 samples/vision/yoloe/conversion/prepare.py \
-  --onnx /work/export26n/yoloe_26n_seg_pf.onnx \
-  --names /work/export26n/yoloe_26n_seg_pf.names \
-  --target s100 --variant 26n --cal-images /work/calibration-images \
-  --output-dir /work/yoloe26n-s100-build --compile
+  --onnx /work/export11s-s/yoloe_11s_seg_pf.onnx \
+  --names /work/export11s-s/yoloe_11s_seg_pf.names \
+  --target s100 --variant 11s --cal-images /work/calibration-images \
+  --output-dir /work/yoloe11s-s100-build --compile
 ```
 
-实际命令为 S 的 `hb_compile -c <absolute config.yaml>` 或 X5 的 `hb_mapper makertbin --model-type onnx --config <absolute config.yaml>`，cwd 为准备目录。YAML 以绝对路径引用 ONNX、词表和校准输入；请在编译器可见的文件系统/容器内完成准备，确保所有被引用的输入在容器内可访问。
+实际命令为 S 的 `hb_compile -c <absolute config.compiled.yaml>` 或 X5 的 `hb_mapper makertbin --model-type onnx --config <absolute config.compiled.yaml>`，cwd 为准备目录。YAML 以绝对路径引用 ONNX、词表和校准输入；请在编译器可见的文件系统/容器内完成准备，确保所有被引用的输入在容器内可访问。
+
+`conversion.json` 中的 `compiler.cwd` 和 `compiler.argv` 按报告目录归一化。`compiler.config_sha256` 对应保留临时目录路径的原始快照 `config.compiled.yaml`。复用时使用顶层 `config_sha256` 对应的 `config.yaml`。
 
 E26 配方验证所用的 S OE 3.7.0 CPU 容器：
 
@@ -185,7 +191,7 @@ hrt_model_exec model_info --model_file samples/vision/yoloe/model/x5/yoloe_11s_s
 ```bash
 # cwd: repository root on the matching board; replace the path and digest
 python3 samples/vision/yoloe/runtime/python/main.py \
-  --target s100 --variant 26n --model-path /work/model.hbm \
+  --target s100 --variant 11s --model-path /work/model.hbm \
   --local-float-sha256 REPLACE_WITH_64_HEX_SHA256
 ```
 
@@ -209,7 +215,7 @@ python3 samples/vision/yoloe/runtime/python/main.py \
 
 - `model`: [26n_native_cal32_20261103_o1_s100_model.yaml](recipes/26n_native_cal32_20261103_o1_s100_model.yaml)
 
-沿用固定8.4.127 exporter 的全部十输出与词表一致性门禁。原生 `prepare.py --target s100 --variant 26n --sample-count 32` 读取单独冻结的32图目录。200图 KL 尝试因40 GiB内存上限终止，修改校准集后另建本轮尝试，使用独立 O1 文件名。
+> **历史 26n 配方（已隔离）。** 当时的 8.4.127 导出保留了十个输出与词表一致性检查。原生 `prepare.py --target s100 --variant 26n --sample-count 32` 读取单独冻结的32图目录。200图 KL 尝试因40 GiB内存上限终止，修改校准集后另建本轮尝试，使用独立 O1 文件名。
 
 在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。板端各项数据仍为 `not-run`。
 
@@ -247,8 +253,7 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 使用 `--local-graph` 可为 X5、S100、S100P、S600 准备 YOLOE-v8 s/m/l、YOLOE-11 s/m/l 或 YOLOE-26 n/s/m/l/x 的转换配置。该模式校验图和固定的 4,585 类词表，保留空的 `source_asset_id`，不注册下载项。请在仓库根目录运行。以下示例使用已核验的本地导出文件。
 
 ```bash
-python -m samples.vision.ultralytics_yolo.conversion.prepare_x5_onnx --source yoloe_26n_seg_pf.onnx --output pf26n-x5.onnx
-python -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 26n --onnx pf26n-x5.onnx --names yoloe_26n_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
+python3 -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --variant 11s --onnx /work/export11s/yoloe_11s_seg_pf.onnx --names /work/export11s/yoloe_11s_seg_pf.names --cal-images train --sample-count 32 --output-dir pf-x5
 ```
 
 X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S100、S100P、S600 上的 E26、E11 和 v8 均使用 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。

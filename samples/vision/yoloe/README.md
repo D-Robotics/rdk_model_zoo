@@ -2,7 +2,9 @@ English | [简体中文](README_cn.md)
 
 # YOLOE PF instance segmentation
 
-Local conversion with float outputs covers 44 combinations of 11 PF variants and four boards (X5, S100, S100P and S600). The table marks historical catalog assets separately. Conversion coverage does not imply board validation.
+The six validated PF variants `11{s,m,l}` and `v8{s,m,l}` cover 24 combinations across X5, S100, S100P and S600. Previously published catalog assets retain their original versions and validation scope.
+
+> **Quarantine warning** — Do not use new conversions of the five `26{n,s,m,l,x}` variants. A mismatch between `one2one_cv3` and `lrpc.vocab` in `ultralytics==8.4.127` affects all 20 combinations. Release requires a corrected upstream branch and vocabulary mapping, renewed checkpoint-to-ONNX numerical comparisons, COCO accuracy checks and board validation.
 
 <a id="overview"></a>
 ## Overview
@@ -43,7 +45,7 @@ Checkpoint export, conversion preparation and evaluation workflows are documente
 | v8s/m/l | local | local | local | local | float | float |
 | 11s-native-20261102 | converted, board untested | — | — | — | float heads | float heads |
 | 11s/m/l | catalog + local | catalog + local | local | local | catalog and local* | local float only† |
-| 26n/s/m/l/x | local | catalog + local | catalog + local | local | catalog and local* | S catalog or local float† |
+| 26n/s/m/l/x (new conversions quarantined) | local | catalog + local | catalog + local | local | catalog and local* | S catalog or local float† |
 
 * Python supports the published S11 mixed float32/int32/int16 outputs and S26 int32/int8 outputs. Integer heads require valid runtime SCALE metadata; postprocess dequantizes them before running the same logit/sigmoid decode as the float heads. Optional local float models require an explicit SHA-256. S100 11m and 11l are published artifacts and have no latency row in this repository. Use explicit local paths for new S600 profiles.
 
@@ -76,7 +78,7 @@ Host inspection:
 ```bash
 # cwd: repository root
 python3 samples/vision/yoloe/runtime/python/main.py --list-models
-python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n --dry-run
+python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 11s --dry-run
 ```
 
 A dry-run resolves the selection and prints a JSON preview without loading a model or contacting a board. Published X5 and S selections use their native runtime tensor contracts.

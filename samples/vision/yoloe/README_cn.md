@@ -2,7 +2,9 @@
 
 # YOLOE PF 实例分割
 
-本地浮点输出转换覆盖 11 档 PF × 4 块板（X5、S100、S100P、S600），共 44 种组合。下表单独标出历史发布资产。转换配置覆盖不代表已完成板测。
+本批通过验证的 6 档 PF 为 `11{s,m,l}` 和 `v8{s,m,l}`，覆盖 X5、S100、S100P、S600 共 24 种组合。历史目录中的已发布资产保留原有版本和验证范围。
+
+> **隔离警告（Quarantine）**　暂停使用 `26{n,s,m,l,x}` 这 5 档的新增转换结果。`ultralytics==8.4.127` 中 `one2one_cv3` 与 `lrpc.vocab` 错配，影响全部 20 种组合。须修正上游分支与词表的对应关系，重新通过权重与 ONNX 数值对照、COCO 精度及板端验证后才能解除隔离。
 
 <a id="overview"></a>
 ## 概述
@@ -43,7 +45,7 @@ yoloe/
 | v8s/m/l | 本地 | 本地 | 本地 | 本地 | 浮点 | 浮点 |
 | 11s-native-20261102 | 已转换，未板测 | — | — | — | 浮点头 | 浮点头 |
 | 11s/m/l | 历史发布 + 本地 | 历史发布 + 本地 | 本地 | 本地 | 发布版和本地* | 仅本地浮点† |
-| 26n/s/m/l/x | 本地 | 历史发布 + 本地 | 历史发布 + 本地 | 本地 | 发布版和本地* | S 发布版或本地浮点† |
+| 26n/s/m/l/x（新增转换已隔离） | 本地 | 历史发布 + 本地 | 历史发布 + 本地 | 本地 | 发布版和本地* | S 发布版或本地浮点† |
 
 * Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。新增 S600 组合需指定本地路径。
 
@@ -51,7 +53,7 @@ yoloe/
 
 权重导出与校准/配置准备工作见[转换说明](conversion/README_cn.md)。下方板测数据使用已发布制品测得；本地浮点路线在自行编译后另行测量。
 
-原生依赖、精确模型选择、构建运行命令及 结果见 [C++ 流程](runtime/cpp/README_cn.md)；下面的快速启动使用 Python。
+原生依赖、精确模型选择、构建运行命令及运行结果见 [C++ 流程](runtime/cpp/README_cn.md)；下面的快速启动使用 Python。
 
 <a id="prerequisites"></a>
 ## 环境与前提
@@ -76,7 +78,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s
 ```bash
 # cwd: repository root
 python3 samples/vision/yoloe/runtime/python/main.py --list-models
-python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n --dry-run
+python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 11s --dry-run
 ```
 
 dry-run 解析选择并以 JSON 预览显示，不加载模型、不连接板卡。X5 与 S 发布模型按各自原生运行时张量契约执行。

@@ -28,6 +28,9 @@ def write_json(path, value):
 
 def compile_prepared(root, selection, config, executable):
     """Record a real command; an exit-zero artifact is still precision-unverified."""
+    # Keep the exact compiler input separate from the relocatable recipe.
+    snapshot = root / "config.compiled.yaml"
+    shutil.copyfile(root / "config.yaml", snapshot)
     argv = (
         [
             executable,
@@ -35,14 +38,17 @@ def compile_prepared(root, selection, config, executable):
             "--model-type",
             "onnx",
             "--config",
-            str(root / "config.yaml"),
+            str(snapshot),
         ]
         if selection.target == "x5"
-        else [executable, "-c", str(root / "config.yaml")]
+        else [executable, "-c", str(snapshot)]
     )
     record = {
-        "argv": argv,
-        "cwd": str(root),
+        # Normalize the staging directory to the published report directory.
+        "argv": [*argv[:-1], snapshot.name],
+        "cwd": ".",
+        "config": snapshot.name,
+        "config_sha256": sha256_file(snapshot),
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "log": "compile.log",
     }
@@ -51,7 +57,7 @@ def compile_prepared(root, selection, config, executable):
             proc = subprocess.run(argv, cwd=root, stdout=log, stderr=subprocess.STDOUT)
         record["returncode"] = proc.returncode
     except OSError as error:
-        record.update(returncode=None, error=str(error))
+        record.update(returncode=None, error=str(error).replace(str(root), "."))
     record["finished_utc"] = datetime.now(timezone.utc).isoformat()
     extension = ".bin" if selection.target == "x5" else ".hbm"
     path = Path(config["model_parameters"]["working_dir"]) / (
@@ -60,7 +66,7 @@ def compile_prepared(root, selection, config, executable):
     if record.get("returncode") != 0:
         return "compile_failed", record, None
     if not path.is_file() or not path.stat().st_size:
-        record["error"] = f"Compiler did not produce a nonempty artifact: {path}"
+        record["error"] = f"Compiler did not produce a nonempty artifact: {path.relative_to(root)}"
         return "compile_failed", record, None
     return (
         "compiled_unverified",
@@ -177,7 +183,8 @@ def prepare_conversion(
                 report["status"], report["compiler"], report["artifact"] = compile_prepared(
                     root, selection, config, executable
                 )
-                report["compiler"]["config_sha256"] = report["config_sha256"]
+                if sha256_file(root / report["compiler"]["config"]) != report["config_sha256"]:
+                    raise ValueError("Compiler input changed during conversion.")
                 final_config, _ = make_config(selection, destination, graph)
                 (root / "config.yaml").write_text(yaml.safe_dump(final_config, sort_keys=False))
                 report["config_sha256"] = sha256_file(root / "config.yaml")

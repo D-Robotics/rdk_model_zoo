@@ -64,7 +64,7 @@ class _Predictions:
         else:
             write_json(self.path, self.rows)
         if partial:
-            self.path.rename(self.path.with_suffix(".partial.json"))
+            self.path = self.path.rename(self.path.with_suffix(".partial.json"))
         return self.path if self.rows is None else self.rows
 
 

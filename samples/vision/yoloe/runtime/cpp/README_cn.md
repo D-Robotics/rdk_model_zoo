@@ -171,7 +171,7 @@ cmake --build /tmp/yoloe-stage-core --parallel 4
 <a id="run"></a>
 ## 运行
 
-按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和 掩码。
+按上方命令运行匹配的发布版或本地浮点模型。运行后读取输出目录中的报告、图片和掩码。
 
 <a id="parameters"></a>
 ## 候选解码
@@ -188,7 +188,7 @@ E11 边界：分数**大于等于**阈值时接受；同类框仅在 IoU **大�
 
 `restore_e26_masks` 组合 prototype logits 与系数并检查结果有限值，线性插值到 640×640，按零阈值二值化并在模型坐标裁剪，去除记录的填充，再用最近邻恢复原图尺寸，最后复制裁剪且向零取整后的 ROI。返回独立的浮点框及取值 0/1 的 `CV_8UC1` 掩码，保留空/退化实例位置。反向或非有限框、非法几何、错误 prototype 长度、非有限系数/prototype、数值溢出均失败。不执行 sigmoid、NMS、形态学或反量化。
 
-`restore_e11_masks` 实现 S11 ROI 协议：将模型框裁至实际图片内容，按 prototype 尺度向零取整边界，组合原始 prototype 值与系数，以严格大于 0.5 二值化，对二值裁剪区执行 Lanczos4 缩放，可选 5×5 矩形开运算（库默认 `do_morph=false`）。Lanczos 可能把 uint8 二值数据插成 2，最终统一将正值转为 1，因此 C++ ROI 掩码是严格的 0/1 `CV_8UC1` 图像。空框保留精确的零尺寸轴。Python S11 运行时按 uint8 原样返回 Lanczos 输出（个别像素可能为 2，非零即前景）。该协议不同于 X5 Python 的全图概率掩码流程。`do_morph` 在相同候选输入上开关 5×5 开运算。
+`restore_e11_masks` 实现 S11 ROI 协议：将模型框裁至实际图片内容，按 prototype 尺度向零取整边界，组合原始 prototype 值与系数，以严格大于 0.5 二值化，对二值裁剪区执行 Lanczos4 缩放，可选 5×5 矩形开运算（库默认 `do_morph=false`）。Python 和 C++ 均将非零像素归一为 1，输出严格二值 `uint8 {0, 1}`（`CV_8UC1`）。退化 ROI 的宽或高可为零。X5 DFL 在概率图上裁剪并还原全图掩码，E26 则插值 logits 后返回 ROI 掩码。
 
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期
@@ -270,7 +270,7 @@ cmake --build /tmp/yoloe-board-lib --parallel 4
 
 使用所选板卡 SDK 和 OpenCV 构建原生入口，按[转换指南](../../conversion/README_cn.md)准备浮点输出模型，再以匹配的 profile 和固定 4585 类词表运行启动器。
 
-每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及 掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
+每次运行保留运行记录：`result/report.json`（schema `rdk-model-zoo/yoloe-native-run/v1`）列出对齐实例——从 0 起的类别 ID、固定标签、分数、原图 `[x1,y1,x2,y2]` 框及掩码路径；`launch-report.json` 记录所选发布引用、预期/观察摘要、精确 argv/cwd 和退出码。`annotated.png` 是展示叠图；后续处理请使用存储的掩码和报告字段。
 
 PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估器](../../evaluator/README_cn.md)流程。
 
@@ -282,6 +282,6 @@ PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估�
 
 在 Linux 板端直接运行原生程序。保持模型、词表、输入图和校验参数一致，每次指定新的输出目录。先加 `--pipeline-streams 1 --runtime-source-sha256 HEX64`，再改为 2 流。HEX64 填写编译用源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
 
-测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和 掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
+测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
 
 E26 的 benchmark.json 记录实际配置的 `max_det`。进行 COCO 限框测速时，单路和双路都使用 `--score-thres 0.001 --max-det 100`，全量精度评测另行记录。

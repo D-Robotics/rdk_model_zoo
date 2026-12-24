@@ -64,6 +64,7 @@ class Runner {
 public:
   virtual ~Runner() = default;
   virtual Protocol protocol() const = 0;
+  /// Select full-range NV12 conversion for deployments that require it.
   virtual bool full_range_nv12() const { return false; }
   /// Return true for the X5 DFL probability mask protocol.
   virtual bool full_masks() const { return false; }
@@ -184,8 +185,8 @@ std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
 std::vector<RawDetection>
 decode_e11(const std::array<std::vector<float>, 10> &outputs,
            float score_threshold = 0.25f, float nms_threshold = 0.7f);
-// E26 (raw-v1): direct LTRB distances, strict top-K over anchors (optionally
-// expanded to multiple classes per anchor), no NMS.
+/// Decode direct LTRB after top-K selection and strict score filtering.
+/// Discard inverted and zero-area boxes without replacing them or applying NMS.
 std::vector<RawDetection>
 decode_e26(const std::array<std::vector<float>, 10> &outputs,
            float threshold = 0.25f, int max_det = 300,
@@ -197,6 +198,9 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs,
 std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
                                int box_channels);
 
+/// Drop boxes with no visible area after clipping before restoring masks.
+/// A positive continuous box may still have a zero-sized integer S11 ROI axis.
+/// Full masks select X5 DFL probability cropping. S11 and E26 use ROI masks.
 Result decode_result(const Heads &heads, const Geometry &geometry,
                      const Config &cfg, bool full_masks = false);
 

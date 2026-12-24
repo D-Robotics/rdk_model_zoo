@@ -1,5 +1,6 @@
 """Real ONNX structure checks and calibration math; compiler tests use explicit doubles."""
 
+from hashlib import sha256
 import json
 import re
 import shlex
@@ -257,6 +258,19 @@ class ConversionTests(unittest.TestCase):
             output_dir=self.root / "second", compile_model=True, compiler=str(compiler)
         )
         self.assertEqual(result["status"], "compiled_unverified")
+        for directory in ("out", "second"):
+            root = self.root / directory
+            report = json.loads((root / "conversion.json").read_text())
+            compiler_record = report["compiler"]
+            snapshot = root / compiler_record["config"]
+            self.assertEqual(snapshot.name, "config.compiled.yaml")
+            self.assertEqual(compiler_record["cwd"], ".")
+            self.assertEqual(compiler_record["argv"][-1], snapshot.name)
+            self.assertEqual(sha256(snapshot.read_bytes()).hexdigest(), compiler_record["config_sha256"])
+            final = root / "config.yaml"
+            self.assertEqual(sha256(final.read_bytes()).hexdigest(), report["config_sha256"])
+            self.assertNotEqual(snapshot.read_bytes(), final.read_bytes())
+            self.assertNotIn("/stage/", json.dumps(report))
         self.assertIsNone(result["observed_output_dtype"])
         self.assertEqual(result["board"], "not-run")
         self.assertEqual(len(result["artifact"]["sha256"]), 64)
@@ -367,6 +381,7 @@ class ConversionTests(unittest.TestCase):
             self.prepare()
 
     def test_documented_preparation_commands_run_without_compiler(self):
+        graph(self.onnx, "11s", opset=17)
         blocks = []
         for language in ("README.md", "README_cn.md"):
             page = ROOT / "samples/vision/yoloe/conversion" / language
@@ -383,10 +398,10 @@ class ConversionTests(unittest.TestCase):
             argv = shlex.split(command.replace("\\\n", " "))
             replacements = {
                 "python3": sys.executable,
-                "/work/export26n/yoloe_26n_seg_pf.onnx": str(self.onnx),
-                "/work/export26n/yoloe_26n_seg_pf.names": str(LABELS),
+                "/work/export11s-s/yoloe_11s_seg_pf.onnx": str(self.onnx),
+                "/work/export11s-s/yoloe_11s_seg_pf.names": str(LABELS),
                 "/work/calibration-images": str(self.images),
-                "/work/yoloe26n-s100-config": str(self.root / language),
+                "/work/yoloe11s-s100-config": str(self.root / language),
             }
             result = subprocess.run(
                 [replacements.get(token, token) for token in argv],

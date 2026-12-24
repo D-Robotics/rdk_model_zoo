@@ -313,12 +313,12 @@ class BasicTaskOutputs {
       heads = bind_task_heads(shapes, h, w, segment);
     });
   }
-  // Task-specific semantic validation precedes every allocation; physical
-  // FLOAT32/stride/capacity ownership stays shared across model families.
+  /// Bind FLOAT32 NHWC outputs after validating task roles and storage bounds.
   void bind(hbDNNHandle_t model, int expected_count,
             const std::function<void(const std::vector<OutputShape>&)>& validate) {
     bind_with(model, expected_count, validate, bind_float_nhwc);
   }
+  /// Build physical read plans with bind_plan and validate all roles before allocation.
   template <class Binder>
   void bind_with(hbDNNHandle_t model, int expected_count,
                  const std::function<void(const std::vector<OutputShape>&)>& validate,
@@ -356,8 +356,11 @@ class BasicTaskOutputs {
       allocated_[i] = true;
     }
   }
+  /// Borrow output descriptors for submission while this owner remains alive.
   hbDNNTensor* tensors() { return tensors_.data(); }
+  /// Copy FLOAT32 outputs into independently owned vectors.
   std::vector<std::vector<float>> read() { return read_with(copy_float_output); }
+  /// Copy each bound output with its validated plan in physical output order.
   template <class Copier>
   std::vector<std::vector<float>> read_with(Copier copy_plan) {
     if (!bound_) throw std::invalid_argument("Task outputs are not bound.");

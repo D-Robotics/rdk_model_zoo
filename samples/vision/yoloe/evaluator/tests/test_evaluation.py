@@ -22,6 +22,21 @@ NAMES = (ROOT / "samples/vision/yoloe/test_data/classes.names").read_text().spli
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_partial_predictions_track_published_path(self):
+        from samples.vision.yoloe.evaluator.engine import _Predictions
+
+        for stream in (True, False):
+            with self.subTest(stream=stream), tempfile.TemporaryDirectory() as tmp:
+                writer = _Predictions(Path(tmp), "bbox", stream)
+                original = writer.path
+                rows = [{"image_id": 1}]
+                writer.extend(rows)
+                result = writer.finish(partial=True)
+                self.assertFalse(original.exists())
+                self.assertEqual(writer.path, Path(tmp) / "bbox-predictions.partial.json")
+                self.assertEqual(json.loads(writer.path.read_text()), rows)
+                self.assertEqual(result, writer.path if stream else rows)
+
     def test_help_without_packages_and_documented_parser_options(self):
         from samples.vision.yoloe.evaluator.evaluate import build_parser
 

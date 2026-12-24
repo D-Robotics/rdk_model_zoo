@@ -76,7 +76,7 @@ X5 11 先将置信阈值夹紧至 `[1e-6,1-1e-6]`，再转为 logit；S11/26 直
 <a id="results"></a>
 ## 结果
 
-`Result.boxes` 为 float32 `[N,4]` 原图连续 xyxy 像素坐标，裁剪到 `[0,W]/[0,H]`；`scores` 是 `[N]` float32 sigmoid 概率；`class_ids` 是 `[N]` int64 固定词表 ID，不能直接用作 COCO 类别 ID。`masks` 在 X5 为 bool `[N,H,W]`（`mask_layout="full"`）。S 返回 N 个逐检测 ROI（`mask_layout="roi"`）：S11 为 uint8，坐标截断成整数后截取，退化轴至少保留 1 像素，数值为 Lanczos 原样输出（个别像素可能为 2，非零即前景）；S26 为 bool。返回数据独立拥有内存。
+`Result.boxes` 为 float32 `[N,4]` 原图连续 xyxy 像素坐标，裁剪到 `[0,W]/[0,H]`；`scores` 是 `[N]` float32 sigmoid 概率；`class_ids` 是 `[N]` int64 固定词表 ID，不能直接用作 COCO 类别 ID。X5 DFL 裁剪概率图后返回全图 bool `[N,H,W]` 掩码（`mask_layout="full"`）。S11 和 E26 按检测框返回 ROI（`mask_layout="roi"`）。S11 将框坐标截断为整数，退化 ROI 的宽或高可为零，输出严格为二值 `uint8 {0, 1}`。E26 输出 bool。结果独立拥有内存。
 
 CLI 保存彩色叠加图（默认 `test_data/result.jpg`），并打印包含 `target`、`variant`、`count`、`class_ids`、`scores`、`mask_layout`、`image_saved`（所保存叠加图的路径）七个键的 JSON 报告。`Result.boxes` 属于 Python `predict` API；CLI JSON 不含 boxes，也不单独保存掩码图文件。CLI 入口组织为：`main.py` 解析选择、构造 `Config`、构造 `YOLOE`（模型自行加载推理执行器）、调用一次 `predict` 并渲染结果；`cli.py` 负责参数、发布资产选择/列表、`--list-models`/`--dry-run` 模式、输入加载与 JSON 报告/叠加图渲染。绑定、Runner 与解码等全部模型阶段位于 `yoloe.py`。
 
@@ -110,7 +110,7 @@ infer 只调用一次推理执行器，保留输出原生数据类型；postproc
 
 S26 使用 split NV12 Y `[1,640,640,1]` 与 UV `[1,320,320,2]`；分类、box、掩码系数为 int32，proto 为 int8。S11 分类为 float32，DFL box 与掩码系数为 int32，proto 为 int16。逐通道 SCALE 按描述符声明的 axis 广播，标量 SCALE 作用于整个张量。
 
-postprocess 必须收到匹配的上下文。11 使用 DFL 与 NMS；X5 在低分辨率裁剪掩码概率后两次线性插值，S11 返回 uint8 ROI 掩码（非零即前景，Lanczos 数值原样保留，个别像素可能为 2）。26 在 640 尺寸插值 logits 后二值化，去 padding 并最近邻还原，返回 bool ROI 掩码。框按实际整数缩放的横纵比例还原。每次 `predict` 自带本次图像的上下文串联三阶段；每张图调用一次。
+postprocess 必须收到匹配的上下文。E11/v8 使用 DFL 与 NMS；X5 在低分辨率裁剪掩码概率后两次线性插值，S11 在 Lanczos4 和可选开运算后将非零像素归一为 1，保留 ROI 的零尺寸轴。26 在 640 尺寸插值 logits 后二值化，去 padding 并最近邻还原，返回 bool ROI 掩码。框按实际整数缩放的横纵比例还原。每次 `predict` 自带本次图像的上下文串联三阶段；每张图调用一次。
 
 需要中间张量时可以显式调用三个阶段；它与 `predict` 等价，同样只执行一次推理：
 

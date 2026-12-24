@@ -260,7 +260,7 @@ class RuntimeTests(unittest.TestCase):
 
         _, transform = resize_with_transform(np.zeros((640, 640, 3), np.uint8), (640, 640), 1)
         boxes = np.array([[0, 0, 3, 2], [0, 0, 3, 2], [1, 0, 4, 2]], np.float32)
-        keep, _ = _visible_dfl(boxes, np.ones(3), np.zeros(3), .5, transform)
+        keep, _ = _visible_dfl(boxes, np.ones(3), np.zeros(3), .5, transform, max_det=300)
         np.testing.assert_array_equal(keep, [0, 2])
 
     def test_dfl_limit_after_nms(self):
@@ -270,11 +270,13 @@ class RuntimeTests(unittest.TestCase):
         _, transform = resize_with_transform(np.zeros((640, 640, 3), np.uint8), (640, 640), 1)
         boxes = np.tile([1, 2, 3, 4], (301, 1)).astype(np.float32)
         ids = np.arange(301)
-        keep, visible = _visible_dfl(boxes, ids / 301, ids, .7, transform)
+        keep, visible = _visible_dfl(boxes, ids / 301, ids, .7, transform, max_det=300)
         np.testing.assert_array_equal(keep, ids[:0:-1])
         self.assertEqual(visible.shape, (300, 4))
+        top_two, _ = _visible_dfl(boxes, ids / 301, ids, .7, transform, max_det=2)
+        np.testing.assert_array_equal(top_two, [300, 299])
 
-        keep, _ = _visible_dfl(boxes, np.ones(301), np.zeros(301), 1., transform)
+        keep, _ = _visible_dfl(boxes, np.ones(301), np.zeros(301), 1., transform, max_det=300)
         np.testing.assert_array_equal(keep, ids[:300])
 
     def test_sdk_scale_and_invalid_metadata(self):
