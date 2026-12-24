@@ -55,6 +55,7 @@
 | [dstereo](vision/dstereo/README_cn.md) | — | — |
 | [hand_landmark](vision/hand_landmark/README_cn.md) | [conversion](vision/hand_landmark/conversion/README_cn.md) | [evaluator](vision/hand_landmark/evaluator/README_cn.md) |
 | [rtmpose](vision/rtmpose/README_cn.md) | [conversion](vision/rtmpose/conversion/README_cn.md) | [evaluator](vision/rtmpose/evaluator/README_cn.md) |
+| [xfeat](vision/xfeat/README_cn.md) | [conversion](vision/xfeat/conversion/README_cn.md) | [evaluator](vision/xfeat/evaluator/README_cn.md) |
 | [lanenet](vision/lanenet/README_cn.md) | [conversion](vision/lanenet/conversion/README_cn.md) | [evaluator](vision/lanenet/evaluator/README_cn.md) |
 | [diffusiondrive](vision/diffusiondrive/README_cn.md) | [conversion](vision/diffusiondrive/conversion/README_cn.md) | [evaluator](vision/diffusiondrive/evaluator/README_cn.md) |
 | [bytetrack](vision/bytetrack/README_cn.md) | [conversion](vision/bytetrack/conversion/README_cn.md) | [evaluator](vision/bytetrack/evaluator/README_cn.md) |

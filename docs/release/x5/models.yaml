@@ -16,12 +16,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 43
-  download_script_count: 45
-  asset_count: 258
-  downloadable_asset_count: 257
+  sample_count: 44
+  download_script_count: 46
+  asset_count: 259
+  downloadable_asset_count: 258
   manual_asset_count: 1
-  sha256_recorded_count: 155
+  sha256_recorded_count: 156
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -1864,3 +1864,17 @@ models:
       url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/dstereo/DStereoV2.7_int16.bin
       sha256: 4b9f4c54cdf5440339f3cdba6a5fc6d7e22634e718ed475d8459706fa7cc21f4
       size_bytes: 9637355
+- id: xfeat
+  name: XFeat
+  tasks:
+    - local-feature-matching
+  sample_path: samples/vision/xfeat
+  download_scripts:
+    - samples/vision/xfeat/model/download.sh
+  availability: download
+  assets:
+    - filename: xfeat_x5.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/xfeat/xfeat_x5.bin
+      sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+      size_bytes: 920314

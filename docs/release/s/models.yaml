@@ -13,12 +13,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 60
-  download_script_count: 54
-  asset_count: 665
-  downloadable_asset_count: 650
+  sample_count: 61
+  download_script_count: 55
+  asset_count: 668
+  downloadable_asset_count: 653
   manual_asset_count: 15
-  sha256_recorded_count: 517
+  sha256_recorded_count: 520
   sha256_unrecorded_count: 148
   benchmark_count: 470
   performance_metric_count: 2032
@@ -3369,3 +3369,27 @@ models:
         url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_wholebody_133_s600.hbm
         sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
         size_bytes: 26554000
+  - id: xfeat
+    name: XFeat
+    tasks:
+      - local-feature-matching
+    sample_path: samples/vision/xfeat
+    download_scripts:
+      - samples/vision/xfeat/model/download.sh
+    availability: download
+    assets:
+      - filename: xfeat_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/xfeat/xfeat_s100.hbm
+        sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+        size_bytes: 3771560
+      - filename: xfeat_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/xfeat/xfeat_s100p.hbm
+        sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+        size_bytes: 3824664
+      - filename: xfeat_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/xfeat/xfeat_s600.hbm
+        sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+        size_bytes: 2748440
