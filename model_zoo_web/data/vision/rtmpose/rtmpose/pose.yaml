@@ -7,8 +7,8 @@ provider: OpenMMLab
 family: rtmpose
 task: pose
 description:
-  zh: 对给定的人体或手部框进行仿射裁剪，用 SimCC 分别定位横纵坐标。可选人体 17 点、单手 21 点或含面部和双手的全身 133 点。
-  en: RTMPose crops a person or hand box and uses SimCC to predict each coordinate. Choose 17 body points, 21 points on one hand, or
+  zh: 对给定的人体或手部框进行仿射裁剪，由 SimCC 的 simcc_x 和 simcc_y 两个输出分别定位横纵坐标。可选人体 17 点、单手 21 点或含面部和双手的全身 133 点。
+  en: RTMPose crops a person or hand box and uses the SimCC outputs simcc_x and simcc_y to locate each keypoint. Choose 17 body points, 21 points on one hand, or
     133 whole-body points including the face and both hands.
 license:
   name: Apache-2.0

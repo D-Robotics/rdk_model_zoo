@@ -329,12 +329,12 @@
     else if (p.inputResolution) rows.push(row('输入尺寸', shape(p.inputResolution)));
     if (p.runtimeInput) rows.push(row('Runtime 输入', [p.runtimeInput.format ? String(p.runtimeInput.format).toUpperCase() : '', p.runtimeInput.dtype?.toUpperCase(), p.runtimeInput.payload_layout, shape(p.runtimeInput.resolution)].filter(Boolean).join(' · '), p.runtimeInput.packing || ''));
     else if (p.inputLayout) rows.push(row('输入布局', p.inputLayout));
-    const precisionPolicy = model.benchmark?.precisionPolicy;
+    const precisionPolicy = model.benchmark?.precision || model.benchmark?.precisionPolicy;
     if (typeof precisionPolicy === 'string' && precisionPolicy.trim()) {
       const policy = precisionPolicy.trim().toLowerCase();
       const precisionLabel = policy.startsWith('fp16 internal computation,') ? 'FP16'
         : policy.startsWith('int16 activation policy,') ? 'INT16'
-        : ['int8-int16', 'mixed-int8-int16'].includes(policy)
+        : ['int8/int16', 'int8-int16', 'mixed-int8-int16'].includes(policy)
         ? 'INT8 + INT16 混合精度'
         : policy === 'int8-fp16'
           ? 'INT8 + FP16 混合精度'

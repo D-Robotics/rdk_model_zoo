@@ -106,16 +106,16 @@ variants:
     converted_at: '2026-11-05'
     metadata_revision: 1
     artifact:
-      filename: asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe.hbm
+      filename: asr_xlsr53_zh3503_30k_mask_int16_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_nashe.hbm
       sha256: f3a7e2cdba2a199462f8abb4c4e9bb4c13fd705cc8b60c9ad08fe1909c4152dc
       size_bytes: 368444064
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/asr/asr_xlsr53_zh3503_30k_mask_int16_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -296,5 +296,5 @@ variants:
         source_manifest_sha256: cc431523d3c8c3ed3bbccfb456444889ef0ed055c1c1dd2476b344b9581b1afc
     runtime_command: python3 -m samples.speech.asr.runtime.python.public --target
       s100 --variant xlsr53-zh3503-30k-mask-r02 --asset-id s:asr:s100/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe.hbm
-      --model-path /path/to/asr_xlsr53_zh3503_30k_mask_int16_cpuptq_o1_20261105_nashe.hbm
+      --model-path /path/to/asr_xlsr53_zh3503_30k_mask_int16_nashe.hbm
       --audio-file /path/to/input.wav --output-dir /path/to/new/transcript

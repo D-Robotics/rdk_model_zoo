@@ -897,16 +897,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 0abb44ad5bc75ee18dd8549ce51b8cf6b452bd1026f888903088150feb0f4db7
       size_bytes: 15566960
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1186,7 +1186,7 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s100 --variant timm-l1-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s100/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -1198,16 +1198,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 6f921ccd1495e9ad7eef8e3f76cb46197805475ff22047ccf54c432f7a0d6134
       size_bytes: 15563120
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1487,7 +1487,7 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s100p --variant timm-l1-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s100p/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -1499,16 +1499,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 967e2c16b4d41084ff8484a939c7bf27d713a741b125c3bccf11c5b9310eaaf3
       size_bytes: 16593912
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1788,7 +1788,7 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s600 --variant timm-l1-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s600/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l1_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: l3-snap-dist-in1k-224-s-int16-o1-20261103
@@ -1831,16 +1831,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 0c573fa3c77c95ea9d56268eee559cb7739808b2362f0ba3d33bb568a3c86b62
       size_bytes: 37502576
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientformer/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2120,7 +2120,7 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s100 --variant timm-l3-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s100/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -2132,16 +2132,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: bfff73dc4d7361e354fcd2aeaf4b735126cf68336860519f4076e81449635913
       size_bytes: 37504112
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientformer/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2421,7 +2421,7 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s100p --variant timm-l3-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s100p/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -2433,16 +2433,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 215cefaf8b1ee52bb6ee1d2c9ae148ea2bdaa2005335c00ef57f95017ee8bf4a
       size_bytes: 39813624
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientformer/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2722,6 +2722,6 @@ variants:
     runtime_command: python3 samples/vision/efficientformer/runtime/python/main.py
       --target s600 --variant timm-l3-snap-dist-in1k-s-int16-o1-20261103 --asset-id
       s:efficientformer:s600/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientformer_l3_snap_dist_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'

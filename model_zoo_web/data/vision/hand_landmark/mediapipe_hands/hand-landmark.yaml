@@ -16,7 +16,7 @@ license:
   url: https://www.apache.org/licenses/LICENSE-2.0
   scope: model
   source: samples/vision/hand_landmark/conversion/UPSTREAM_NOTICE.md
-sample_revision: bf44bf8146da89818fc4311d58749bb7dfa37968
+sample_revision: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
 # Public validation covers the graph pair. No dataset accuracy run is registered for Web.
 variants:
 - size: stage1-palm
@@ -41,7 +41,7 @@ variants:
     converted_at: '2026-12-23T00:12:26+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 0636b2b200a530e5c42e895459e1fd12bff32d0c6662b07428306c2352aa5e09
       config_sha256: b9185ba30bb94c564e5058a1b3606009a7dd908514fbed171513205723c2875f
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -70,20 +70,20 @@ variants:
         - 2016
         - 1
     artifact:
-      name: mediapipe_palm_x5_v2_6aa49bbb30b6.bin
+      name: mediapipe_palm_x5.bin
       sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
       size_bytes: 4401273
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6.bin
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/SHA256SUMS
       format: bin
       march: bayes-e
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: packed
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5_v2_6aa49bbb30b6/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/oe_report_data.json
     validation:
       artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
       conversion: passed
@@ -224,19 +224,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s100
     status: converted
     converted_at: '2026-12-22T23:39:18+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
       config_sha256: 1175a223a1b70f140928066467dbe9a9217e268968c49d527184afa75836a8ca
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -265,20 +263,20 @@ variants:
         - 2016
         - 1
     artifact:
-      name: mediapipe_palm_s100_v2_ca5f6b994f06.hbm
+      name: mediapipe_palm_s100.hbm
       sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
       size_bytes: 15580512
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_palm_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/SHA256SUMS
       format: hbm
       march: nash-e
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100_v2_ca5f6b994f06/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/oe_report_data.json
     validation:
       artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
       conversion: passed
@@ -419,19 +417,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s100 --palm-model "$O/s100/palm/palm.hbm" --landmark-model "$O/s100/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s100p
     status: converted
     converted_at: '2026-12-22T23:40:07+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
       config_sha256: 61196860b9b483be4cc7c204ac901b468cf0da93384a01db957a829f15ed65a7
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -460,20 +456,20 @@ variants:
         - 2016
         - 1
     artifact:
-      name: mediapipe_palm_s100p_v2_f79a37f40241.hbm
+      name: mediapipe_palm_s100p.hbm
       sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
       size_bytes: 15644976
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_palm_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/SHA256SUMS
       format: hbm
       march: nash-m
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p_v2_f79a37f40241/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/oe_report_data.json
     validation:
       artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
       conversion: passed
@@ -614,19 +610,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s100p --palm-model "$O/s100p/palm/palm.hbm" --landmark-model "$O/s100p/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s600
     status: converted
     converted_at: '2026-12-22T23:40:23+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
       config_sha256: 13ec413c768829e3f8a26f58d125c902bc41051c8b4c7a12d3479d4a2b9cec04
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -655,20 +649,20 @@ variants:
         - 2016
         - 1
     artifact:
-      name: mediapipe_palm_s600_v2_815ee3eaeb6d.hbm
+      name: mediapipe_palm_s600.hbm
       sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
       size_bytes: 13476872
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_palm_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/SHA256SUMS
       format: hbm
       march: nash-p
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600_v2_815ee3eaeb6d/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/oe_report_data.json
     validation:
       artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
       conversion: passed
@@ -809,12 +803,10 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s600 --palm-model "$O/s600/palm/palm.hbm" --landmark-model "$O/s600/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
 - size: stage2-landmark
   variant_key: landmark
@@ -838,7 +830,7 @@ variants:
     converted_at: '2026-12-22T17:49:12+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 428e56ff919a5c951af9ac2036bc6e89adc98b4271524095033cf8ed915e2c8a
       config_sha256: d70bc44a171e114909d6b368e0a12800348a4327832651a6f2a51387b538555d
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -870,20 +862,20 @@ variants:
         - 1
         - 1
     artifact:
-      name: mediapipe_landmark_x5_v2_94a3256166c9.bin
+      name: mediapipe_landmark_x5.bin
       sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
       size_bytes: 2493000
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9.bin
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/SHA256SUMS
       format: bin
       march: bayes-e
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: packed
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5_v2_94a3256166c9/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/oe_report_data.json
     validation:
       artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
       conversion: passed
@@ -1024,19 +1016,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s100
     status: converted
     converted_at: '2026-12-22T23:42:12+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
       config_sha256: afc70a67808d4753b5e62a93c16d0af7edea76cf8a886b7f6e412fec9606adb7
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -1068,20 +1058,20 @@ variants:
         - 1
         - 1
     artifact:
-      name: mediapipe_landmark_s100_v2_bdf4fab6a7d3.hbm
+      name: mediapipe_landmark_s100.hbm
       sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
       size_bytes: 12589144
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_landmark_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/SHA256SUMS
       format: hbm
       march: nash-e
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100_v2_bdf4fab6a7d3/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/oe_report_data.json
     validation:
       artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
       conversion: passed
@@ -1222,19 +1212,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s100 --palm-model "$O/s100/palm/palm.hbm" --landmark-model "$O/s100/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s100p
     status: converted
     converted_at: '2026-12-22T23:42:14+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
       config_sha256: 929b1bd5617182ca7ecc0bcdbbf6db14258ee58cac53aebb8ae79bf3a40bfe74
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -1266,20 +1254,20 @@ variants:
         - 1
         - 1
     artifact:
-      name: mediapipe_landmark_s100p_v2_0af17e1ae0f4.hbm
+      name: mediapipe_landmark_s100p.hbm
       sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
       size_bytes: 12608848
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_landmark_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/SHA256SUMS
       format: hbm
       march: nash-m
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p_v2_0af17e1ae0f4/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/oe_report_data.json
     validation:
       artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
       conversion: passed
@@ -1420,19 +1408,17 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s100p --palm-model "$O/s100p/palm/palm.hbm" --landmark-model "$O/s100p/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
   - platform: s600
     status: converted
     converted_at: '2026-12-22T23:42:00+08:00'
     metadata_revision: 2
     provenance:
-      repository_commit: bf44bf8146da89818fc4311d58749bb7dfa37968
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
       onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
       config_sha256: e7ff5fb208a1dc8e64c158fc1330c8b4efef6386cb23cce8593fb85daabbdb35
       source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
@@ -1464,20 +1450,20 @@ variants:
         - 1
         - 1
     artifact:
-      name: mediapipe_landmark_s600_v2_5f2578289b53.hbm
+      name: mediapipe_landmark_s600.hbm
       sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
       size_bytes: 10970568
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53/v2/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53/v2/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_landmark_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/SHA256SUMS
       format: hbm
       march: nash-p
       runtime_input: nv12
       runtime_dtype: uint8
       runtime_layout: Y + UV
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53/v2/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600_v2_5f2578289b53/v2/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/oe_report_data.json
     validation:
       artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
       conversion: passed
@@ -1618,10 +1604,8 @@ variants:
         equivalence_status: passed
         equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
     download_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
-      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" &&
-        curl -fsSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg" &&
-        echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" --with-image
     runtime_command: |-
-      O="${O:-$HOME/rdk-models/hand_landmark/v2}"
+      O="${O:-$HOME/rdk-models/hand_landmark}"
       bash samples/vision/hand_landmark/runtime/python/run.sh --target s600 --palm-model "$O/s600/palm/palm.hbm" --landmark-model "$O/s600/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"

@@ -147,16 +147,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe.hbm
+      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe.hbm
       sha256: bf4f92da78c73b0294e1701d320d7ce0104ac26705fa2859eab2db0a4661fca7
       size_bytes: 1858304
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -317,7 +317,7 @@ variants:
         source_manifest_sha256: a40a13d8f003a7e0c3a44d7bc18be6062bce7e88478ff29fd23d1292f528ac0b
     runtime_command: python3 -m samples.vision.lprnet.runtime.python.main --target
       s100 --asset-id s:lprnet:s100/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe.hbm
-      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe.hbm
+      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashe.hbm
       --test-bin /path/to/plate.dat
   - platform: s100p
     license:
@@ -328,16 +328,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm.hbm
+      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm.hbm
       sha256: 02be466f140b8d9fa284dd9e80fa9b6cf0da19d71edf9cfe9de53c9d2e0e5494
       size_bytes: 1829120
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -498,7 +498,7 @@ variants:
         source_manifest_sha256: 6e119549c61d734f797fe34241508a6a7ecf44a7ce0ec0d7e0e4210af0d45468
     runtime_command: python3 -m samples.vision.lprnet.runtime.python.main --target
       s100p --asset-id s:lprnet:s100p/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm.hbm
-      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashm.hbm
+      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashm.hbm
       --test-bin /path/to/plate.dat
   - platform: s600
     license:
@@ -509,16 +509,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp.hbm
+      filename: lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp.hbm
       sha256: 6fe9581774724ecc0e08d2ffbd8dca11e833261dbf3623de140f273661c08e48
       size_bytes: 2148496
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -679,7 +679,7 @@ variants:
         source_manifest_sha256: f8c58fa5b4d6b1f5deab1fcb6a5c84f4470056e66c892c40ecaaaf84069bbbda
     runtime_command: python3 -m samples.vision.lprnet.runtime.python.main --target
       s600 --asset-id s:lprnet:s600/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp.hbm
-      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashp.hbm
+      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_int16_nashp.hbm
       --test-bin /path/to/plate.dat
 - size: sirius-68class-bgr-defaultptq-o2-20261104
   display_name: "LPRNet Sirius · 68 classes"
@@ -717,16 +717,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
+      filename: lprnet_sirius_68class_24x94_bgr_featuremap_bayese.bin
       format: BIN
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_bayese.bin
       sha256: b41f6d908cc20def49caf0272fb828411a6215337208350e08adeea3aecea38d
       size_bytes: 466655
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_bayese/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_bayese/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_bayese/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/lprnet/lprnet_sirius_68class_24x94_bgr_featuremap_bayese/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -811,5 +811,5 @@ variants:
         source_manifest_sha256: 6859d86cb52869427ee7d71de52694e899770e4e104bfcd1948e6a5ded00f0fa
     runtime_command: python3 -m samples.vision.lprnet.runtime.python.main --target
       x5 --asset-id x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
-      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
+      --model-path /path/to/lprnet_sirius_68class_24x94_bgr_featuremap_bayese.bin
       --test-bin /path/to/plate.dat

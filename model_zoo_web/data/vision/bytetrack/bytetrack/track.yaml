@@ -136,16 +136,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe.hbm
+      filename: bytetrack_yolov5x_v7_672_nv12_int16_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashe.hbm
       sha256: 80248f59cd071fa062958f31d0d7819fcc4beba68662c5882fe4b83fe17740b0
       size_bytes: 110579688
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -3581,7 +3581,7 @@ variants:
         source_manifest_sha256: baec15076252aa0fa5f9d820c29ca7283c86b80503592f77501f58ec74449def
     runtime_command: python3 -m samples.vision.bytetrack.runtime.python.main --target
       s100 --variant yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02 --asset-id s:bytetrack:s100/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe.hbm
-      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashe.hbm
+      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_nashe.hbm
       --input /path/to/video.mp4 --output /path/to/result.mp4 --records /path/to/result.jsonl
   - platform: s100p
     license:
@@ -3592,16 +3592,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm.hbm
+      filename: bytetrack_yolov5x_v7_672_nv12_int16_nashm.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashm.hbm
       sha256: 1049fe4cec3cd6d6cb030b61e4a65e6e61331dda84d92a836de32711f608c014
       size_bytes: 111841512
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashm/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashm/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashm/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashm/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -7038,7 +7038,7 @@ variants:
     runtime_command: python3 -m samples.vision.bytetrack.runtime.python.main --target
       s100p --variant yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02 --asset-id
       s:bytetrack:s100p/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm.hbm
-      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashm.hbm
+      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_nashm.hbm
       --input /path/to/video.mp4 --output /path/to/result.mp4 --records /path/to/result.jsonl
   - platform: s600
     license:
@@ -7049,16 +7049,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp.hbm
+      filename: bytetrack_yolov5x_v7_672_nv12_int16_nashp.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashp.hbm
       sha256: c62581104b773b8d2d992ae1ab3b24c4a636f0de8e0a941e67f288d4fe4ebc8b
       size_bytes: 110807480
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashp/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashp/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashp/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/bytetrack/bytetrack_yolov5x_v7_672_nv12_int16_nashp/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -10494,5 +10494,5 @@ variants:
         source_manifest_sha256: 455a1462630363b8d6b5c49e40ee77be25e0054413913889f76e2939876e49dd
     runtime_command: python3 -m samples.vision.bytetrack.runtime.python.main --target
       s600 --variant yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02 --asset-id s:bytetrack:s600/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp.hbm
-      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_cpuptq_o1_20261104_r02_nashp.hbm
+      --model-path /path/to/bytetrack_yolov5x_v7_672_nv12_int16_nashp.hbm
       --input /path/to/video.mp4 --output /path/to/result.mp4 --records /path/to/result.jsonl

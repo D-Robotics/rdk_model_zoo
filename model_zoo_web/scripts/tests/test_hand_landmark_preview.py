@@ -55,6 +55,12 @@ class HandCatalogTest(unittest.TestCase):
                     self.assertEqual(profile["status"], "converted")
                     self.assertNotIn("accuracy", profile)
                     self.assertIn(f"--target {target} ", profile["download_command"])
+                    ext = "bin" if target == "x5" else "hbm"
+                    filename = f"mediapipe_{stage}_{target}.{ext}"
+                    self.assertEqual(profile["artifact"]["name"], filename)
+                    self.assertTrue(profile["artifact"]["url"].endswith("/" + filename))
+                    self.assertIn("--with-image", profile["download_command"])
+                    self.assertNotIn("sha256sum", profile["download_command"])
                     for flag in ("--palm-model", "--landmark-model"):
                         self.assertIn(flag, profile["runtime_command"])
                     record = self.inputs["releases"][

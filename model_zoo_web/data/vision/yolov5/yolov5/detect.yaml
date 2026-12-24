@@ -410,7 +410,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102.bin
+      filename: yolov5n_tag_v7.0_native_640x640_bayese_nv12.bin
       format: bin
       march: bayes-e
       runtime_input: nv12
@@ -418,12 +418,12 @@ variants:
       runtime_layout: packed
       sha256: a8e1595913f51be48fd13677c5b03552813571358a980ac033f2b2b06f2657f1
       size_bytes: 2365078
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102.bin
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5n_tag_v7.0_native_640x640_bayese_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -713,7 +713,7 @@ variants:
         source_manifest_sha256: ae87eff0eb5a8c98134c692af89fcb8f85475f274c284c17cda4045baba0ef00
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       x5 --asset-id x5:yolov5:yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102.bin
-      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_bayese_nv12_20261102.bin
+      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_bayese_nv12.bin
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100
@@ -725,7 +725,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm
+      filename: yolov5n_tag_v7.0_native_640x640_nashe_nv12.hbm
       format: hbm
       march: nash-e
       runtime_input: nv12
@@ -733,12 +733,12 @@ variants:
       runtime_layout: split_y_uv
       sha256: ba794efef666925c280b82ea5d084ebcdaf7122051e5fed76938342b45973c25
       size_bytes: 11917128
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5n_tag_v7.0_native_640x640_nashe_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -1065,7 +1065,7 @@ variants:
         source_manifest_sha256: 6b131e6cf8bb700fd09c7777a754ec0a9c320c6031396d0896e9887162295bcc
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s100 --asset-id s:yolov5:s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm
-      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm
+      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashe_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -1077,7 +1077,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm
+      filename: yolov5n_tag_v7.0_native_640x640_nashp_nv12.hbm
       format: hbm
       march: nash-p
       runtime_input: nv12
@@ -1085,12 +1085,12 @@ variants:
       runtime_layout: split_y_uv
       sha256: 441c096372f87cc44af8baf1e7d394d705a1fc6c9b19e992865157b4cc4342c5
       size_bytes: 3378008
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5n_tag_v7.0_native_640x640_nashp_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -1417,7 +1417,7 @@ variants:
         source_manifest_sha256: d4c02282ea89f59a3f26818f22cd7760b1b67056c407de241b281efbcbc49cc9
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s600 --asset-id s:yolov5:s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm
-      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm
+      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashp_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: s-v2.0-native-20261102
@@ -1460,7 +1460,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102.bin
+      filename: yolov5s_tag_v2.0_native_640x640_bayese_nv12.bin
       format: bin
       march: bayes-e
       runtime_input: nv12
@@ -1468,12 +1468,12 @@ variants:
       runtime_layout: packed
       sha256: 0db68b461ede76c5e580aca4c1b54da64409171b4966e0cf4c136542c8c898ff
       size_bytes: 7870102
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102.bin
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yolov5/yolov5s_tag_v2.0_native_640x640_bayese_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -1763,7 +1763,7 @@ variants:
         source_manifest_sha256: 3f04b26816d1ad88c4b0cc1ac643a54402bcc43ccc405e4a1645bd5990b817f9
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       x5 --asset-id x5:yolov5:yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102.bin
-      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_bayese_nv12_20261102.bin
+      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_bayese_nv12.bin
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100
@@ -1775,7 +1775,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm
+      filename: yolov5s_tag_v2.0_native_640x640_nashe_nv12.hbm
       format: hbm
       march: nash-e
       runtime_input: nv12
@@ -1783,12 +1783,12 @@ variants:
       runtime_layout: split_y_uv
       sha256: 6823f9eb2666928d79356868e30ac72ed4035317f30032e8505a483b8bee8d48
       size_bytes: 17982024
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yolov5/yolov5s_tag_v2.0_native_640x640_nashe_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -2132,7 +2132,7 @@ variants:
         source_manifest_sha256: 956e85e33073e9a687707aca0e5f0c4bacaa70ee76970c440f877596bcd61658
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s100 --asset-id s:yolov5:s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm
-      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm
+      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashe_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -2144,7 +2144,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm
+      filename: yolov5s_tag_v2.0_native_640x640_nashp_nv12.hbm
       format: hbm
       march: nash-p
       runtime_input: nv12
@@ -2152,12 +2152,12 @@ variants:
       runtime_layout: split_y_uv
       sha256: 59837af69bddf1ea97249946bbc00cf86ccc820b6596b84a8fffbb29e17e024a
       size_bytes: 9321720
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yolov5/yolov5s_tag_v2.0_native_640x640_nashp_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -2501,7 +2501,7 @@ variants:
         source_manifest_sha256: a0dab9d8f067a57c27f084e4688f135a9a3cc93a736bcfacb87a330574d95366
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s600 --asset-id s:yolov5:s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm
-      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm
+      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashp_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: n-v7.0-native-20261102-s100p-o1-20261103
@@ -2544,16 +2544,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      filename: yolov5n_tag_v7.0_native_640x640_nashm_nv12.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12.hbm
       sha256: 7405a04d23cf0ad358365792c11c2b4b7a1a37e75f25e7f033abaa52e4311f0e
       size_bytes: 11886680
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5n_tag_v7.0_native_640x640_nashm_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -2808,7 +2808,7 @@ variants:
         source_manifest_sha256: bc9f382567167a24f37b5c9ec6268b57f31ade254da3dd67315cc1ffea9f45fb
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s100p --variant n-v7.0-native-20261102-s100p-o1-20261103 --asset-id s:yolov5:s100p/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm
-      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashm_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: s-v2.0-native-20261102-s100p-o1-20261103
@@ -2851,16 +2851,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      filename: yolov5s_tag_v2.0_native_640x640_nashm_nv12.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12.hbm
       sha256: b0d5a40af49b0a305974d1609b81464b07fdc5c985efe32a22805f00fb2a38c1
       size_bytes: 17858904
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12/v1/oe_report_data.json
     conversion:
       outputs:
       - name: small
@@ -3115,6 +3115,6 @@ variants:
         source_manifest_sha256: 93d337cb2b4f8e0d94bf528714c75854646214329789eb54a788ec884fb8f172
     runtime_command: python3 samples/vision/yolov5/runtime/python/main.py --target
       s100p --variant s-v2.0-native-20261102-s100p-o1-20261103 --asset-id s:yolov5:s100p/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1.hbm
-      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1.hbm
+      --model-path /path/to/yolov5s_tag_v2.0_native_640x640_nashm_nv12.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
