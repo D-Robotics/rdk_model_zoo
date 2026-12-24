@@ -253,3 +253,18 @@ test('FCOS thread rows stay without a sibling bin', () => {
   assert.equal(models.find(model => model.variantName.includes('Two Threads')).documentedDownloads.length, 0);
   assert.equal(models.find(model => model.variantName.includes('Single Thread')).benchmark.performance[0].value, 3.3);
 });
+
+test('stereo variants with filename evidence select only the matching board artifact', () => {
+  const files = ['S100_DStereoV2.4_416x640.hbm', 'S100_DStereoV3.1.0_320x576_mix.hbm'];
+  const models = page({
+    id: 'dstereo/dstereo/depth', name: 'DStereo', source: 'dstereo', family: 'dstereo', task: 'depth',
+    supported_platforms: [{ platform: 's100' }],
+    documented_downloads: files.map(filename => file('s100', filename)),
+    sourced_benchmarks: files.map((id, index) => ({
+      id, platform: 's100', variant: ['v2.4', 'v3.1'][index], source: 'README.md',
+      metric: 'latency', unit: 'ms', value: 1,
+    })),
+  });
+  assert.deepEqual(models.map(model => model.documentedDownloads.map(item => item.filename)),
+    files.map(filename => [filename]));
+});

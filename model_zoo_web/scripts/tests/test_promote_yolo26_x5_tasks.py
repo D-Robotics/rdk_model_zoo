@@ -36,10 +36,10 @@ class X5PromotionTests(unittest.TestCase):
             self.before[task] = original
         self.inputs = json.loads((promotion.WEB_ROOT / "release/inputs.json").read_text())
         # This scenario promotes YOLO26 tasks only; other families published later (for example
-        # MobileNetV4, or the YOLOv8 and YOLO11 seg/pose/cls records of 2026-10-14) live in the same
-        # inputs.json but are outside the counts asserted below.
+        # MobileNetV4, the YOLOv8 and YOLO11 seg/pose/cls records of 2026-10-14,
+        # and ultralytics_yolo/yolov9/seg of 2026-12-22) share inputs.json but are outside the counts asserted below.
         later = ("ultralytics_yolo/yolov8/", "ultralytics_yolo/yolo11/seg", "ultralytics_yolo/yolo11/pose",
-                 "ultralytics_yolo/yolo11/cls")
+                 "ultralytics_yolo/yolo11/cls", "ultralytics_yolo/yolov9/seg")
         self.inputs["models"] = {key: value for key, value in self.inputs["models"].items()
                                  if key.startswith("ultralytics_yolo/") and not key.startswith(later)}
         self.inputs["releases"] = {key: value for key, value in self.inputs["releases"].items()
