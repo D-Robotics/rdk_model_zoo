@@ -155,16 +155,16 @@ variants:
     converted_at: '2026-11-05'
     metadata_revision: 1
     artifact:
-      filename: vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe.hbm
+      filename: vit_tv_b16_imagenet1k_224_featuremap_int16_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe.hbm
       sha256: 441eadef5af415056da40d208b5be88382113c6353f22e9ff22bd96980f7a3e2
       size_bytes: 101583904
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/vit/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: logits
@@ -354,5 +354,5 @@ variants:
     runtime_command: python3 -m samples.vision.vit.runtime.python.imagenet --target
       s100 --variant tv-b16-imagenet1k-224-featuremap-int16-cpuptq-o1-20261105 --asset-id
       s:vit:s100/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe.hbm
-      --model-path /path/to/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe.hbm
+      --model-path /path/to/vit_tv_b16_imagenet1k_224_featuremap_int16_nashe.hbm
       --test-img /path/to/image.jpg

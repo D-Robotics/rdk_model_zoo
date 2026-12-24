@@ -149,16 +149,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: googlenet_tv021_crop224_nashe_int16_20261103_o1.hbm
+      filename: googlenet_tv021_crop224_nashe_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16.hbm
       sha256: 0763c1e75a7b38aba372d763b130027ec58f69785ed07eab16b01ee06b1ddb47
       size_bytes: 8674360
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/googlenet/googlenet_tv021_crop224_nashe_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -402,7 +402,7 @@ variants:
         source_manifest_sha256: 3d34328540ecad7cbb19a0d733a89e48cc7d74569c1c42147ddfe5424436c07a
     runtime_command: python3 samples/vision/googlenet/runtime/python/main.py --target
       s100 --variant torchvision-021-crop224-int16-o1-20261103 --asset-id s:googlenet:s100/googlenet_tv021_crop224_nashe_int16_20261103_o1.hbm
-      --model-path /path/to/googlenet_tv021_crop224_nashe_int16_20261103_o1.hbm --test-img
+      --model-path /path/to/googlenet_tv021_crop224_nashe_int16.hbm --test-img
       /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -414,16 +414,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: googlenet_tv021_crop224_nashm_int16_20261103_o1.hbm
+      filename: googlenet_tv021_crop224_nashm_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16.hbm
       sha256: 42b589e0ad1526ced9be76aeba443ca424a54fc6995caaeeb8d7f09523d3d0ef
       size_bytes: 8611384
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/googlenet/googlenet_tv021_crop224_nashm_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -667,7 +667,7 @@ variants:
         source_manifest_sha256: 3d4569557d93d447a69aff1001c83bd5bc3fbd20fe3236ef68b3c53763572f99
     runtime_command: python3 samples/vision/googlenet/runtime/python/main.py --target
       s100p --variant torchvision-021-crop224-int16-o1-20261103 --asset-id s:googlenet:s100p/googlenet_tv021_crop224_nashm_int16_20261103_o1.hbm
-      --model-path /path/to/googlenet_tv021_crop224_nashm_int16_20261103_o1.hbm --test-img
+      --model-path /path/to/googlenet_tv021_crop224_nashm_int16.hbm --test-img
       /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -679,16 +679,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: googlenet_tv021_crop224_nashp_int16_20261103_o1.hbm
+      filename: googlenet_tv021_crop224_nashp_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16.hbm
       sha256: ff6ae99848ba954d82423f900f8609aeeff3b9364dca0a0047c844f6db8aa682
       size_bytes: 9207368
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/googlenet/googlenet_tv021_crop224_nashp_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -932,7 +932,7 @@ variants:
         source_manifest_sha256: f5ac99212d45727ba3810a2814ba300a570fdd227e48c3d14b0466e21530fa1d
     runtime_command: python3 samples/vision/googlenet/runtime/python/main.py --target
       s600 --variant torchvision-021-crop224-int16-o1-20261103 --asset-id s:googlenet:s600/googlenet_tv021_crop224_nashp_int16_20261103_o1.hbm
-      --model-path /path/to/googlenet_tv021_crop224_nashp_int16_20261103_o1.hbm --test-img
+      --model-path /path/to/googlenet_tv021_crop224_nashp_int16.hbm --test-img
       /path/to/image.jpg
     released_at: '2026-11-10'
 hero_visual:

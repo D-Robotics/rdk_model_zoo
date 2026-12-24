@@ -274,17 +274,14 @@
     const raw = String(
       asset.precisionPolicy || asset.benchmark?.precision || asset.benchmark?.precisionPolicy || ''
     ).toLowerCase();
-    const fn = String(asset.assets?.[0]?.filename || '').toLowerCase();
     if (/\bw4\b/.test(raw)) return 'W4';
     if (/\bw8\b/.test(raw)) return 'W8';
     if (raw.includes('fp16')) return 'FP16';
     if (raw.includes('int8') && raw.includes('int16')) return 'INT8/16';
     if (raw.includes('int16')) return 'INT16';
     if (raw.includes('int8')) return 'INT8';
-    if (raw.includes('automatic') || raw.includes('mixed')) return 'INT8/16';
-    if (fn.includes('int16')) return 'INT16';
-    if (fn.includes('int8')) return 'INT8';
-    return 'INT8';
+    if (raw === 'auto' || raw.includes('automatic')) return 'Auto';
+    return '—';
   }
 
   function buildCatalog(data) {
@@ -655,7 +652,6 @@
     const primaryFile = asset.assets?.[0];
     const isOfficial = asset.releaseStatus === 'official';
     const isReleased = asset.releaseStatus === 'released';
-    const isHandPair = asset.catalogId === 'hand_landmark/mediapipe_hands/hand-landmark';
     const perfList = asset.benchmark?.performance || [];
     const e2eList = asset.benchmark?.endToEnd || [];
     const accList = asset.benchmark?.accuracy || [];
@@ -690,7 +686,7 @@
       accHTML = `<div class="inst-acc-hd"><h3>OellmRuntime</h3></div>
         <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>SDK v${esc(src.sdk_version || '2.0.0')}</small></div>
         <div class="acc-tile"><span>PACKAGE SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>${esc((primaryFile?.format || 'zip').toUpperCase())}</small></div>`;
-    } else if ((isReleased || (isHandPair && asset.releaseStatus === 'converted')) && perfList.length) {
+    } else if ((isReleased || asset.releaseStatus === 'converted') && perfList.length) {
       const latObj = perfList.find(p => p.metric === 'latency' && (p.concurrency || 1) === state.conc)
         || perfList.find(p => p.metric === 'latency');
       const thruObj = perfList.find(p => p.metric === 'throughput' && (p.concurrency || 1) === state.conc)
@@ -779,6 +775,14 @@
         <div class="acc-tile"><span>SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>RDK ${state.chip}</small></div>`;
     }
 
+    const evaluation = asset.accuracyEvaluation;
+    if (accHTML && evaluation?.groundTruthBoxes && evaluation.heldoutImages) {
+      const count = Number(evaluation.heldoutImages).toLocaleString();
+      const note = state.lang === 'zh'
+        ? `使用标注框。评测报告另列剔除校准候选和调优图片后的 ${count} 张图片结果。`
+        : `Ground-truth boxes. The report also covers ${count} images after excluding calibration candidates and tuning images.`;
+      accHTML += `<small class="evaluation-note">${esc(note)}</small>`;
+    }
     const qsSteps = buildQuickStartSteps(asset);
     const docs = (state.lang === 'en' && asset.documentsEn) ? asset.documentsEn : asset.documents;
     const statusClass = isOfficial ? 'is-sdk' : isReleased ? 'is-ok' : 'is-conv';
@@ -861,10 +865,6 @@
               <div class="spec-item"><dt>Target Hardware</dt><dd>${esc(asset.hardware || 'RDK ' + state.chip)}</dd></div>
               <div class="spec-item"><dt>Input Shape</dt><dd>${esc(asset.shape || '—')}</dd></div>
               <div class="spec-item"><dt>Precision</dt><dd>${esc(getPrecisionLabel(asset))}</dd></div>
-              ${asset.poseProfile ? `
-              <div class="spec-item"><dt>Parameters</dt><dd>${asset.poseProfile.parameterCount.toLocaleString()} · ${asset.poseProfile.gflops.toFixed(3)} GFLOPs</dd></div>
-              <div class="spec-item"><dt>SimCC</dt><dd>${asset.poseProfile.outputs.map(o => esc(o.name + ' ' + o.shape.join(' × '))).join('<br>')}</dd></div>
-              <div class="spec-item"><dt>${state.lang === 'zh' ? '评测条件' : 'Evaluation protocol'}</dt><dd>${state.lang === 'zh' ? '标注框评测。报告另列排除校准候选与调优图像后的 ' + Number(asset.poseProfile.heldoutImages).toLocaleString() + ' 张结果。' : 'Ground-truth boxes. The report also scores ' + Number(asset.poseProfile.heldoutImages).toLocaleString() + ' images after excluding calibration candidates and tuning images.'}</dd></div>` : ''}
               <div class="spec-item"><dt>Artifact</dt><dd><code>${esc(primaryFile?.filename || '—')}</code> (${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'})</dd></div>
               ${asset.accuracyEvaluation?.dataset ? `<div class="spec-item"><dt>Eval Dataset</dt><dd>${esc(asset.accuracyEvaluation.dataset)} (${asset.accuracyEvaluation.images?.toLocaleString() || '—'} imgs)</dd></div>` : ''}
               <div class="spec-item"><dt>Sample Path</dt><dd><code>${esc(asset.samplePath || asset.sample || '—')}</code></dd></div>

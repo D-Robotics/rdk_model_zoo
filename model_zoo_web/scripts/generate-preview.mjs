@@ -19,7 +19,7 @@ import { loadFamilyInferenceBanners } from './family-banner-assets.mjs';
 import { applyReviewedCovers } from './reviewed-cover-assets.mjs';
 import { buildPendingModels } from './pending-preview.mjs';
 import { isPublishedDownloadSource } from './model-download-policy.mjs';
-import { compilerSummary } from './oe-compiler-summary.mjs';
+import { compilerSummary, quantizationLabel } from './oe-compiler-summary.mjs';
 import { runtimeInputProperties } from './runtime-input-properties.mjs';
 
 const scriptRoot = dirname(fileURLToPath(import.meta.url));
@@ -713,8 +713,6 @@ for (const record of catalog.models || []) {
           },
         } : {}),
         ...(release.download_command && sourceUrl ? {
-          samplePath: record.sample_path,
-          upstreamModelUrl: release.provenance.source_weight_url,
           documents: {
             runtime: sourceUrl + '/runtime/python/README_cn.md',
             conversion: sourceUrl + '/conversion/README_cn.md',
@@ -726,14 +724,8 @@ for (const record of catalog.models || []) {
         } : {}),
         sample: `${record.source}/${record.family}/${record.task}/${variant.size}`,
         source: sourceUrl,
-        ...(record.id === 'rtmpose/rtmpose/pose' ? {
-          samplePath: record.sample_path,
-          poseProfile: {
-            heldoutImages: release.accuracy.heldout_images,
-            parameterCount: variant.model.parameter_count,
-            gflops: variant.model.gflops,
-            outputs: release.conversion.outputs,
-          },
+        samplePath: record.sample_path,
+        ...((release.download_command || release.accuracy?.evaluation_scope) && release.provenance?.source_weight_url ? {
           upstreamModelUrl: release.provenance.source_weight_url,
         } : {}),
         ...(localRecord && release.source_archive ? { sourceArchive: localAssets[1].url } : {}),
@@ -776,11 +768,15 @@ for (const record of catalog.models || []) {
             ...release.accuracy.acceptance,
             dataset: release.accuracy.dataset,
             images: release.accuracy.images,
+            ...(release.accuracy.evaluation_scope?.startsWith('coco_wholebody_gt_') ? {
+              heldoutImages: release.accuracy.heldout_images,
+              groundTruthBoxes: true,
+            } : {}),
           },
         } : {}),
         ...(performance.review ? { performanceEvaluation: performance.review } : {}),
         benchmark: {
-          precision: release.provenance?.precision_policy || 'int8',
+          precision: quantizationLabel(release.provenance?.precision_policy, oeData),
           ...(release.provenance?.precision_policy
             ? { precisionPolicy: release.provenance.precision_policy } : {}),
           environment: { hardware: `RDK ${platform}` },

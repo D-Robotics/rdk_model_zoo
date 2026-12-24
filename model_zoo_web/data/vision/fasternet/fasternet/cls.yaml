@@ -1607,16 +1607,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_s_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 3088c660ddd44b769afd209b7ba8a1cdebe081e6b70b929a10b25c01439b33b8
       size_bytes: 34000024
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_s_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1895,7 +1895,7 @@ variants:
         source_manifest_sha256: 7ccd72aa8a52353434e3e3bc273524bca6d570461bb01e43523c71904f778b4d
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100 --variant timm-s-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_s_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -1907,16 +1907,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_s_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 0aa92e46f250f6332ac68d7fb97fe17576db70631c9d219043677b75a265b3ad
       size_bytes: 34034072
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_s_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2195,7 +2195,7 @@ variants:
         source_manifest_sha256: d1dc703ad8039edf196a57bd6d50ccb60d204a413bbf4dfef8407ecc08a6d846
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100p --variant timm-s-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100p/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_s_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -2207,16 +2207,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_s_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: c198edf52a2a4b64b75d74d804dda07cc02744cb9dfc2427be7cf3a02d0531d0
       size_bytes: 35171712
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_s_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2495,7 +2495,7 @@ variants:
         source_manifest_sha256: 342fdafce6c3b2f51079a6dddd7d6d95c225663a49dbb39d356d2bc7a6f290f0
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s600 --variant timm-s-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s600/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_s_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: t0-in1k-224-s-int16-o1-20261103
@@ -2538,16 +2538,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t0_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 13f473701fadb5b2163766c499d4c55664d6188a704e6fde5af2971c06cd8f34
       size_bytes: 5689248
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t0_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2826,7 +2826,7 @@ variants:
         source_manifest_sha256: 3888289d80092ad33951125e01dbdd0ecad0611e89bad1b929e5577feb0b973a
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100 --variant timm-t0-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t0_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -2838,16 +2838,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t0_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 5bceb1136dd47b2487f72da34ff0839214e750debe66f5fd19593ad85a91e2ac
       size_bytes: 5690528
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t0_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3126,7 +3126,7 @@ variants:
         source_manifest_sha256: 1ac3f82bb971c45bbb3527ae7b7bed7cb08a15661816f67f48f68f7e7880af88
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100p --variant timm-t0-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100p/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t0_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -3138,16 +3138,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t0_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 0a5edae36c991047aadfc3daf80729a349afa4bad2acd979c82ec628a3e76a63
       size_bytes: 5833296
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t0_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3426,7 +3426,7 @@ variants:
         source_manifest_sha256: 20ce0dc03423265993c92bad4b89320eec1a74f3ae11a52edf1c310bd6ca067a
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s600 --variant timm-t0-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s600/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t0_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: t1-in1k-224-s-int16-o1-20261103
@@ -3469,16 +3469,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t1_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 9fb2f11f259f7a6effd23ede49e41dc6c7ccd674f95e90a16024010ef1350aa1
       size_bytes: 9573280
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3757,7 +3757,7 @@ variants:
         source_manifest_sha256: 9d6d37034fc8c1dd08e6238ca6eb9d78fc7d0989c59abb68da3a6732d8a2e83c
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100 --variant timm-t1-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t1_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -3769,16 +3769,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t1_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 5e934d517d13b9e540adc08f8a69c75ed7a9f0aaca5f6c0b983877fab124baee
       size_bytes: 9503904
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4057,7 +4057,7 @@ variants:
         source_manifest_sha256: d9f1e02550195c0812f79574064ef93611fb8add79f44bfe35f06d77f3854656
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100p --variant timm-t1-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100p/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t1_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -4069,16 +4069,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t1_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: d8a4305fd30064afca44566a9948b4eb8ac23c67b5b08154f20a052f71efcfff
       size_bytes: 9817720
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4357,7 +4357,7 @@ variants:
         source_manifest_sha256: 33556f05670ff91f06406b0242bade14cf72d475229cebb5fdf623e73638a561
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s600 --variant timm-t1-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s600/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t1_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: t2-in1k-224-s-int16-o1-20261103
@@ -4400,16 +4400,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t2_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 87492dc32abe163eb034f07c7b89af2435558b83df30c7a198e1c12b407604e5
       size_bytes: 17054880
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/fasternet/fasternet_t2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4688,7 +4688,7 @@ variants:
         source_manifest_sha256: aa1fcc4f6aceda954ea6608e4d6e373234c2fd587c40d231c7b6343cbbc3b8f7
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100 --variant timm-t2-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t2_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -4700,16 +4700,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t2_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 9f2287dbec50ee5de4ffe1e6ef74f370e0e64e3276c625eec2cea9b4a40e2410
       size_bytes: 16842400
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/fasternet/fasternet_t2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4988,7 +4988,7 @@ variants:
         source_manifest_sha256: a0bba640beb28d05763c6f8a2f2540fd60fec361d163b92b60d23717ad7efc77
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s100p --variant timm-t2-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100p/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t2_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -5000,16 +5000,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: fasternet_t2_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: ed1512bb90b8ca2091b61ff77d91e3451f12e2dc182704162bf4500939970db2
       size_bytes: 17639888
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/fasternet/fasternet_t2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -5288,6 +5288,6 @@ variants:
         source_manifest_sha256: 78557643091340002be3c60b30c608e6a50ca1116d1080938a9e33650686b00b
     runtime_command: python3 samples/vision/fasternet/runtime/python/main.py --target
       s600 --variant timm-t2-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s600/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/fasternet_t2_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'

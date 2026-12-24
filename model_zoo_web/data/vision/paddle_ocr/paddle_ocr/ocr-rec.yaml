@@ -132,16 +132,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      filename: ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm.hbm
       sha256: c7c3f7f5d8b20e8a5288a94debdbc2d1d19e9efb17644f120affd6df318774b3
       size_bytes: 5297288
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/paddle_ocr/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm/v1/oe_report_data.json
     conversion:
       outputs:
       - name: fetch_name_0
@@ -1816,7 +1816,7 @@ variants:
       s100 --det-asset-id s:paddle_ocr:s100/ppocrv3_en_det_640x640_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --det-model-path /path/to/ppocrv3_en_det_640x640_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --rec-asset-id s:paddle_ocr:s100/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
-      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashe_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashe_featuremap_int16_bgrnorm.hbm
       --test-img /path/to/image.jpg --output-format json
   - platform: s100p
     license:
@@ -1827,16 +1827,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      filename: ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm.hbm
       sha256: 5d5f6ec713231b32355885916ee3bacbbc9cb485278546d93b49fa30c884aca7
       size_bytes: 5336200
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/paddle_ocr/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm/v1/oe_report_data.json
     conversion:
       outputs:
       - name: fetch_name_0
@@ -3511,7 +3511,7 @@ variants:
       s100p --det-asset-id s:paddle_ocr:s100p/ppocrv3_en_det_640x640_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --det-model-path /path/to/ppocrv3_en_det_640x640_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --rec-asset-id s:paddle_ocr:s100p/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
-      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashm_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashm_featuremap_int16_bgrnorm.hbm
       --test-img /path/to/image.jpg --output-format json
   - platform: s600
     license:
@@ -3522,16 +3522,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      filename: ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm.hbm
       sha256: f6850c58d3889b075a9997e2fdb210c775d00cfe86c3f35cd6cb4cbb9e697071
       size_bytes: 5848936
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/paddle_ocr/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm/v1/oe_report_data.json
     conversion:
       outputs:
       - name: fetch_name_0
@@ -5206,5 +5206,5 @@ variants:
       s600 --det-asset-id s:paddle_ocr:s600/ppocrv3_en_det_640x640_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --det-model-path /path/to/ppocrv3_en_det_640x640_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
       --rec-asset-id s:paddle_ocr:s600/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
-      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashp_featuremap_int16_cpuptq_o1_bgrnorm_20261104_r02.hbm
+      --rec-model-path /path/to/ppocrv3_en_rec_48x320_nashp_featuremap_int16_bgrnorm.hbm
       --test-img /path/to/image.jpg --output-format json

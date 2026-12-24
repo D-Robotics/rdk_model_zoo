@@ -164,7 +164,7 @@ variants:
     converted_at: '2026-11-02'
     metadata_revision: 1
     artifact:
-      filename: yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin
+      filename: yoloe_11s_seg_pf_bayese_640x640_nv12_float.bin
       format: bin
       march: bayes-e
       runtime_input: nv12
@@ -176,12 +176,12 @@ variants:
         packing: NV12 BT.601 full range; SDK rgb_calc top-left UV sampling
       sha256: 352e8b8e4b445a8223c2a76a7fdad5594b3317a6ea04e47cd70bdc2066fdc7df
       size_bytes: 12841075
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102/v1/SHA256SUMS
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_float/v1/oe_report_data.json
     conversion:
       outputs:
       - role: cls_8
@@ -619,7 +619,7 @@ variants:
         layout: archive-assets-v1
         source_manifest_sha256: 16b7d83d396aa9af73db9f4314dca72aed0040d994064f4b9167db9917b3a18a
     runtime_command: python3 samples/vision/yoloe/runtime/python/main.py --target
-      x5 --variant 11s-native-20261102 --model-path /path/to/yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin
+      x5 --variant 11s-native-20261102 --model-path /path/to/yoloe_11s_seg_pf_bayese_640x640_nv12_float.bin
       --test-img /path/to/image.jpg
 - size: 11s-int16-cal32-cpuptq-s-o1-20261103
   display_name: YOLOE11s Segment
@@ -656,16 +656,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm
+      filename: yoloe_11s_seg_pf_nashp_640x640_nv12_float.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float.hbm
       sha256: d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5
       size_bytes: 54169136
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_11s_seg_pf_nashp_640x640_nv12_float/v1/oe_report_data.json
     conversion:
       outputs:
       - name: cls_8
@@ -1066,5 +1066,5 @@ variants:
         source_manifest_sha256: c30e2cfb8d6db7b961b969acc8c042b270bce6668ac8a21975f573626c758988
     runtime_command: python3 samples/vision/yoloe/runtime/python/main.py --target
       s600 --variant 11s-int16-cal32-cpuptq-s-o1-20261103 --asset-id s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm
-      --model-path /path/to/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm
+      --model-path /path/to/yoloe_11s_seg_pf_nashp_640x640_nv12_float.hbm
       --test-img /path/to/image.jpg

@@ -27,3 +27,21 @@ export function compilerSummary(data, release) {
     subgraphs: [{ name: release.artifact.name, perf: { ...aggregate, fps: perf.FPS } }],
   };
 }
+
+// A compiler's automatic policy does not specify which integer widths were used.
+// Use the matching report's positive node counts, excluding I/O and accumulators.
+export function quantizationLabel(policy, report) {
+  if (policy && !/automatic/i.test(policy)) return policy;
+  const widths = new Set();
+  const counts = report?.quantization?.summary?.dtype_counts ?? {};
+  for (const [types, count] of Object.entries(counts)) {
+    if (!Number.isInteger(count) || count <= 0) continue;
+    for (const type of types.toLowerCase().split(',')) {
+      const match = /^(?:si|int)(8|16)$/.exec(type.trim());
+      if (match) widths.add(match[1]);
+    }
+  }
+  if (widths.size === 2) return 'INT8/INT16';
+  if (widths.size === 1) return 'INT' + [...widths][0];
+  return policy ? 'Auto' : null;
+}

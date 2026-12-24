@@ -1315,16 +1315,16 @@ variants:
     converted_at: '2026-11-05'
     metadata_revision: 1
     artifact:
-      filename: siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04.hbm
+      filename: siglip_base224_bicubic_dual_fp16_cpu_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_nashe.hbm
       sha256: 61c6e36582acac543eba54f539a76c2ad8cf2c1a02f479e051b690edf25dab92
       size_bytes: 376791968
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/siglip/siglip_base224_bicubic_dual_fp16_cpu_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: pooler_output
@@ -1526,5 +1526,5 @@ variants:
         source_manifest_sha256: accdf0f186c5fd3c1e59ce4192f345d8e65b90fc79343b6f9791531514a425f3
     runtime_command: python3 -m samples.vision.siglip.runtime.python.public --target
       s100 --variant base-patch16-224-bicubic-dual-r02 --asset-id s:siglip:s100/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04.hbm
-      --model-path /path/to/siglip_base224_bicubic_dual_fp16_cpu_o1_20261105_nashe_r04.hbm
+      --model-path /path/to/siglip_base224_bicubic_dual_fp16_cpu_nashe.hbm
       --image /path/to/input.jpg --output /path/to/new/features.npz
