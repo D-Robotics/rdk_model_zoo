@@ -1550,16 +1550,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: cb319432948c347e66f162b9e82e1b73a78057cb96b45f1f6b74a28f172d705a
       size_bytes: 9779400
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1798,7 +1798,7 @@ variants:
         source_manifest_sha256: bc3dec3039bed5163498b197a87cf1a33f186eefc53d5534013255b1165d63fc
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100 --variant timm-femto-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_femto_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -1810,16 +1810,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 9a5872c8fc59e67fa9a0f547c49b4b28335687aeaee7aff8c5f56c5595fe076b
       size_bytes: 9841352
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2095,7 +2095,7 @@ variants:
         source_manifest_sha256: 64f67611e9d89dd786fba2b2e640256352bfed872d9cb2af55dd43b13e78096f
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100p --variant timm-femto-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100p/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_femto_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -2107,16 +2107,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 09e48d946d6b6ebcf6f182cafc80eff5f45251c1c2cc47defd3cf4ccecd251f5
       size_bytes: 11062976
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2392,7 +2392,7 @@ variants:
         source_manifest_sha256: 8129ac85df5a00aa888d24a27358da447b422a7b2422a5efb64304a408a5cf06
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s600 --variant timm-femto-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s600/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_femto_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: nano-d1h-in1k-224-s-int16-o1-20261103
@@ -2435,16 +2435,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: f9f42942208a2eb3344baf021c7fb600cf5904ec09c760e1d8c1619d1c2e43cc
       size_bytes: 23384264
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2720,7 +2720,7 @@ variants:
         source_manifest_sha256: 31373db95dc6be07c046ff5e95a64b6a9424cecffbb45981db84b403bea1e6b9
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100 --variant timm-nano-d1h-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_nano_d1h_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -2732,16 +2732,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: f332dec8d8733a6e6df0fb610d66c20f810f2da39e73d0d85a4341ed08b90bb7
       size_bytes: 23353288
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3017,7 +3017,7 @@ variants:
         source_manifest_sha256: 7c1f03bf1775e7cd9d1cf6b7c357e9911abdddf4a2eec5435617e31b98c9bf5f
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100p --variant timm-nano-d1h-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100p/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_nano_d1h_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -3029,16 +3029,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: ccd8e103ed1f82ecf9db72af76dfc2bbb3e4e8ab80e5d62c8eb37dcfdc7c63de
       size_bytes: 25298208
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3314,7 +3314,7 @@ variants:
         source_manifest_sha256: e04cdbb67e666368a9988382bdfb30626f4448e00776ff79be31140a445f38f5
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s600 --variant timm-nano-d1h-in1k-s-int16-o1-20261103 --asset-id s:convnext:s600/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_nano_d1h_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: pico-d1-in1k-224-s-int16-o1-20261103
@@ -3357,16 +3357,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 68643b8abe6c7f5c07d11cbeac6d0b6e8b0c270642199e74aa5394f421f3bc9c
       size_bytes: 14428352
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3642,7 +3642,7 @@ variants:
         source_manifest_sha256: 5984bcf04c1be1b87a25652dcf033a1c808a1e65002c44d40d1b1d0c95a66ed7
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100 --variant timm-pico-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_pico_d1_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -3654,16 +3654,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 7fe60a68ad79eff41f8eaf7a1c10b4c879543dee17a2b752eaedd69a5c084bdd
       size_bytes: 14415552
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3939,7 +3939,7 @@ variants:
         source_manifest_sha256: b7430a9798eb8af7000e30d8cf8568641478ccf8cbdc30dce7f698f7325e3371
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100p --variant timm-pico-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s100p/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_pico_d1_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -3951,16 +3951,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: e12ab7dcf817e0d49aa1005c786dd540b6b4e2da028fc768f0503409b3b436c9
       size_bytes: 16036112
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4236,7 +4236,7 @@ variants:
         source_manifest_sha256: 04be3bf924f2cd0a4e544175ff4e1d0c88e74e3893c269198b6eb37229aab873
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s600 --variant timm-pico-d1-in1k-s-int16-o1-20261103 --asset-id s:convnext:s600/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/convnext_pico_d1_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: atto-d2-224-s-int16-cpuptq-o1-20261104
@@ -4279,16 +4279,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      filename: convnext_atto_d2_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16.hbm
       sha256: f7eb82c0c0254226b1bde5b25eb5c8ad94e68ca29925d38ae07ffb977755cfc6
       size_bytes: 7766808
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/convnext/convnext_atto_d2_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4611,7 +4611,7 @@ variants:
         source_manifest_sha256: bf624e1ee58ec00dfcc65e32d922b8c190758645a6a6fa0ee923edfd833f2165
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100 --variant timm-atto-d2-s-int16-cpuptq-o1-20261104 --asset-id s:convnext:s100/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
-      --model-path /path/to/convnext_atto_d2_nashe_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      --model-path /path/to/convnext_atto_d2_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -4623,16 +4623,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      filename: convnext_atto_d2_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16.hbm
       sha256: 24ee0ede15c7354b0a9f6379299e38d852eaf94e7679c24ff018c91b872759ea
       size_bytes: 7655960
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/convnext/convnext_atto_d2_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4955,7 +4955,7 @@ variants:
         source_manifest_sha256: 82182d23347df7d01d4ebdda0aa641c0e23d82b131c0e29dee19d2f310283e6d
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s100p --variant timm-atto-d2-s-int16-cpuptq-o1-20261104 --asset-id s:convnext:s100p/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
-      --model-path /path/to/convnext_atto_d2_nashm_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      --model-path /path/to/convnext_atto_d2_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -4967,16 +4967,16 @@ variants:
     converted_at: '2026-11-04'
     metadata_revision: 1
     artifact:
-      filename: convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      filename: convnext_atto_d2_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16.hbm
       sha256: d8a4c3663d916f951c9257e52ef0c42fe8355633182772b1fd972f1300f8f65d
       size_bytes: 9055384
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/convnext/convnext_atto_d2_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -5299,6 +5299,6 @@ variants:
         source_manifest_sha256: 1c1f6ad3adbaa9a9a02ca78baeef5c9766f0b390ed4b5143bb875c7c42691cf0
     runtime_command: python3 samples/vision/convnext/runtime/python/main.py --target
       s600 --variant timm-atto-d2-s-int16-cpuptq-o1-20261104 --asset-id s:convnext:s600/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
-      --model-path /path/to/convnext_atto_d2_nashp_224x224_nv12_float_int16_cpuptq_20261104_20261103_o1.hbm
+      --model-path /path/to/convnext_atto_d2_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'

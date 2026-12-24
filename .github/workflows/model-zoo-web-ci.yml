@@ -35,6 +35,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Fetch pinned YOLO26 ReID sample from PR 221
+        run: |
+          git cat-file -e 0c3462c66a8fe89d3cf8fe63bbe6c124d2dbe066^{commit} || git fetch --no-tags origin refs/pull/221/head
+          git cat-file -e 0c3462c66a8fe89d3cf8fe63bbe6c124d2dbe066^{commit}
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

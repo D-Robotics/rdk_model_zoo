@@ -10,6 +10,8 @@
     '目标检测':     { key: 'detect',     domain: 'vision',     zh: '目标检测',   en: 'Object detection' },
     '旋转框检测':   { key: 'obb',        domain: 'vision',     zh: '旋转框检测', en: 'Oriented detection' },
     '实例分割':     { key: 'seg',        domain: 'vision',     zh: '实例分割',   en: 'Instance segmentation' },
+    '手部关键点':   { key: 'hand-landmark', domain: 'vision', zh: '手部关键点', en: 'Hand landmarks' },
+    '局部特征匹配': { key: 'feature-matching', domain: 'vision', zh: '局部特征匹配', en: 'Local feature matching' },
     '姿态估计':     { key: 'pose',       domain: 'vision',     zh: '姿态估计',   en: 'Pose estimation' },
     '图像分类':     { key: 'cls',        domain: 'vision',     zh: '图像分类',   en: 'Image classification' },
     '深度估计':     { key: 'depth',      domain: 'vision',     zh: '深度估计',   en: 'Depth estimation' },
@@ -30,6 +32,8 @@
     '语音识别':     { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
     'asr':          { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
   };
+
+  TASK_MAP['语义分割'] = TASK_MAP['semantic-segmentation'] = TASK_MAP.semseg;
 
   const DOMAINS = [
     { id: 'vision',     zh: '计算机视觉', en: 'Computer Vision', color: '#2563eb' },
@@ -67,15 +71,15 @@
       pendingBoxDesc: '当前可直接下载预编译产物并在板端运行，或点击下方链接查看 OE 编译器估算与逐层量化相似度报告。',
       qsTitle: '快速上手', fullGuide: '仓库源码 ↗', dlStep: '下载预编译模型', runStep: '运行板端推理 / 性能测试',
       copy: '复制', copied: '已复制', propsTitle: '技术规格',
-      resTitle: '开发资源', resSample: '示例源码 (GitHub)', resUpstream: '上游开源权重', resOeHtml: '原始 OE HTML 报告',
+      resTitle: '开发资源', resSample: '示例源码 (GitHub)', resUpstream: '上游开源权重', resOeHtml: '下载原始 OE HTML 报告',
       resEval: '精度 / 性能评测报告', resDocSample: '示例说明文档', resDocRuntime: '板端运行指南', resDocConv: '模型转换配置',
       resOfficialBench: '官方 SDK 基准文档', licTitle: '模型许可',
       dlgKicker: '获取预编译模型', dlgChip: '1. 选择目标芯片', dlgSize: '2. 选择模型变体',
       dlgVars: n => `${n} 个变体`, dlgLat: '延迟', dlgFileSz: '文件大小', dlgArt: '当前选中产物', dlgBtn: '下载模型',
-      repTitle: 'OE 转换与量化报告', repBack: '返回模型详情', repOpenHtml: '打开原始 HTML ↗',
+      repTitle: 'OE 转换与量化报告', repBack: '返回模型详情', repOpenHtml: '下载原始 HTML ↓',
       repOverview: '概览', repQuant: '逐层量化', repRaw: '原始 JSON',
       repLoading: '正在加载 OE 转换与量化报告…',
-      repError: '未能加载在线 JSON 报告（可能受网络环境影响），可直接打开原始 HTML 报告。',
+      repError: '未能加载在线 JSON 报告（可能受网络环境影响），可下载原始 HTML 报告。',
       repSearch: '搜索算子节点名或类型…', unitAll: '执行单元：全部', opAll: '算子类型：全部',
       repShowing: (n, tot) => `显示 ${n} / ${tot} 个量化节点`,
       repCompEst: '编译器估算 (Subgraphs)', repBoardMsr: '板端实测拆解',
@@ -112,15 +116,15 @@
       pendingBoxDesc: 'Precompiled artifact is ready to download and run. Inspect the live OE report below for compiler latency and cosine similarity.',
       qsTitle: 'Quick start', fullGuide: 'Sample repo ↗', dlStep: 'Download precompiled model', runStep: 'Run on-board inference / benchmark',
       copy: 'Copy', copied: 'Copied', propsTitle: 'Technical Details',
-      resTitle: 'Resources', resSample: 'Sample source (GitHub)', resUpstream: 'Upstream weights', resOeHtml: 'Original OE HTML report',
+      resTitle: 'Resources', resSample: 'Sample source (GitHub)', resUpstream: 'Upstream weights', resOeHtml: 'Download original OE HTML report',
       resEval: 'Evaluation report', resDocSample: 'Sample docs', resDocRuntime: 'Runtime guide', resDocConv: 'Conversion config',
       resOfficialBench: 'Official SDK benchmark', licTitle: 'License',
       dlgKicker: 'Precompiled Artifact', dlgChip: '1. Select chipset', dlgSize: '2. Select variant',
       dlgVars: n => `${n} variants`, dlgLat: 'Latency', dlgFileSz: 'Size', dlgArt: 'Selected artifact', dlgBtn: 'Download',
-      repTitle: 'OE Conversion & Quantization Report', repBack: 'Back to model', repOpenHtml: 'Open original HTML ↗',
+      repTitle: 'OE Conversion & Quantization Report', repBack: 'Back to model', repOpenHtml: 'Download original HTML ↓',
       repOverview: 'Overview', repQuant: 'Layer-wise quantization', repRaw: 'Raw JSON',
       repLoading: 'Loading OE conversion & quantization report…',
-      repError: 'Could not load remote JSON report. Open the original HTML report directly.',
+      repError: 'Could not load remote JSON report. Download the original HTML report.',
       repSearch: 'Search node name or op type…', unitAll: 'Execution unit: All', opAll: 'Op type: All',
       repShowing: (n, tot) => `Showing ${n} of ${tot} quantized nodes`,
       repCompEst: 'Compiler Estimate (Subgraphs)', repBoardMsr: 'On-Board Breakdown',
@@ -271,17 +275,14 @@
     const raw = String(
       asset.precisionPolicy || asset.benchmark?.precision || asset.benchmark?.precisionPolicy || ''
     ).toLowerCase();
-    const fn = String(asset.assets?.[0]?.filename || '').toLowerCase();
     if (/\bw4\b/.test(raw)) return 'W4';
     if (/\bw8\b/.test(raw)) return 'W8';
     if (raw.includes('fp16')) return 'FP16';
     if (raw.includes('int8') && raw.includes('int16')) return 'INT8/16';
     if (raw.includes('int16')) return 'INT16';
     if (raw.includes('int8')) return 'INT8';
-    if (raw.includes('automatic') || raw.includes('mixed')) return 'INT8/16';
-    if (fn.includes('int16')) return 'INT16';
-    if (fn.includes('int8')) return 'INT8';
-    return 'INT8';
+    if (raw === 'auto' || raw.includes('automatic')) return 'Auto';
+    return '—';
   }
 
   function buildCatalog(data) {
@@ -633,7 +634,7 @@
     if (primary) {
       steps.push({
         title: t('dlStep'),
-        cmd: `wget -O ${primary.filename} \\\n  ${primary.url}`,
+        cmd: asset.downloadCommand || `wget -O ${primary.filename} \\\n  ${primary.url}`,
       });
     }
     if (asset.runtimeCommand) {
@@ -686,7 +687,7 @@
       accHTML = `<div class="inst-acc-hd"><h3>OellmRuntime</h3></div>
         <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>SDK v${esc(src.sdk_version || '2.0.0')}</small></div>
         <div class="acc-tile"><span>PACKAGE SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>${esc((primaryFile?.format || 'zip').toUpperCase())}</small></div>`;
-    } else if (isReleased && perfList.length) {
+    } else if ((isReleased || asset.releaseStatus === 'converted') && perfList.length) {
       const latObj = perfList.find(p => p.metric === 'latency' && (p.concurrency || 1) === state.conc)
         || perfList.find(p => p.metric === 'latency');
       const thruObj = perfList.find(p => p.metric === 'throughput' && (p.concurrency || 1) === state.conc)
@@ -741,16 +742,30 @@
         const ag = accGroups[state.accIdx];
         const lblObj = RAW_DATA.accuracyMetricLabels?.[ag.metric];
         const metricLabel = lblObj ? (state.lang === 'zh' ? lblObj.zh : lblObj.en) : ag.metric;
+        const tabs = accGroups.map((group, index) => {
+          const label = RAW_DATA.accuracyMetricLabels?.[group.metric]?.[state.lang] || group.metric;
+          const short = {
+            'hpatches-mha-1px': '1px',
+            'hpatches-mha-3px': '3px',
+            'hpatches-mha-5px': '5px',
+            'hpatches-repeatability': state.lang === 'zh' ? '重复率' : 'Rep.',
+            'hpatches-matching-score': state.lang === 'zh' ? '匹配' : 'Score',
+            'left-hand-ap-50-95': state.lang === 'zh' ? '左手' : 'Left',
+            'right-hand-ap-50-95': state.lang === 'zh' ? '右手' : 'Right',
+          }[group.metric] || index + 1;
+          const active = index === state.accIdx;
+          return `<button type="button" class="${active ? 'is-on' : ''}" data-accidx="${index}" aria-label="${esc(label)}" aria-pressed="${active}">${short}</button>`;
+        });
         const refNum = ag.floatVal != null ? ag.floatVal * 100 : null;
         const devNum = ag.quantVal != null ? ag.quantVal * 100 : null;
         const deltaStr = (refNum != null && devNum != null) ? (devNum - refNum >= 0 ? `+${(devNum - refNum).toFixed(2)}` : (devNum - refNum).toFixed(2)) : '';
         accHTML = `<div class="inst-acc-hd">
             <h3>${t('accTitle')}</h3>
-            ${accGroups.length > 1 ? `<div class="acc-metric-tabs">${accGroups.map((g, idx) => `<button type="button" class="${idx === state.accIdx ? 'is-on' : ''}" data-accidx="${idx}">${idx + 1}</button>`).join('')}</div>` : ''}
+            ${accGroups.length > 1 ? `<div class="acc-metric-tabs">${tabs.join('')}</div>` : ''}
           </div>
           <div class="acc-tile"><span>${t('accRef')}</span><strong>${refNum != null ? refNum.toFixed(2) : '—'}</strong><small>${esc(metricLabel)}</small></div>
           <div class="acc-tile"><span>${t('accDev')}</span><strong class="is-accent">${devNum != null ? devNum.toFixed(2) : '—'}</strong><small>RDK ${state.chip}${deltaStr ? ` (${deltaStr})` : ''}</small></div>`;
-      } else {
+      } else if (isReleased) {
         accHTML = `<div class="inst-acc-hd"><h3>${t('accTitle')}</h3></div>
           <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>RDK ${state.chip}</small></div>
           <div class="acc-tile"><span>VALIDATION</span><strong class="is-accent">Passed</strong><small>On-Board</small></div>`;
@@ -766,6 +781,14 @@
         <div class="acc-tile"><span>SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>RDK ${state.chip}</small></div>`;
     }
 
+    const evaluation = asset.accuracyEvaluation;
+    if (accHTML && evaluation?.groundTruthBoxes && evaluation.heldoutImages) {
+      const count = Number(evaluation.heldoutImages).toLocaleString();
+      const note = state.lang === 'zh'
+        ? `使用标注框。评测报告另列剔除校准候选和调优图片后的 ${count} 张图片结果。`
+        : `Ground-truth boxes. The report also covers ${count} images after excluding calibration candidates and tuning images.`;
+      accHTML += `<small class="evaluation-note">${esc(note)}</small>`;
+    }
     const qsSteps = buildQuickStartSteps(asset);
     const docs = (state.lang === 'en' && asset.documentsEn) ? asset.documentsEn : asset.documents;
     const statusClass = isOfficial ? 'is-sdk' : isReleased ? 'is-ok' : 'is-conv';
@@ -794,7 +817,7 @@
         ${fam.coverImage ? `<div class="hero-media"><img src="${esc(fam.coverImage)}" alt="${esc(fam.name)}" onerror="this.onerror=null;this.src='assets/pending-cover.svg'"></div>` : ''}
       </section>
 
-      <section class="instrument">
+      <section class="instrument${accHTML ? '' : ' performance-only'}">
         <div class="inst-rail">
           <div class="inst-rail-title">${t('railTitle')} (${fam.variants.length})</div>
           ${fam.variants.map(v => `<button type="button" class="${v.name === variant.name ? 'is-on' : ''}" data-vname="${esc(v.name)}" title="${esc(v.name)}">${esc(railLabel(v.name, fam.name))}</button>`).join('')}
@@ -820,7 +843,7 @@
           </div>` : ''}
         </div>
 
-        <div class="inst-acc">${accHTML}</div>
+        ${accHTML ? `<div class="inst-acc">${accHTML}</div>` : ''}
       </section>
 
       <div class="detail-lower">

@@ -6,6 +6,8 @@ const vm = require('node:vm');
 
 const { assertCoverResolves, assertDistinctModelCovers, assertLocalImageFile } = require('./cover-assets.cjs');
 
+const { assertPublicDownload, assertSharedSpecs } = require('./public-artifacts.cjs');
+
 const HERO_WIDTH = 1672;
 const HERO_HEIGHT = 941;
 
@@ -319,7 +321,11 @@ if (preview) {
         assert.deepEqual(Array.from(model.benchmark?.accuracy || []), [], `${model.id}: unmeasured accuracy cannot be displayed`);
       }
     }
+    for (const command of [model.downloadCommand, model.runtimeCommand, ...(model.quickStart || []).map(step => step.command)]) {
+      if (command) assert.doesNotMatch(command, /sha-?256|[a-f0-9]{64}/i, model.id);
+    }
     for (const asset of model.assets || []) {
+      assertPublicDownload(asset);
       assert(asset.url && asset.sha256 && asset.sizeBytes, `${model.id}: assets need url, sha256 and size_bytes`);
       assert.match(asset.url,
         /^https:\/\/model-zoo-web\.oss-cn-beijing\.aliyuncs\.com\//,
@@ -413,6 +419,7 @@ for (const filename of ['app.js', 'i18n.js', 'facets.js', 'model-properties.js',
 const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const detailSource = fs.readFileSync(path.join(root, 'detail-view.js'), 'utf8');
 assertDetailHeroMarkup(detailSource);
+if (preview) assertSharedSpecs(appSource);
 assert.match(detailSource, /class="mz-report-placeholder" aria-disabled="true">OE 转换报告/);
 if (!preview) {
   assert.match(appSource, /当前目录暂未发布任何模型。/);

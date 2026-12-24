@@ -1352,16 +1352,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: e8566edd67924c881f23ea373533623cdce30747a9d8aeaf1838a1b4b45dc4ab
       size_bytes: 24572112
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1640,7 +1640,7 @@ variants:
         source_manifest_sha256: 2477102b6f58e89f7e6996043272c7afc095cb5bc6e48a39c861ae60773b5e9a
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100 --variant timm-b2-ra-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b2_ra_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -1652,16 +1652,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 7c3ddac3de10bd20f693a8bf167e84eff31ba58b33450c169d90f2dda5d8eabc
       size_bytes: 24747216
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -1940,7 +1940,7 @@ variants:
         source_manifest_sha256: ec2c4489f8a71f33776037298a4852fc2f03bce475aad1efc95ff9bff623cf2d
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100p --variant timm-b2-ra-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100p/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b2_ra_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -1952,16 +1952,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 6bdf2f916278b3f13ef62e4f6943b52b7db1265b10042ff921541db9b96080a8
       size_bytes: 25886664
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2240,7 +2240,7 @@ variants:
         source_manifest_sha256: d5ace6875404ec427b7d0a733fa9c7af580591ed3c235527938aa7900e9d04da
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s600 --variant timm-b2-ra-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s600/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b2_ra_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: b3-ra2-in1k-224-s-int16-o1-20261103
@@ -2283,16 +2283,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: ab002926a539500682e143ccd56bb103f01ff520b84da65b6768ae5b95115457
       size_bytes: 32458200
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2571,7 +2571,7 @@ variants:
         source_manifest_sha256: 482f52c96b45b71d38a600f5f6de7d9d02b47c6e599553023b7aa628e2bc16b7
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100 --variant timm-b3-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b3_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -2583,16 +2583,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: 39ebfb44a3f3b72b36cb414753e1b9b9b6fe056f2eca6fda1924e20252657f90
       size_bytes: 32706776
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -2871,7 +2871,7 @@ variants:
         source_manifest_sha256: f63bb6c614fddb74a785472daf32ec2a65f17957d45d9d7935b19c4dec2bd616
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100p --variant timm-b3-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100p/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b3_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -2883,16 +2883,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: 217d3f54a5b8331460717e9eb444375429ff4254ab6f90c121fc93ecbce4b230
       size_bytes: 34762656
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3171,7 +3171,7 @@ variants:
         source_manifest_sha256: 26beb41d337204bef2046d316820964f1082f73aee62681bafd004a3d6f10fe7
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s600 --variant timm-b3-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s600/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b3_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
 - size: b4-ra2-in1k-224-s-int16-o1-20261103
@@ -3214,16 +3214,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       sha256: 6435fad19dcd6848860c4d25fecf324c2a93714a36a558a7436f2231e577a238
       size_bytes: 48840408
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/efficientnet/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3502,7 +3502,7 @@ variants:
         source_manifest_sha256: ababb8639031c92ce04a4f950f42dd99e86968e7b3a315635a8189b52fceaf13
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100 --variant timm-b4-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b4_ra2_in1k_nashe_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s100p
@@ -3514,16 +3514,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       sha256: e6cf519528014d2b92255fd1ff907334c8bfd60739eea1be47270832e70aaed9
       size_bytes: 49101784
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/efficientnet/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -3802,7 +3802,7 @@ variants:
         source_manifest_sha256: b6c6e6540e26e9257d586b5032ab61bd8840714f9695ca9acaaf9aca8c898870
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s100p --variant timm-b4-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s100p/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b4_ra2_in1k_nashm_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'
   - platform: s600
@@ -3814,16 +3814,16 @@ variants:
     converted_at: '2026-11-03'
     metadata_revision: 1
     artifact:
-      filename: efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      filename: efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       sha256: c4aab6454123b8fca151abfe37ad28d3a325eaab8c753f2e3a3a9b28b55a4a61
       size_bytes: 51498408
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/efficientnet/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16/v1/oe_report_data.json
     conversion:
       outputs:
       - name: output
@@ -4102,6 +4102,6 @@ variants:
         source_manifest_sha256: 4a70ead6341b5d089c5ee2c88cb8bc627aace7b8e58d8e6991c7d0d9a51f3c0c
     runtime_command: python3 samples/vision/efficientnet/runtime/python/main.py --target
       s600 --variant timm-b4-ra2-in1k-s-int16-o1-20261103 --asset-id s:efficientnet:s600/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
-      --model-path /path/to/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm
+      --model-path /path/to/efficientnet_b4_ra2_in1k_nashp_224x224_nv12_float_int16.hbm
       --test-img /path/to/image.jpg
     released_at: '2026-11-10'

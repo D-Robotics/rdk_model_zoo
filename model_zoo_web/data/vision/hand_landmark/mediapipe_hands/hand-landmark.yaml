@@ -1,0 +1,1611 @@
+schema_version: 1
+id: hand_landmark/mediapipe_hands/hand-landmark
+name: MediaPipe Hand Landmarker
+provider: Google MediaPipe
+domain: vision
+source: hand_landmark
+family: mediapipe_hands
+task: hand-landmark
+description:
+  zh: 先检测手掌，旋转裁剪后预测每只手的 21 个关键点和左右手类别。请下载同一平台的两个模型。推理性能对应所选阶段，端到端耗时覆盖双手。
+  en: Detect palms, rotate the crops and estimate 21 landmarks and handedness per hand. Download both stages for one board. Runtime
+    covers the selected stage. End-to-end includes two hands.
+sample_path: samples/vision/hand_landmark
+license:
+  name: Apache-2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0
+  scope: model
+  source: samples/vision/hand_landmark/conversion/UPSTREAM_NOTICE.md
+sample_revision: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+# Public validation covers the graph pair. No dataset accuracy run is registered for Web.
+variants:
+- size: stage1-palm
+  variant_key: palm
+  display_name: 1 · Palm 192
+  input:
+    width: 192
+    height: 192
+    source:
+      format: RGB
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 192
+      - 192
+      scale: 0.00392156862745098
+  platforms:
+  - platform: x5
+    status: converted
+    converted_at: '2026-12-23T00:12:26+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 0636b2b200a530e5c42e895459e1fd12bff32d0c6662b07428306c2352aa5e09
+      config_sha256: b9185ba30bb94c564e5058a1b3606009a7dd908514fbed171513205723c2875f
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_20_x5_gpu:v1.2.8-py310-slim-cross
+      toolchain_image_id: sha256:cc2b49ced8c26ffd1ad13d5fd870aa7e8cecdc3e9a0274b824e8aa3d764a857f
+      build_id: hand-v2-6aa49bbb30b6
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 3301144
+        gflops: 1.139613696
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: regressors
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 18
+      - name: classificators
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 1
+    artifact:
+      name: mediapipe_palm_x5.bin
+      sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+      size_bytes: 4401273
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_palm_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/SHA256SUMS
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: packed
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/oe_report_data.json
+    validation:
+      artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        runtime_1:
+          artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        runtime_2:
+          artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        cpp_1:
+          artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        cpp_2:
+          artifact_sha256: 6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 1.24.5 / HBRT 3.15.55
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 6.141132
+        aggregate_fps: 162.659496
+        observed_min_latency_ms: 6.107
+        observed_max_latency_ms: 7.117
+      - threads: 2
+        average_latency_ms: 11.30173
+        aggregate_fps: 176.571005
+        observed_min_latency_ms: 7.384
+        observed_max_latency_ms: 12.552
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + DNN
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 2289.124086
+        throughput_fps: 43.68483150895474
+        metrics_ms:
+          preprocess:
+            mean: 13.597694969999997
+            min: 13.524648
+            max: 13.972311
+            p50: 13.5918135
+            p95: 13.65118355
+          runtime:
+            mean: 8.861189539999998
+            min: 8.780086
+            max: 9.193501
+            p50: 8.849147
+            p95: 8.9411215
+          postprocess:
+            mean: 0.42573015
+            min: 0.417205
+            max: 0.458332
+            p50: 0.424122
+            p95: 0.4477855
+          end_to_end:
+            mean: 22.88461466
+            min: 22.780772
+            max: 23.592768
+            p50: 22.8667715
+            p95: 22.988541849999997
+      - tool: hand_landmark C++
+        implementation: OpenCV + DNN
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 2722.925631
+        throughput_fps: 73.45040853229237
+        metrics_ms:
+          preprocess:
+            mean: 13.420961575000002
+            min: 13.208523
+            max: 14.028145
+            p50: 13.4156905
+            p95: 13.6680672
+          runtime:
+            mean: 13.353670045
+            min: 8.705835
+            max: 20.496658
+            p50: 13.367439000000001
+            p95: 13.670069250000001
+          postprocess:
+            mean: 0.41738179000000003
+            min: 0.406915
+            max: 0.466749
+            p50: 0.417623
+            p95: 0.423437
+          end_to_end:
+            mean: 27.19201341
+            min: 22.559398
+            max: 34.280012
+            p50: 27.168523999999998
+            p95: 27.41827215
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s100
+    status: converted
+    converted_at: '2026-12-22T23:39:18+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
+      config_sha256: 1175a223a1b70f140928066467dbe9a9217e268968c49d527184afa75836a8ca
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-ca5f6b994f06
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 1136248
+        gflops: 0.674666496
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: regressors
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 18
+      - name: classificators
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 1
+    artifact:
+      name: mediapipe_palm_s100.hbm
+      sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+      size_bytes: 15580512
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_palm_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/SHA256SUMS
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/oe_report_data.json
+    validation:
+      artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        runtime_1:
+          artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        runtime_2:
+          artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        cpp_1:
+          artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        cpp_2:
+          artifact_sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 4.417
+        aggregate_fps: 225.537
+        observed_min_latency_ms: 4.342
+        observed_max_latency_ms: 4.837
+      - threads: 2
+        average_latency_ms: 8.247
+        aggregate_fps: 241.371
+        observed_min_latency_ms: 4.721
+        observed_max_latency_ms: 8.769
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 1603.654078
+        throughput_fps: 62.35758781888621
+        metrics_ms:
+          preprocess:
+            mean: 6.39596617
+            min: 6.341917
+            max: 6.45592
+            p50: 6.395906
+            p95: 6.44985245
+          runtime:
+            mean: 9.4206795
+            min: 9.194345
+            max: 9.96096
+            p50: 9.295959
+            p95: 9.77934725
+          postprocess:
+            mean: 0.21778004999999998
+            min: 0.208829
+            max: 0.254231
+            p50: 0.2140535
+            p95: 0.23798905
+          end_to_end:
+            mean: 16.034425719999998
+            min: 15.801942
+            max: 16.572681
+            p50: 15.908719000000001
+            p95: 16.38260925
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 1846.762658
+        throughput_fps: 108.29761969336938
+        metrics_ms:
+          preprocess:
+            mean: 6.562805484999999
+            min: 6.427419
+            max: 6.7753
+            p50: 6.560309
+            p95: 6.63373325
+          runtime:
+            mean: 11.659020335000001
+            min: 10.615545
+            max: 13.881981
+            p50: 11.646515
+            p95: 12.0741745
+          postprocess:
+            mean: 0.227317545
+            min: 0.21438
+            max: 0.268329
+            p50: 0.22509200000000001
+            p95: 0.2472287
+          end_to_end:
+            mean: 18.449143365
+            min: 17.32772
+            max: 20.547404
+            p50: 18.430502
+            p95: 18.8399695
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s100 --palm-model "$O/s100/palm/palm.hbm" --landmark-model "$O/s100/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s100p
+    status: converted
+    converted_at: '2026-12-22T23:40:07+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
+      config_sha256: 61196860b9b483be4cc7c204ac901b468cf0da93384a01db957a829f15ed65a7
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-f79a37f40241
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 1136248
+        gflops: 0.674666496
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: regressors
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 18
+      - name: classificators
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 1
+    artifact:
+      name: mediapipe_palm_s100p.hbm
+      sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+      size_bytes: 15644976
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_palm_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/SHA256SUMS
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/oe_report_data.json
+    validation:
+      artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        runtime_1:
+          artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        runtime_2:
+          artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        cpp_1:
+          artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        cpp_2:
+          artifact_sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 4.065
+        aggregate_fps: 244.849
+        observed_min_latency_ms: 4.002
+        observed_max_latency_ms: 4.438
+      - threads: 2
+        average_latency_ms: 7.631
+        aggregate_fps: 261.201
+        observed_min_latency_ms: 4.326
+        observed_max_latency_ms: 8.072
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 1360.053878
+        throughput_fps: 73.52649892594917
+        metrics_ms:
+          preprocess:
+            mean: 4.845503870000001
+            min: 4.782451
+            max: 4.926808
+            p50: 4.840117
+            p95: 4.8921794499999995
+          runtime:
+            mean: 8.58923609
+            min: 8.411956
+            max: 9.006554
+            p50: 8.5098455
+            p95: 8.8535661
+          postprocess:
+            mean: 0.16403252999999998
+            min: 0.157583
+            max: 0.198284
+            p50: 0.16221950000000002
+            p95: 0.17580015
+          end_to_end:
+            mean: 13.598772489999998
+            min: 13.397215
+            max: 13.993989
+            p50: 13.528169
+            p95: 13.89945255
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 1626.587546
+        throughput_fps: 122.95680026066054
+        metrics_ms:
+          preprocess:
+            mean: 5.02067759
+            min: 4.893127
+            max: 5.227266
+            p50: 5.011507
+            p95: 5.1189895
+          runtime:
+            mean: 11.05198126
+            min: 10.095344
+            max: 12.691301
+            p50: 11.009418
+            p95: 11.36376275
+          postprocess:
+            mean: 0.17805736500000002
+            min: 0.163106
+            max: 0.220285
+            p50: 0.17714449999999998
+            p95: 0.19257049999999998
+          end_to_end:
+            mean: 16.250716215
+            min: 15.202229
+            max: 17.78266
+            p50: 16.2062685
+            p95: 16.5485483
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s100p --palm-model "$O/s100p/palm/palm.hbm" --landmark-model "$O/s100p/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s600
+    status: converted
+    converted_at: '2026-12-22T23:40:23+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 94042df371b7b7f63a4e27fedad68d4965933902354b29dc52cfa33f6dd2adfd
+      config_sha256: 13ec413c768829e3f8a26f58d125c902bc41051c8b4c7a12d3479d4a2b9cec04
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-815ee3eaeb6d
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 1136248
+        gflops: 0.674666496
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: regressors
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 18
+      - name: classificators
+        dtype: float32
+        shape:
+        - 1
+        - 2016
+        - 1
+    artifact:
+      name: mediapipe_palm_s600.hbm
+      sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+      size_bytes: 13476872
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_palm_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/SHA256SUMS
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/oe_report_data.json
+    validation:
+      artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        runtime_1:
+          artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        runtime_2:
+          artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        cpp_1:
+          artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        cpp_2:
+          artifact_sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 2.401
+        aggregate_fps: 413.913
+        observed_min_latency_ms: 2.376
+        observed_max_latency_ms: 2.838
+      - threads: 2
+        average_latency_ms: 2.62
+        aggregate_fps: 758.267
+        observed_min_latency_ms: 2.525
+        observed_max_latency_ms: 4.778
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 829.797086
+        throughput_fps: 120.51138969654082
+        metrics_ms:
+          preprocess:
+            mean: 2.23868227
+            min: 2.212624
+            max: 2.312774
+            p50: 2.237
+            p95: 2.273265
+          runtime:
+            mean: 5.90880864
+            min: 5.804849
+            max: 6.278325
+            p50: 5.8737865
+            p95: 6.12779995
+          postprocess:
+            mean: 0.1492327
+            min: 0.144875
+            max: 0.16935
+            p50: 0.1472875
+            p95: 0.163375
+          end_to_end:
+            mean: 8.29672361
+            min: 8.172924
+            max: 8.736174
+            p50: 8.258774500000001
+            p95: 8.52531995
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 881.380124
+        throughput_fps: 226.9168484221457
+        metrics_ms:
+          preprocess:
+            mean: 2.27237179
+            min: 2.227447
+            max: 2.593096
+            p50: 2.2597465000000003
+            p95: 2.3714332499999995
+          runtime:
+            mean: 6.31520565
+            min: 5.926717
+            max: 10.605387
+            p50: 6.2241420000000005
+            p95: 6.6828144499999995
+          postprocess:
+            mean: 0.15477702999999998
+            min: 0.144875
+            max: 0.262925
+            p50: 0.15413749999999998
+            p95: 0.16589749999999998
+          end_to_end:
+            mean: 8.74235447
+            min: 8.403739
+            max: 13.025183
+            p50: 8.6476385
+            p95: 9.19494795
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s600 --palm-model "$O/s600/palm/palm.hbm" --landmark-model "$O/s600/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
+- size: stage2-landmark
+  variant_key: landmark
+  display_name: 2 · Landmark 224
+  input:
+    width: 224
+    height: 224
+    source:
+      format: RGB
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 224
+      - 224
+      scale: 0.00392156862745098
+  platforms:
+  - platform: x5
+    status: converted
+    converted_at: '2026-12-22T17:49:12+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 428e56ff919a5c951af9ac2036bc6e89adc98b4271524095033cf8ed915e2c8a
+      config_sha256: d70bc44a171e114909d6b368e0a12800348a4327832651a6f2a51387b538555d
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_20_x5_gpu:v1.2.8-py310-slim-cross
+      toolchain_image_id: sha256:cc2b49ced8c26ffd1ad13d5fd870aa7e8cecdc3e9a0274b824e8aa3d764a857f
+      build_id: hand-v2-94a3256166c9
+      precision_policy: INT8
+    conversion:
+      model:
+        parameter_count: 2643041
+        gflops: 0.661792448
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: landmarks
+        dtype: float32
+        shape:
+        - 1
+        - 63
+      - name: hand_flag
+        dtype: float32
+        shape:
+        - 1
+        - 1
+      - name: handedness
+        dtype: float32
+        shape:
+        - 1
+        - 1
+    artifact:
+      name: mediapipe_landmark_x5.bin
+      sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+      size_bytes: 2493000
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/hand_landmark/mediapipe_landmark_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/SHA256SUMS
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: packed
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/oe_report_data.json
+    validation:
+      artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        runtime_1:
+          artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        runtime_2:
+          artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        cpp_1:
+          artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+        cpp_2:
+          artifact_sha256: 94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 1.24.5 / HBRT 3.15.55
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 0.787639
+        aggregate_fps: 1259.963159
+        observed_min_latency_ms: 0.769
+        observed_max_latency_ms: 1.495
+      - threads: 2
+        average_latency_ms: 1.006647
+        aggregate_fps: 1969.884407
+        observed_min_latency_ms: 0.901
+        observed_max_latency_ms: 1.713
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + DNN
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 2289.124086
+        throughput_fps: 43.68483150895474
+        metrics_ms:
+          preprocess:
+            mean: 13.597694969999997
+            min: 13.524648
+            max: 13.972311
+            p50: 13.5918135
+            p95: 13.65118355
+          runtime:
+            mean: 8.861189539999998
+            min: 8.780086
+            max: 9.193501
+            p50: 8.849147
+            p95: 8.9411215
+          postprocess:
+            mean: 0.42573015
+            min: 0.417205
+            max: 0.458332
+            p50: 0.424122
+            p95: 0.4477855
+          end_to_end:
+            mean: 22.88461466
+            min: 22.780772
+            max: 23.592768
+            p50: 22.8667715
+            p95: 22.988541849999997
+      - tool: hand_landmark C++
+        implementation: OpenCV + DNN
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 2722.925631
+        throughput_fps: 73.45040853229237
+        metrics_ms:
+          preprocess:
+            mean: 13.420961575000002
+            min: 13.208523
+            max: 14.028145
+            p50: 13.4156905
+            p95: 13.6680672
+          runtime:
+            mean: 13.353670045
+            min: 8.705835
+            max: 20.496658
+            p50: 13.367439000000001
+            p95: 13.670069250000001
+          postprocess:
+            mean: 0.41738179000000003
+            min: 0.406915
+            max: 0.466749
+            p50: 0.417623
+            p95: 0.423437
+          end_to_end:
+            mean: 27.19201341
+            min: 22.559398
+            max: 34.280012
+            p50: 27.168523999999998
+            p95: 27.41827215
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s100
+    status: converted
+    converted_at: '2026-12-22T23:42:12+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
+      config_sha256: afc70a67808d4753b5e62a93c16d0af7edea76cf8a886b7f6e412fec9606adb7
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-bdf4fab6a7d3
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 2643041
+        gflops: 0.661792448
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: landmarks
+        dtype: float32
+        shape:
+        - 1
+        - 63
+      - name: hand_flag
+        dtype: float32
+        shape:
+        - 1
+        - 1
+      - name: handedness
+        dtype: float32
+        shape:
+        - 1
+        - 1
+    artifact:
+      name: mediapipe_landmark_s100.hbm
+      sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+      size_bytes: 12589144
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_landmark_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/SHA256SUMS
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/oe_report_data.json
+    validation:
+      artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        runtime_1:
+          artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        runtime_2:
+          artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        cpp_1:
+          artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+        cpp_2:
+          artifact_sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 2.148
+        aggregate_fps: 460.679
+        observed_min_latency_ms: 2.115
+        observed_max_latency_ms: 2.55
+      - threads: 2
+        average_latency_ms: 3.735
+        aggregate_fps: 532.144
+        observed_min_latency_ms: 2.604
+        observed_max_latency_ms: 4.286
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 1603.654078
+        throughput_fps: 62.35758781888621
+        metrics_ms:
+          preprocess:
+            mean: 6.39596617
+            min: 6.341917
+            max: 6.45592
+            p50: 6.395906
+            p95: 6.44985245
+          runtime:
+            mean: 9.4206795
+            min: 9.194345
+            max: 9.96096
+            p50: 9.295959
+            p95: 9.77934725
+          postprocess:
+            mean: 0.21778004999999998
+            min: 0.208829
+            max: 0.254231
+            p50: 0.2140535
+            p95: 0.23798905
+          end_to_end:
+            mean: 16.034425719999998
+            min: 15.801942
+            max: 16.572681
+            p50: 15.908719000000001
+            p95: 16.38260925
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 1846.762658
+        throughput_fps: 108.29761969336938
+        metrics_ms:
+          preprocess:
+            mean: 6.562805484999999
+            min: 6.427419
+            max: 6.7753
+            p50: 6.560309
+            p95: 6.63373325
+          runtime:
+            mean: 11.659020335000001
+            min: 10.615545
+            max: 13.881981
+            p50: 11.646515
+            p95: 12.0741745
+          postprocess:
+            mean: 0.227317545
+            min: 0.21438
+            max: 0.268329
+            p50: 0.22509200000000001
+            p95: 0.2472287
+          end_to_end:
+            mean: 18.449143365
+            min: 17.32772
+            max: 20.547404
+            p50: 18.430502
+            p95: 18.8399695
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s100 --palm-model "$O/s100/palm/palm.hbm" --landmark-model "$O/s100/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s100p
+    status: converted
+    converted_at: '2026-12-22T23:42:14+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
+      config_sha256: 929b1bd5617182ca7ecc0bcdbbf6db14258ee58cac53aebb8ae79bf3a40bfe74
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-0af17e1ae0f4
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 2643041
+        gflops: 0.661792448
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: landmarks
+        dtype: float32
+        shape:
+        - 1
+        - 63
+      - name: hand_flag
+        dtype: float32
+        shape:
+        - 1
+        - 1
+      - name: handedness
+        dtype: float32
+        shape:
+        - 1
+        - 1
+    artifact:
+      name: mediapipe_landmark_s100p.hbm
+      sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+      size_bytes: 12608848
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_landmark_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/SHA256SUMS
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/oe_report_data.json
+    validation:
+      artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        runtime_1:
+          artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        runtime_2:
+          artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        cpp_1:
+          artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+        cpp_2:
+          artifact_sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.948
+        aggregate_fps: 510.424
+        observed_min_latency_ms: 1.919
+        observed_max_latency_ms: 2.279
+      - threads: 2
+        average_latency_ms: 3.406
+        aggregate_fps: 580.536
+        observed_min_latency_ms: 2.333
+        observed_max_latency_ms: 3.887
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 1360.053878
+        throughput_fps: 73.52649892594917
+        metrics_ms:
+          preprocess:
+            mean: 4.845503870000001
+            min: 4.782451
+            max: 4.926808
+            p50: 4.840117
+            p95: 4.8921794499999995
+          runtime:
+            mean: 8.58923609
+            min: 8.411956
+            max: 9.006554
+            p50: 8.5098455
+            p95: 8.8535661
+          postprocess:
+            mean: 0.16403252999999998
+            min: 0.157583
+            max: 0.198284
+            p50: 0.16221950000000002
+            p95: 0.17580015
+          end_to_end:
+            mean: 13.598772489999998
+            min: 13.397215
+            max: 13.993989
+            p50: 13.528169
+            p95: 13.89945255
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 1626.587546
+        throughput_fps: 122.95680026066054
+        metrics_ms:
+          preprocess:
+            mean: 5.02067759
+            min: 4.893127
+            max: 5.227266
+            p50: 5.011507
+            p95: 5.1189895
+          runtime:
+            mean: 11.05198126
+            min: 10.095344
+            max: 12.691301
+            p50: 11.009418
+            p95: 11.36376275
+          postprocess:
+            mean: 0.17805736500000002
+            min: 0.163106
+            max: 0.220285
+            p50: 0.17714449999999998
+            p95: 0.19257049999999998
+          end_to_end:
+            mean: 16.250716215
+            min: 15.202229
+            max: 17.78266
+            p50: 16.2062685
+            p95: 16.5485483
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s100p --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s100p --palm-model "$O/s100p/palm/palm.hbm" --landmark-model "$O/s100p/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"
+  - platform: s600
+    status: converted
+    converted_at: '2026-12-22T23:42:00+08:00'
+    metadata_revision: 2
+    provenance:
+      repository_commit: 2f2216a88a5ea160936e08aa5ba58d81d46303c2
+      onnx_sha256: 7f626a7c8818105824f8c76887271cd3036a361ad635af1d5bdaa03586828d24
+      config_sha256: e7ff5fb208a1dc8e64c158fc1330c8b4efef6386cb23cce8593fb85daabbdb35
+      source_checkpoint_sha256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      checkpoint_revision: sha256:fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+      source_weight_url: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      build_id: hand-v2-5f2578289b53
+      precision_policy: mixed INT8/INT16
+    conversion:
+      model:
+        parameter_count: 2643041
+        gflops: 0.661792448
+        measurement_method: Conv MAC x2, Conv and PReLU parameters
+      outputs:
+      - name: landmarks
+        dtype: float32
+        shape:
+        - 1
+        - 63
+      - name: hand_flag
+        dtype: float32
+        shape:
+        - 1
+        - 1
+      - name: handedness
+        dtype: float32
+        shape:
+        - 1
+        - 1
+    artifact:
+      name: mediapipe_landmark_s600.hbm
+      sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+      size_bytes: 10970568
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_landmark_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/SHA256SUMS
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: Y + UV
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/oe_report_data.json
+    validation:
+      artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        runtime_1:
+          artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        runtime_2:
+          artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        cpp_1:
+          artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+        cpp_2:
+          artifact_sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 3.13.6 / HBRT 4.7.5
+      timing_scope: Selected graph, 500 frames. Min and max from the last 400-frame progress line.
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 1
+      runs_per_condition: 1
+      frames_per_run: 500
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.268
+        aggregate_fps: 779.428
+        observed_min_latency_ms: 1.243
+        observed_max_latency_ms: 1.726
+      - threads: 2
+        average_latency_ms: 1.37
+        aggregate_fps: 1441.436
+        observed_min_latency_ms: 1.348
+        observed_max_latency_ms: 1.854
+      end_to_end:
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 100
+        aggregate_wall_ms: 829.797086
+        throughput_fps: 120.51138969654082
+        metrics_ms:
+          preprocess:
+            mean: 2.23868227
+            min: 2.212624
+            max: 2.312774
+            p50: 2.237
+            p95: 2.273265
+          runtime:
+            mean: 5.90880864
+            min: 5.804849
+            max: 6.278325
+            p50: 5.8737865
+            p95: 6.12779995
+          postprocess:
+            mean: 0.1492327
+            min: 0.144875
+            max: 0.16935
+            p50: 0.1472875
+            p95: 0.163375
+          end_to_end:
+            mean: 8.29672361
+            min: 8.172924
+            max: 8.736174
+            p50: 8.258774500000001
+            p95: 8.52531995
+      - tool: hand_landmark C++
+        implementation: OpenCV + UCP
+        timing_scope: One palm and two landmark calls on a predecoded two-hand image
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+        warmup_frames_per_round: 10
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 881.380124
+        throughput_fps: 226.9168484221457
+        metrics_ms:
+          preprocess:
+            mean: 2.27237179
+            min: 2.227447
+            max: 2.593096
+            p50: 2.2597465000000003
+            p95: 2.3714332499999995
+          runtime:
+            mean: 6.31520565
+            min: 5.926717
+            max: 10.605387
+            p50: 6.2241420000000005
+            p95: 6.6828144499999995
+          postprocess:
+            mean: 0.15477702999999998
+            min: 0.144875
+            max: 0.262925
+            p50: 0.15413749999999998
+            p95: 0.16589749999999998
+          end_to_end:
+            mean: 8.74235447
+            min: 8.403739
+            max: 13.025183
+            p50: 8.6476385
+            p95: 9.19494795
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json
+    download_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      python3 samples/vision/hand_landmark/model/download.py --target s600 --output-dir "$O" --with-image
+    runtime_command: |-
+      O="${O:-$HOME/rdk-models/hand_landmark}"
+      bash samples/vision/hand_landmark/runtime/python/run.sh --target s600 --palm-model "$O/s600/palm/palm.hbm" --landmark-model "$O/s600/landmark/landmark.hbm" --image "$O/hand.jpg" --output-dir "$O/result"

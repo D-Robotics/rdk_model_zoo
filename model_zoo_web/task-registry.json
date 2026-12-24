@@ -29,6 +29,13 @@
       "group": "vision",
       "accuracy_profile": "seg"
     },
+    "hand-landmark": {
+      "facet_id": "pose-estimation",
+      "label_zh": "手部关键点",
+      "label_en": "Hand landmarks",
+      "group": "vision",
+      "accuracy_profile": null
+    },
     "pose": {
       "facet_id": "pose-estimation",
       "label_zh": "姿态估计",
@@ -48,7 +55,7 @@
       "label_zh": "语义分割",
       "label_en": "Semantic segmentation",
       "group": "vision",
-      "accuracy_profile": null
+      "accuracy_profile": "semseg"
     },
     "prompt-seg": {
       "facet_id": "promptable-image-segmentation",
@@ -196,6 +203,13 @@
       "label_en": "Keyword spotting",
       "group": "audio",
       "accuracy_profile": null
+    },
+    "feature-matching": {
+      "facet_id": "local-feature-matching",
+      "label_zh": "局部特征匹配",
+      "label_en": "Local feature matching",
+      "group": "vision",
+      "accuracy_profile": "feature-matching"
     }
   }
 }

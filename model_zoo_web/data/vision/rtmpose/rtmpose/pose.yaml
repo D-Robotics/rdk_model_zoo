@@ -1,0 +1,2058 @@
+schema_version: 1
+id: rtmpose/rtmpose/pose
+name: RTMPose
+domain: vision
+source: rtmpose
+provider: OpenMMLab
+family: rtmpose
+task: pose
+description:
+  zh: 对给定的人体或手部框进行仿射裁剪，由 SimCC 的 simcc_x 和 simcc_y 两个输出分别定位横纵坐标。可选人体 17 点、单手 21 点或含面部和双手的全身 133 点。
+  en: RTMPose crops a person or hand box and uses the SimCC outputs simcc_x and simcc_y to locate each keypoint. Choose 17 body points, 21 points on one hand, or
+    133 whole-body points including the face and both hands.
+license:
+  name: Apache-2.0
+  url: https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE
+sample_path: samples/vision/rtmpose
+sample_revision: 9056190724e7aae95875d4db93938d197bbe14d5
+variants:
+- size: body-17
+  display_name: RTMPose-s · Body 17
+  input:
+    width: 192
+    height: 256
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 256
+      - 192
+      scale: 1.0
+      mean:
+      - 123.675
+      - 116.28
+      - 103.53
+      std:
+      - 58.395
+      - 57.12
+      - 57.375
+  platforms:
+  - platform: s100
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+      size_bytes: 8205288
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_body_17_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      checkpoint_revision: sha256:8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-s_simcc-aic-coco_pt-aic-coco_420e-256x192-fcb2599b_20230126.pth
+      config_sha256: 9ab41dd5c4dce6d05cad45d0d76fa0e6c30006663e23130ae0c527e8f6605117
+      onnx_sha256: 1ed733f06c929e2e62c5541fa48c8259a89123589fe7cf354d8817767973ff93
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100-body-17
+      runtime_variant: body-17
+      oe_reports:
+        rtmpose_body_17_s100.html: dacc70bed9a69eaac363eda5dc73b85d21bc41e07b914d537d42faf3883235ac
+    validation:
+      artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        accuracy:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        runtime_1:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        runtime_2:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        cpp_1:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        cpp_2:
+          artifact_sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_body
+      float_onnx:
+        keypoints_ap: 0.7253168707790744
+      runtime:
+        keypoints_ap: 0.7203363580032754
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100-body-17
+        baseline_key: fp-s100-body-17
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_body_17_s100/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.015
+        observed_min_latency_ms: 0.987
+        observed_max_latency_ms: 1.401
+        aggregate_fps: 965.166
+      - threads: 2
+        average_latency_ms: 1.474
+        observed_min_latency_ms: 1.355
+        observed_max_latency_ms: 1.905
+        aggregate_fps: 1337.592
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 1683.583287
+        throughput_fps: 296.9856043718258
+        metrics_ms:
+          preprocess:
+            mean: 2.165068054
+            p50: 2.160825
+            p95: 2.195001
+            min: 2.132774
+            max: 2.30403
+          runtime:
+            mean: 1.175236596
+            p50: 1.14004
+            p95: 1.523903
+            min: 1.118289
+            max: 1.811088
+          postprocess:
+            mean: 0.024492544
+            p50: 0.024176
+            p95: 0.025625
+            min: 0.023876
+            max: 0.045727
+          end_to_end:
+            mean: 3.364797194
+            p50: 3.332753
+            p95: 3.713604
+            min: 3.282414
+            max: 4.017489
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 1712.375317
+        throughput_fps: 583.9841243168305
+        metrics_ms:
+          preprocess:
+            mean: 2.172890305
+            p50: 2.1691000000000003
+            p95: 2.200576
+            min: 2.131449
+            max: 5.562892
+          runtime:
+            mean: 1.22085744
+            p50: 1.1886785
+            p95: 1.565729
+            min: 1.130389
+            max: 2.648842
+          postprocess:
+            mean: 0.024534993
+            p50: 0.024251
+            p95: 0.025576
+            min: 0.023801
+            max: 0.052377
+          end_to_end:
+            mean: 3.418282738
+            p50: 3.383229
+            p95: 3.752654
+            min: 3.301364
+            max: 6.816585
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s100 --variant body-17 --model-path rtmpose_body_17_s100.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  - platform: s100p
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+      size_bytes: 8259056
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_body_17_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      checkpoint_revision: sha256:8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-s_simcc-aic-coco_pt-aic-coco_420e-256x192-fcb2599b_20230126.pth
+      config_sha256: 309604e41329a5a9df2a4c7f183b9ab86f80f6ddc7dd27f4bca8dd8a1b3f18ba
+      onnx_sha256: 1ed733f06c929e2e62c5541fa48c8259a89123589fe7cf354d8817767973ff93
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100p-body-17
+      runtime_variant: body-17
+      oe_reports:
+        rtmpose_body_17_s100p.html: b47ddac359e2119c39a78882bf7f768dde708c5e49ce4c040148ebb43ca1fb19
+    validation:
+      artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        accuracy:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_body
+      float_onnx:
+        keypoints_ap: 0.7253168707790744
+      runtime:
+        keypoints_ap: 0.7203363580032754
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100p-body-17
+        baseline_key: fp-s100-body-17
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_body_17_s100p/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 0.814
+        observed_min_latency_ms: 0.793
+        observed_max_latency_ms: 1.116
+        aggregate_fps: 1201.977
+      - threads: 2
+        average_latency_ms: 1.143
+        observed_min_latency_ms: 1.054
+        observed_max_latency_ms: 1.585
+        aggregate_fps: 1715.428
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 1297.352036
+        throughput_fps: 385.4004049213979
+        metrics_ms:
+          preprocess:
+            mean: 1.628161294
+            p50: 1.625478
+            p95: 1.656353
+            min: 1.602603
+            max: 1.726302
+          runtime:
+            mean: 0.9459211
+            p50: 0.925025
+            p95: 1.116035
+            min: 0.906437
+            max: 1.263133
+          postprocess:
+            mean: 0.018597086
+            p50: 0.018399
+            p95: 0.019874
+            min: 0.018025
+            max: 0.032199
+          end_to_end:
+            mean: 2.59267948
+            p50: 2.5720775
+            p95: 2.792412
+            min: 2.535066
+            max: 2.921385
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 1328.290426
+        throughput_fps: 752.8474047738111
+        metrics_ms:
+          preprocess:
+            mean: 1.638898135
+            p50: 1.6346155
+            p95: 1.669627
+            min: 1.602003
+            max: 3.32013
+          runtime:
+            mean: 0.994385416
+            p50: 0.973887
+            p95: 1.179884
+            min: 0.897938
+            max: 1.913449
+          postprocess:
+            mean: 0.018548039
+            p50: 0.01835
+            p95: 0.0194
+            min: 0.018
+            max: 0.056624
+          end_to_end:
+            mean: 2.65183159
+            p50: 2.6327275
+            p95: 2.862611
+            min: 2.542266
+            max: 4.275767
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s100p --variant body-17 --model-path rtmpose_body_17_s100p.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  - platform: s600
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+      size_bytes: 8834424
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_body_17_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 17
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      checkpoint_revision: sha256:8d57b1112021367bb6857e468be383b2bd24a0b69f121b3f54177635fb742907
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-s_simcc-aic-coco_pt-aic-coco_420e-256x192-fcb2599b_20230126.pth
+      config_sha256: ffba5ebc463a5f62ebfe34445b4d2202f80cb1e5e0bd1c8f56528b189ce2e5d0
+      onnx_sha256: 1ed733f06c929e2e62c5541fa48c8259a89123589fe7cf354d8817767973ff93
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s600-body-17
+      runtime_variant: body-17
+      oe_reports:
+        rtmpose_body_17_s600.html: 92be1442ff1cdc4c44c1fff3b347fcf45ab7163ee46f3b67a64f5decc4a2a320
+    validation:
+      artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        accuracy:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_body
+      float_onnx:
+        keypoints_ap: 0.7253168707790744
+      runtime:
+        keypoints_ap: 0.7202979666911308
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s600-body-17
+        baseline_key: fp-s100-body-17
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_body_17_s600/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 0.679
+        observed_min_latency_ms: 0.666
+        observed_max_latency_ms: 1.124
+        aggregate_fps: 1441.801
+      - threads: 2
+        average_latency_ms: 0.69
+        observed_min_latency_ms: 0.672
+        observed_max_latency_ms: 1.251
+        aggregate_fps: 2841.926
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 892.716798
+        throughput_fps: 560.088038132783
+        metrics_ms:
+          preprocess:
+            mean: 0.7663268
+            p50: 0.7614685
+            p95: 0.786041
+            min: 0.755394
+            max: 0.865632
+          runtime:
+            mean: 0.953119074
+            p50: 0.936425
+            p95: 1.087583
+            min: 0.922851
+            max: 1.190672
+          postprocess:
+            mean: 0.064486752
+            p50: 0.064193
+            p95: 0.064368
+            min: 0.064093
+            max: 0.083091
+          end_to_end:
+            mean: 1.783932626
+            p50: 1.763773
+            p95: 1.937167
+            min: 1.744863
+            max: 2.079302
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 955.530165
+        throughput_fps: 1046.5394360417706
+        metrics_ms:
+          preprocess:
+            mean: 0.78808228
+            p50: 0.7821925
+            p95: 0.879083
+            min: 0.755921
+            max: 1.066163
+          runtime:
+            mean: 1.035499476
+            p50: 1.000345
+            p95: 1.138755
+            min: 0.950175
+            max: 1.649976
+          postprocess:
+            mean: 0.081841932
+            p50: 0.064193
+            p95: 0.14746
+            min: 0.064043
+            max: 0.171032
+          end_to_end:
+            mean: 1.905423688
+            p50: 1.914949
+            p95: 2.018338
+            min: 1.777713
+            max: 2.780658
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s600 --variant body-17 --model-path rtmpose_body_17_s600.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  model:
+    parameter_count: 5473251
+    gflops: 1.352811776
+    measurement_method: Checkpoint parameters excluding BN statistics. ONNX Conv and matrix multiplication, 2 FLOPs per MAC for one
+      ROI.
+- size: hand-21
+  display_name: RTMPose-m · Hand 21
+  input:
+    width: 256
+    height: 256
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 256
+      - 256
+      scale: 1.0
+      mean:
+      - 123.675
+      - 116.28
+      - 103.53
+      std:
+      - 58.395
+      - 57.12
+      - 57.375
+  platforms:
+  - platform: s100
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+      size_bytes: 18794176
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_hand_21_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      checkpoint_revision: sha256:b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.pth
+      config_sha256: 26cd89da1e9dda5da84171fd1c6ffe3a5c79356baeb2f11b6c3bffec6db527cd
+      onnx_sha256: 9a2d9ff04cb5857906a30d74d3a76a81ade14c144315433b2bb70488cf178b36
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100-hand-21
+      runtime_variant: hand-21
+      oe_reports:
+        rtmpose_hand_21_s100.html: da49f18a134e5e0d72757180c885e5694e3d7abd62fa897125d08101347a2e14
+    validation:
+      artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        accuracy:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        runtime_1:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        runtime_2:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        cpp_1:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        cpp_2:
+          artifact_sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_hand
+      float_onnx:
+        keypoints_lefthand_ap: 0.671438197135572
+        keypoints_righthand_ap: 0.628983940402009
+      runtime:
+        keypoints_lefthand_ap: 0.6702331998067813
+        keypoints_righthand_ap: 0.6239296305970072
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100-hand-21
+        baseline_key: fp-s100-hand-21
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_hand_21_s100/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.429
+        observed_min_latency_ms: 3.373
+        observed_max_latency_ms: 3.935
+        aggregate_fps: 289.754
+      - threads: 2
+        average_latency_ms: 6.275
+        observed_min_latency_ms: 3.845
+        observed_max_latency_ms: 6.798
+        aggregate_fps: 317.035
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 3473.097337
+        throughput_fps: 143.96371638460647
+        metrics_ms:
+          preprocess:
+            mean: 3.308399496
+            p50: 3.309339
+            p95: 3.325639
+            min: 3.277162
+            max: 3.446218
+          runtime:
+            mean: 3.599672524
+            p50: 3.539059
+            p95: 3.934785
+            min: 3.515896
+            max: 4.161593
+          postprocess:
+            mean: 0.035354148
+            p50: 0.035151
+            p95: 0.036427
+            min: 0.034801
+            max: 0.051577
+          end_to_end:
+            mean: 6.943426168
+            p50: 6.8852495000000005
+            p95: 7.28105
+            min: 6.828134
+            max: 7.517634
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 3511.017771
+        throughput_fps: 284.8176982354556
+        metrics_ms:
+          preprocess:
+            mean: 3.327095944
+            p50: 3.3257015
+            p95: 3.359665
+            min: 3.281737
+            max: 3.762478
+          runtime:
+            mean: 3.651666489
+            p50: 3.6139235000000003
+            p95: 4.013112
+            min: 3.524245
+            max: 6.819409
+          postprocess:
+            mean: 0.035722097
+            p50: 0.035226
+            p95: 0.038276
+            min: 0.034451
+            max: 0.061078
+          end_to_end:
+            mean: 7.01448453
+            p50: 6.979239
+            p95: 7.371376
+            min: 6.857309
+            max: 10.383005
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+    runtime_command: wget -O hand.jpg https://raw.githubusercontent.com/open-mmlab/mmpose/v1.3.2/tests/data/onehand10k/33.jpg && bash
+      samples/vision/rtmpose/runtime/python/run.sh --target s100 --variant hand-21 --model-path rtmpose_hand_21_s100.hbm --image hand.jpg
+      --bbox 61,154,95,222
+  - platform: s100p
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+      size_bytes: 18925000
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_hand_21_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      checkpoint_revision: sha256:b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.pth
+      config_sha256: 17bb7302d63429224823e9325cc44bc353de0bfa323019a26c963ad2f7b33548
+      onnx_sha256: 9a2d9ff04cb5857906a30d74d3a76a81ade14c144315433b2bb70488cf178b36
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100p-hand-21
+      runtime_variant: hand-21
+      oe_reports:
+        rtmpose_hand_21_s100p.html: fff264e884b1bdffe5de3797268323aab110aaec0eae492684f6fdb7b7ead213
+    validation:
+      artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        accuracy:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        runtime_1:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        runtime_2:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        cpp_1:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        cpp_2:
+          artifact_sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_hand
+      float_onnx:
+        keypoints_lefthand_ap: 0.671438197135572
+        keypoints_righthand_ap: 0.628983940402009
+      runtime:
+        keypoints_lefthand_ap: 0.6702331998067813
+        keypoints_righthand_ap: 0.6239296305970072
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100p-hand-21
+        baseline_key: fp-s100-hand-21
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_hand_21_s100p/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.067
+        observed_min_latency_ms: 3.027
+        observed_max_latency_ms: 3.935
+        aggregate_fps: 324.869
+      - threads: 2
+        average_latency_ms: 5.645
+        observed_min_latency_ms: 3.422
+        observed_max_latency_ms: 6.093
+        aggregate_fps: 352.726
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 2861.672705
+        throughput_fps: 174.72298600968065
+        metrics_ms:
+          preprocess:
+            mean: 2.476616176
+            p50: 2.4764035
+            p95: 2.499592
+            min: 2.454992
+            max: 2.58584
+          runtime:
+            mean: 3.218002036
+            p50: 3.1761705
+            p95: 3.480278
+            min: 3.144583
+            max: 3.640651
+          postprocess:
+            mean: 0.026781384
+            p50: 0.026474
+            p95: 0.028199
+            min: 0.026
+            max: 0.04925
+          end_to_end:
+            mean: 5.721399596
+            p50: 5.6826740000000004
+            p95: 5.98472
+            min: 5.6298
+            max: 6.149443
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 2946.492277
+        throughput_fps: 339.38660141955637
+        metrics_ms:
+          preprocess:
+            mean: 2.51607264
+            p50: 2.5049165
+            p95: 2.537641
+            min: 2.453992
+            max: 12.537182
+          runtime:
+            mean: 3.331682089
+            p50: 3.290506
+            p95: 3.608102
+            min: 3.181483
+            max: 6.237891
+          postprocess:
+            mean: 0.027188652
+            p50: 0.0265745
+            p95: 0.029325
+            min: 0.025924
+            max: 0.063424
+          end_to_end:
+            mean: 5.874943381
+            p50: 5.8220595
+            p95: 6.136017
+            min: 5.664099
+            max: 17.156245
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: wget -O hand.jpg https://raw.githubusercontent.com/open-mmlab/mmpose/v1.3.2/tests/data/onehand10k/33.jpg && bash
+      samples/vision/rtmpose/runtime/python/run.sh --target s100p --variant hand-21 --model-path rtmpose_hand_21_s100p.hbm --image hand.jpg
+      --bbox 61,154,95,222
+  - platform: s600
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+      size_bytes: 21563080
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_hand_21_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 21
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      checkpoint_revision: sha256:b74fb5941684fe13c337b8d4fce644293e12903fed5407f8b27921f107dc6003
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-hand5_pt-aic-coco_210e-256x256-74fb594_20230320.pth
+      config_sha256: fe3d04ae34523dc9ec7a275a53c6d7c98a546dbf23bc570e0938365454d8fd4f
+      onnx_sha256: 9a2d9ff04cb5857906a30d74d3a76a81ade14c144315433b2bb70488cf178b36
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s600-hand-21
+      runtime_variant: hand-21
+      oe_reports:
+        rtmpose_hand_21_s600.html: 7ca1d8f4ed8f61ad5c8f8324bbc95e43a000022710a8f3a2b75066ffb53ea1a4
+    validation:
+      artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        accuracy:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_hand
+      float_onnx:
+        keypoints_lefthand_ap: 0.671438197135572
+        keypoints_righthand_ap: 0.628983940402009
+      runtime:
+        keypoints_lefthand_ap: 0.6702948847183066
+        keypoints_righthand_ap: 0.6240455996452219
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s600-hand-21
+        baseline_key: fp-s100-hand-21
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_hand_21_s600/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.94
+        observed_min_latency_ms: 1.916
+        observed_max_latency_ms: 2.427
+        aggregate_fps: 511.703
+      - threads: 2
+        average_latency_ms: 2.089
+        observed_min_latency_ms: 2.027
+        observed_max_latency_ms: 3.796
+        aggregate_fps: 950.807
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 1671.448252
+        throughput_fps: 299.1417768403637
+        metrics_ms:
+          preprocess:
+            mean: 1.051253946
+            p50: 1.047205
+            p95: 1.066615
+            min: 1.039568
+            max: 1.153531
+          runtime:
+            mean: 2.199142388
+            p50: 2.1809754999999997
+            p95: 2.406303
+            min: 2.160978
+            max: 2.496868
+          postprocess:
+            mean: 0.091127606
+            p50: 0.090865
+            p95: 0.090941
+            min: 0.090741
+            max: 0.113838
+          end_to_end:
+            mean: 3.34152394
+            p50: 3.3239330000000002
+            p95: 3.54381
+            min: 3.293137
+            max: 3.635776
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 1759.395937
+        throughput_fps: 568.3768951434154
+        metrics_ms:
+          preprocess:
+            mean: 1.052718629
+            p50: 1.048269
+            p95: 1.068892
+            min: 1.03762
+            max: 1.275496
+          runtime:
+            mean: 2.372566738
+            p50: 2.3551745
+            p95: 2.57239
+            min: 2.298394
+            max: 4.358909
+          postprocess:
+            mean: 0.09121713
+            p50: 0.090866
+            p95: 0.090966
+            min: 0.090741
+            max: 0.113788
+          end_to_end:
+            mean: 3.516502497
+            p50: 3.4975845
+            p95: 3.714451
+            min: 3.437029
+            max: 5.725121
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: wget -O hand.jpg https://raw.githubusercontent.com/open-mmlab/mmpose/v1.3.2/tests/data/onehand10k/33.jpg && bash
+      samples/vision/rtmpose/runtime/python/run.sh --target s600 --variant hand-21 --model-path rtmpose_hand_21_s600.hbm --image hand.jpg
+      --bbox 61,154,95,222
+  model:
+    parameter_count: 13775007
+    gflops: 5.131928832
+    measurement_method: Checkpoint parameters excluding BN statistics. ONNX Conv and matrix multiplication, 2 FLOPs per MAC for one
+      ROI.
+- size: wholebody-133
+  display_name: RTMPose-m · WholeBody 133
+  input:
+    width: 192
+    height: 256
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 256
+      - 192
+      scale: 1.0
+      mean:
+      - 123.675
+      - 116.28
+      - 103.53
+      std:
+      - 58.395
+      - 57.12
+      - 57.375
+  platforms:
+  - platform: s100
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+      size_bytes: 24337200
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_wholebody_133_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      checkpoint_revision: sha256:3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-coco-wholebody_pt-aic-coco_270e-256x192-cd5e845c_20230123.pth
+      config_sha256: c8743a8747e45b2eb3e85249b6c38c3f3c909b9aac51120cbe3576e9e3e06a97
+      onnx_sha256: e479ed2ba21b4b4df49cbb68b9a7c31b0c963c9fee193d92a7966321245c0cdb
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100-wholebody-133
+      runtime_variant: wholebody-133
+      oe_reports:
+        rtmpose_wholebody_133_s100.html: 9cad052d0aa2b9e41535ea14e840516ad7ccd3ad1cd4f84eb21ebd99469a3a2b
+    validation:
+      artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        accuracy:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_wholebody
+      float_onnx:
+        keypoints_wholebody_ap: 0.5896175543970709
+      runtime:
+        keypoints_wholebody_ap: 0.5820419697687254
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100-wholebody-133
+        baseline_key: fp-s100-wholebody-133
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/rtmpose/rtmpose_wholebody_133_s100/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.53
+        observed_min_latency_ms: 3.462
+        observed_max_latency_ms: 4.989
+        aggregate_fps: 281.794
+      - threads: 2
+        average_latency_ms: 6.476
+        observed_min_latency_ms: 3.842
+        observed_max_latency_ms: 6.954
+        aggregate_fps: 307.525
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 3070.351466
+        throughput_fps: 162.84780603680895
+        metrics_ms:
+          preprocess:
+            mean: 2.184566154
+            p50: 2.184974
+            p95: 2.217451
+            min: 2.147598
+            max: 3.10083
+          runtime:
+            mean: 3.754502066
+            p50: 3.710039
+            p95: 4.108265
+            min: 3.656399
+            max: 4.264195
+          postprocess:
+            mean: 0.197704044
+            p50: 0.196131
+            p95: 0.206432
+            min: 0.193057
+            max: 0.227432
+          end_to_end:
+            mean: 6.136772264
+            p50: 6.086657
+            p95: 6.482795
+            min: 6.01148
+            max: 7.110717
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 3255.739421
+        throughput_fps: 307.1498884554004
+        metrics_ms:
+          preprocess:
+            mean: 2.229999599
+            p50: 2.2299755
+            p95: 2.267677
+            min: 2.180923
+            max: 3.527669
+          runtime:
+            mean: 4.073769383
+            p50: 4.0205234999999995
+            p95: 4.450101
+            min: 3.84198
+            max: 7.4101
+          postprocess:
+            mean: 0.199829003
+            p50: 0.197582
+            p95: 0.214357
+            min: 0.193056
+            max: 0.339387
+          end_to_end:
+            mean: 6.503597985
+            p50: 6.447642500000001
+            p95: 6.891207
+            min: 6.298288
+            max: 10.008538
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s100 --variant wholebody-133 --model-path rtmpose_wholebody_133_s100.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  - platform: s100p
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+      size_bytes: 23941952
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      checkpoint_revision: sha256:3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-coco-wholebody_pt-aic-coco_270e-256x192-cd5e845c_20230123.pth
+      config_sha256: 199419b3d2ac77506eb155829eb429ff0920757b760381729e02da47dcf6668a
+      onnx_sha256: e479ed2ba21b4b4df49cbb68b9a7c31b0c963c9fee193d92a7966321245c0cdb
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s100p-wholebody-133
+      runtime_variant: wholebody-133
+      oe_reports:
+        rtmpose_wholebody_133_s100p.html: c4a5179d6429fdd1cc05a863cb663ed66e51159418342765cb8acc176220c5db
+    validation:
+      artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        accuracy:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_wholebody
+      float_onnx:
+        keypoints_wholebody_ap: 0.5896175543970709
+      runtime:
+        keypoints_wholebody_ap: 0.5820419697687254
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s100p-wholebody-133
+        baseline_key: fp-s100-wholebody-133
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.09
+        observed_min_latency_ms: 3.039
+        observed_max_latency_ms: 3.566
+        aggregate_fps: 322.107
+      - threads: 2
+        average_latency_ms: 5.677
+        observed_min_latency_ms: 3.484
+        observed_max_latency_ms: 6.231
+        aggregate_fps: 350.712
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 2539.485212
+        throughput_fps: 196.89029793806887
+        metrics_ms:
+          preprocess:
+            mean: 1.647664144
+            p50: 1.6389905
+            p95: 1.674902
+            min: 1.623279
+            max: 1.744252
+          runtime:
+            mean: 3.279268562
+            p50: 3.2444695
+            p95: 3.542428
+            min: 3.207332
+            max: 3.690751
+          postprocess:
+            mean: 0.148619402
+            p50: 0.147273
+            p95: 0.154773
+            min: 0.145773
+            max: 0.172973
+          end_to_end:
+            mean: 5.075552108
+            p50: 5.0404955000000005
+            p95: 5.339053
+            min: 4.985958
+            max: 5.503251
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 2861.368193
+        throughput_fps: 349.48316069437766
+        metrics_ms:
+          preprocess:
+            mean: 1.705392291
+            p50: 1.7001400000000002
+            p95: 1.742351
+            min: 1.663153
+            max: 1.823675
+          runtime:
+            mean: 3.859335917
+            p50: 3.8289615
+            p95: 4.16412
+            min: 3.591427
+            max: 6.578113
+          postprocess:
+            mean: 0.149203167
+            p50: 0.147748
+            p95: 0.154598
+            min: 0.144498
+            max: 0.190372
+          end_to_end:
+            mean: 5.713931375
+            p50: 5.677875
+            p95: 6.045944
+            min: 5.493677
+            max: 8.521962
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s100p --variant wholebody-133 --model-path rtmpose_wholebody_133_s100p.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  - platform: s600
+    status: released
+    released_at: '2026-12-23'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+      size_bytes: 26554000
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_wholebody_133_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: simcc_x
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 384
+      - name: simcc_y
+        dtype: float32
+        shape:
+        - 1
+        - 133
+        - 512
+    provenance:
+      repository_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      sample_source_commit: 9056190724e7aae95875d4db93938d197bbe14d5
+      source_checkpoint_sha256: 3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      checkpoint_revision: sha256:3da02694cd6479d3b333ff42ebd0723f96bfa06adac1db1e2e815ed2e9e1b02d
+      source_weight_url: https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-coco-wholebody_pt-aic-coco_270e-256x192-cd5e845c_20230123.pth
+      config_sha256: bed878568fd0cb2e127ca8e402a73f7408ecd18190d1ab45849ae1287a97107b
+      onnx_sha256: e479ed2ba21b4b4df49cbb68b9a7c31b0c963c9fee193d92a7966321245c0cdb
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: INT16 activation policy, compiler-selected weights and boundary layers
+      build_id: s600-wholebody-133
+      runtime_variant: wholebody-133
+      oe_reports:
+        rtmpose_wholebody_133_s600.html: 5a7879a7389adcd8489d5c22c96cfcd47769da06eb31463aadbba6bc4a114ce4
+    validation:
+      artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        accuracy:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+    accuracy:
+      heldout_images: 4740
+      task: pose
+      dataset: COCO-WholeBody v1.0 val
+      images: 5000
+      evaluation_scope: coco_wholebody_gt_wholebody
+      float_onnx:
+        keypoints_wholebody_ap: 0.5896175543970709
+      runtime:
+        keypoints_wholebody_ap: 0.5819509034407861
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: rtmpose-wholebody-val-20261222
+        job_id: s600-wholebody-133
+        baseline_key: fp-s100-wholebody-133
+        policy_revision: 1
+        thresholds:
+          max_ap_drop: 0.01
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/rtmpose/rtmpose_wholebody_133_s600/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.963
+        observed_min_latency_ms: 1.941
+        observed_max_latency_ms: 2.401
+        aggregate_fps: 505.496
+      - threads: 2
+        average_latency_ms: 2.124
+        observed_min_latency_ms: 2.037
+        observed_max_latency_ms: 3.838
+        aggregate_fps: 934.353
+      end_to_end:
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 1795.140535
+        throughput_fps: 278.52972525073085
+        metrics_ms:
+          preprocess:
+            mean: 0.771993902
+            p50: 0.7678365
+            p95: 0.793896
+            min: 0.758401
+            max: 0.865064
+          runtime:
+            mean: 2.313490718
+            p50: 2.2917735
+            p95: 2.519301
+            min: 2.268151
+            max: 2.651762
+          postprocess:
+            mean: 0.502680258
+            p50: 0.5005005
+            p95: 0.517874
+            min: 0.5003
+            max: 0.529373
+          end_to_end:
+            mean: 3.588164878
+            p50: 3.5669225
+            p95: 3.786925
+            min: 3.536076
+            max: 3.941335
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_rtmpose
+        tool: rtmpose_bench
+        timing_scope: in_memory_bgr_roi_to_keypoints
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 1896.551253
+        throughput_fps: 527.272858256892
+        metrics_ms:
+          preprocess:
+            mean: 0.774420579
+            p50: 0.7701135
+            p95: 0.796773
+            min: 0.759927
+            max: 0.966581
+          runtime:
+            mean: 2.512236768
+            p50: 2.5005699999999997
+            p95: 2.725861
+            min: 2.36877
+            max: 4.430819
+          postprocess:
+            mean: 0.50336624
+            p50: 0.500476
+            p95: 0.517775
+            min: 0.500201
+            max: 0.606566
+          end_to_end:
+            mean: 3.790023587
+            p50: 3.776084
+            p95: 3.997263
+            min: 3.634097
+            max: 5.897802
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/rtmpose/runtime/python/run.sh --target s600 --variant wholebody-133 --model-path rtmpose_wholebody_133_s600.hbm
+      --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905
+  model:
+    parameter_count: 17953039
+    gflops: 4.431578368
+    measurement_method: Checkpoint parameters excluding BN statistics. ONNX Conv and matrix multiplication, 2 FLOPs per MAC for one
+      ROI.

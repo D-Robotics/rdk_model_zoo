@@ -72,8 +72,8 @@
     pose: [{ metric: 'keypoints-all-map-50-95', zh: '关键点 AP50–95', en: 'Keypoint AP50–95' }],
     obb: [{ metric: 'obb-map-50', zh: '旋转框 mAP50', en: 'Oriented box mAP50' }],
     semseg: [
-      { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
-      { metric: 'pixel-accuracy', zh: '像素准确率', en: 'Pixel accuracy' },
+      { metric: 'semantic-mean-iou', zh: '平均交并比 mIoU', en: 'Mean IoU' },
+      { metric: 'semantic-pixel-accuracy', zh: '像素准确率', en: 'Pixel accuracy' },
     ],
     'prompt-seg': [
       { metric: 'miou', zh: 'mIoU', en: 'mIoU' },
@@ -159,6 +159,10 @@
       { metric: 'kws-accuracy', zh: '唤醒准确率', en: 'Spotting accuracy' },
       { metric: 'false-alarm-rate', zh: '误唤醒率', en: 'False alarm rate' },
     ],
+  };
+  const pendingAccuracyMetricAliases = {
+    'semantic-mean-iou': ['miou'],
+    'semantic-pixel-accuracy': ['pixel-accuracy'],
   };
   const byteSize = value => {
     const bytes = Number(value);
@@ -325,12 +329,12 @@
     else if (p.inputResolution) rows.push(row('输入尺寸', shape(p.inputResolution)));
     if (p.runtimeInput) rows.push(row('Runtime 输入', [p.runtimeInput.format ? String(p.runtimeInput.format).toUpperCase() : '', p.runtimeInput.dtype?.toUpperCase(), p.runtimeInput.payload_layout, shape(p.runtimeInput.resolution)].filter(Boolean).join(' · '), p.runtimeInput.packing || ''));
     else if (p.inputLayout) rows.push(row('输入布局', p.inputLayout));
-    const precisionPolicy = model.benchmark?.precisionPolicy;
+    const precisionPolicy = model.benchmark?.precision || model.benchmark?.precisionPolicy;
     if (typeof precisionPolicy === 'string' && precisionPolicy.trim()) {
       const policy = precisionPolicy.trim().toLowerCase();
       const precisionLabel = policy.startsWith('fp16 internal computation,') ? 'FP16'
         : policy.startsWith('int16 activation policy,') ? 'INT16'
-        : ['int8-int16', 'mixed-int8-int16'].includes(policy)
+        : ['int8/int16', 'int8-int16', 'mixed-int8-int16'].includes(policy)
         ? 'INT8 + INT16 混合精度'
         : policy === 'int8-fp16'
           ? 'INT8 + FP16 混合精度'
@@ -732,7 +736,8 @@
         return pendingText(record);
       };
       const accuracyTiles = tileSpecs.map(spec => {
-        const rows = accuracyRows.filter(row => row.metric === spec.metric);
+        const acceptedMetrics = [spec.metric, ...(pendingAccuracyMetricAliases[spec.metric] || [])];
+        const rows = accuracyRows.filter(row => acceptedMetrics.includes(row.metric));
         const find = stage => rows.find(row => row.model_stage === stage);
         const reference = find('float');
         const quantized = find('quantized');

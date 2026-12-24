@@ -228,6 +228,26 @@
     "repvgg/repvgg/cls": {
       "cover_label": "任务示意图"
     },
+    "yolo26_semseg/yolo26/semseg": {
+      "cover": "assets/yolo26-semseg.webp",
+      "cover_label": "YOLO26-Sem ADE20K S600 实际推理结果"
+    },
+    "rtmpose/rtmpose/pose": {
+      "cover": "assets/rtmpose.webp",
+      "cover_label": "RTMPose WholeBody · ONNX FP32"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark": {
+      "cover": "assets/hand_landmark/hand-x5.webp",
+      "cover_label": "Python · RDK X5"
+    },
+    "yolo26_reid/yolo26/reid": {
+      "cover": "assets/yolo26-reid.webp",
+      "cover_label": "YOLO26n-ReID-Market S600 实际推理结果"
+    },
+    "xfeat/xfeat/feature-matching": {
+      "cover": "assets/xfeat.webp",
+      "cover_label": "XFeat · HPatches i_castle 1 + 6 · S100 · RANSAC 3 px"
+    },
     "yolov5/yolov5/seg": {
       "cover": "assets/yolov5-seg.webp",
       "cover_label": "YOLOv5 Seg 实际推理结果"
@@ -1965,6 +1985,257 @@
     },
     "siglip/siglip/embed/base-patch16-224-bicubic-dual-r02/s100": {
       "oe_data": "reports/siglip-siglip-embed-base-patch16-224-bicubic-dual-r02-s100-v1-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/n/x5": {
+      "oe_data": "reports/yolo26-semseg-n-x5-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/n/s100": {
+      "oe_data": "reports/yolo26-semseg-n-s100-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/n/s100p": {
+      "oe_data": "reports/yolo26-semseg-n-s100p-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/n/s600": {
+      "oe_data": "reports/yolo26-semseg-n-s600-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/s/x5": {
+      "oe_data": "reports/yolo26-semseg-s-x5-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/s/s100": {
+      "oe_data": "reports/yolo26-semseg-s-s100-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/s/s100p": {
+      "oe_data": "reports/yolo26-semseg-s-s100p-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/s/s600": {
+      "oe_data": "reports/yolo26-semseg-s-s600-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/m/x5": {
+      "oe_data": "reports/yolo26-semseg-m-x5-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/m/s100": {
+      "oe_data": "reports/yolo26-semseg-m-s100-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/m/s100p": {
+      "oe_data": "reports/yolo26-semseg-m-s100p-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/m/s600": {
+      "oe_data": "reports/yolo26-semseg-m-s600-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/l/x5": {
+      "oe_data": "reports/yolo26-semseg-l-x5-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/l/s100": {
+      "oe_data": "reports/yolo26-semseg-l-s100-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/l/s100p": {
+      "oe_data": "reports/yolo26-semseg-l-s100p-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/l/s600": {
+      "oe_data": "reports/yolo26-semseg-l-s600-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/x/x5": {
+      "oe_data": "reports/yolo26-semseg-x-x5-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/x/s100": {
+      "oe_data": "reports/yolo26-semseg-x-s100-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/x/s100p": {
+      "oe_data": "reports/yolo26-semseg-x-s100p-oe-data.json"
+    },
+    "yolo26_semseg/yolo26/semseg/x/s600": {
+      "oe_data": "reports/yolo26-semseg-x-s600-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/body-17/s100": {
+      "oe_data": "reports/rtmpose_body_17_s100-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/body-17/s100p": {
+      "oe_data": "reports/rtmpose_body_17_s100p-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/body-17/s600": {
+      "oe_data": "reports/rtmpose_body_17_s600-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/hand-21/s100": {
+      "oe_data": "reports/rtmpose_hand_21_s100-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/hand-21/s100p": {
+      "oe_data": "reports/rtmpose_hand_21_s100p-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/hand-21/s600": {
+      "oe_data": "reports/rtmpose_hand_21_s600-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/wholebody-133/s100": {
+      "oe_data": "reports/rtmpose_wholebody_133_s100-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/wholebody-133/s100p": {
+      "oe_data": "reports/rtmpose_wholebody_133_s100p-oe-data.json"
+    },
+    "rtmpose/rtmpose/pose/wholebody-133/s600": {
+      "oe_data": "reports/rtmpose_wholebody_133_s600-oe-data.json"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage1-palm/x5": {
+      "oe_data": "reports/mediapipe_palm_x5_v2_6aa49bbb30b6.json",
+      "oe_data_sha256": "78e11a3a00f396c9c7eb17b2defe6a33f38397042ce8b3106fb08b73280b731b"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage1-palm/s100": {
+      "oe_data": "reports/mediapipe_palm_s100_v2_ca5f6b994f06.json",
+      "oe_data_sha256": "24ea55dbce58d3cfcd30238e31aea1354ba35e55862299025fd812c6d03de42b"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage1-palm/s100p": {
+      "oe_data": "reports/mediapipe_palm_s100p_v2_f79a37f40241.json",
+      "oe_data_sha256": "918232115cdf5799a75228bdbf78c96f23bd3bd49773f5b004aceafae9e22d5d"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage1-palm/s600": {
+      "oe_data": "reports/mediapipe_palm_s600_v2_815ee3eaeb6d.json",
+      "oe_data_sha256": "552f9a69338043a044c6f9c45aa169c8157269c7fc1e225a254841f2eaaa4cc5"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage2-landmark/x5": {
+      "oe_data": "reports/mediapipe_landmark_x5_v2_94a3256166c9.json",
+      "oe_data_sha256": "81bb86eb5286e4a8e3eb9044f814d1d7da43a1b806436363f0f0896d964115fb"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage2-landmark/s100": {
+      "oe_data": "reports/mediapipe_landmark_s100_v2_bdf4fab6a7d3.json",
+      "oe_data_sha256": "b8da874675721d33546cfd819b431975cd63701cf34692f0ed9bffa780b2e8b3"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage2-landmark/s100p": {
+      "oe_data": "reports/mediapipe_landmark_s100p_v2_0af17e1ae0f4.json",
+      "oe_data_sha256": "cb13562748c458ecb2abf0be18b9732a77213658e1e466902cc912533a05d528"
+    },
+    "hand_landmark/mediapipe_hands/hand-landmark/stage2-landmark/s600": {
+      "oe_data": "reports/mediapipe_landmark_s600_v2_5f2578289b53.json",
+      "oe_data_sha256": "8fddcf8c2d8944371bbf05e6138c6a534f099d9eb517b62f78a57a6e6f7f58df"
+    },
+    "yolo26_reid/yolo26/reid/n/x5": {
+      "oe_data": "reports/yolo26-reid-n-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n/s100": {
+      "oe_data": "reports/yolo26-reid-n-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n/s100p": {
+      "oe_data": "reports/yolo26-reid-n-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n/s600": {
+      "oe_data": "reports/yolo26-reid-n-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s/x5": {
+      "oe_data": "reports/yolo26-reid-s-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s/s100": {
+      "oe_data": "reports/yolo26-reid-s-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s/s100p": {
+      "oe_data": "reports/yolo26-reid-s-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s/s600": {
+      "oe_data": "reports/yolo26-reid-s-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m/x5": {
+      "oe_data": "reports/yolo26-reid-m-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m/s100": {
+      "oe_data": "reports/yolo26-reid-m-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m/s100p": {
+      "oe_data": "reports/yolo26-reid-m-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m/s600": {
+      "oe_data": "reports/yolo26-reid-m-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l/x5": {
+      "oe_data": "reports/yolo26-reid-l-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l/s100": {
+      "oe_data": "reports/yolo26-reid-l-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l/s100p": {
+      "oe_data": "reports/yolo26-reid-l-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l/s600": {
+      "oe_data": "reports/yolo26-reid-l-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x/x5": {
+      "oe_data": "reports/yolo26-reid-x-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x/s100": {
+      "oe_data": "reports/yolo26-reid-x-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x/s100p": {
+      "oe_data": "reports/yolo26-reid-x-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x/s600": {
+      "oe_data": "reports/yolo26-reid-x-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n-market/x5": {
+      "oe_data": "reports/yolo26-reid-n-market-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n-market/s100": {
+      "oe_data": "reports/yolo26-reid-n-market-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n-market/s100p": {
+      "oe_data": "reports/yolo26-reid-n-market-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/n-market/s600": {
+      "oe_data": "reports/yolo26-reid-n-market-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s-market/x5": {
+      "oe_data": "reports/yolo26-reid-s-market-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s-market/s100": {
+      "oe_data": "reports/yolo26-reid-s-market-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s-market/s100p": {
+      "oe_data": "reports/yolo26-reid-s-market-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/s-market/s600": {
+      "oe_data": "reports/yolo26-reid-s-market-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m-market/x5": {
+      "oe_data": "reports/yolo26-reid-m-market-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m-market/s100": {
+      "oe_data": "reports/yolo26-reid-m-market-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m-market/s100p": {
+      "oe_data": "reports/yolo26-reid-m-market-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/m-market/s600": {
+      "oe_data": "reports/yolo26-reid-m-market-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l-market/x5": {
+      "oe_data": "reports/yolo26-reid-l-market-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l-market/s100": {
+      "oe_data": "reports/yolo26-reid-l-market-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l-market/s100p": {
+      "oe_data": "reports/yolo26-reid-l-market-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/l-market/s600": {
+      "oe_data": "reports/yolo26-reid-l-market-s600-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x-market/x5": {
+      "oe_data": "reports/yolo26-reid-x-market-x5-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x-market/s100": {
+      "oe_data": "reports/yolo26-reid-x-market-s100-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x-market/s100p": {
+      "oe_data": "reports/yolo26-reid-x-market-s100p-oe-data.json"
+    },
+    "yolo26_reid/yolo26/reid/x-market/s600": {
+      "oe_data": "reports/yolo26-reid-x-market-s600-oe-data.json"
+    },
+    "xfeat/xfeat/feature-matching/640x480/x5": {
+      "oe_data": "reports/xfeat_x5-oe-data.json"
+    },
+    "xfeat/xfeat/feature-matching/640x480/s100": {
+      "oe_data": "reports/xfeat_s100-oe-data.json"
+    },
+    "xfeat/xfeat/feature-matching/640x480/s100p": {
+      "oe_data": "reports/xfeat_s100p-oe-data.json"
+    },
+    "xfeat/xfeat/feature-matching/640x480/s600": {
+      "oe_data": "reports/xfeat_s600-oe-data.json"
     },
     "yolov5/yolov5/seg/n/x5": {
       "oe_data": "reports/yolov5-seg-n-x5-oe-data.json"

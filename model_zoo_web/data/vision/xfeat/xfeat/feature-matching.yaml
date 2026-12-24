@@ -1,0 +1,966 @@
+schema_version: 1
+id: xfeat/xfeat/feature-matching
+name: XFeat
+domain: vision
+source: xfeat
+provider: VerLab
+family: xfeat
+task: feature-matching
+description:
+  zh: 从单张图像提取稀疏关键点与 64 维描述子。对重叠图像执行互最近邻匹配和 RANSAC 单应估计。端到端性能仅统计单图特征提取。
+  en: Extract sparse keypoints and 64-D descriptors from one image. Match overlapping views with mutual nearest neighbors and RANSAC homography estimation.
+    End-to-end timing covers single-frame extraction.
+license:
+  name: Apache-2.0
+  url: https://github.com/verlab/accelerated_features/blob/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/LICENSE
+sample_path: samples/vision/xfeat
+sample_revision: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+variants:
+- size: 640x480
+  display_name: XFeat 640×480
+  input:
+    width: 640
+    height: 480
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 480
+      - 640
+      scale: 0.03125
+      mean:
+      - 128.0
+      - 128.0
+      - 128.0
+      std:
+      - 1.0
+      - 1.0
+      - 1.0
+  model:
+    parameter_count: 659282
+    gflops: 2.6631168
+    measurement_method: ONNX CNN initializers excluding fixed gray and cell selectors. All Conv MACs counted as two FLOPs per 640x480 frame.
+  platforms:
+  - platform: x5
+    status: released
+    released_at: '2026-12-24'
+    metadata_revision: 1
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Packed NV12
+        payload_layout: NHWC
+      sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+      size_bytes: 920314
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/xfeat/xfeat_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/oe_report_data.json
+    conversion:
+      opset: 11
+      outputs:
+      - name: feats
+        dtype: float32
+        shape:
+        - 1
+        - 64
+        - 60
+        - 80
+      - name: keypoints
+        dtype: float32
+        shape:
+        - 1
+        - 65
+        - 60
+        - 80
+      - name: reliability
+        dtype: float32
+        shape:
+        - 1
+        - 1
+        - 60
+        - 80
+    provenance:
+      repository_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      sample_source_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      source_checkpoint_sha256: 0f5187fd7bedd26c7fe6acc9685444493a165a35ecc087b33c2db3627f3ea10b
+      checkpoint_revision: e92685f57f8318b18725c5c8c0bd28c7fe188d9a
+      source_weight_url: https://raw.githubusercontent.com/verlab/accelerated_features/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/weights/xfeat.pt
+      config_sha256: 31b2045c181f46c4d325f3862c1d0cc927e362d39984a879be856fedf884b8d9
+      onnx_sha256: 26861d962474455260a19aabd9558e08f7d3efa4f41645940912c3acdfe1e5fd
+      toolchain_image: ai_toolchain_ubuntu_20_x5_gpu:v1.2.8-py310-slim-cross
+      toolchain_image_id: sha256:cc2b49ced8c26ffd1ad13d5fd870aa7e8cecdc3e9a0274b824e8aa3d764a857f
+      precision_policy: Max 0.9999, 160 calibration images, automatic INT8 convolutions and INT16 sigmoid
+      build_id: xfeat-x5-a493056b2e43
+      oe_reports:
+        main_graph_subgraph_0.html: 7084b7a608ff0b6a18672ec4008bf94c798aa29d1168d019bc11d26857fb739a
+    validation:
+      artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        accuracy:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        runtime_1:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        runtime_2:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        cpp_1:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        cpp_2:
+          artifact_sha256: a493056b2e43cfd5a50991f620c7aea9cc6fe03410ac9df0296ed1136678e934
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+    accuracy:
+      task: feature-matching
+      dataset: HPatches
+      images: 696
+      evaluation_scope: hpatches_full_1_to_2_6
+      float_onnx:
+        mha_1px: 0.25862068965517243
+        mha_3px: 0.5431034482758621
+        mha_5px: 0.7
+        repeatability: 0.3109253522696799
+        matching_score: 0.2545259904726709
+      runtime:
+        mha_1px: 0.2672413793103448
+        mha_3px: 0.5482758620689655
+        mha_5px: 0.696551724137931
+        repeatability: 0.3074772862596346
+        matching_score: 0.250529316288718
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: xfeat-hpatches-20261224
+        job_id: xfeat-x5-a493056b2e43
+        baseline_key: onnx-opset-11
+        policy_revision: 1
+        thresholds:
+          max_metric_drop: 0.02
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/xfeat/xfeat_x5/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 7.99747
+        observed_min_latency_ms: 7.951
+        observed_max_latency_ms: 10.052
+        aggregate_fps: 124.817704
+      - threads: 2
+        average_latency_ms: 12.455547
+        observed_min_latency_ms: 9.765
+        observed_max_latency_ms: 15.653
+        aggregate_fps: 160.23959
+      end_to_end:
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 41503.3748
+        throughput_fps: 12.047213085910306
+        metrics_ms:
+          preprocess:
+            mean: 21.575932776000002
+            p50: 21.557571
+            p95: 21.6230654
+            min: 21.49878
+            max: 24.706938
+          runtime:
+            mean: 10.159111214000001
+            p50: 10.154912
+            p95: 10.21987195
+            min: 10.089642
+            max: 10.270683
+          postprocess:
+            mean: 49.601155012
+            p50: 49.5836685
+            p95: 49.7504343
+            min: 49.380585
+            max: 53.372909
+          end_to_end:
+            mean: 81.33619900200001
+            p50: 81.307839
+            p95: 81.48069635
+            min: 81.112381
+            max: 85.068705
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 996.0
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 43172.609771
+        throughput_fps: 23.162834151196535
+        metrics_ms:
+          preprocess:
+            mean: 21.885409008000003
+            p50: 21.675841499999997
+            p95: 23.95057925
+            min: 21.506405
+            max: 38.641487
+          runtime:
+            mean: 10.152500725
+            p50: 10.1468495
+            p95: 10.2083413
+            min: 10.069892
+            max: 10.560099
+          postprocess:
+            mean: 52.473670854
+            p50: 52.529577
+            p95: 53.4552875
+            min: 49.945417
+            max: 55.42832
+          end_to_end:
+            mean: 84.511580587
+            p50: 84.388727
+            p95: 85.378837
+            min: 81.747546
+            max: 102.34062
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 996.0
+    runtime_command: bash samples/vision/xfeat/runtime/python/run.sh --target x5 --model-path xfeat_x5.bin --image0 datasets/coco/assets/bus.jpg
+  - platform: s100
+    status: released
+    released_at: '2026-12-24'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+      size_bytes: 3771560
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/xfeat/xfeat_s100.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: feats
+        dtype: float32
+        shape:
+        - 1
+        - 64
+        - 60
+        - 80
+      - name: keypoints
+        dtype: float32
+        shape:
+        - 1
+        - 65
+        - 60
+        - 80
+      - name: reliability
+        dtype: float32
+        shape:
+        - 1
+        - 1
+        - 60
+        - 80
+    provenance:
+      repository_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      sample_source_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      source_checkpoint_sha256: 0f5187fd7bedd26c7fe6acc9685444493a165a35ecc087b33c2db3627f3ea10b
+      checkpoint_revision: e92685f57f8318b18725c5c8c0bd28c7fe188d9a
+      source_weight_url: https://raw.githubusercontent.com/verlab/accelerated_features/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/weights/xfeat.pt
+      config_sha256: 5926427053b2e54b4f833c4ba43d004c018bb227408e536d3004e96103cadd08
+      onnx_sha256: 1893368593ff27557a569e36cf7fa0104de7449d5879ac6e0bb95d13dfd31da5
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: Max 0.9999, 160 calibration images, INT8 with INT16 activation overrides on 13 convolutions
+      build_id: xfeat-s100-9bc7dbaaa058
+      oe_reports:
+        xfeat_s100.html: c7e85f33c8b7f5ff33f901ec87ec224de0e4dd99ac1eb34b41c8b8b4ac9a33de
+    validation:
+      artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        accuracy:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+    accuracy:
+      task: feature-matching
+      dataset: HPatches
+      images: 696
+      evaluation_scope: hpatches_full_1_to_2_6
+      float_onnx:
+        mha_1px: 0.25862068965517243
+        mha_3px: 0.5431034482758621
+        mha_5px: 0.7
+        repeatability: 0.3109253522696799
+        matching_score: 0.2545259904726709
+      runtime:
+        mha_1px: 0.27413793103448275
+        mha_3px: 0.5413793103448276
+        mha_5px: 0.6931034482758621
+        repeatability: 0.3093302899014427
+        matching_score: 0.25268461378865964
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: xfeat-hpatches-20261224
+        job_id: xfeat-s100-9bc7dbaaa058
+        baseline_key: onnx-opset-17
+        policy_revision: 1
+        thresholds:
+          max_metric_drop: 0.02
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/xfeat/xfeat_s100/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.320734
+        observed_min_latency_ms: 1.279
+        observed_max_latency_ms: 2.417
+        aggregate_fps: 747.331
+      - threads: 2
+        average_latency_ms: 2.06624
+        observed_min_latency_ms: 1.761
+        observed_max_latency_ms: 2.616
+        aggregate_fps: 956.973
+      end_to_end:
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 9789.941292
+        throughput_fps: 51.07282925267209
+        metrics_ms:
+          preprocess:
+            mean: 6.046974154
+            p50: 6.0310055
+            p95: 6.071367700000001
+            min: 5.995948
+            max: 9.114732
+          runtime:
+            mean: 2.06655474
+            p50: 1.9333765
+            p95: 2.3747917
+            min: 1.871982
+            max: 2.517906
+          postprocess:
+            mean: 11.462509648
+            p50: 11.500187
+            p95: 11.55923875
+            min: 11.266917
+            max: 12.59342
+          end_to_end:
+            mean: 19.576038542000003
+            p50: 19.4841755
+            p95: 19.92802205
+            min: 19.208197
+            max: 22.558477
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 10618.912811
+        throughput_fps: 94.17159908913767
+        metrics_ms:
+          preprocess:
+            mean: 6.9492187119999995
+            p50: 6.4556245
+            p95: 8.84583405
+            min: 6.145207
+            max: 46.537765
+          runtime:
+            mean: 2.0802294059999995
+            p50: 1.965482
+            p95: 2.4002996999999997
+            min: 1.891423
+            max: 4.750902
+          postprocess:
+            mean: 12.045549493000001
+            p50: 12.065798000000001
+            p95: 12.2571931
+            min: 11.788025
+            max: 14.424596
+          end_to_end:
+            mean: 21.074997611
+            p50: 20.564601
+            p95: 23.16972355
+            min: 20.139585
+            max: 60.504125
+        cpu_frequency_mhz: 1500.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1000.0
+    runtime_command: bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path xfeat_s100.hbm --image0 datasets/coco/assets/bus.jpg
+  - platform: s100p
+    status: released
+    released_at: '2026-12-24'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+      size_bytes: 3824664
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/xfeat/xfeat_s100p.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: feats
+        dtype: float32
+        shape:
+        - 1
+        - 64
+        - 60
+        - 80
+      - name: keypoints
+        dtype: float32
+        shape:
+        - 1
+        - 65
+        - 60
+        - 80
+      - name: reliability
+        dtype: float32
+        shape:
+        - 1
+        - 1
+        - 60
+        - 80
+    provenance:
+      repository_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      sample_source_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      source_checkpoint_sha256: 0f5187fd7bedd26c7fe6acc9685444493a165a35ecc087b33c2db3627f3ea10b
+      checkpoint_revision: e92685f57f8318b18725c5c8c0bd28c7fe188d9a
+      source_weight_url: https://raw.githubusercontent.com/verlab/accelerated_features/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/weights/xfeat.pt
+      config_sha256: 558f3f4ea33a3b1b40a7c50aa7b7e14576cf04ef0218d3cb2db2278689e68aa7
+      onnx_sha256: 1893368593ff27557a569e36cf7fa0104de7449d5879ac6e0bb95d13dfd31da5
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: Max 0.9999, 160 calibration images, INT8 with INT16 activation overrides on 13 convolutions
+      build_id: xfeat-s100p-8a226c143158
+      oe_reports:
+        xfeat_s100p.html: 1f10df1a4084970c39afb312859697dc086c6def4dba6e95690d93f5f532277d
+    validation:
+      artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        accuracy:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        runtime_1:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        runtime_2:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        cpp_1:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        cpp_2:
+          artifact_sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+    accuracy:
+      task: feature-matching
+      dataset: HPatches
+      images: 696
+      evaluation_scope: hpatches_full_1_to_2_6
+      float_onnx:
+        mha_1px: 0.25862068965517243
+        mha_3px: 0.5431034482758621
+        mha_5px: 0.7
+        repeatability: 0.3109253522696799
+        matching_score: 0.2545259904726709
+      runtime:
+        mha_1px: 0.27413793103448275
+        mha_3px: 0.5413793103448276
+        mha_5px: 0.6931034482758621
+        repeatability: 0.3093302899014427
+        matching_score: 0.25268461378865964
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: xfeat-hpatches-20261224
+        job_id: xfeat-s100p-8a226c143158
+        baseline_key: onnx-opset-17
+        policy_revision: 1
+        thresholds:
+          max_metric_drop: 0.02
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/xfeat/xfeat_s100p/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 0.992544
+        observed_min_latency_ms: 0.958
+        observed_max_latency_ms: 1.319
+        aggregate_fps: 988.535
+      - threads: 2
+        average_latency_ms: 1.497237
+        observed_min_latency_ms: 1.264
+        observed_max_latency_ms: 1.84
+        aggregate_fps: 1313.063
+      end_to_end:
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 7491.906179
+        throughput_fps: 66.73868946750996
+        metrics_ms:
+          preprocess:
+            mean: 4.542810318
+            p50: 4.5366230000000005
+            p95: 4.57578725
+            min: 4.510011
+            max: 5.237391
+          runtime:
+            mean: 1.5958449479999999
+            p50: 1.5124244999999998
+            p95: 1.82314025
+            min: 1.457562
+            max: 3.764029
+          postprocess:
+            mean: 8.841542354000001
+            p50: 8.837695
+            p95: 8.893017500000001
+            min: 8.79132
+            max: 8.98087
+          end_to_end:
+            mean: 14.980197619999998
+            p50: 14.899105
+            p95: 15.235306249999999
+            min: 14.806643
+            max: 17.165235
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 8084.959345
+        throughput_fps: 123.68645992245246
+        metrics_ms:
+          preprocess:
+            mean: 5.159060224
+            p50: 4.8499505
+            p95: 6.6251567
+            min: 4.628387
+            max: 14.916944
+          runtime:
+            mean: 1.631037243
+            p50: 1.5717375
+            p95: 1.89761625
+            min: 1.512912
+            max: 3.415977
+          postprocess:
+            mean: 9.267217088999999
+            p50: 9.265723999999999
+            p95: 9.501859999999999
+            min: 8.984196
+            max: 11.157114
+          end_to_end:
+            mean: 16.057314555999998
+            p50: 15.7684
+            p95: 17.5162287
+            min: 15.357772
+            max: 25.880032
+        cpu_frequency_mhz: 2000.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/xfeat/runtime/python/run.sh --target s100p --model-path xfeat_s100p.hbm --image0 datasets/coco/assets/bus.jpg
+  - platform: s600
+    status: released
+    released_at: '2026-12-24'
+    metadata_revision: 1
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      runtime_tensor:
+        dtype: uint8
+        packing: Split Y + UV
+        payload_layout: NHWC
+      sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+      size_bytes: 2748440
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/xfeat/xfeat_s600.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/oe_report_data.json
+    conversion:
+      opset: 17
+      outputs:
+      - name: feats
+        dtype: float32
+        shape:
+        - 1
+        - 64
+        - 60
+        - 80
+      - name: keypoints
+        dtype: float32
+        shape:
+        - 1
+        - 65
+        - 60
+        - 80
+      - name: reliability
+        dtype: float32
+        shape:
+        - 1
+        - 1
+        - 60
+        - 80
+    provenance:
+      repository_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      sample_source_commit: 4cf81205e03f7dc74d9ff7e7816d27630ec04b38
+      source_checkpoint_sha256: 0f5187fd7bedd26c7fe6acc9685444493a165a35ecc087b33c2db3627f3ea10b
+      checkpoint_revision: e92685f57f8318b18725c5c8c0bd28c7fe188d9a
+      source_weight_url: https://raw.githubusercontent.com/verlab/accelerated_features/e92685f57f8318b18725c5c8c0bd28c7fe188d9a/weights/xfeat.pt
+      config_sha256: 84537b3bcb27979df5ef4cd6428adc4fc17ee298d66abe7e09de5ceaa856161c
+      onnx_sha256: 1893368593ff27557a569e36cf7fa0104de7449d5879ac6e0bb95d13dfd31da5
+      toolchain_image: ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0-slim-cross
+      toolchain_image_id: sha256:3df78949dbd07b6c087ed64336526a16a7c650a22d159f1d6d9b9aecb2745055
+      precision_policy: Max 0.9999, 160 calibration images, INT8 with INT16 activation overrides on 13 convolutions
+      build_id: xfeat-s600-a2adee68c19a
+      oe_reports:
+        xfeat_s600.html: 287a71e7272b1b157c3c048d976e8c299c1a918ec7261912b4b35005b9fc0502
+    validation:
+      artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+      conversion: passed
+      host_smoke: passed
+      board_smoke: passed
+      accuracy: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        accuracy:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        runtime_1:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        runtime_2:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        cpp_1:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        cpp_2:
+          artifact_sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+    accuracy:
+      task: feature-matching
+      dataset: HPatches
+      images: 696
+      evaluation_scope: hpatches_full_1_to_2_6
+      float_onnx:
+        mha_1px: 0.25862068965517243
+        mha_3px: 0.5431034482758621
+        mha_5px: 0.7
+        repeatability: 0.3109253522696799
+        matching_score: 0.2545259904726709
+      runtime:
+        mha_1px: 0.2637931034482759
+        mha_3px: 0.5620689655172414
+        mha_5px: 0.7120689655172414
+        repeatability: 0.3096119769700438
+        matching_score: 0.2529335513124879
+      acceptance:
+        execution: completed
+        status: pass
+        campaign: xfeat-hpatches-20261224
+        job_id: xfeat-s600-a2adee68c19a
+        baseline_key: onnx-opset-17
+        policy_revision: 1
+        thresholds:
+          max_metric_drop: 0.02
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+    performance:
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/xfeat/xfeat_s600/v1/evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 0
+      runs_per_condition: 1
+      frames_per_run: 1000
+      input_kind: sdk_default
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 1.24593
+        observed_min_latency_ms: 1.229
+        observed_max_latency_ms: 1.746
+        aggregate_fps: 793.351
+      - threads: 2
+        average_latency_ms: 1.483346
+        observed_min_latency_ms: 1.255
+        observed_max_latency_ms: 2.242
+        aggregate_fps: 1332.683
+      end_to_end:
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 500
+        aggregate_wall_ms: 7554.79263
+        throughput_fps: 66.18315346135451
+        metrics_ms:
+          preprocess:
+            mean: 3.91813424
+            p50: 3.9027425
+            p95: 4.04258915
+            min: 3.877876
+            max: 4.175143
+          runtime:
+            mean: 2.341870152
+            p50: 2.2910055
+            p95: 2.5295197
+            min: 2.231477
+            max: 2.626165
+          postprocess:
+            mean: 8.845629766
+            p50: 8.8433765
+            p95: 8.90804775
+            min: 8.772516
+            max: 8.992884
+          end_to_end:
+            mean: 15.105634158
+            p50: 15.0702915
+            p95: 15.3212556
+            min: 14.925887
+            max: 15.47225
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+      - implementation: native_cpp_xfeat
+        tool: xfeat_bench
+        timing_scope: in_memory_bgr_to_sparse_features
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        frames_per_round: 500
+        rounds: 1
+        timed_frames: 1000
+        aggregate_wall_ms: 8003.04039
+        throughput_fps: 124.95251195402251
+        metrics_ms:
+          preprocess:
+            mean: 4.415318797
+            p50: 4.086857
+            p95: 8.9733788
+            min: 3.889592
+            max: 9.783804
+          runtime:
+            mean: 2.405432389
+            p50: 2.343859
+            p95: 2.7104245499999995
+            min: 2.25749
+            max: 3.115246
+          postprocess:
+            mean: 9.127505397
+            p50: 9.182358
+            p95: 9.36130455
+            min: 8.860048
+            max: 10.653741
+          end_to_end:
+            mean: 15.948256583000001
+            p50: 15.7248145
+            p95: 20.31777725
+            min: 15.071789
+            max: 23.039878
+        cpu_frequency_mhz: 2100.0
+        cpu_governor: performance
+        bpu_frequency_mhz: 1500.0
+    runtime_command: bash samples/vision/xfeat/runtime/python/run.sh --target s600 --model-path xfeat_s600.hbm --image0 datasets/coco/assets/bus.jpg

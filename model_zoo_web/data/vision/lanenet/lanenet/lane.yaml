@@ -133,16 +133,16 @@ variants:
     converted_at: '2026-11-05'
     metadata_revision: 1
     artifact:
-      filename: lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe.hbm
+      filename: lanenet_enet_tusimple_3head_256x512_int16_nashe.hbm
       format: HBM
-      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe.hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_nashe.hbm
       sha256: bb1651649127251301ff98b1c479055664d1c7e6c2feac58264fa6bebcae6a6a
       size_bytes: 34719672
-      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe/v1/release.json
-      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe/v1/SHA256SUMS
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_nashe/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_nashe/v1/SHA256SUMS
     reports:
-      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe/v1/oe_report.html
-      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe/v1/oe_report_data.json
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_nashe/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/lanenet/lanenet_enet_tusimple_3head_256x512_int16_nashe/v1/oe_report_data.json
     conversion:
       outputs:
       - name: instance_seg_logits
@@ -271,5 +271,5 @@ variants:
         source_manifest_sha256: a146c0ea62e02c48606da5fecc059f7280f0166e52904241d6df6ea624d733ef
     runtime_command: python3 -m samples.vision.lanenet.runtime.python.main --target
       s100 --asset-id s:lanenet:s100/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe.hbm
-      --model-path /path/to/lanenet_enet_tusimple_3head_256x512_int16_cpuptq_o1_20261105_nashe.hbm
+      --model-path /path/to/lanenet_enet_tusimple_3head_256x512_int16_nashe.hbm
       --test-img /path/to/image.jpg --output /path/to/new/lane-result
