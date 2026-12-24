@@ -228,7 +228,9 @@ class BundleTests(unittest.TestCase):
                 scores = np.array([.125, .875], np.float32).reshape(shape)
                 self.runner.run.return_value = {'net': {'feat': scores}}
                 self.assertEqual(model.predict(self.image), [(1, .875)])
+                saved, = model.infer(model.preprocess(self.image))
                 scores.flat[0] = np.nan
+                self.assertEqual(saved.flat[0], .125)
                 with self.assertRaises(ValueError):
                     model.predict(self.image)
 

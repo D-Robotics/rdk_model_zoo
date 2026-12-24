@@ -358,7 +358,7 @@ class RdkBundleModel:
         if not outputs or any(np.asarray(v).dtype != np.float32 for v in outputs.values()):
             raise ValueError('Expected float32 .bin outputs.')
         if self.contract.task == 'cls':
-            return list(outputs.values())
+            return [np.array(value, copy=True) for value in outputs.values()]
         feed = {}
         for spec in self.tail.get_inputs():
             if spec.name not in outputs:
