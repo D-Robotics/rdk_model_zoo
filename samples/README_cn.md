@@ -3,7 +3,7 @@
 # 按任务选择 Sample
 
 
-按任务查找模型、转换方法和评估程序。本页表格共列出 60 项：51 个视觉、3 个语音、1 个机器人策略和 5 个大模型/视觉语言模型示例；2 个 ACT 与 Pi0 VLA 集成在下方单独链接。完整 `samples/vision/` 目录共含 55 个样例目录，其中 `fasterrcnn`、`hobot_mot`、`lite_avatar` 与 `yolo26_semseg` 尚未列入视觉表。
+按任务查找模型、转换方法和评估程序。本页表格共列出 61 项：52 个视觉、3 个语音、1 个机器人策略和 5 个大模型/视觉语言模型示例；2 个 ACT 与 Pi0 VLA 集成在下方单独链接。完整 `samples/vision/` 目录共含 56 个样例目录，其中 `fasterrcnn`、`hobot_mot`、`lite_avatar` 与 `yolo26_semseg` 尚未列入视觉表。
 
 ## 图像分类
 

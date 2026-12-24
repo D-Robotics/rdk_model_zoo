@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Choose a sample by task
 
 
-Find models, conversion instructions and evaluation programs by task. The tables on this page list 60 entries: 51 vision, 3 speech, 1 robotics policy and 5 language/VLM samples; the two ACT and Pi0 VLA integrations are linked separately below. The complete `samples/vision/` directory contains 55 sample directories, including `fasterrcnn`, `hobot_mot`, `lite_avatar` and `yolo26_semseg`, which are not yet listed in the vision tables.
+Find models, conversion instructions and evaluation programs by task. The tables on this page list 61 entries: 52 vision, 3 speech, 1 robotics policy and 5 language/VLM samples; the two ACT and Pi0 VLA integrations are linked separately below. The complete `samples/vision/` directory contains 56 sample directories, including `fasterrcnn`, `hobot_mot`, `lite_avatar` and `yolo26_semseg`, which are not yet listed in the vision tables.
 
 ## Image classification
 
