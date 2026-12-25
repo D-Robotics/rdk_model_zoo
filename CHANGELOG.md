@@ -4,7 +4,7 @@ Version changes of the unified source and the two platform delivery lines.
 For the unified source, `main` is the delivery default branch and `develop`
 is the unified development/integration line:
 
-- **unified source** — repository root `VERSION` (2.0.1); unified release
+- **unified source** — repository root `VERSION` (2.1.0); unified release
   tags use `model-zoo-vX.Y.Z`
 - **rdk_x5** — `docs/release/x5/VERSION` (x5-v1.1.3)
 - **rdk_s** — `docs/release/s/VERSION` (s-v1.1.2)
@@ -14,6 +14,38 @@ delivery branches; their platform-prefixed anchor links stay unique across
 both bodies, so every in-file link keeps resolving.
 
 ---
+
+## model-zoo-v2.1.0 — 2026-12-25
+
+- The X5 catalog now lists 268 downloadable artifacts across 45 samples (up
+  from 251 in 2.0.1), and the S-series catalog lists 683 downloadable
+  artifacts across 62 samples (up from 631 in 2.0.1).
+- Added new vision and LLM samples across X5 and S-series targets:
+  - **Vision**: `sddf` (stereo depth), `dstereo` (stereo matching,
+    S100/S100P/S600 + X5), `yolo26_semseg` (ADE20K semantic segmentation),
+    `rtmpose` (body-17, hand-21, wholebody-133 pose estimation),
+    `hand_landmark` (MediaPipe two-stage palm + 21-keypoint pipeline),
+    `xfeat` (sparse keypoint extraction and matching), and `yolo26_reid`
+    (Market-1501 / MSMT17 512-dim person ReID).
+  - **LLM**: `qwen3_5-0_8b` (RDK X5 BPU vision + llama.cpp multimodal
+    runtime).
+- Expanded existing vision samples:
+  - `yolov5`: added YOLOv5 v7.0 instance segmentation (Python, C++,
+    conversion, and COCO evaluator).
+  - `ultralytics_yolo`: added direct-LTRB YOLOv9c/e instance segmentation,
+    shared Ultralytics base helpers, and RDK X5 support for Ultralytics
+    `format="rdk"` exported bundles (`metadata.yaml` + `.bin` + optional
+    `tail.onnx`).
+  - `yoloe`: added four-board prompt-free YOLOE-11/v8 support and fixed the
+    GCC 14 OpenCV input probe and X5 memory accounting.
+- Toolchain, runtime, and documentation improvements:
+  - Fixed X5 YOLO split-concat export (`simplify=0`) and X5 benchmark CPU
+    governor checks.
+  - Pre-release polish: fixed `ultralytics_yolo/runtime/python/run.sh`
+    `format="rdk"` task auto-inference, hardened `qwen3_5-0_8b` BPU resource
+    cleanup and CLI validation, fixed broken runtime/conversion commands and
+    README anchors across samples, and updated root sample counts (`56`
+    vision samples).
 
 ## model-zoo-v2.0.1 — 2026-11-24
 
