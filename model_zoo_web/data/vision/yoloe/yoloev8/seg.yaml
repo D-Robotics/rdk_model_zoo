@@ -71,6 +71,11 @@ variants:
         box_ap: 0.25374198705720535
         mask_ap: 0.2158361620986181
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 0c2bd00f4d8c0de75649e944b569128aae7c026639b3d788cb976cd063b13211
+        runtime_2: failed
+        cpp_2: failed
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -139,7 +144,7 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
+      note: 'RDK X5: single-stream measurements only. Two submissions failed with an ION allocation error on a 320 MiB heap. The two-stream C++ warmup also failed (-6000012).'
     provenance:
       repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
@@ -181,6 +186,11 @@ variants:
         box_ap: 0.258441520907083
         mask_ap: 0.20511861880060256
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: c7f846b9aa18afc6f1cdcbbc64afbe4cdbc1331dd38c5b9f11810ea19d86aea3
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -342,6 +352,11 @@ variants:
         box_ap: 0.258441520907083
         mask_ap: 0.2051186188006026
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 5d74fb0de160b39f1c98472cb9316c5356181ad4f85cf7378aa51f8679290757
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -503,6 +518,11 @@ variants:
         box_ap: 0.25899463053641425
         mask_ap: 0.20482373141754967
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: e66cf75d5705b2fcdfe0e896a4414a89c4664ac5251bbbc603548af0d896aaa9
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -686,6 +706,11 @@ variants:
         box_ap: 0.32969328308252505
         mask_ap: 0.2713028568541022
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 7da3f6842eb61fe53cfbacc09d064b319dee34dff47cd550fe2ba32f22d42ab0
+        runtime_2: failed
+        cpp_2: failed
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -754,7 +779,7 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
+      note: 'RDK X5: single-stream measurements only. Two submissions failed with an ION allocation error on a 320 MiB heap. The two-stream C++ warmup also failed (-6000012).'
     provenance:
       repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
@@ -796,6 +821,11 @@ variants:
         box_ap: 0.3283202398113139
         mask_ap: 0.2540938468711967
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 55c275a9d091d55036b08eed045f3f138d6cfd80596876d3b2489718ee8d780e
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -957,6 +987,11 @@ variants:
         box_ap: 0.3283202398113139
         mask_ap: 0.2540938468711966
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 69cb32289e3feb75594d91a75fa33100a70a2c8dfc3e13359d932c3a0e47c0c7
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -1118,6 +1153,11 @@ variants:
         box_ap: 0.3302537492462467
         mask_ap: 0.2558483000640681
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: a8dff4138ea547bd310f848dd43aa2f9b4aae44dad0a55a99e4ca10d3795f8e2
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -1301,6 +1341,11 @@ variants:
         box_ap: 0.3514906308393486
         mask_ap: 0.2878430723333904
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 06ade02de237d73f0053546c0e177096826b64262ccc175804f61ab842680e70
+        runtime_2: failed
+        cpp_2: failed
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -1369,7 +1414,7 @@ variants:
         cpu_governor: performance
         cpu_frequency_mhz: 1500.0
         bpu_frequency_mhz: 996.0
-      note: 'RDK X5: only single-stream results were measured. Two sets of FP32 outputs alone need about 306.24 MiB of the 320 MiB CMA/ION pool, before model and runtime buffers.'
+      note: 'RDK X5: single-stream measurements only. Two submissions failed with an ION allocation error on a 320 MiB heap. The two-stream C++ warmup also failed (-6000012).'
     provenance:
       repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
       sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
@@ -1411,6 +1456,11 @@ variants:
         box_ap: 0.3552412338684249
         mask_ap: 0.27095220610538084
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: e24b74c93ce3b82046b9f26e30547999a9cfcaa5ffd9c3cdebed5c7ee107f3f4
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -1572,6 +1622,11 @@ variants:
         box_ap: 0.3552412338684249
         mask_ap: 0.27095220610538084
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 5867b5868e7ad38d66292205bdcfe36bb77fa062d36fd7a69361f55cd2dad8e2
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
@@ -1733,6 +1788,11 @@ variants:
         box_ap: 0.3562972120544306
         mask_ap: 0.2712203305687568
     performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
+        board_evidence_sha256: 153238ad125db3133fb60db9a0292530ec50ede4f7e3ee7ff119494f44dcdd0d
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v1/board-evidence-1.json
       tool: hrt_model_exec perf
       implementation: native_cpp_cli
       timing_scope: model_runtime
