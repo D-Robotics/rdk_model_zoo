@@ -61,7 +61,7 @@ venv-torch/bin/python <sample>/conversion/export_onnx.py --hf models/hf --out bp
 <a id="calibration"></a>
 ## 校准
 
-- 数据集：COCO val2017 的 92 张照片（编号列在 `prepare_data.py` 中）和 10 张生成的文字页。其中 20 张照片和 2 张文字页留作评估，其余（照片全部下载成功时为 78 张）用于校准。
+- 数据集：COCO val2017 的 90 张照片（编号列在 `prepare_data.py` 中）和 10 张生成的文字页。其中 20 张照片和 2 张文字页留作评估，其余（照片全部下载成功时为 78 张）用于校准。
 - 已发布文件：448×448 用每隔 5 张取 1 张的 16 张图校准（`STEP=5`）；576×352 和 352×576 用全部 78 张。
 - 配置：`make_config.py` —— 所有支持的节点用 int16 输入输出，校准方式 `max`，percentile 1.0，只输入给 MatMul 的张量用 int8。
 
@@ -94,7 +94,7 @@ GATE=q4_0 W=~/qwen35-x5 ./conversion/quantize_text.sh s8 ~/qwen35-x5/models/gguf
 
 不加 `GATE=q4_0` 时，线性注意力层的门控保持 Q8_0（大 0.3 MB）。`s8d8` 让 `ffn_down` 也保持 Q8_0，`e4` 则全部为 Q4_0。
 
-交叉编译板端程序（`runtime/cpp/build.sh PREBUILT=1` 下载的预编译包就是这样生成的）：
+交叉编译板端程序（`PREBUILT=1 ./runtime/cpp/build.sh` 下载的预编译包就是这样生成的）：
 
 ```bash
 # cwd：samples/llm/qwen3_5-0_8b；先把板子的 /usr/include/dnn 复制到 ~/qwen35-x5/dnn_include/dnn

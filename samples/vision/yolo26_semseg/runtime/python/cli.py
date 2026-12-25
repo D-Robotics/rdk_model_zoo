@@ -3,6 +3,7 @@
 import argparse
 from typing import NamedTuple
 from pathlib import Path
+from samples.vision.yolo26_semseg.model.artifacts import show
 from utils.py_utils.platforms import resolve_target
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,7 +35,7 @@ def resolve_platform(target):
 
 
 def model_path(target, variant):
-    """Return the manual installation path for one concrete target."""
+    """Return the installation path for one concrete target."""
     profile = resolve_platform(target)
     if variant not in tuple("nsmlx"):
         raise ValueError("Unknown variant")
@@ -56,7 +57,7 @@ def build_parser():
         "--variant", type=str, choices=list("nsmlx"), default="n", help="Model size"
     )
     p.add_argument(
-        "--model-path", type=Path, default=None, help="Manual artifact override"
+        "--model-path", type=Path, default=None, help="Local artifact override"
     )
     p.add_argument(
         "--test-img", type=Path, default=ROOT / "test_data/bus.jpg", help="BGR image"
@@ -65,7 +66,7 @@ def build_parser():
         "--output", type=Path, default=Path("result"), help="New output directory"
     )
     p.add_argument(
-        "--list-models", action="store_true", default=False, help="List manual paths"
+        "--list-models", action="store_true", default=False, help="List published models"
     )
     p.add_argument(
         "--dry-run",
@@ -80,7 +81,7 @@ def build_parser():
 
 
 def list_models(target):
-    """Print all manual paths matching the target filter."""
+    """Print all published models matching the target filter."""
     for board in MARCH if target == "auto" else [target]:
         for v in "nsmlx":
-            print("manual sha256: null (unknown)", model_path(board, v))
+            show(model_path(board, v))

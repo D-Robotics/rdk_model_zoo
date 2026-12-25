@@ -85,27 +85,20 @@ def _validate_runtime_args(args) -> None:
 
 
 def _segment(args):
-    """Manual artifact workflow for the unpublished v7 profile."""
+    """Select the published v7 profile or an explicit local segmentation file."""
     _validate_runtime_args(args)
     if args.max_det is None:
         args.max_det = 100
     if args.max_det < 1 or args.priority != 0 or args.bpu_core != -1 or args.asset_id:
-        raise ValueError("segment requires positive max-det, default scheduling and manual artifacts")
+        raise ValueError("segment requires positive max-det, default scheduling and no --asset-id")
     if min(args.warmup, args.opencv_threads) < 0 or min(args.runs, args.rounds) < 1:
         raise ValueError("invalid benchmark controls")
-    variants = tuple(f"{size}-v7.0" for size in "nsmlx")
     if args.list_models:
-        print("\n".join(variants))
-        return 0
-    variant = args.variant or "n-v7.0"
-    if variant not in variants:
-        raise ValueError("unsupported segmentation variant")
+        return binding.list_segmentation_models(args.target)
     if args.target == "auto" and args.dry_run:
         raise ValueError("--dry-run requires an explicit --target")
-    from utils.py_utils.platforms import resolve_target
-    target = resolve_target(args.target)
-    filename = f"yolov5{variant[0]}-seg." + ("bin" if target == "x5" else "hbm")
-    model = Path(args.model_path).expanduser() if args.model_path else binding.SAMPLE_DIR / "model" / target / filename
+    selection = binding.resolve_segmentation(args.target, args.variant, args.model_path)
+    target, variant, model = selection.target, selection.variant, selection.model_path
     image = Path(args.test_img).expanduser() if args.test_img else binding.SAMPLE_DIR / "test_data" / "bus.jpg"
     binary = args.binary or CPP / "build" / target / "yolov5_cpp"
     command = [str(binary), "--task", "segment", "--target", target,
@@ -129,6 +122,7 @@ def _segment(args):
     if args.dry_run:
         print(json.dumps({"task": "segment", "target": target, "variant": variant,
                           "model_path": str(model), "test_img": str(image),
+                          "artifact_status": binding.segmentation_artifact_status(selection, args.model_path),
                           "max_det": args.max_det, "board_status": "not-run", "command": command}, indent=2))
         return 0
     from utils.py_utils.platforms import require_execution_target

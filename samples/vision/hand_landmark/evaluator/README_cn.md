@@ -10,12 +10,12 @@
 <a id="directory"></a>
 ## 目录结构
 
-`freihand.py` 投影相机坐标，`evaluate.py` 保存预测并计算配对指标。
+`freihand.py` 投影相机坐标，`evaluate.py` 保存预测并计算配对指标，`full.py`、`pins.py`、`score.py` 与 `multihand.py` 提供全量划分与多手评测。
 
 <a id="environment"></a>
 ## 环境
 
-使用与板卡匹配的 RDK Ubuntu 22.04 或 24.04 镜像、Python 3.10+、NumPy、OpenCV 4 及镜像自带的板端 `hbm_runtime`，保留系统 SDK。 主机另需 ONNX Runtime 1.19.2 和导出模型。
+使用与板卡匹配的 RDK Ubuntu 22.04 或 24.04 镜像、Python 3.10+、NumPy、OpenCV 4 及镜像自带的板端 `hbm_runtime`，保留系统 SDK。主机另需 ONNX Runtime 1.19.2 和导出模型。
 
 <a id="command"></a>
 ## 命令
@@ -94,6 +94,6 @@ python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" --pins "$R/$T/def
 
 pipeline 使用分数最高的手掌，阈值沿用上方定义。oracle_roi 用腕到中指 MCP 的方向对齐真值点，取对齐后包围框中心及 1.5 倍长边裁剪，仅评估第二阶段。两个分支各自计漏检，预测文件保留低分值以区分手掌漏检和存在分数不足。PCK 另计 0.05 和 0.1。检出率表示返回有效手的帧比例。EPE 同时列出各自检出集和共同检出集。Z 以腕为原点，各自除以 20 根指骨长度的均方根，报告非腕点平均绝对偏差，仅供诊断，不能解释为毫米误差或官方 3D 榜单分数。
 
-本地相对门槛按板端对同一 opset 基线的下降量计算。PCK@0.2、PCK@0.1、AUC、检出率各不超过 4 个百分点（0.04），各自检出集 EPE 增幅不超过 15%。这些是项目研究阈值，不构成公开发布批准。
+建议相对容差按板端对同一 opset 基线的变化计算：PCK@0.2、PCK@0.1、AUC、检出率降幅各不超过 4 个百分点（0.04），各自检出集 EPE 增幅不超过 15%。
 
 multihand.py 使用相同的 --root、--dataset、--target、--palm、--landmark、--output 参数。清单每行含 image、sha256、hands，每只手含 xy、镜像约定 label 和可选 visible 掩码。每图最多预测两只手，平均归一化距离不超过 0.2 时允许匹配，先最大化匹配数再最小化总距离。匹配不使用左右手标签。仅匹配成功的手计分类准确率。另有 --wholebody 用于经独立授权的 COCO-WholeBody 标注，忽略 crowd 和无有效手标注的图，按未镜像原图交换解剖学侧别。无手误报须另用明确负样本评估。

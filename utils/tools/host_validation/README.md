@@ -23,7 +23,7 @@ interpreter running `run.py`. Exit status 0 means all selected sections passed.
 | Python | First-party `unittest` directories under all inventory-listed samples, `utils/py_utils/tests`, `utils/tools/board_validation/tests`, `utils/tools/sample_contract/tests`, `skills/tests`, and this runner's tests. |
 | Sample inventory | Cross-checks discovered sample tests with the required `utils/tools/host_validation/sample-inventory.json`. |
 | Static contract | Runs `utils/tools/sample_contract/check.py --scope maintained --parser-mode import` (strict rule set). |
-| Native CTest | Runs the six host C++ projects listed below. |
+| Native CTest | Runs the ten host C++ projects listed below. |
 
 Catalog runs first so the generated `dist/` artifact exists for any consumer
 during the run. Install catalog dependencies in
@@ -51,12 +51,16 @@ Linux or macOS.
 
 | Project | Source directory | Full-gate CMake flags and coverage |
 | --- | --- | --- |
+| YOLOv5 segment | `samples/vision/yolov5/tests/cpp` | C++17, OpenCV; YOLOv5 v7.0 segmentation with X5 and UCP SDK doubles |
+| YOLO26 SemSeg | `samples/vision/yolo26_semseg/tests/cpp` | C++17, OpenCV; X5 and UCP SDK doubles |
+| YOLO26 ReID | `samples/vision/yolo26_reid/tests/cpp` | C++17, OpenCV; X5 and UCP SDK doubles |
 | Gemma native | `samples/llm/gemma4-e2b/tests/native` | C++17, OpenCV, pinned platforms commit |
 | YOLOE | `samples/vision/yoloe/runtime/cpp/tests` | `YOLOE_TEST_OPENCV=ON`; OpenCV image, mask and pipeline tests, SDK-double tests and CLI fixtures |
 | ASR | `samples/speech/asr/runtime/cpp/tests` | `ASR_AUDIO_TESTS=ON`, `ASR_CLI_TESTS=ON`; libsndfile/libsamplerate frontend and host CLI tests |
 | Ultralytics YOLO common | `samples/vision/ultralytics_yolo/runtime/cpp/test` | Shared helpers and descriptor adapters with API doubles |
 | Paraformer | `samples/speech/paraformer/runtime/cpp` | `PARAFORMER_BUILD_TESTS=ON`, `PARAFORMER_BUILD_IO=ON`, `PARAFORMER_SANITIZERS=ON`; host contracts, pipeline, SDK-double, preflight, prepared-feature and CLI-help tests |
 | HIMLoco | `samples/robotics/himloco/runtime/cpp` | `HIMLOCO_BUILD_TESTS=ON`; numerical policy tests with the checked-in `obs_history` fixture |
+| C utils file I/O | `utils/c_utils/tests` | C++17, OpenCV; shared linewise label reader tests against the ImageNet labels fixture |
 
 `PARAFORMER_BUILD_SDK`, `PARAFORMER_BUILD_CLI`, `HIMLOCO_BUILD_SDK` and
 `HIMLOCO_BUILD_CLI` default to `OFF`. These flags select vendor SDK adapters and

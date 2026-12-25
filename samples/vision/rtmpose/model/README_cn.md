@@ -5,14 +5,14 @@
 <a id="artifacts"></a>
 ## 模型获取方式
 
-每个组合对应单阶段姿态图，使用[转换配方](../conversion/README_cn.md)自行编译。
+每个组合对应单阶段姿态图。S100、S100P、S600 可直接通过 `download.sh` 下载已校验 OSS 制品；X5 使用[转换配方](../conversion/README_cn.md)自行编译。
 
-| Target | march | opset | NV12 | File |
-| --- | --- | --- | --- | --- |
-| x5 | bayes-e | 11 | packed | `rtmpose_<id>_x5.bin` |
-| s100 | nash-e | 17 | Y + UV | `rtmpose_<id>_s100.hbm` |
-| s100p | nash-m | 17 | Y + UV | `rtmpose_<id>_s100p.hbm` |
-| s600 | nash-p | 17 | Y + UV | `rtmpose_<id>_s600.hbm` |
+| Target | march | opset | NV12 | 来源 | File |
+| --- | --- | --- | --- | --- | --- |
+| x5 | bayes-e | 11 | packed | 本地编译 | `rtmpose_<id>_x5.bin` |
+| s100 | nash-e | 17 | Y + UV | OSS 下载 | `rtmpose_<id>_s100.hbm` |
+| s100p | nash-m | 17 | Y + UV | OSS 下载 | `rtmpose_<id>_s100p.hbm` |
+| s600 | nash-p | 17 | Y + UV | OSS 下载 | `rtmpose_<id>_s600.hbm` |
 
 | Variant | id | H × W | simcc_x | simcc_y |
 | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ sha256sum "$D/build/compiled/rtmpose_body_17_x5.bin"
 <a id="local-paths"></a>
 ## 本地路径
 
-将 `$D/build/compiled/` 复制到板端，每次用 `--model-path` 指定文件。
+S100/S100P/S600 通过 `download.sh` 将模型保存到 `$D/models/rtmpose_<id>_<target>.hbm`；X5 将 `$D/build/compiled/` 复制到板端。每次推理均通过 `--model-path` 显式指定模型文件。
 
 <a id="formats-checksums"></a>
 ## 校验值

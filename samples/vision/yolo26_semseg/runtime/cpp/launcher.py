@@ -104,7 +104,7 @@ def main():
         return 0
     require_execution_target(target)
     if not path.is_file() or not a.test_img.is_file():
-        p.error("Missing manual artifact or image")
+        p.error("Missing model artifact or image")
     if a.build:
         subprocess.run(
             [

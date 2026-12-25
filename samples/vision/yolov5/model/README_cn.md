@@ -36,11 +36,11 @@ model/
 ├── download.sh  # 模型准备命令
 ├── download_model.sh  # Shell 脚本
 ├── converted_assets.json  # 已转换检测制品身份
-└── <target>/  # 手动准备的目标板卡分割制品
+└── <target>/  # 目标板卡分割制品
 ```
 
 <a id="segment-artifacts"></a>
-### v7.0 实例分割手动制品
+### v7.0 实例分割已发布制品
 
 以下路径相对于 `model/` 目录。各规格为独立模型，包含三个 anchor head 和 mask prototype。
 
@@ -51,7 +51,7 @@ model/
 | s100p | `s100p/yolov5n-seg.hbm` | `s100p/yolov5s-seg.hbm` | `s100p/yolov5m-seg.hbm` | `s100p/yolov5l-seg.hbm` | `s100p/yolov5x-seg.hbm` |
 | s600 | `s600/yolov5n-seg.hbm` | `s600/yolov5s-seg.hbm` | `s600/yolov5m-seg.hbm` | `s600/yolov5l-seg.hbm` | `s600/yolov5x-seg.hbm` |
 
-20 个组合均需 **manual（手动）** 准备，使用官方 [YOLOv5 v7.0 权重](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 和[转换指南](../conversion/README_cn.md#segment-v7)。编译制品尚未公开发布；每个制品均无下载 URL，`sha256: null (unknown)`。本地编译清单会记录实际生成的文件摘要。
+全部 20 个组合均已上传公网 OSS 并在 `docs/release/{x5,s}/models.yaml` 记录精确 SHA-256，可通过 `download.sh --task segment` 直接下载校验，也可按[转换指南](../conversion/README_cn.md#segment-v7)使用官方 [YOLOv5 v7.0 权重](https://github.com/ultralytics/yolov5/releases/tag/v7.0)自行编译。
 
 <a id="preparation"></a>
 ## 准备步骤
@@ -67,9 +67,16 @@ python3 -m samples.vision.yolov5.model.download \
 S100/S600 使用 `--target s100 --variant x-672` 或 `--target s600 --variant x-672`。脚本会创建目标子目录，并打印观测 digest 和发布值（`unknown`），只下载所选清单行。`run.sh` 和运行时不会调用它。
 
 <a id="segment-preparation"></a>
-## 实例分割手动准备
+## 实例分割准备步骤
 
-在仓库根目录按[转换指南](../conversion/README_cn.md#segment-v7)准备工具链、固定上游版本、权重及校准输入。将不同板卡及规格编译到各自独立的输出目录。下面以 YOLOv5n X5 制品已编译到 `seg-n-x5/` 为例，按编译清单核验并复制生成制品：
+在仓库根目录直接下载并校验已发布的 v7.0 分割模型：
+
+```bash
+bash samples/vision/yolov5/model/download.sh --task segment --list-models
+bash samples/vision/yolov5/model/download.sh --task segment --target x5 --variant n-v7.0
+```
+
+如需本地自行编译，可按[转换指南](../conversion/README_cn.md#segment-v7)准备工具链、固定上游版本、权重及校准输入，将不同板卡及规格编译到各自独立的输出目录。下面以 YOLOv5n X5 制品已编译到 `seg-n-x5/` 为例，按编译清单核验并复制生成制品：
 
 ```bash
 target=x5
@@ -121,7 +128,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target "$targe
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
-历史 X5 制品为 640×640、Bayes-e、紧凑 NV12 的 `.bin`；历史 S100/S600 制品为 672×672 拆分 NV12 `.hbm`。上表历史制品的发布 SHA-256 为 `null`；新增 640×640 检测转换制品见已转换表，并登记精确摘要。分割 X5 使用 .bin，S 系列使用 .hbm，均为 640×640 NV12；未公开发布制品的校验值仍为 `sha256: null (unknown)`。保留本地编译清单中的实际制品摘要。
+历史 X5 制品为 640×640、Bayes-e、紧凑 NV12 的 `.bin`；历史 S100/S600 制品为 672×672 拆分 NV12 `.hbm`。上表历史制品的发布 SHA-256 为 `null`；新增 640×640 检测转换制品见已转换表，并登记精确摘要。分割 X5 使用 `.bin`，S 系列使用 `.hbm`，均为 640×640 NV12，并由 `download.sh --task segment` 按清单 SHA-256 校验（本地自编译时请保留 `conversion-manifest.json` 中的实际摘要）。
 
 <a id="license"></a>
 ## 许可

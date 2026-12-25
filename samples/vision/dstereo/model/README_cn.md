@@ -15,7 +15,7 @@ DStereo 提供 5 组官方预编译 TROS 制品，每个受支持 target/variant
 | `S600_DStereoV2.4_640x416.hbm` | `.hbm` | s600 | v2.4 | split NV12 `640×416` → `disp[1,9,104,160]` + `spx[1,9,416,640]` | stereo-depth-estimation | download |
 | `S600_DStereoV3.1.0_352x640.hbm` | `.hbm` | s600 | v3.1 | split NV12 `560×308` → `disp_pred[1,352,640]` | stereo-depth-estimation | download |
 
-5 个制品均接收 NV12 输入：X5 计算图为每目一个打包张量的双输入，S100/S600 计算图为 4 个拆分 Y/UV 输入。`x5 + v2.4`、`x5 + v3.1`、`s100 + v2.7`、`s600 + v2.7`、版本 `v3.2` 与目标 `s100p` 均不受支持，下载脚本和两套运行时都会显式拒绝。输入输出几何以 [variants.json](variants.json) 为唯一代码真相。
+5 个制品均接收 NV12 输入：X5 计算图为每目一个打包张量的双输入，S100/S600 计算图为 4 个拆分 Y/UV 输入。`x5 + v2.4`、`x5 + v3.1`、`s100 + v2.7`、`s600 + v2.7`、版本 `v3.2` 与目标 `s100p` 均不受支持，下载脚本和两套运行时都会显式拒绝。精确的输入输出几何定义以 [variants.json](variants.json) 为准。
 
 <a id="directory"></a>
 ## 目录结构
@@ -24,7 +24,7 @@ DStereo 提供 5 组官方预编译 TROS 制品，每个受支持 target/variant
 model/
 ├── README.md          # 英文说明
 ├── README_cn.md       # 中文说明
-├── download.py        # 矩阵选择、清单解析与带校验下载
+├── download.py        # 基于 variants.json 的矩阵选择与带校验下载
 ├── download.sh        # download.py 的启动脚本
 ├── download_model.sh  # 转发到 download.sh 的兼容脚本
 └── variants.json      # 受支持 target/variant 矩阵、URL、字节数与 SHA-256
@@ -60,7 +60,7 @@ bash samples/vision/dstereo/model/download.sh --list
 - `--force`：先下载到暂存文件并校验通过后再替换已有目标文件。
 - `--list`：打印完整 5 行支持矩阵与当前状态。
 
-`download_model.sh` 将全部参数转发给 `download.sh`。制品通过公共模块 `utils.py_utils.assets.download_asset` 从下方固定官方 URL 下载：先写临时文件，待 SHA-256 与字节数校验通过后再原子安装。已有文件会被校验而不会被覆盖；摘要或长度不匹配即失败，且不会留下新的制品文件。使用 `--force` 时，会先下载并校验到暂存文件，通过后再替换目标文件。若主下载路径失败，可从固定 URL 获取同名文件，或向 DStereo 发布负责人获取官方编译制品并放入 `model/`；也可通过运行时的 `--model` 指定其他本地路径。
+`download_model.sh` 将全部参数转发给 `download.sh`。制品通过公共模块 `utils.py_utils.assets.download_asset` 从下方固定官方 URL 下载：先写临时文件，待 SHA-256 与字节数校验通过后再原子安装。已有文件会被校验而不会被覆盖；摘要或长度不匹配即失败，且不会留下新的制品文件。使用 `--force` 时，会先下载并校验到暂存文件，通过后再替换目标文件。若主下载路径失败，可从下方固定 URL 或 `D-Robotics/hobot_stereonet` 官方发布页手动获取同名文件并放入 `model/`；也可通过运行时的 `--model` 指定其他本地路径。
 
 <a id="accompanying-files"></a>
 ## 伴随文件

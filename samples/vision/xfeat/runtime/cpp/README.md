@@ -10,7 +10,7 @@ English | [简体中文](README_cn.md)
 <a id="directory"></a>
 ## Directory
 
-Public types live in `inc/matching.hpp`. SDK ownership and decoding live in `src/matching.cpp`. CLI and rendering live in `src/main.cpp` and `src/cli.cpp`.
+Public types live in `inc/matching.hpp`. SDK ownership and decoding live in `src/matching.cpp`. CLI and rendering live in `inc/cli.hpp`, `src/main.cpp`, and `src/cli.cpp`. `CMakeLists.txt` builds `xfeat`, and `run.sh` forwards arguments to `${XFEAT_BIN:-<dir>/build/xfeat}`.
 
 <a id="supported-boards"></a>
 ## Boards
@@ -30,25 +30,28 @@ On the board use CMake ≥3.16, C++17, OpenCV 4.6 development files, X5 DNN 1.24
 <a id="build"></a>
 ## Build
 
-From the repository root select one RDK_TARGET per build tree. X5 enables XFEAT_X5, all S builds use UCP.
+From the repository root select one `RDK_TARGET` per build tree. X5 enables `XFEAT_X5`; all S builds use UCP.
 
 ```bash
 export D="$HOME/xfeat-work"
-cmake -S samples/vision/xfeat/runtime/cpp -B "$D/build" -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
-cmake --build "$D/build" -j2
+cmake -S samples/vision/xfeat/runtime/cpp -B "$D/build-s100" -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
+cmake --build "$D/build-s100" -j2
+export XFEAT_BIN="$D/build-s100/xfeat"
 ```
 
 <a id="run"></a>
 ## Run
 
-From the repository root with a [local S100 model](../../model/README.md). Omit image1 for extraction.
+From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md). Omit `--image1` for single-image feature extraction.
 
 ```bash
 export D="$HOME/xfeat-work"
-MODEL="$D/s100/compiled/xfeat_s100.hbm"
+export XFEAT_BIN="$D/build-s100/xfeat"
+bash samples/vision/xfeat/model/download.sh --target s100 --output-dir "$D/models"
+MODEL="$D/models/xfeat_s100.hbm"
 IMG=datasets/coco/assets/bus.jpg
-"$D/build/xfeat" --target s100 --model-path "$MODEL" --image0 "$IMG" --image1 "$IMG" --output-dir "$D/pair"
-"$D/build/xfeat" --model-path "$MODEL" --image0 "$IMG" --output-dir "$D/single"
+bash samples/vision/xfeat/runtime/cpp/run.sh --target s100 --model-path "$MODEL" --image0 "$IMG" --image1 "$IMG" --output-dir "$D/pair"
+bash samples/vision/xfeat/runtime/cpp/run.sh --model-path "$MODEL" --image0 "$IMG" --output-dir "$D/single"
 ```
 
 <a id="parameters"></a>

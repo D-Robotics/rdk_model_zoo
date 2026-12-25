@@ -10,7 +10,7 @@ Obtain [FreiHAND](https://lmb.informatik.uni-freiburg.de/projects/freihand/) und
 <a id="directory"></a>
 ## Files
 
-`freihand.py` projects camera coordinates. `evaluate.py` records and compares predictions.
+`freihand.py` projects camera coordinates. `evaluate.py` records and compares predictions. `full.py`, `pins.py`, `score.py`, and `multihand.py` implement full-split and multi-hand evaluation.
 
 <a id="environment"></a>
 ## Environment
@@ -94,6 +94,6 @@ python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" --pins "$R/$T/def
 
 pipeline keeps the highest scoring palm with the thresholds above. oracle_roi aligns GT joints from wrist to middle MCP, centers the aligned bounds and uses 1.5 times their longest side to isolate stage two. Low scores are saved to distinguish palm misses from presence rejection. PCK also uses 0.05 and 0.1. Detection rate counts frames returning a hand. EPE covers each detected set and the shared subset separately. Z is wrist-relative and normalized independently by the RMS length of 20 finger bones. Mean absolute non-wrist discrepancy is a diagnostic only. It has no millimeter or official leaderboard interpretation.
 
-Local relative limits allow drops of 4 percentage points (0.04) each for PCK@0.2, PCK@0.1, AUC and detection rate and a 15% increase in detected-set EPE against the matching ONNX baseline. These research checks do not confer release approval.
+Recommended relative tolerances allow drops of up to 4 percentage points (0.04) each for PCK@0.2, PCK@0.1, AUC, and detection rate and up to a 15% increase in detected-set EPE against the matching ONNX baseline.
 
 multihand.py accepts --root, --dataset, --target, --palm, --landmark and --output. JSON rows contain image, sha256 and hands, each with xy, mirrored label and optional visible mask. At most two predictions per image are matched with mean normalized distance up to 0.2, maximizing cardinality then minimizing total distance independently of side. Side accuracy covers matches only. Optional --wholebody reads separately licensed COCO-WholeBody annotations, skips crowds and images without valid annotated hands and swaps anatomical labels for unmirrored images. Use explicit negatives for empty-frame false positives.

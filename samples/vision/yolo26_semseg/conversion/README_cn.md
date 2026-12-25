@@ -5,7 +5,7 @@
 <a id="source-model"></a>
 ## 源模型与计算图边界
 
-在远端主机从可信 Ultralytics 发布源获取 `yolo26{n,s,m,l,x}-sem-ade20k.pt`，将所选权重放入 `/data`，按发布摘要设置 `SHA256`。按[官方 ADE20K 数据准备步骤](../evaluator/README_cn.md#dataset)解压，保留 images/training。每次导出使用新路径。
+在导出主机从可信 Ultralytics 发布源获取 `yolo26{n,s,m,l,x}-sem-ade20k.pt`，将所选权重放入 `$WORK_DIR`（如 `$HOME/semseg-work`），按发布摘要设置 `SHA256`。按[官方 ADE20K 数据准备步骤](../evaluator/README_cn.md#dataset)解压到 `$ADE20K_ROOT`，保留 `images/training`。每次导出使用新路径。
 
 使用可信来源的 Ultralytics YOLO26 ADE20K .pt 和独立核验的 SHA-256。随产物记录软件版本和上游修订号。 [AGPL-3.0](UPSTREAM_NOTICE.md)
 
@@ -21,26 +21,28 @@ export.py 提取 logits，batch_flex.py 改写注意力层形状，prepare_calib
 - X5 OE `v1.2.8` · hb_mapper `1.24.3` · hbdk `3.49.15` · horizon_nn `1.1.0` · O3/default · set_Softmax_input_int8,set_Softmax_output_int8
 - S OE `v3.7.0` · hb_compile `3.5.3` · hbdk `4.7.5` · hmct `2.6.5` · O2/default
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 运行时 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
 X5 OE 使用 hb_mapper 和 opset 11，S OE 使用 hb_compile 和 opset 17。
 
 <a id="export"></a>
 ## 导出
 
-在安装 torch、ultralytics、onnx、NumPy 和 OpenCV 的远端导出主机，从本目录开始。将 SHA256 设置为可信权重摘要，产物写到仓库外。
+在安装 torch、ultralytics、onnx、NumPy 和 OpenCV 的导出主机上从本目录开始。将 `SHA256` 设置为可信权重摘要，产物写到仓库外。
 
 ```bash
 SRC="$PWD"
-mkdir -p /data/semseg/onnx
-cd /data/semseg
+WORK_DIR="$HOME/semseg-work"
+ADE20K_ROOT="$HOME/datasets/ADEChallengeData2016"
+mkdir -p "$WORK_DIR/onnx"
+cd "$WORK_DIR"
 for op in 11 17; do
-  python3 "$SRC/export.py" --weights /data/yolo26n-sem-ade20k.pt --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-sem-ade20k_op${op}.onnx"
+  python3 "$SRC/export.py" --weights "$WORK_DIR/yolo26n-sem-ade20k.pt" --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-sem-ade20k_op${op}.onnx"
 done
 ```
 
@@ -52,15 +54,15 @@ done
 ```bash
 mkdir selected || exit 1
 for id in 284 286 392 1553 1775 2222 3600 4640 4811 5108 5777 6324 6613 8637 12261 12703 12884 12889 12941 15623 15731 16149 16295 16391 16669 16711 17793 19087 19251 19354 19597 19755; do
-  cp "/data/ADEChallengeData2016/images/training/$(printf 'ADE_train_%08d.jpg' "$id")" selected/ || exit 1
+  cp "$ADE20K_ROOT/images/training/$(printf 'ADE_train_%08d.jpg' "$id")" selected/ || exit 1
 done
-python3 "$SRC/prepare_calibration.py" --source selected --validation /data/ADEChallengeData2016/images/validation --output calibration --count 32
+python3 "$SRC/prepare_calibration.py" --source selected --validation "$ADE20K_ROOT/images/validation" --output calibration --count 32
 ```
 
 <a id="compile"></a>
 ## 编译
 
-在对应 OE 容器内按同路径挂载工作目录与 SRC，在 /data/semseg 执行对应命令。
+在对应 OE 容器内按同路径挂载工作目录与 `SRC`，在 `$WORK_DIR` 执行对应命令。
 
 ```bash
 X5=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
@@ -77,7 +79,7 @@ oe "$S" hb_compile -c "$SRC/ptq_yamls/s/yolo26n_sem_ade20k_nashe_640x640_nv12.ya
 <a id="validation"></a>
 ## 验证与结果解释
 
-在远端工作目录检查两份导出图。安装对应制品后，在板端样例根目录执行第二段。示例使用 X5 n，其他板卡需同时替换目标和制品。
+在 `$WORK_DIR` 中检查两份导出图。安装对应制品后，在板端样例根目录执行第二段。示例使用 X5 n，其他板卡需同时替换目标和制品。
 
 ```bash
 python3 - <<'PYTHON'
@@ -112,4 +114,4 @@ PYTHON
 <a id="known-gaps"></a>
 ## 验证边界
 
-全部 20 份制品均采用 default 量化配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）的 mIoU 低于浮点基线，备选调优未取得明显收益，因此保留默认配方。最终实测数据见[样例结果](../README_cn.md#expected-results)和[评测器参考结果](../evaluator/README_cn.md#reference-results)。
+全部 20 份制品均采用 default 量化配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）相对浮点基线降幅较大。实测数据见[样例结果](../README_cn.md#expected-results)和[评测器参考结果](../evaluator/README_cn.md#reference-results)。

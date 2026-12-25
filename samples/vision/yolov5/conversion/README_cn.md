@@ -67,8 +67,17 @@ X5 源转换 Ultralytics YOLOv5 `v2.0` 与 `v7.0` 分支模型及匹配的预训
 conversion/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── yolov5_detect_bayese_640x640_nchw.yaml  # 配置
-└── yolov5_detect_bayese_640x640_nv12.yaml  # 配置
+├── UPSTREAM_NOTICE.md  # 上游仓库与许可说明
+├── licenses/  # 上游许可证副本
+├── export_v7_seg.py  # YOLOv5 v7.0 分割 ONNX 导出脚本
+├── compile_v7_seg.py  # YOLOv5 v7.0 分割 PTQ 编译封装
+├── prepare_native.py  # 原生检测转换辅助脚本
+├── prepare_s.py  # S 系列检测转换辅助脚本
+├── converted_targets_20261103.json  # 已转换检测元数据
+├── recipes/  # S 系列转换配方
+├── tests/  # 主机单元测试
+├── yolov5_detect_bayese_640x640_nchw.yaml  # X5 NCHW 配置
+└── yolov5_detect_bayese_640x640_nv12.yaml  # X5 NV12 配置
 ```
 
 <a id="toolchain-targets"></a>
@@ -576,7 +585,7 @@ ONNX 输入为 RGB float32 NCHW 640×640 除以 255。等比缩放时对尺寸�
 ```bash
 python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
   --onnx seg-n/model.onnx --manifest seg-n/manifest.json \
-  --cal-images /data/coco-train-calibration --val-images /data/coco/val2017 \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" \
   --output seg-n-x5
 ```
 
@@ -589,4 +598,4 @@ python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
 | s100p | nash-m | hb_compile | O2 |
 | s600 | nash-p | hb_compile | O2 |
 
-生成的配置与中间文件保留在输出工作区。脚本写入包含制品文件名和 SHA-256 的 `conversion-manifest.json`，按[模型准备指南](../model/README_cn.md#preparation)将独立制品复制至相应路径。X5 校准为 RGB float32 0–255 NCHW 裸数据，scale 为 1/255；S 使用归一化 RGB float32 NCHW NPY。编译制品必须有四路 float32 NHWC 输出。使用 `hrt_model_exec model_info --model_file FILE.bin`（X5）或 `hb_model_info FILE.hbm`（S）检查单模型、四路输出及输入；X5 为打包 NV12，S 为独立 Y/UV 平面。使用[评估脚本](../evaluator/README_cn.md#command)验证框 AP 和掩码 AP。
+生成的配置与中间文件保留在输出工作区。脚本写入包含制品文件名和 SHA-256 的 `conversion-manifest.json`，按[模型准备指南](../model/README_cn.md#segment-preparation)将独立制品复制至相应路径。X5 校准为 RGB float32 0–255 NCHW 裸数据，scale 为 1/255；S 使用归一化 RGB float32 NCHW NPY。编译制品必须有四路 float32 NHWC 输出。使用 `hrt_model_exec model_info --model_file FILE.bin`（X5）或 `hb_model_info FILE.hbm`（S）检查单模型、四路输出及输入；X5 为打包 NV12，S 为独立 Y/UV 平面。使用[评估脚本](../evaluator/README_cn.md#command)验证框 AP 和掩码 AP。

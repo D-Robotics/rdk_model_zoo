@@ -103,6 +103,12 @@ class SegmentationReadmeContract(unittest.TestCase):
                     self.assertEqual(Path(data["model_path"]), expected)
                     self.assertEqual(data["max_det"], 100)
                     self.assertEqual(data["board_status"], "not-run")
+                    self.assertEqual(data["artifact_status"], "download")
+                    custom = "custom.bin" if target == "x5" else "custom.hbm"
+                    manual = subprocess.check_output(
+                        [*command, "--model-path", custom], cwd=ROOT, text=True
+                    )
+                    self.assertEqual(json.loads(manual)["artifact_status"], "manual")
 
     def test_example_inputs_and_labels(self):
         data = SAMPLE / "test_data"

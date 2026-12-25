@@ -1,6 +1,5 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Evaluate YOLOv5 v7.0 instance segmentation on COCO val2017."""
 """Stream closed-set COCO mask predictions and score one category at a time."""
 from collections import Counter
 from math import isfinite

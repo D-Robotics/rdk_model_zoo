@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Image and boxes
 
-Use the bundled [bus.jpg](../../../../datasets/coco/assets/bus.jpg) as BGR uint8. This directory documents the first person box. From repository root with the X5 body graph run the following.
+Use the bundled [bus.jpg](../../../../datasets/coco/assets/bus.jpg) as BGR uint8. This directory documents the first person box. From the repository root, prepare the X5 body graph locally (or download an S-series `.hbm` via `model/download.py` and replace `--target` and `MODEL`) and run:
 
 ```bash
 export D="$HOME/rtmpose-work"

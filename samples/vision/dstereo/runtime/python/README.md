@@ -25,7 +25,7 @@ python/
 <a id="environment"></a>
 ## Environment
 
-- Board: RDK X5 (RDK OS ≥ 3.5.0; tested on `x5-8g`, Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5), RDK S100 (tested on Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6), or RDK S600 (tested on `s600-64g`, RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6). RDK S100P is not supported.
+- Board: RDK X5 8 GB (RDK OS ≥ 3.5.0, Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5), RDK S100 (Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6), or RDK S600 64 GB (RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6). RDK S100P is not supported.
 - Python: system Python 3.10; runtime dependencies are NumPy and OpenCV. The model downloader uses the Python standard library and shared repository utilities.
 - Run inference on the target board with the image-provided `hbm_runtime`; it exists only in the board image and is imported lazily by the shared runtime helper. Host listing and dry-run need no board SDK.
 

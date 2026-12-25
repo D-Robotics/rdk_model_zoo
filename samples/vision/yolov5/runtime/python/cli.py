@@ -36,6 +36,13 @@ SAMPLE_DIR = Path(__file__).resolve().parents[2]
 
 
 SEGMENT_VARIANTS = tuple(f"{size}-v7.0" for size in "nsmlx")
+SEGMENT_TARGETS = ("x5", "s100", "s100p", "s600")
+SEGMENT_FILENAMES = {
+    (target, f"{size}-v7.0"): f"{target}/yolov5{size}-seg.{'bin' if target == 'x5' else 'hbm'}"
+    for target in SEGMENT_TARGETS
+    for size in "nsmlx"
+}
+_ALL_SEGMENT_FILENAMES = frozenset(SEGMENT_FILENAMES.values())
 
 X5_VARIANTS = ('n-v7.0','s-v2.0','m-v2.0','l-v2.0','x-v2.0','s-v7.0','m-v7.0','l-v7.0','x-v7.0')
 CONVERTED_VARIANTS = ('s-v2.0-native-20261102', 'n-v7.0-native-20261102')
@@ -114,7 +121,10 @@ def list_available_assets(target=None, *, consumer='yolov5'):
     groups=('x5','s') if consumer=='yolov5' else ('s',)
     assets=[]
     for group in groups:
-        rows=list_assets(group,consumer)
+        rows = [
+            a for a in list_assets(group, consumer)
+            if not (consumer == 'yolov5' and a.filename in _ALL_SEGMENT_FILENAMES)
+        ]
         expected=({_x5_filename(v) for v in X5_VARIANTS} if group=='x5' else
                   {f'{t}/yolov5x_672x672_nv12.hbm' for t in (('s100','s600') if consumer=='yolov5' else ('s100','s100p','s600'))})
         optional = ({f for t in (('x5',) if group == 'x5' else ('s100','s100p','s600'))
@@ -173,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--no-save', action='store_true', help='Skip writing the annotated image.')
     parser.add_argument('--target', choices=('auto', 'x5', 's100', 's100p', 's600'), default='auto')
     parser.add_argument('--variant', help='Detection: historical X5 n/s/m/l/x-v7.0 or s/m/l/x-v2.0; S x-672; converted native profiles. Segmentation: n/s/m/l/x-v7.0 (default n-v7.0).')
-    parser.add_argument('--asset-id', help='Exact published detection asset reference; omit for manual segmentation.')
+    parser.add_argument('--asset-id', help='Exact published detection asset reference; omit for segmentation.')
     parser.add_argument('--model-path', help='Prepared model path; segmentation accepts a custom local artifact.')
     parser.add_argument('--test-img', help='Default X5 bus.jpg; S kite.jpg from sample test_data.')
     parser.add_argument('--label-file', default=str(SAMPLE_DIR / 'test_data/coco_classes.names'))
@@ -219,7 +229,7 @@ def validate_options(args) -> None:
     """
     if args.task in ('segment', 'seg'):
         if args.asset_id is not None:
-            raise ValueError('Segmentation artifacts require manual preparation; omit --asset-id.')
+            raise ValueError('Segmentation uses --variant or --model-path; omit --asset-id.')
         if args.resize_type not in (None, 1):
             raise ValueError('Segmentation requires --resize-type 1 (letterbox).')
         if tuple(args.anchors) != ANCHORS:
@@ -281,7 +291,7 @@ class SegmentationSelection:
 
 
 def resolve_segmentation(target, variant=None, model_path=None):
-    """Resolve a local, manually prepared 640-square YOLOv5 v7.0 segmentation artifact."""
+    """Resolve a published or custom 640-square YOLOv5 v7.0 segmentation artifact."""
     target = resolve_target(target)
     variant = variant or "n-v7.0"
     if variant not in SEGMENT_VARIANTS:
@@ -293,25 +303,84 @@ def resolve_segmentation(target, variant=None, model_path=None):
     return SegmentationSelection(target, variant, path)
 
 
+def list_segmentation_assets(target=None):
+    """List published YOLOv5 v7.0 segmentation assets from the active manifests."""
+    if target not in (None, 'auto', *SEGMENT_TARGETS):
+        raise ValueError('Unknown target.')
+    groups = ('x5', 's') if target in (None, 'auto') else (('x5',) if target == 'x5' else ('s',))
+    assets = []
+    for group in groups:
+        for asset in list_assets(group, 'yolov5'):
+            if asset.filename not in _ALL_SEGMENT_FILENAMES:
+                continue
+            if target in (None, 'auto') or asset.filename.startswith(target + '/'):
+                assets.append(asset)
+    return tuple(assets)
+
+
+def resolve_segmentation_asset(target='auto', *, variant=None, asset_id=None, model_path=None):
+    """Resolve one published YOLOv5 v7.0 segmentation asset from the active manifest."""
+    target = resolve_target(target)
+    assets = list_segmentation_assets(target)
+    if asset_id is not None:
+        matches = [a for a in assets if a.reference == asset_id]
+        if len(matches) != 1:
+            raise ValueError(f'Unknown or mismatched yolov5 segmentation asset-id: {asset_id}.')
+        asset = matches[0]
+        inferred = next(v for (t, v), fn in SEGMENT_FILENAMES.items() if t == target and fn == asset.filename)
+        if variant is not None and variant != inferred:
+            raise ValueError('variant and asset-id mismatch.')
+        variant = inferred
+    else:
+        variant = variant or 'n-v7.0'
+        if (target, variant) not in SEGMENT_FILENAMES:
+            raise ValueError(f'Unsupported segmentation variant: {variant}')
+        filename = SEGMENT_FILENAMES[(target, variant)]
+        matches = [a for a in assets if a.filename == filename]
+        if len(matches) != 1:
+            raise ValueError(f'No published {target} segmentation artifact for variant {variant}.')
+        asset = matches[0]
+    path = Path(model_path).expanduser() if model_path is not None else SAMPLE_DIR / 'model' / asset.filename
+    return ModelSelection(asset, target, path, variant, 'yolov5')
+
+
 def list_segmentation_models(target):
-    """List the expected local, manually prepared model paths (without SDK)."""
-    targets = ("x5", "s100", "s100p", "s600") if target == "auto" else (target,)
+    """List the published YOLOv5 v7.0 segmentation model paths and URLs (without SDK)."""
+    targets = SEGMENT_TARGETS if target == "auto" else (target,)
+    by_filename = {a.filename: a for a in list_segmentation_assets(target)}
     for board in targets:
         for variant in SEGMENT_VARIANTS:
             selection = resolve_segmentation(board, variant)
-            print(f"{board} {variant} {selection.model_path} manual")
+            filename = SEGMENT_FILENAMES[(board, variant)]
+            asset = by_filename.get(filename)
+            if asset is not None and asset.url:
+                print(f"{board} {variant} {selection.model_path} {asset.url} sha256={asset.sha256}")
+            else:
+                print(f"{board} {variant} {selection.model_path} manual")
     return 0
 
 
+def segmentation_artifact_status(selection, model_path):
+    """Only a default path with a published URL is downloadable."""
+    if model_path is not None:
+        return "manual"
+    filename = SEGMENT_FILENAMES[(selection.target, selection.variant)]
+    for asset in list_segmentation_assets(selection.target):
+        if asset.filename == filename and asset.url:
+            return "download"
+    return "manual"
+
+
 def dry_run_segmentation(selection, image_path, args):
-    """Print the manual artifact plan without accessing files or hardware."""
+    """Print the segmentation artifact plan without accessing files or hardware."""
     print(json.dumps(dict(task="segment", target=selection.target,
                           variant=selection.variant, model_path=str(selection.model_path),
                           test_img=str(image_path), input_size=640, resize_type=1,
                           score_threshold=args.score_thres, nms_threshold=args.nms_thres,
                           max_det=args.max_det or 100,
                           input_protocol="packed_nv12_640" if selection.target == "x5" else "split_nv12_640",
-                          artifact_status="manual", board_status="not-run"), indent=2))
+                          artifact_status=segmentation_artifact_status(selection, args.model_path),
+                          board_status="not-run"), indent=2))
     return 0
 
 

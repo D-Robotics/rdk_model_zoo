@@ -36,7 +36,7 @@
 <a id="build"></a>
 ## 构建
 
-在板端仓库根执行。S 系列同步替换构建路径和 `RDK_TARGET` 中的 x5。配置时必须显式指定平台，仅 X5 定义 `RTMPOSE_X5`。
+在板端仓库根执行。S 系列同步替换构建路径、`RDK_TARGET` 与 `RTMPOSE_BIN` 中的 `x5`。配置时必须显式指定平台，仅 X5 定义 `RTMPOSE_X5`。
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -48,12 +48,11 @@ export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 <a id="run"></a>
 ## 运行
 
-在仓库根按[手动准备](../../model/README_cn.md)编译，将 X5 人体模型复制到下列路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
-
-在 S 系列板端按[下载说明](../../model/README_cn.md)取得模型，将示例中的 `x5` 改为实际板型，并使用对应的 HBM 路径。
+在仓库根执行。S100/S100P/S600 可直接通过 [model/download.sh](../../model/README_cn.md) 下载已校验 HBM（如 `$D/models/rtmpose_body_17_s100.hbm`）；X5 按[转换指南](../../conversion/README_cn.md)本地编译并放到下列路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
 
 ```bash
 export D="$HOME/rtmpose-work"
+export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/cpp/run.sh --image datasets/coco/assets/bus.jpg --model-path "$MODEL" --no-save
 bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
@@ -61,6 +60,7 @@ bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --dry-run --bbox '[[4
 
 ```bash
 export D="$HOME/rtmpose-work"
+export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
 ```
@@ -80,7 +80,7 @@ bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --variant body-17 --i
 | `--score-thres` | float | `0.3` | 仅绘制达到阈值的点，阈值范围 [0,1] |
 | `--output-dir` | path | `outputs` | pose.png 输出目录 |
 | `--no-save` | flag | `false` | 仅打印 |
-| `--list-models` | flag | `false` | 列出编译配置档 |
+| `--list-models` | flag | `false` | 列出当前构建目标支持的配置档 |
 | `--dry-run` | flag | `false` | 只检查参数 |
 
 <a id="interface-lifecycle"></a>

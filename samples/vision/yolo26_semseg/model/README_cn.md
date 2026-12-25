@@ -3,34 +3,32 @@
 # YOLO26 SemSeg · 制品
 
 <a id="artifacts"></a>
-## 手动准备制品
+## 已发布制品
 
-采用 manual 手动安装。尚无公开下载地址或已验证摘要。 `sha256: null (unknown)`
+下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 获取方式 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | 下载 | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | 下载 | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | 下载 | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | 下载 | nashp · .hbm |
 
-发布清单只登记手动准备入口，制品列表为空。请用 `bash download.sh --list-models` 查看 20 个候选文件的本地路径。
+请用 `bash download.sh --list-models` 查看全部 20 个已发布下载链接、SHA-256 摘要与本地路径，也可加 `--target x5` 只列出单板。
 
 <a id="directory"></a>
 ## 目录结构
 
-download.py 检查路径，download.sh 与 download_model.sh 转发相同参数。
+`artifacts.py` 使用 PyYAML 从 `docs/release/{x5,s}/models.yaml` 读取下载地址、大小和 SHA-256，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
 
 <a id="preparation"></a>
 ## 显式准备
 
-在本目录执行。从 /data 复制对应制品。最后一条命令只检查文件是否存在。
+在本目录执行。前两条命令仅展示发布信息不下载；最后一条命令下载模型或校验已有文件，校验失败时保留原文件。
 
 ```bash
 bash download.sh --list-models
 bash download_model.sh --target x5 --variant n --dry-run
-mkdir -p x5
-cp /data/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin x5/
 bash download_model.sh --target x5 --variant n
 ```
 
@@ -49,7 +47,7 @@ bash download_model.sh --target x5 --variant n
 <a id="formats-checksums"></a>
 ## 格式与摘要
 
-采用 manual 手动安装。尚无公开下载地址或已验证摘要。 `sha256: null (unknown)`运行前与自己的转换记录核对摘要。
+下载脚本会按公网 OSS 发布清单校验字节数与 SHA-256。可将下方命令输出与 `--dry-run` 摘要比对。
 
 ```bash
 sha256sum x5/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin

@@ -35,7 +35,8 @@ ultralytics_yolo/
 | YOLOv5u | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv8 / YOLO11 | detect / seg / pose / cls | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv9 | detect | t/s/m/c/e | t/s/m/c/e | t/s/m/c/e | s/m/c/e |
-| YOLOv9 | seg | c/e | c/e | c/e | — |
+| YOLOv9 | seg (DFL) | c/e | c/e | c/e | — |
+| YOLOv9 | seg (`--direct-ltrb`) | c/e | c/e | c/e | c/e |
 | YOLOv10 | detect | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x |
 | YOLO12 | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv13 | detect | n/s/l/x | — | — | — |
@@ -94,11 +95,11 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 <a id="v9-direct-seg"></a>
 ### 直接输出边距的 YOLOv9c/e 实例分割
 
-上表列出已发布的 DFL 模型。X5、S100、S100P 和 S600 的 c/e 两档手动制品请按[转换](conversion/README_cn.md#v9-direct-seg)和[模型准备](model/README_cn.md#v9-direct-seg)操作。以下命令在 S600 的 Sample 根目录执行，主机检查路径时加 `--dry-run`。
+c/e 两种规格均可[下载已发布制品](model/README_cn.md#v9-direct-seg)或[自行转换](conversion/README_cn.md#v9-direct-seg)。以下命令在 S600 的 Sample 根目录执行，主机检查路径时加 `--dry-run`。
 
 ```bash
 bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
-  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
 

@@ -6,7 +6,7 @@
 set -euo pipefail
 W=${W:-$HOME/qwen35-x5}; B=$W/build/host/bin/llama-perplexity; DATA=$W/data/ppl
 [ $# -gt 0 ] || { sed -n 2,5p "$0" >&2; exit 2; }
-[ -x "$B" ] || { echo "ERROR: $B missing; run conversion/build_llama.sh host, then: cmake --build $W/build/host --target llama-perplexity" >&2; exit 1; }
+[ -x "$B" ] || { echo "ERROR: $B missing; run conversion/build_llama.sh host first" >&2; exit 1; }
 mkdir -p "$DATA"
 if [ ! -f "$DATA/wiki.txt" ]; then # the first 400,000 bytes of the WikiText-2 raw test split
   curl -fsSL -o "$DATA/w.zip" https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip
@@ -16,6 +16,17 @@ if [ ! -f "$DATA/zh.txt" ]; then # three pages of the RDK documentation (the fil
   for f in 08_FAQ/01_hardware_and_system.md 02_System_configuration/04_frequency_management.md 07_Advanced_development/04_toolchain_development/expert/user_guide.md; do
     curl -fsSL "https://raw.githubusercontent.com/D-Robotics/rdk_doc/HEAD/docs/$f"; done > "$DATA/zh.txt"
 fi
-for m in "$@"; do for t in wiki zh; do
-  r=$("$B" -m "$m" -f "$DATA/$t.txt" -c 1024 --chunks 40 -t "${THREADS:-48}" -ngl 0 2>&1 | grep -oE "Final estimate: PPL = [0-9.]+ \+/- [0-9.]+" || echo "failed")
-  echo "$(basename "$m") $t $r"; done; done
+status=0
+for m in "$@"; do
+  for t in wiki zh; do
+    log="$DATA/$(basename "$m" .gguf).$t.log"
+    if "$B" -m "$m" -f "$DATA/$t.txt" -c 1024 --chunks 40 -t "${THREADS:-48}" -ngl 0 >"$log" 2>&1 &&
+       r=$(grep -oE 'Final estimate: PPL = [0-9]+([.][0-9]+)? \+/- [0-9]+([.][0-9]+)?[[:space:]]*$' "$log" | tail -n 1); then
+      echo "$(basename "$m") $t $r"
+    else
+      echo "ERROR: $m $t evaluation failed or produced no valid estimate. See $log" >&2
+      status=1
+    fi
+  done
+done
+exit "$status"

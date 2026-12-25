@@ -20,6 +20,7 @@ Model Zoo samples share these functions for board SDK execution, image and tenso
 | `yoloe26_decode.py`, `yoloe26_geometry.py` | YOLOE26 prompt-free decoding and coordinate restoration |
 | `visualize.py`, `inspect.py` | Render results and inspect tensors |
 | `text_metrics.py` | Compute transcript edit counts and character error rate |
+| `x5_calibration.py` | Convert float32 `.npy` calibration tensors to headerless X5 raw float32 files |
 | `tests/` | Unit tests |
 
 ## Usage

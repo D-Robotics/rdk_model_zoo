@@ -24,14 +24,12 @@ python3 -c "import cv2, numpy, hbm_runtime"
 <a id="usage"></a>
 ## Usage
 
-Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. See the [download instructions](../../model/README.md). Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
+Download the default model pair and example image with `model/download.py` (see [download instructions](../../model/README.md)) or compile locally with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 bash "$S/runtime/python/run.sh" --list-models
 bash "$S/runtime/python/run.sh" --target x5 --dry-run
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
@@ -54,7 +52,7 @@ bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" -
 | `--output-dir` | path | `outputs` | JSON directory |
 | `--skip-palm` | flag | `false` | Use full oriented crop |
 | `--no-save` | flag | `false` | Print only |
-| `--list-models` | flag | `false` | List manual pairs |
+| `--list-models` | flag | `false` | List supported model pairs |
 | `--dry-run` | flag | `false` | Preview without loading SDK |
 
 <a id="results"></a>

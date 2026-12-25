@@ -10,7 +10,7 @@ English | [简体中文](README_cn.md)
 <a id="directory"></a>
 ## Directory
 
-Use `export.py` for static ONNX and `compile.py` for calibration, YAML and OE compilation.
+Use `export.py` for static ONNX, `calibration.py` for calibration image augmentation, and `compile.py` for calibration tensor generation, YAML configuration, and OE compilation.
 
 <a id="toolchain-targets"></a>
 ## Toolchains

@@ -111,7 +111,7 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL 或手动分割模型的直接 LTRB |
+| `yolov9` | detect, seg | 分割支持 DFL 或直接 LTRB，S600 仅支持直接 LTRB |
 | `yolov10` | detect | DFL；S 系列走 NMS-free 解码 |
 | `yolo11` | detect, seg, pose, cls | DFL（默认系列） |
 | `yolo12` | detect | DFL |
@@ -128,7 +128,7 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `--task` | str | `detect` | detect/seg/pose/cls/obb，可用范围取决于系列。RDK bundle 省略此项时从 `metadata.yaml` 推断任务。 |
 | `--family` | str | `null` | 对于单文件 `.bin` 或 `.hbm`，从文件名推断模型系列，无法识别时默认回退至 `yolo11`。自定义模型建议显式传入 `--family`。若指定值与文件名识别结果冲突，命令会报错。RDK bundle 目录的任务与解码模式由 `metadata.yaml` 决定，不依赖 `--family`。 |
 | `--model-size` | str | `null` | 使用发布清单中的系列/任务默认尺度，见模型说明。 |
-| `--direct-ltrb` | flag | `false` | 仅适用于手动准备的 YOLOv9c/e 分割模型。 |
+| `--direct-ltrb` | flag | `false` | 适用于已发布或自行转换的 YOLOv9c/e 分割模型。 |
 | `--model-path` | str | `null` | 本地编译的 `.bin`/`.hbm`，或 RDK X5 上的 Ultralytics `format="rdk"` 导出目录、其中的 `metadata.yaml` 或与其同级的 `<model>.bin`。显式路径不会触发下载。 |
 | `--asset-id` | str | `null` | 精确 group:sample:filename 引用，约束清单选择。 |
 | `--input-shape` | HxW | `null` | 仅在缺少运行时尺寸元数据时指定 H×W。 |
@@ -159,11 +159,11 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 <a id="v9-direct-seg"></a>
 ### 直接输出边距的 YOLOv9c/e 实例分割
 
-从 Sample 根目录运行。仅对本导出器生成的本地 YOLOv9c/e 分割模型启用 `--direct-ltrb`。该选项默认关闭，沿用已发布的 DFL 解码。直接边距模型固定采用 640 × 640 等比例补边、步长 8/16/32、80 类和 32 个掩码系数。默认置信度 0.25，NMS IoU 为 0.70。主机检查路径时加 `--dry-run`。
+从 Sample 根目录运行。启用 `--direct-ltrb` 后，运行时校验已发布的 c/e 模型，缺失时自动下载。自行转换的兼容模型通过 `--model-path` 指定。该选项默认关闭，沿用已发布的 DFL 解码。直接边距模型固定采用 640 × 640 等比例补边、步长 8/16/32、80 类和 32 个掩码系数。默认置信度 0.25，NMS IoU 为 0.70。主机检查路径时加 `--dry-run`。
 
 ```bash
 bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
-  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
 
@@ -198,12 +198,12 @@ end2end 输出（`end2end: true` 或旧版 `args.nms: false`，如 YOLO26）。
 `metadata.yaml` 冲突。
 
 ```bash
-# Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
+# 主机干跑校验（仅需 PyYAML，不依赖 hbm_runtime 或 onnxruntime）
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model --dry-run
 
-# On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
+# 在 RDK X5 板端推理（detect/seg/pose/obb 需要 onnxruntime 以运行 tail.onnx）
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \

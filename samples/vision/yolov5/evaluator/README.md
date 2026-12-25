@@ -133,7 +133,7 @@ comparison steps execute on the real boards (build guidance:
 
 ### YOLOv5 v7.0 instance segmentation
 
-Prepare `coco/val2017/` and `coco/annotations/instances_val2017.json` from the official COCO dataset. Install NumPy, OpenCV and pycocotools. Install ONNX Runtime for floating-point inference, or the board SDK for compiled inference. Use the manifest from the [exporter](../conversion/README.md#export).
+Prepare `coco/val2017/` and `coco/annotations/instances_val2017.json` from the official COCO dataset. Install NumPy, OpenCV and pycocotools. Install ONNX Runtime for floating-point inference, or the board SDK for compiled inference. Use the manifest from the [exporter](../conversion/README.md#segment-v7).
 
 ```bash
 python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \

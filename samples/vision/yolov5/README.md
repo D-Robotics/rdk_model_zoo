@@ -9,7 +9,7 @@ YOLOv5 is a one-stage, anchor-based object detector: a CSPDarknet backbone with 
 
 Converted profiles `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have independent filenames and exact manifest identities. Defaults remain X5 `n-v7.0` and S `x-672`. New models use 640×640 nearest-neighbor stretch and three NHWC float32 raw heads; new S F32 outputs bypass legacy dequantization. New S profiles bind the Python runtime; the historical C++ S32/672 adapter is incompatible. Board performance, accuracy and execution remain pending.
 
-YOLOv5 v7.0 instance segmentation (n/s/m/l/x) adds a prototype mask branch to the anchor-based detector and returns one binary mask per instance. Both Python and C++ support the 640×640 segmentation protocol on the four target boards with manually prepared artifacts from the official [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0).
+YOLOv5 v7.0 instance segmentation (n/s/m/l/x) adds a prototype mask branch to the anchor-based detector and returns one binary mask per instance. Both Python and C++ support the 640×640 segmentation protocol on the four target boards with published or locally compiled models based on the official [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0).
 
 <a id="directory"></a>
 ## Directory structure
@@ -56,10 +56,10 @@ yolov5/
 |---|---|---|---|---|
 | X5 | n-v7.0, s/m/l/x-v2.0, s/m/l/x-v7.0 | supported | supported | all nine historical Python variants; C++ build/run per `runtime/cpp/` |
 | S100 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board not-run; Python 640/F32 |
-| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | host bindings checked | not-supported | converted detection; board not-run; Python 640/F32 |
+| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
+| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | host bindings checked | not-supported | converted detection; board validation pending; Python 640/F32 |
 | S600 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board not-run; Python 640/F32 |
+| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
 
 Python and C++ entries use the target-specific artifacts listed above. Prepare the selected variant and its matching board SDK before running; choose `bus.jpg` for X5 and `kite.jpg` for the S100/S600 672×672 model. Dataset scoring follows the [evaluator](evaluator/README.md).
 
@@ -70,12 +70,12 @@ The Python X5 path uses one packed NV12 input and defaults to direct stretch; S 
 
 | target | variant | Python | C++ | artifact / board status |
 |---|---|---|---|---|
-| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .bin; board accuracy and performance not-run |
-| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
-| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
-| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
+| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.bin` via `model/download.sh --task segment` |
+| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
+| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
+| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
 
-The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Prepare target-specific artifacts as described in [Model preparation](model/README.md#segment-preparation). These segmentation artifacts are unpublished; no artifact download URL or release checksum exists.
+The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Download precompiled v7.0 segmentation binaries via `bash samples/vision/yolov5/model/download.sh --task segment --target <target> --variant <size>-v7.0` (see [Model preparation](model/README.md#segment-preparation)) or build locally via the [conversion guide](conversion/README.md#segment-v7).
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -97,22 +97,17 @@ python3 -m samples.vision.yolov5.runtime.python.main \
 
 The first command writes `samples/vision/yolov5/model/yolov5n_tag_v7.0_detect_640x640_bayese_nv12.bin` and prints an observed digest; publisher SHA-256 is unknown. The second reads `test_data/bus.jpg`, writes `test_data/result_unified.jpg`, prints detection arrays, and exits `0` on success. For S100, replace both target/variant with `--target s100 --variant x-672`; its file is `model/s100/yolov5x_672x672_nv12.hbm` and the default image is `test_data/kite.jpg`.
 
-For detection, `--list-models` prints manifest entries; for segmentation it lists manual model paths. `--dry-run` requires an explicit target and reports the target protocol without loading SDK or model data. Runtime and `run.sh` never download or install anything.
+For detection, `--list-models` prints manifest entries; for segmentation it lists download URLs and paths. `--dry-run` requires an explicit target and reports the target protocol without loading SDK or model data. Runtime and `run.sh` never download or install anything.
 
 <a id="segment-quickstart"></a>
 ## Instance segmentation quick start
 
-From the repository root, export and compile the chosen v7.0 segmentation weights using the [conversion guide](conversion/README.md#segment-v7). Prepare and verify the actual artifact with its local manifest according to [model preparation](model/README.md#segment-preparation). For this X5 example set `artifact` to the verified .bin path; run the final command on X5.
+From the repository root, download and verify the X5 n model, then run inference on the board. For local builds see [conversion](conversion/README.md#segment-v7) and [model preparation](model/README.md#segment-preparation).
 
 ```bash
 target=x5
 size=n
-extension=bin
-# Replace with the compiled artifact path from the conversion guide.
-artifact=/path/to/compiled/model.bin
-mkdir -p "samples/vision/yolov5/model/$target"
-cp "$artifact" "samples/vision/yolov5/model/$target/yolov5$size-seg.$extension"
-
+bash samples/vision/yolov5/model/download.sh --task segment --target "$target" --variant "${size}-v7.0"
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target "$target" --variant "${size}-v7.0" --test-img samples/vision/yolov5/test_data/bus.jpg --img-save-path samples/vision/yolov5/test_data/result_seg_python.jpg
 ```
 
@@ -123,7 +118,7 @@ cmake --build "samples/vision/yolov5/runtime/cpp/build/$target" --parallel
 bash samples/vision/yolov5/runtime/cpp/run.sh --task segment --target "$target" --variant "${size}-v7.0" --test-img samples/vision/yolov5/test_data/bus.jpg --label-file samples/vision/yolov5/test_data/coco_classes.names --output samples/vision/yolov5/test_data/result_seg_cpp.jpg
 ```
 
-For S100, S100P and S600 set `target` to `s100`, `s100p` or `s600`, `extension=hbm`, and `artifact` to that target's verified .hbm. For s/m/l/x weights set `size` to the corresponding letter. The same Python command and C++ build/launch commands work on the corresponding board. To inspect all four target plans without hardware or model files, run:
+For S100, S100P and S600 set `target` to `s100`, `s100p` or `s600`. For s/m/l/x weights set `size` to the corresponding letter. The same Python command and C++ build/launch commands work on the corresponding board. To inspect all four target plans without hardware or model files, run:
 
 ```bash
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target x5 --variant n-v7.0 --dry-run
@@ -144,7 +139,7 @@ Segmentation returns original-image XYXY boxes, confidences, contiguous COCO cla
 <a id="entry-points"></a>
 ## Entry points
 
-- [`model/README.md`](./model/README.md): published detection assets and manual segmentation paths and checksums.
+- [`model/README.md`](./model/README.md): published detection and segmentation paths and checksums.
 - [`runtime/python/README.md`](./runtime/python/README.md): parser, stages, target-specific tensor contracts, and API example.
 - [`runtime/cpp/README.md`](./runtime/cpp/README.md): C++ detection and segmentation build and run contract.
 - [`conversion/README.md`](./conversion/README.md): X5 YAML configurations and export/compile commands.

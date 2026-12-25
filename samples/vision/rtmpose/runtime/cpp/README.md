@@ -36,7 +36,7 @@ Use CMake ≥3.16, GCC 11+, OpenCV 4 development packages (`core`, `imgproc`, `i
 <a id="build"></a>
 ## Build
 
-From the repository root on the board. Replace x5 in both build path and `RDK_TARGET` for S. Only X5 defines `RTMPOSE_X5`. Use explicit targets at configure time.
+From the repository root on the board. Replace `x5` in the build path, `RDK_TARGET`, and `RTMPOSE_BIN` for S targets. Only X5 defines `RTMPOSE_X5`. Use explicit targets at configure time.
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -48,12 +48,11 @@ export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 <a id="run"></a>
 ## Run
 
-From the repository root use [manual preparation](../../model/README.md) and copy the X5 body graph to the path below. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
-
-On S boards, follow the [download instructions](../../model/README.md), replace `x5` with the actual target and use the matching HBM file.
+From the repository root on S100/S100P/S600, fetch a verified model with [model/download.sh](../../model/README.md) (e.g. `$D/models/rtmpose_body_17_s100.hbm`). On X5, build locally with [conversion](../../conversion/README.md) and place the `.bin` at the path below. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
 
 ```bash
 export D="$HOME/rtmpose-work"
+export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/cpp/run.sh --image datasets/coco/assets/bus.jpg --model-path "$MODEL" --no-save
 bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
@@ -61,6 +60,7 @@ bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --dry-run --bbox '[[4
 
 ```bash
 export D="$HOME/rtmpose-work"
+export RTMPOSE_BIN="$D/cpp-x5/rtmpose"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/cpp/run.sh --target x5 --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
 ```
@@ -80,7 +80,7 @@ Use separate option and value tokens. `--list-models` lists this build target.
 | `--score-thres` | float | `0.3` | Draw peaks ≥ threshold in [0,1] |
 | `--output-dir` | path | `outputs` | Destination for pose.png |
 | `--no-save` | flag | `false` | Print only |
-| `--list-models` | flag | `false` | List local build profiles |
+| `--list-models` | flag | `false` | List supported profiles for this build target |
 | `--dry-run` | flag | `false` | Check arguments without inference |
 
 <a id="interface-lifecycle"></a>

@@ -14,22 +14,34 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
 
 // resolved at run time so the binary also starts on machines without the BPU runtime
 #define BPU_FUNCS(X) \
-    X(hbDNNInitializeFromFiles) X(hbDNNGetModelNameList) X(hbDNNGetModelHandle) X(hbDNNGetInputCount) \
+    X(hbDNNInitializeFromFiles) X(hbDNNRelease) X(hbDNNGetModelNameList) X(hbDNNGetModelHandle) X(hbDNNGetInputCount) \
     X(hbDNNGetOutputCount) X(hbDNNGetInputTensorProperties) X(hbDNNGetOutputTensorProperties) X(hbDNNInfer) \
-    X(hbDNNWaitTaskDone) X(hbDNNReleaseTask) X(hbDNNGetErrorDesc) X(hbSysAllocCachedMem) X(hbSysFlushMem)
+    X(hbDNNWaitTaskDone) X(hbDNNReleaseTask) X(hbDNNGetErrorDesc) X(hbSysAllocCachedMem) X(hbSysFreeMem) X(hbSysFlushMem)
 
 struct bpu_api {
 #define X(f) decltype(&::f) f = nullptr;
     BPU_FUNCS(X)
 #undef X
+    void * h = nullptr;
+    bpu_api() = default;
+    bpu_api(const bpu_api &) = delete;
+    bpu_api & operator=(const bpu_api &) = delete;
+
+    ~bpu_api() {
+        if (h) {
+            dlclose(h);
+        }
+    }
+
     bool load() {
-        void * h = dlopen("libdnn.so", RTLD_NOW | RTLD_GLOBAL);
+        h = dlopen("libdnn.so", RTLD_NOW | RTLD_GLOBAL);
         if (!h) {
             LOG_ERR("bpu: %s\n", dlerror());
             return false;
@@ -51,8 +63,33 @@ struct bpu_model {
 
 struct mtmd_bpu_vit::impl {
     bpu_api api;
+    std::vector<hbPackedDNNHandle_t> packed_handles;
     std::vector<bpu_model> models;
     std::mutex mtx; // tensors are shared between calls
+
+    void release_all() {
+        for (auto & m : models) {
+            if (api.hbSysFreeMem && m.in.sysMem[0].virAddr) {
+                api.hbSysFreeMem(&m.in.sysMem[0]);
+                m.in.sysMem[0] = {};
+            }
+            if (api.hbSysFreeMem && m.out.sysMem[0].virAddr) {
+                api.hbSysFreeMem(&m.out.sysMem[0]);
+                m.out.sysMem[0] = {};
+            }
+        }
+        models.clear();
+        for (auto packed : packed_handles) {
+            if (api.hbDNNRelease && packed) {
+                api.hbDNNRelease(packed);
+            }
+        }
+        packed_handles.clear();
+    }
+
+    ~impl() {
+        release_all();
+    }
 
     const bpu_model * find(int w, int h) const {
         for (const auto & m : models) {
@@ -84,8 +121,11 @@ struct mtmd_bpu_vit::impl {
             hbPackedDNNHandle_t packed = nullptr;
             const char ** names = nullptr;
             int32_t n = 0;
-            if (!check(api.hbDNNInitializeFromFiles(&packed, &path, 1), path) ||
-                !check(api.hbDNNGetModelNameList(&names, &n, packed), "hbDNNGetModelNameList")) {
+            if (!check(api.hbDNNInitializeFromFiles(&packed, &path, 1), path)) {
+                return false;
+            }
+            packed_handles.push_back(packed);
+            if (!check(api.hbDNNGetModelNameList(&names, &n, packed), "hbDNNGetModelNameList")) {
                 return false;
             }
             for (int32_t i = 0; i < n; i++) {
@@ -123,8 +163,12 @@ struct mtmd_bpu_vit::impl {
         }
         m.h = is[2];
         m.w = is[3];
-        if (!check(api.hbSysAllocCachedMem(&m.in.sysMem[0], ip.alignedByteSize), "input alloc (raise ION memory in srpi-config?)") ||
-            !check(api.hbSysAllocCachedMem(&m.out.sysMem[0], op.alignedByteSize), "output alloc (raise ION memory in srpi-config?)")) {
+        if (!check(api.hbSysAllocCachedMem(&m.in.sysMem[0], ip.alignedByteSize), "input alloc (raise ION memory in srpi-config?)")) {
+            return false;
+        }
+        if (!check(api.hbSysAllocCachedMem(&m.out.sysMem[0], op.alignedByteSize), "output alloc (raise ION memory in srpi-config?)")) {
+            api.hbSysFreeMem(&m.in.sysMem[0]);
+            m.in.sysMem[0] = {};
             return false;
         }
         LOG_INF("bpu: loaded vision encoder %s for %dx%d images\n", name, m.w, m.h);
@@ -165,25 +209,27 @@ struct mute_stdout {
 };
 
 mtmd_bpu_vit * mtmd_bpu_vit::get() {
-    static mtmd_bpu_vit * inst = []() -> mtmd_bpu_vit * {
+    // Register the owner after loading libdnn so its SDK calls finish before
+    // the library is unloaded. The public pointer is a non-owning view.
+    static const auto owner = []() -> std::unique_ptr<impl> {
         const char * files = std::getenv("MTMD_BPU_VIT");
         if (!files || !*files) {
             return nullptr;
         }
-        auto * v = new mtmd_bpu_vit();
-        v->p = new impl();
-        bool ok;
-        {
-            mute_stdout mute;
-            ok = v->p->init(files);
-        }
-        if (!ok) {
+        std::unique_ptr<impl> backend(new impl());
+        mute_stdout mute;
+        if (!backend->init(files)) {
             LOG_ERR("bpu: initialisation failed, using the CPU vision encoder\n");
-            return nullptr; // the process keeps running, the small leak is harmless
+            return nullptr;
         }
-        return v;
+        return backend;
     }();
-    return inst;
+    static mtmd_bpu_vit instance = [] {
+        mtmd_bpu_vit view;
+        view.p = owner.get();
+        return view;
+    }();
+    return owner ? &instance : nullptr;
 }
 
 std::pair<int, int> mtmd_bpu_vit::pick_size(int w, int h) const {
@@ -228,7 +274,9 @@ bool mtmd_bpu_vit::encode(const float * rgb, int w, int h, int n_embd, std::vect
             }
         }
     }
-    api.hbSysFlushMem(&m.in.sysMem[0], HB_SYS_MEM_CACHE_CLEAN);
+    if (!p->check(api.hbSysFlushMem(&m.in.sysMem[0], HB_SYS_MEM_CACHE_CLEAN), "hbSysFlushMem (input)")) {
+        return false;
+    }
 
     hbDNNTaskHandle_t task = nullptr;
     hbDNNInferCtrlParam ctrl;
@@ -242,7 +290,9 @@ bool mtmd_bpu_vit::encode(const float * rgb, int w, int h, int n_embd, std::vect
     if (!ok) {
         return false;
     }
-    api.hbSysFlushMem(&m.out.sysMem[0], HB_SYS_MEM_CACHE_INVALIDATE);
+    if (!p->check(api.hbSysFlushMem(&m.out.sysMem[0], HB_SYS_MEM_CACHE_INVALIDATE), "hbSysFlushMem (output)")) {
+        return false;
+    }
 
     // [1, C, H, W] -> one row of C values per image token, tokens in raster order
     get_strides(m.out.properties, st);

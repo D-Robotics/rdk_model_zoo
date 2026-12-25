@@ -7,19 +7,19 @@
 
 下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 获取方式 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashp · .hbm |
 
 请用 `bash download.sh --list-models` 查看全部 40 个候选路径，也可传入 `--target x5` 等具体目标板只列出该板的 10 个路径。10 个变体包括五个 MSMT17 训练的 `yolo26{n,s,m,l,x}-reid` 模型和五个 Market-1501 微调的 `yolo26{n,s,m,l,x}-reid-market` 模型。
 
 <a id="directory"></a>
 ## 目录结构
 
-`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
+`artifacts.py` 定义全部目标板/变体清单与文件名，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
 
 <a id="preparation"></a>
 ## 显式准备
@@ -32,7 +32,7 @@ bash download_model.sh --target x5 --variant n --dry-run
 bash download_model.sh --target x5 --variant n
 ```
 
-使用 Market-1501 变体时改为 `--variant n-market`，脚本自动选择对应文件，例如 `yolo26n-reid-market.bpu_bayese_448x448_nv12.bin`。使用 S100、S100P 或 S600 时同时替换目标板和 `.bin`/`.hbm` 后缀及对应的 march 后缀。
+使用 Market-1501 变体时改为 `--variant n-market`，脚本会自动解析对应文件（例如 `yolo26n-reid-market.bpu_bayese_448x448_nv12.bin`）。使用 S100、S100P 或 S600 时将 `--target x5` 替换为 `s100`、`s100p` 或 `s600`。
 
 <a id="accompanying-files"></a>
 ## 附属文件

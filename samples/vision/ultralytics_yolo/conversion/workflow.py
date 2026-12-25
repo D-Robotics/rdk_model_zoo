@@ -197,7 +197,7 @@ def build_mapper_parser(
     )
     parser.add_argument(
         "--calibration-resize", choices=("stretch", "letterbox", "letterbox-round"), default="stretch",
-        help="Use letterbox-round for YOLOv5 v7 segmentation or letterbox for truncated dimensions.",
+        help="Resize mode for calibration images: stretch, letterbox (truncated dimensions), or letterbox-round (rounded dimensions).",
     )
     parser.add_argument(
         "--calibration-interpolation", choices=("nearest", "linear"), default="linear",

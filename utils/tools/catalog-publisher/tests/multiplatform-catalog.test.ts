@@ -159,10 +159,13 @@ describe("multi-platform variant catalog", () => {
     // Hand Landmarker adds a palm and landmark pair per board, without benchmark rows.
     // YOLO26 ReID adds ten variants on each of four boards.
     // XFeat adds one artifact per supported board. Its measurements live in Web.
+    // YOLO26 SemSeg adds five variants on each of four boards (20),
+    // YOLOv5 v7.0 segmentation adds five per board (20), and YOLOv9c/e
+    // direct-LTRB segmentation adds four new S100/S100P/S600 variants (44 total).
     const xfeat = catalog.models.find((model) => model.id === "xfeat");
     expect(xfeat?.variants?.map((v) => v.hardware).sort()).toEqual(["s100", "s100p", "s600", "x5"]);
     expect(catalog.models).toHaveLength(66);
-    expect(variants).toHaveLength(972);
+    expect(variants).toHaveLength(1016);
     expect(catalog.models.flatMap((model) => model.benchmarks)).toHaveLength(760);
     expect(new Set(variants.map((variant) => variant.hardware)))
       .toEqual(new Set(["x5", "s100", "s100p", "s600", "x3"]));
@@ -309,7 +312,8 @@ describe("multi-platform variant catalog", () => {
     // The 2026-11-02 native conversions added six more download-only variants
     // (X5 n-v7 and s-v2, and the same two sizes on S100 and S600): 50 variants.
     // S100P native n-v7 and s-v2 add two more: 52 variants.
-    expect(yolov5.variants).toHaveLength(52);
+    // YOLOv5 v7.0 segmentation adds 20 published OSS variants (5 x 4 boards): 72 variants.
+    expect(yolov5.variants).toHaveLength(72);
     expect((yolov5.variants ?? []).reduce((count, variant) => count + variant.benchmarks.length, 0)).toBe(49);
 
     // An asset listed twice in the X5 manifest is silently collapsed by the
@@ -338,8 +342,9 @@ describe("multi-platform variant catalog", () => {
     // 252 after the 2026-11-05 ResNet archive build; 256 after DStereo published
     // its X5 v2.7 BIN together with the other reviewed additions.
     expect(new Set(x5Entries).size).toBe(x5Entries.length);
-    expect(x5Entries).toHaveLength(269);
+    expect(x5Entries).toHaveLength(281);
     expect(x5Entries.filter((entry) => entry.startsWith("yolo26_reid:"))).toHaveLength(10);
+    expect(x5Entries.filter((entry) => entry.startsWith("yolo26_semseg:"))).toHaveLength(5);
     expect(x5Entries).toContain("xfeat:xfeat_x5.bin");
     expect(x5Entries).toContain("dstereo:DStereoV2.7_int16.bin");
     expect(x5Entries).toContain("sddf:sddf-s-sf-glu-bpu.bin");

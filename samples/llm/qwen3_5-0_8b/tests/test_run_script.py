@@ -63,6 +63,22 @@ class RunScriptTests(unittest.TestCase):
         self.assertEqual(out[out.index("--host") + 1], "127.0.0.1")
         self.assertIn('{"customJson":"{\\"tools\\":[]}"}', out)
 
+    def test_missing_arguments_and_mmproj_fail_cleanly(self):
+        r_ask = self.run_sh("ask")
+        self.assertEqual(r_ask.returncode, 2)
+        self.assertIn("usage:", r_ask.stderr)
+        r_see = self.run_sh("see")
+        self.assertEqual(r_see.returncode, 2)
+        self.assertIn("usage:", r_see.stderr)
+        (self.models / "mmproj-F16.gguf").unlink()
+        r_mmproj = self.run_sh("serve")
+        self.assertEqual(r_mmproj.returncode, 1)
+        self.assertIn("vision projector not found", r_mmproj.stderr)
+        (self.bin / "llama-bench").unlink()
+        r_bench = self.run_sh("bench")
+        self.assertEqual(r_bench.returncode, 1)
+        self.assertIn("llama-bench missing", r_bench.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

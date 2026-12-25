@@ -35,7 +35,8 @@ The table lists models published for this sample. Each cell shows the available 
 | YOLOv5u | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv8 / YOLO11 | detect / seg / pose / cls | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv9 | detect | t/s/m/c/e | t/s/m/c/e | t/s/m/c/e | s/m/c/e |
-| YOLOv9 | seg | c/e | c/e | c/e | — |
+| YOLOv9 | seg (DFL) | c/e | c/e | c/e | — |
+| YOLOv9 | seg (`--direct-ltrb`) | c/e | c/e | c/e | c/e |
 | YOLOv10 | detect | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x |
 | YOLO12 | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv13 | detect | n/s/l/x | — | — | — |
@@ -94,11 +95,11 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 <a id="v9-direct-seg"></a>
 ### YOLOv9c/e instance segmentation with direct box distances
 
-The published matrix describes DFL models. For manual c/e exports on X5, S100, S100P and S600, follow [conversion](conversion/README.md#v9-direct-seg) and [model preparation](model/README.md#v9-direct-seg). Run from the sample directory on S600. Add `--dry-run` to check the path on a host.
+[Download the published c/e models](model/README.md#v9-direct-seg) or [compile them locally](conversion/README.md#v9-direct-seg). Run from the sample directory on S600. Add `--dry-run` to check the path on a host.
 
 ```bash
 bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
-  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
 

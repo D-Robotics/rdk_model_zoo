@@ -67,8 +67,17 @@ The historical procedure below did not pin an upstream commit or ship a checkpoi
 conversion/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── yolov5_detect_bayese_640x640_nchw.yaml  # Configuration
-└── yolov5_detect_bayese_640x640_nv12.yaml  # Configuration
+├── UPSTREAM_NOTICE.md  # Upstream repository and license notice
+├── licenses/  # Upstream license copies
+├── export_v7_seg.py  # YOLOv5 v7.0 segmentation ONNX exporter
+├── compile_v7_seg.py  # YOLOv5 v7.0 segmentation PTQ compiler wrapper
+├── prepare_native.py  # Native detection conversion helper
+├── prepare_s.py  # S-series detection conversion helper
+├── converted_targets_20261103.json  # Converted detection metadata
+├── recipes/  # S-series conversion recipes
+├── tests/  # Host unit tests
+├── yolov5_detect_bayese_640x640_nchw.yaml  # X5 NCHW configuration
+└── yolov5_detect_bayese_640x640_nv12.yaml  # X5 NV12 configuration
 ```
 
 <a id="toolchain-targets"></a>
@@ -576,7 +585,7 @@ In the X5 OE 1.2.8-py310 or S OpenExplorer 3.7.0 container, run:
 ```bash
 python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
   --onnx seg-n/model.onnx --manifest seg-n/manifest.json \
-  --cal-images /data/coco-train-calibration --val-images /data/coco/val2017 \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" \
   --output seg-n-x5
 ```
 
@@ -589,4 +598,4 @@ Use a separate output per target and replace `x5` with `s100`, `s100p` or `s600`
 | s100p | nash-m | hb_compile | O2 |
 | s600 | nash-p | hb_compile | O2 |
 
-The generated configuration and intermediate files remain in the output workspace. The compiler wrapper writes `conversion-manifest.json` with the artifact filename and SHA-256; copy that standalone artifact to the corresponding location in the [model guide](../model/README.md#preparation). X5 uses raw RGB float32 0–255 NCHW calibration with scale 1/255. S uses normalized RGB float32 NCHW NPY calibration. Compiled artifacts must expose four float32 NHWC outputs; inspect metadata with `hrt_model_exec model_info --model_file FILE.bin` (X5) or `hb_model_info FILE.hbm` (S). Verify one model and packed NV12 input on X5 or Y/UV planes on S. Use the [evaluator](../evaluator/README.md#command) to validate both box and mask AP before relying on the artifact.
+The generated configuration and intermediate files remain in the output workspace. The compiler wrapper writes `conversion-manifest.json` with the artifact filename and SHA-256; copy that standalone artifact to the corresponding location in the [model guide](../model/README.md#segment-preparation). X5 uses raw RGB float32 0–255 NCHW calibration with scale 1/255. S uses normalized RGB float32 NCHW NPY calibration. Compiled artifacts must expose four float32 NHWC outputs; inspect metadata with `hrt_model_exec model_info --model_file FILE.bin` (X5) or `hb_model_info FILE.hbm` (S). Verify one model and packed NV12 input on X5 or Y/UV planes on S. Use the [evaluator](../evaluator/README.md#command) to validate both box and mask AP before relying on the artifact.

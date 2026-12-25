@@ -17,19 +17,19 @@
 <a id="directory"></a>
 ## 目录
 
-所有生成物放到仓库外。
+`download.sh` 将参数转发给 `download.py`，从发布清单（`docs/release/{x5,s}/models.yaml`）解析下载地址和 SHA-256。所有下载或编译产物均保存在仓库目录之外。
 
-在 S100 上从仓库根目录下载模型和两张示例图。其他板卡的文件名见上表。
+<a id="preparation"></a>
+## 下载与本地编译
+
+在仓库根目录下载已校验模型（需安装 `PyYAML`；下载时校验 SHA-256 且不覆盖哈希不匹配的已有文件）。支持 `--target {x5,s100,s100p,s600}`、`--output-dir DIR` 以及可选 `--with-images`（同步下载示例图 `ref.png`/`tgt.png`）。
 
 ```bash
 export D="$HOME/xfeat-work"
 bash samples/vision/xfeat/model/download.sh --target s100 --output-dir "$D/s100/compiled" --with-images
 ```
 
-<a id="preparation"></a>
-## 本地编译
-
-按[导出与校准步骤](../conversion/README_cn.md)准备输入，在对应 OE 中从仓库根目录编译。重试时使用新的输出目录。
+如需自行编译，按[导出与校准步骤](../conversion/README_cn.md)准备输入，并在对应 OE 中从仓库根目录执行编译。重试时使用新的输出目录。
 
 ```bash
 export D="$HOME/xfeat-work"

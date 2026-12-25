@@ -28,6 +28,22 @@ class ShellEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             result = run(S / 'runtime/python/run.sh', 'cls', '--platform', 's100', '--dry-run')
             self.assertIn('[dry-run]', result)
+            bundle_dir = Path(directory) / 'yolo26n_seg_rdk_model'
+            bundle_dir.mkdir()
+            (bundle_dir / 'yolo26n_seg_bayese_640x640_nv12.bin').write_bytes(b'bin')
+            (bundle_dir / 'tail.onnx').write_bytes(b'onnx')
+            (bundle_dir / 'metadata.yaml').write_text(
+                'task: segment\nimgsz: [640, 640]\nnames:\n  0: person\nargs:\n  format: rdk\n',
+                encoding='utf-8',
+            )
+            bundle_out = run(
+                S / 'runtime/python/run.sh',
+                '--platform', 'x5',
+                '--model-path', str(bundle_dir),
+                '--dry-run',
+            )
+            self.assertIn('[dry-run]', bundle_out)
+            self.assertIn('task=seg', bundle_out)
 
 
 if __name__ == '__main__':

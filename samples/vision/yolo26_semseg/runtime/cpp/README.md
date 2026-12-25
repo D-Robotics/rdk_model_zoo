@@ -15,12 +15,12 @@ inc/ exposes semseg.hpp, cli.hpp and backend.hpp. src/ implements the stages, CL
 <a id="supported-boards"></a>
 ## Supported boards and validation
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Runtime | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
 <a id="dependencies"></a>
 ## Dependencies
@@ -32,7 +32,7 @@ CMake 3.16+, C++17, OpenCV 4.x, X5 libdnn or S libdnn and hbucp.
 
 Native `RDK_TARGET=auto` calls Python `resolve_target()`. X5 sets `RDK_EXPECT_X5` and requires `dnn/hb_sys.h`. S100, S100P and S600 set `RDK_EXPECT_UCP` and require `hb_ucp_sys.h`. The header probe rejects both stacks visible, neither visible or a mismatch with the target.
 
-Run from this directory. Cross builds require an explicit target and matching sysroot.
+Run from this directory after placing the matching compiled artifact under `../../model/<target>/` (see [model preparation](../../model/README.md)). Cross builds require an explicit target and matching sysroot.
 
 ```bash
 bash ../../model/download.sh --target x5
@@ -70,10 +70,7 @@ Each Yolo26SemSeg owns SDK tensors until destruction. preprocess takes CV_8UC3, 
 
 PNG IDs are 0–149 at 640×640. JSON reports milliseconds per stage and aggregate frames per wall-clock second, excluding image I/O.
 
-All 20/20 combinations passed the 100-image Python/C++ pixel comparison (zero differing pixels) and the one- and two-stream benchmarks (Runtime and C++ end-to-end) with the current sample implementation.
-
-- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) were measured with this sample's evaluator on all 2,000 validation images.
-- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs whose artifact SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax), and the 100-image parity checks confirmed zero differing pixels for all 11 combinations.
+All 20 target/variant combinations were evaluated on ADE20K val (2,000 images, 584,497,884 valid pixels), verified for zero pixel differences between Python and C++ across 100 images, and benchmarked with 1- and 2-stream Runtime and C++ end-to-end runs.
 
 Runtime shows median FPS over three runs with 1/2 submission threads. C++ shows aggregate FPS for 1/2 streams from in-memory BGR to class IDs, excluding file I/O. CPU and BPU governors used performance mode. Temperatures span all thermal zones sampled before and after runs.
 

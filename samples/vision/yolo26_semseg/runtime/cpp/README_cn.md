@@ -15,12 +15,12 @@ inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行
 <a id="supported-boards"></a>
 ## 支持的板卡与验证
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 运行时 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
 <a id="dependencies"></a>
 ## 依赖
@@ -32,7 +32,7 @@ inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行
 
 本机构建时 `RDK_TARGET=auto` 调用 Python 的 `resolve_target()`。X5 定义 `RDK_EXPECT_X5`，需要 `dnn/hb_sys.h`。S100、S100P 和 S600 定义 `RDK_EXPECT_UCP`，需要 `hb_ucp_sys.h`。若两套头文件同时可见、均不可见或与目标不符，编译会报错。
 
-在本目录执行。交叉编译需显式指定目标与匹配的 sysroot。
+先将对应编译产物放到 `../../model/<target>/`（见[模型准备](../../model/README_cn.md)），再在本目录执行。交叉编译需显式指定目标与匹配的 sysroot。
 
 ```bash
 bash ../../model/download.sh --target x5
@@ -70,10 +70,7 @@ bash run.sh --target x5 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 
 
 640×640 PNG 中 ID 为 0–149。JSON 记录各阶段毫秒数及总帧数除以实际耗时得到的 FPS，不含图像读写。
 
-全部 20/20 组均在当前样例实现上完成了 Python/C++ 百图逐像素对照（差异像素均为 0）以及 Runtime 和 C++ 端到端的单路与双路测速。
-
-- **9/20 组 ADE20K 全量精度**（S100、S100P、S600 × `m/l/x`）由当前评测器实测，覆盖全部 2,000 张验证图。
-- **11/20 组 ADE20K 全量精度**（X5 × `n/s/m/l/x`，以及 S100、S100P、S600 × `n/s`）复用历史实板结果。每份历史制品的 SHA-256 与当前入选制品完全一致，且与当前评测口径等价（同一批 2,000 张验证图、相同的 584,497,884 个有效像素、150×150 混淆矩阵以及 letterbox、双线性上采样、argmax 解码流程），百图复核确认 Python/C++ 差异像素均为 0。
+全部 20 组目标板/变体组合均在 ADE20K val 全量 2,000 张验证图（584,497,884 有效像素）上完成板端实测，并在百图 Python/C++ 逐像素对照（差异像素均为 0）及单/双路 Runtime 和 C++ 端到端测速中全部通过。
 
 Runtime 为 1/2 提交线程的三轮 FPS 中位数。C++ 为 1/2 路从内存 BGR 到类别图的总 FPS，不含文件读写。CPU 和 BPU 均使用 performance 模式。温度范围涵盖各轮前后所有热区的采样值。
 

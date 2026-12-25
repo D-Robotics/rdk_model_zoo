@@ -9,7 +9,7 @@ Run YOLOv5 object detection with the X5 or S model protocol. `YOLOv5Task` loads 
 
 Converted profiles `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have independent filenames and exact manifest identities. Defaults remain X5 `n-v7.0` and S `x-672`. New models use 640×640 nearest-neighbor stretch and three NHWC float32 raw heads; new S F32 outputs bypass legacy dequantization. New S profiles bind the Python runtime; the historical C++ S32/672 adapter is incompatible. Board performance, accuracy and execution remain pending.
 
-YOLOv5 v7.0 instance segmentation uses the standalone `YOLOv5Segmentation` class on X5, S100, S100P and S600. The n/s/m/l/x segmentation variants require manually prepared artifacts.
+YOLOv5 v7.0 instance segmentation uses the standalone `YOLOv5Segmentation` class on X5, S100, S100P and S600. Download the n/s/m/l/x variants using [the model guide](../../model/README.md#segment-preparation).
 
 <a id="directory"></a>
 ## Directory structure
@@ -60,7 +60,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target x5 --va
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s100 --variant n-v7.0 --model-path samples/vision/yolov5/model/s100/yolov5n-seg.hbm
 ```
 
-Use `--list-models --task segment` to show the expected manual paths for all variants and boards. For custom segmentation artifacts, provide `--model-path` without an asset ID. All targets use centered letterbox to 640×640 with pad value 114. X5 uses packed NV12; S uses split Y `(1,640,640,1)` and UV `(1,320,320,2)`. The three packed heads are NHWC `(1,80,80,351)`, `(1,40,40,351)`, and `(1,20,20,351)`; the prototype is `(1,160,160,32)`. X5 may add singleton axes to output metadata. Supported integer outputs require valid SCALE metadata and are converted to F32 before decode. Board execution and accuracy for these manually prepared variants require validation.
+Use `--list-models --task segment` to show the published paths and URLs for all variants and boards. For custom segmentation artifacts, provide `--model-path` without an asset ID. All targets use centered letterbox to 640×640 with pad value 114. X5 uses packed NV12; S uses split Y `(1,640,640,1)` and UV `(1,320,320,2)`. The three packed heads are NHWC `(1,80,80,351)`, `(1,40,40,351)`, and `(1,20,20,351)`; the prototype is `(1,160,160,32)`. X5 may add singleton axes to output metadata. Supported integer outputs require valid SCALE metadata and are converted to F32 before decode. Explicit `--model-path` overrides are reported as `manual` by `--dry-run`.
 
 <a id="parameters"></a>
 ## Parameters
@@ -85,7 +85,7 @@ Use `--list-models --task segment` to show the expected manual paths for all var
 | `--strides` | comma int list | `[8, 16, 32]` | three output strides |
 | `--priority` | int | `0` | scheduler priority 0..255 |
 | `--bpu-cores` | int list | `[0]` | nonnegative BPU indexes |
-| `--list-models` | flag | `false` | print detection manifest references or segmentation manual paths without SDK |
+| `--list-models` | flag | `false` | print detection manifest references or segmentation paths without SDK |
 | `--dry-run` | flag | `false` | explicit target only; print selection/protocol without SDK |
 
 `--list-models` and `--dry-run` are mutually exclusive. Invalid user/runtime conditions return `2`.

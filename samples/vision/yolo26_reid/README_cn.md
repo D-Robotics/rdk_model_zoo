@@ -23,12 +23,12 @@ tests/          主机回归测试
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 运行时 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashp · .hbm |
 
 全部 40 个目标板/变体组合均提供 Python 与 C++ 实现。下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
 
@@ -47,12 +47,12 @@ bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/person.jpg --output result
 ```
 
-命令退出码为 0，先打印解析出的目标板与制品路径，再打印 512 个浮点数的 JSON 数组，并写出 `result/embedding.json`，其中向量模长为 1。使用 Market-1501 变体时将 `--variant n` 换成 `--variant n-market`，并使用对应的 `yolo26n-reid-market...` 制品名。追加 `--no-save` 可只打印特征而不创建 `result`。
+命令退出码为 0，先打印解析出的目标板与制品路径，再打印 512 个浮点数的 JSON 数组，并写出 `result/embedding.json`，其中向量模长为 1。使用 Market-1501 变体时将 `--variant n` 换成 `--variant n-market`（或 `s-market`/`m-market`/`l-market`/`x-market`）。追加 `--no-save` 可只打印特征而不创建 `result`。
 
 <a id="expected-results"></a>
 ## 预期结果与参考测量
 
-全部 40/40 个目标板/变体组合均在板端完成了 Market-1501 全量评测（3,368 张查询图与 15,913 张有效图库图）、百图 Python/C++ 一致性检查以及单/双路板端测速。全部 40/40 组合的 mAP 降幅均低于 5.0 pp（区间 -0.89 到 +4.83 pp），无任何组合被隔离。全部 40/40 组合的百图最小余弦相似度均不低于 0.9999999999999994。下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。 百图余弦由留存的 Python float32 与 C++ float64 向量在双精度下重新归一化后复算。
+全部 40/40 个目标板/变体组合均在板端完成了 Market-1501 全量评测（3,368 张查询图与 15,913 张有效图库图）、百图 Python/C++ 一致性检查以及单/双路板端测速。全部 40/40 组合的 mAP 降幅均低于 5.0 pp（区间 -0.89 到 +4.83 pp），百图 Python/C++ 最小余弦相似度均不低于 0.9999999999999994。
 
 Python 运行时先打印解析出的目标板与制品路径，然后以 JSON 数组打印 512 个浮点数。`result/embedding.json` 保存同一数组并附带换行。整数输出会先按量化参数反量化，再在 float64 下做 L2 归一化；检索时使用归一化向量的余弦相似度或平方欧氏距离。输出不包含类别分数、检测框或置信度阈值。
 
@@ -153,7 +153,7 @@ HRT FPS 为使用 `hrt_model_exec` 测得的板端运行时单/双路吞吐。C+
 
 下列说明依次覆盖模型下载、Python 推理、C++ 测速、转换、精度评测与示例输入。
 
-[model](model/README_cn.md) · [runtime/python](runtime/python/README_cn.md) · [runtime/cpp](runtime/cpp/README_cn.md) · [conversion](conversion/README_cn.md) · [evaluator](evaluator/README_cn.md)
+[model](model/README_cn.md) · [runtime/python](runtime/python/README_cn.md) · [runtime/cpp](runtime/cpp/README_cn.md) · [conversion](conversion/README_cn.md) · [evaluator](evaluator/README_cn.md) · [test_data](test_data/README_cn.md)
 
 <a id="license"></a>
 ## 许可证

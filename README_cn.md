@@ -8,7 +8,7 @@
 
   <p align="center">
     <a href="https://d-robotics.github.io/rdk_model_zoo/"><img src="https://img.shields.io/badge/在线模型目录-浏览全部模型-F05023?style=flat-square" alt="在线模型目录"></a>
-    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.0.1-1F2937?style=flat-square" alt="Release v2.0.1"></a>
+    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-1F2937?style=flat-square" alt="Release v2.1.0"></a>
     <a href="https://github.com/D-Robotics/rdk_model_zoo/stargazers"><img src="https://img.shields.io/github/stars/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="GitHub Stars"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="Apache-2.0 License"></a>
   </p>
@@ -110,7 +110,7 @@ python3 main.py \
 
 | 领域 | 数量 | 代表模型 | 索引入口 |
 | :--- | :---: | :--- | :--- |
-| **计算机视觉** | 51 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
+| **计算机视觉** | 56 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
 | **大语言模型** | 5 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B、Qwen3.5-0.8B（X5） | [`samples/llm/`](./samples/llm) |
 | **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |

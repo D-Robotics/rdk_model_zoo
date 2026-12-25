@@ -11,6 +11,7 @@ SRC=$W/src/llama.cpp
 export X5_CROSS_ROOT=$W/cross
 NINJA=$W/cross/usr/bin/ninja
 TARGETS="llama-cli llama-server llama-bench llama-mtmd-cli llama-quantize llama-completion"
+HOST_TARGETS="$TARGETS llama-perplexity"
 COMMON=(-G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
         -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF)
 
@@ -32,7 +33,7 @@ a55() { # $1=build dir, rest = extra flags
 }
 host() {
   cmake -S "$SRC" -B "$W/build/host" "${COMMON[@]}"
-  cmake --build "$W/build/host" -j "${J:-32}" --target $TARGETS
+  cmake --build "$W/build/host" -j "${J:-32}" --target $HOST_TARGETS
 }
 case "${1:-all}" in
   a55)        patch_bpu; a55 a55 -DMTMD_BPU=ON -DMTMD_BPU_INCLUDE="$W/dnn_include" ;;

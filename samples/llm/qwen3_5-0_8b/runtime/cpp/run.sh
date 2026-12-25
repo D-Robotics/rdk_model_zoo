@@ -26,12 +26,24 @@ case $cmd in
   chat|ask|see|serve|web|ollama|bench) ;;
   *) echo "unknown command: $cmd" >&2; sed -n 2,11p "$0" >&2; exit 1 ;;
 esac
-[ -x "$B/llama-cli" ] || { echo "programs not found in $B: run ./build.sh first" >&2; exit 1; }
+req_bin=llama-cli
+case $cmd in
+  see) req_bin=llama-mtmd-cli ;;
+  serve|web|ollama) req_bin=llama-server ;;
+  bench) req_bin=llama-bench ;;
+esac
+[ -x "$B/$req_bin" ] || { echo "programs not found in $B ($req_bin missing): run ./build.sh first" >&2; exit 1; }
 [ -f "$MODEL" ] || { echo "model not found: $MODEL; run ../../model/download_model.sh first" >&2; exit 1; }
 case $cmd in
+  see|serve|web|ollama)
+    [ -f "$MMPROJ" ] || { echo "vision projector not found: $MMPROJ; run ../../model/download_model.sh all first" >&2; exit 1; } ;;
+esac
+case $cmd in
   chat)  exec "$B/llama-cli" "${COMMON[@]}" "${THINKING[@]}" "$@" ;;
-  ask)   exec "$B/llama-cli" "${COMMON[@]}" "${THINKING[@]}" -st --no-display-prompt -n "${N:-512}" -p "$1" < /dev/null ;;
-  see)   # a one-off question needs only the model that fits this picture; loading all of them takes 12 s more
+  ask)   [ $# -ge 1 ] || { echo "usage: $0 ask \"question\"" >&2; exit 2; }
+         exec "$B/llama-cli" "${COMMON[@]}" "${THINKING[@]}" -st --no-display-prompt -n "${N:-512}" -p "$1" < /dev/null ;;
+  see)   [ $# -ge 1 ] || { echo "usage: $0 see photo.jpg [\"question\"]" >&2; exit 2; }
+         # a one-off question needs only the model that fits this picture; loading all of them takes 12 s more
          if [ -n "${MTMD_BPU_VIT:-}" ]; then MTMD_BPU_VIT=$(python3 - "$1" "$MTMD_BPU_VIT" 2>/dev/null <<'PY' || echo "$MTMD_BPU_VIT"
 import math, re, sys
 from PIL import Image
@@ -49,7 +61,8 @@ PY
   web|ollama)
          L=${LLM_PORT:-8080}; H=${HOST:-127.0.0.1}; W=${1:-11434}
          if [ "$(curl -s -m 2 "127.0.0.1:$W/")" = "Ollama is running" ]; then
-           IP=$(hostname -I | awk '{print $1}'); echo "already running"; curl -sf -m 2 "http://$IP:$L/health" >/dev/null && echo "chat window:      http://$IP:$L"; echo "for Ollama apps:  http://$IP:$W"; echo "to stop it:       pkill -f ollama_api.py"; exit 0; fi
+           IP=127.0.0.1; [ "$H" = 127.0.0.1 ] || IP=$(hostname -I | awk '{print $1}')
+           echo "already running"; curl -sf -m 2 "http://127.0.0.1:$L/health" >/dev/null && echo "chat window:      http://$IP:$L"; echo "for Ollama apps:  http://$IP:$W"; echo "to stop it:       pkill -f ollama_api.py"; exit 0; fi
          if (exec 3<>"/dev/tcp/127.0.0.1/$W") 2>/dev/null; then echo "port $W is used by another program; pick one, for example:  $0 web 11500" >&2; exit 1; fi
          if ! curl -sf "127.0.0.1:$L/health" >/dev/null; then
            echo "loading the model, about 20 s"; LOG=${LOG_DIR:-/tmp}/qwen35-serve.log; HOST=$H "$0" serve "$L" > "$LOG" 2>&1 & P=$!; trap 'kill $P 2>/dev/null' EXIT

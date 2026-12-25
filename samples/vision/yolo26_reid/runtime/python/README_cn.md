@@ -27,7 +27,7 @@ bash run.sh --help
 bash run.sh --target x5 --dry-run
 bash ../../model/download.sh --target x5
 bash run.sh --target x5 --variant n --output result
-bash run.sh --target x5 --variant n --test-img test_data/person.jpg --no-save
+bash run.sh --target x5 --variant n --test-img ../../test_data/person.jpg --no-save
 ```
 
 成功标准为退出码 0：先输出解析出的目标板与制品路径，再输出 512 个浮点数的 JSON 数组，并在允许写盘时生成新的 `result/embedding.json`。使用 `--output DIR` 指定新目录；若目录已存在会抛出 `FileExistsError`，除非传入 `--no-save`。`--no-save` 仍把结果打印到标准输出，但不创建目录或文件。

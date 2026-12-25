@@ -75,9 +75,15 @@ describe("production catalog naming", () => {
     for (const task of tasks) {
       expect(["object-detection", "instance-segmentation", "pose-estimation",
         "image-classification", "monocular-depth-estimation",
-        "oriented-bounding-box-detection", "person-reidentification"]).toContain(task);
+        "oriented-bounding-box-detection", "person-reidentification",
+        "semantic-segmentation"]).toContain(task);
     }
     expect(tasks.has("oriented-bounding-box-detection")).toBe(true);
+    const semseg = (yolo26?.variants ?? []).filter((variant) => variant.task === "semantic-segmentation");
+    expect(semseg).toHaveLength(20);
+    for (const hardware of ["x5", "s100", "s100p", "s600"]) {
+      expect(semseg.filter((variant) => variant.hardware === hardware)).toHaveLength(5);
+    }
     const reid = (yolo26?.variants ?? []).filter((variant) => variant.task === "person-reidentification");
     expect(reid).toHaveLength(40);
     for (const hardware of ["x5", "s100", "s100p", "s600"]) {

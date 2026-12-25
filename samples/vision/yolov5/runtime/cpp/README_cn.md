@@ -7,7 +7,7 @@
 以及同一编译单元内由编译期目标宏选择的 X5 HB-DNN 与 S UCP 后端）；
 `inc/cli.hpp` 与 `src/cli.cpp` 负责命令行、证据 dump 写入器与渲染输出；
 `src/main.cpp` 构造模型、执行 `predict` 并报告。发布事实由 `launcher.py`
-通过 `samples.vision.yolov5.runtime.python.model_binding` 解析；原生二进制
+通过 `samples.vision.yolov5.runtime.python.cli` 解析；原生二进制
 不会根据文件名猜测布局。
 
 <a id="overview"></a>
@@ -106,9 +106,8 @@ manifests 中精确的 `--asset-id` 一起给出。预期产物为 `result.jpg`�
 <a id="segment-v7"></a>
 ### YOLOv5 v7 实例分割
 
-X5、S100、S100P、S600 使用 640×640 分割协议，按[转换说明](../../conversion/README_cn.md)手动准备
+X5、S100、S100P、S600 使用 640×640 分割协议，按[模型说明](../../model/README_cn.md#segment-preparation)下载或[自行转换](../../conversion/README_cn.md)
 `model/<target>/yolov5n-seg.bin`（X5）或 `yolov5n-seg.hbm`（S 系列）。
-制品未发布，板端精度与性能待验证。
 
 ```bash
 samples/vision/yolov5/runtime/cpp/run.sh --task segment --target x5 --dry-run

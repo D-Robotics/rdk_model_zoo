@@ -15,14 +15,12 @@
 <a id="environment"></a>
 ## 环境
 
-使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S UCP/DNN 3.13.6 的兼容 RDK OS 镜像。 缺少基础包时用 `python3 -m pip install numpy opencv-python`。SDK 仅板端使用，列举和预览仅依赖标准库。
+使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S UCP/DNN 3.13.6 的兼容 RDK OS 镜像。缺少基础包时用 `python3 -m pip install numpy opencv-python`。SDK 仅板端使用，列举和预览仅依赖标准库。
 
 <a id="usage"></a>
 ## 使用
 
-在仓库根按[手动准备](../../model/README_cn.md)编译，将 X5 人体模型复制到下列路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
-
-在 S 系列板端按[下载说明](../../model/README_cn.md)取得模型，将示例中的 `x5` 改为实际板型，并使用对应的 HBM 路径。
+在仓库根按[模型说明](../../model/README_cn.md)准备模型：X5 需本地编译并复制到下列路径，S 系列可通过 `model/download.py` 下载预编译 `.hbm` 并将示例中的 `x5` 替换为实际目标板及对应路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -50,7 +48,7 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 | `--score-thres` | float | `0.3` | 仅绘制达到阈值的点，阈值范围 [0,1] |
 | `--output-dir` | path | `outputs` | pose.png 输出目录 |
 | `--no-save` | flag | `false` | 仅打印 |
-| `--list-models` | flag | `false` | 列出编译配置档 |
+| `--list-models` | flag | `false` | 列出支持的目标板与变体配置 |
 | `--dry-run` | flag | `false` | 只检查参数 |
 
 <a id="results"></a>

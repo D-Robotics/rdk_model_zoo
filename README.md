@@ -8,7 +8,7 @@
 
   <p align="center">
     <a href="https://d-robotics.github.io/rdk_model_zoo/"><img src="https://img.shields.io/badge/Web_Catalog-Explore-F05023?style=flat-square" alt="Web Model Catalog"></a>
-    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.0.1-1F2937?style=flat-square" alt="Release v2.0.1"></a>
+    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-1F2937?style=flat-square" alt="Release v2.1.0"></a>
     <a href="https://github.com/D-Robotics/rdk_model_zoo/stargazers"><img src="https://img.shields.io/github/stars/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="GitHub Stars"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="Apache-2.0 License"></a>
   </p>
@@ -110,7 +110,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 
 | Domain | Count | Representative Models | Entry |
 | :--- | :---: | :--- | :--- |
-| **Vision** | 51 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
+| **Vision** | 56 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
 | **LLM / VLM** | 5 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B, Qwen3.5-0.8B (X5) | [`samples/llm/`](./samples/llm) |
 | **Speech** | 3 | ASR (Wav2Vec2 / XLSR53), Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |

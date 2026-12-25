@@ -15,7 +15,7 @@ Use `main.py` or `run.sh` for the CLI, `cli.py` for options, `preprocessing.py` 
 <a id="environment"></a>
 ## Environment
 
-Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10, NumPy 1.23+ and OpenCV 4.6+. Reserve several GB on the host for OE, intermediates and 3.69 MB per calibration image. MNN time grows quadratically with the point limit.
+Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10+, NumPy 1.23+, and OpenCV 4.6+. MNN time grows quadratically with `--max-kpts`.
 
 ```bash
 sudo apt-get install python3-numpy python3-opencv
@@ -24,7 +24,7 @@ sudo apt-get install python3-numpy python3-opencv
 <a id="usage"></a>
 ## Usage
 
-From the repository root with a [local S100 model](../../model/README.md). Omit image1 for extraction.
+From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md), call `XFeat.predict` and `match`:
 
 ```bash
 export D="$HOME/xfeat-work"
@@ -59,7 +59,7 @@ Exit 0 prints JSON with the model SHA-256. Single input writes `features.json` w
 <a id="integration-example"></a>
 ## Integration
 
-From the repository root with a [local S100 model](../../model/README.md). Omit image1 for extraction.
+From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md), call `XFeat.predict` and `match`:
 
 ```python
 from pathlib import Path

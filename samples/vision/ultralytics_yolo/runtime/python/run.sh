@@ -19,16 +19,23 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MAIN_SCRIPT="${SCRIPT_DIR}/main.py"
 
-TASK="${1:-detect}"
-case "${TASK}" in
-  -*) TASK="detect" ;;
-  *) shift || true ;;
-esac
-
 if ! command -v python3 >/dev/null 2>&1; then
   echo "[Error] python3 is required." >&2
   exit 1
 fi
 
 # Prepare the selected model explicitly before inference; main.py owns options.
-exec python3 "${MAIN_SCRIPT}" --task "${TASK}" "$@"
+# Only translate a leading positional task name (e.g. `bash run.sh seg ...`).
+# Forwarding flags directly preserves omitted `--task` so RDK bundles can infer
+# the task from metadata.yaml while non-bundle runs still default to `detect`.
+if [ $# -eq 0 ]; then
+  exec python3 "${MAIN_SCRIPT}"
+fi
+case "$1" in
+  -*) exec python3 "${MAIN_SCRIPT}" "$@" ;;
+  *)
+    TASK="$1"
+    shift
+    exec python3 "${MAIN_SCRIPT}" --task "${TASK}" "$@"
+    ;;
+esac

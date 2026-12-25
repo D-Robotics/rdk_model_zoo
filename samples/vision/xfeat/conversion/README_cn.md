@@ -10,12 +10,12 @@
 <a id="directory"></a>
 ## 目录
 
-使用 `export.py` 导出静态 ONNX，使用 `compile.py` 生成校准数据和 YAML 并调用 OE。
+使用 `export.py` 导出静态 ONNX，使用 `calibration.py` 生成校准增广图，使用 `compile.py` 生成校准数据和 YAML 并调用 OE。
 
 <a id="toolchain-targets"></a>
 ## 工具链
 
-X5 OE 1.2.8 (`hb_mapper`), S OE 3.7.0 (`hb_compile`).
+X5 OE 1.2.8（`hb_mapper`），S OE 3.7.0（`hb_compile`）。
 
 | Target | march | opset | NV12 | Python / C++ |
 | --- | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 <a id="artifacts"></a>
 ## 产物路径
 
-`$D/export{11,17}/model.onnx` → `$D/<target>/compiled/xfeat_<target>.bin` (X5) / `.hbm` (S).
+`$D/export{11,17}/model.onnx` → `$D/<target>/compiled/xfeat_<target>.bin`（X5）/ `.hbm`（S）。
 
 <a id="known-gaps"></a>
 ## 部署检查

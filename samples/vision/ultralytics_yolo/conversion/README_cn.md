@@ -36,6 +36,7 @@ conversion/
 ├── mapper.py  # Python 脚本
 ├── mapper_s.py  # Python 脚本
 ├── mapper_x5.py  # Python 脚本
+├── prepare_x5_onnx.py  # X5 ONNX 预处理辅助脚本
 ├── requirements.txt  # 源码或数据文件
 ├── verify_ltrb.py  # 直接距离输出校验
 └── workflow.py  # Python 脚本
@@ -46,7 +47,7 @@ conversion/
 若 X5 配方要求无文件头的 float32 NCHW 数据，在仓库根目录执行以下命令。输入为 100 个相同形状的 `.npy` 文件，输出目录必须尚不存在。保留包含源文件和输出 SHA-256 的清单。
 
 ```bash
-python3 utils/py_utils/x5_calibration.py /data/calib-npy /data/calib-raw --shape 1 3 640 640 --count 100 > calibration.json
+python3 utils/py_utils/x5_calibration.py "$CALIB_NPY_DIR" "$CALIB_RAW_DIR" --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>
@@ -58,7 +59,7 @@ python3 utils/py_utils/x5_calibration.py /data/calib-npy /data/calib-raw --shape
 传入已经存在的绝对 `.pt` 路径以选择本地导出权重。可以在本目录运行，
 也可以给权重和输出传绝对路径。
 
-第二步使用对应的 D-Robotics OpenExplore 工具链环境。训练/导出环境推荐
+第二步使用对应的 D-Robotics OpenExplorer 工具链环境。训练/导出环境推荐
 Ubuntu 22.04 + Python 3.10（训练用 CUDA GPU，先确认
 `torch.cuda.is_available()` 为 True）。`.pt` 权重应使用
 `ultralytics/ultralytics` 仓库训练（仓库内 `pip install -e .` 安装），或直接
@@ -432,12 +433,12 @@ python samples/vision/ultralytics_yolo/conversion/mapper.py \
 
 ```bash
 python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
-  --weights /models/yolov9c-seg.pt --opset 17 --output /work/v9c \
+  --weights /models/yolov9c-seg.pt --opset 17 --output "$WORK_DIR/v9c" \
   --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
-  --annotation /data/coco/annotations/instances_val2017.json
+  --annotation "$COCO_ROOT/annotations/instances_val2017.json"
 ```
 
-在目标 OpenExplore 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。X5 上的 YOLOv9e-Seg 使用最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。X5 上的 YOLOv9c-Seg 及 S 系列上的两个变体均使用自动校准。
+在目标 OpenExplorer 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。X5 上的 YOLOv9e-Seg 使用最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。X5 上的 YOLOv9c-Seg 及 S 系列上的两个变体均使用自动校准。
 
 | Platform | Opset | March | Compiler |
 |---|---|---|---|
@@ -448,8 +449,8 @@ python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
 
 ```bash
 python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
-  --platform s600 --onnx /work/v9c/model.onnx --manifest /work/v9c/manifest.json \
-  --cal-images /data/calibration --val-images /data/coco/val2017 --output /work/v9c-s600
+  --platform s600 --onnx "$WORK_DIR/v9c/model.onnx" --manifest "$WORK_DIR/v9c/manifest.json" \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" --output "$WORK_DIR/v9c-s600"
 ```
 
 核对 `conversion-manifest.json`、`work/` 内的 YAML 和 OE 报告。制品应有十个 NHWC float32 输出，包含三组分类、边距和系数图（通道数为 80/4/32），以及 160 × 160 × 32 原型张量。每份制品使用前需在对应板卡验证。
@@ -550,7 +551,7 @@ YOLOv8/YOLO11 检测使用三层 DFL 输出契约；YOLO26 检测使用直接 LT
 
 ## 故障排查
 
-* **找不到 `hb_mapper` 或 `hb_compile`：** 加载对应 OpenExplore 环境，先
+* **找不到 `hb_mapper` 或 `hb_compile`：** 加载对应 OpenExplorer 环境，先
   执行表中的工具检查命令。板端镜像不是编译器环境。
 * **ONNX 是动态尺寸、非 float32 或多输入：** 重新导出静态 batch-one、
   NCHW 图。输入契约不明确时 Mapper 会在写标定前停止。
@@ -650,7 +651,7 @@ worker 使用任务默认校准数据集完成 INT8 编译，并直接下载
 
 ### 编译环境
 
-模型转换请在 x86 Linux 主机的 OpenExplore 环境中完成，不建议在板端安装编译工具链。
+模型转换请在 x86 Linux 主机的 OpenExplorer 环境中完成，不建议在板端安装编译工具链。
 
 - OE 资源入口（docker+OE开发包）：<https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>
 - OE 工具链在线手册：<https://toolchain.d-robotics.cc/>
