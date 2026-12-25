@@ -106,9 +106,8 @@ manifests 中精确的 `--asset-id` 一起给出。预期产物为 `result.jpg`�
 <a id="segment-v7"></a>
 ### YOLOv5 v7 实例分割
 
-X5、S100、S100P、S600 使用 640×640 分割协议，按[转换说明](../../conversion/README_cn.md)手动准备
+X5、S100、S100P、S600 使用 640×640 分割协议，按[模型说明](../../model/README_cn.md#segment-preparation)下载或[自行转换](../../conversion/README_cn.md)
 `model/<target>/yolov5n-seg.bin`（X5）或 `yolov5n-seg.hbm`（S 系列）。
-制品未发布，板端精度与性能待验证。
 
 ```bash
 samples/vision/yolov5/runtime/cpp/run.sh --task segment --target x5 --dry-run

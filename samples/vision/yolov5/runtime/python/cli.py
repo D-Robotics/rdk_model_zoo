@@ -183,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--no-save', action='store_true', help='Skip writing the annotated image.')
     parser.add_argument('--target', choices=('auto', 'x5', 's100', 's100p', 's600'), default='auto')
     parser.add_argument('--variant', help='Detection: historical X5 n/s/m/l/x-v7.0 or s/m/l/x-v2.0; S x-672; converted native profiles. Segmentation: n/s/m/l/x-v7.0 (default n-v7.0).')
-    parser.add_argument('--asset-id', help='Exact published detection asset reference; omit for manual segmentation.')
+    parser.add_argument('--asset-id', help='Exact published detection asset reference; omit for segmentation.')
     parser.add_argument('--model-path', help='Prepared model path; segmentation accepts a custom local artifact.')
     parser.add_argument('--test-img', help='Default X5 bus.jpg; S kite.jpg from sample test_data.')
     parser.add_argument('--label-file', default=str(SAMPLE_DIR / 'test_data/coco_classes.names'))
@@ -229,7 +229,7 @@ def validate_options(args) -> None:
     """
     if args.task in ('segment', 'seg'):
         if args.asset_id is not None:
-            raise ValueError('Segmentation artifacts require manual preparation; omit --asset-id.')
+            raise ValueError('Segmentation uses --variant or --model-path; omit --asset-id.')
         if args.resize_type not in (None, 1):
             raise ValueError('Segmentation requires --resize-type 1 (letterbox).')
         if tuple(args.anchors) != ANCHORS:
@@ -291,7 +291,7 @@ class SegmentationSelection:
 
 
 def resolve_segmentation(target, variant=None, model_path=None):
-    """Resolve a local, manually prepared 640-square YOLOv5 v7.0 segmentation artifact."""
+    """Resolve a published or custom 640-square YOLOv5 v7.0 segmentation artifact."""
     target = resolve_target(target)
     variant = variant or "n-v7.0"
     if variant not in SEGMENT_VARIANTS:
@@ -360,20 +360,26 @@ def list_segmentation_models(target):
     return 0
 
 
+def segmentation_artifact_status(selection, model_path):
+    """Only a default path with a published URL is downloadable."""
+    if model_path is not None:
+        return "manual"
+    filename = SEGMENT_FILENAMES[(selection.target, selection.variant)]
+    for asset in list_segmentation_assets(selection.target):
+        if asset.filename == filename and asset.url:
+            return "download"
+    return "manual"
+
+
 def dry_run_segmentation(selection, image_path, args):
     """Print the segmentation artifact plan without accessing files or hardware."""
-    asset = None
-    try:
-        asset = resolve_segmentation_asset(selection.target, variant=selection.variant).asset
-    except ValueError:
-        asset = None
     print(json.dumps(dict(task="segment", target=selection.target,
                           variant=selection.variant, model_path=str(selection.model_path),
                           test_img=str(image_path), input_size=640, resize_type=1,
                           score_threshold=args.score_thres, nms_threshold=args.nms_thres,
                           max_det=args.max_det or 100,
                           input_protocol="packed_nv12_640" if selection.target == "x5" else "split_nv12_640",
-                          artifact_status="download" if (asset and asset.url) else "manual",
+                          artifact_status=segmentation_artifact_status(selection, args.model_path),
                           board_status="not-run"), indent=2))
     return 0
 

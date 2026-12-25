@@ -87,3 +87,29 @@ class ManualSegmentation(unittest.TestCase):
             self.assertIn('s600/yolov9c-seg.hbm', text)
             self.assertIn('s600/yolov9e-seg.hbm', text)
             self.assertIn('model-zoo-web.oss-cn-beijing.aliyuncs.com', text)
+
+    def test_all_and_listing_include_both_yolov9_heads(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from samples.vision.ultralytics_yolo.model import download
+
+        for target in ('x5', 's100', 's100p', 's600'):
+            profile = cli.resolve_platform(target)
+            with redirect_stdout(StringIO()) as listing:
+                cli.print_model_listing(profile)
+            direct = [cli.direct_ltrb_manifest_asset(profile, size) for size in 'ce']
+            for asset in direct:
+                self.assertEqual(listing.getvalue().count(asset.reference), 1)
+            for family in (None, 'yolov9', 'yolo11'):
+                argv = ['download.py', '--platform', target, '--dry-run', '--all']
+                if family:
+                    argv.extend(['--family', family])
+                with self.subTest(target=target, family=family), patch('sys.argv', argv), \
+                        redirect_stdout(StringIO()) as out:
+                    self.assertEqual(download.main(), 0)
+                    urls = [line.strip() for line in out.getvalue().splitlines()
+                            if line.strip().startswith('https://')]
+                    for asset in direct:
+                        self.assertEqual(urls.count(asset.url), int(family != 'yolo11'))
+                    if family == 'yolov9':
+                        self.assertEqual(len(urls), 6 if target == 's600' else 9)

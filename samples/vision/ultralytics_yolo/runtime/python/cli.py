@@ -442,7 +442,7 @@ S_FAMILIES: Dict[str, FamilySpec] = {
     "yolov9": _spec("yolov9", (TASK_DETECT, TASK_SEG), _YOLOV9_SIZES, "s",
                     task_sizes={TASK_SEG: ("c", "e")},
                     size_platforms={"t": ("s100", "s100p")},
-                    notes="YOLOv9 segmentation is published on S100/S100P only."),
+                    notes="YOLOv9 DFL segmentation is available on S100/S100P. Direct LTRB also supports S600."),
     "yolov10": _spec("yolov10", (TASK_DETECT,), ("n", "s", "m", "b", "l", "x"), "n",
                      notes="YOLOv10 is NMS-free."),
     "yolo11": _spec("yolo11", (TASK_DETECT, TASK_SEG, TASK_POSE, TASK_CLS),
@@ -987,7 +987,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help='Compiled model, X5 RDK export directory or metadata.yaml. Overrides the resolved '
                              'default path and is never downloaded.')
     parser.add_argument('--direct-ltrb', action='store_true',
-                        help='Use a manual 640x640 YOLOv9c/e COCO segmentation export instead of the published DFL model.')
+                        help='Use a published 640x640 YOLOv9c/e direct segmentation model or a compatible --model-path.')
     parser.add_argument('--asset-id', default=None,
                         help='Exact existing manifest reference group:sample:filename; '
                              'use --list-models to inspect references.')
@@ -1093,6 +1093,9 @@ def print_model_listing(profile: PlatformProfile) -> None:
     print(f"  default NMS IoU : {profile.nms_thres}")
     print("  C++ sources     : detect/classify/pose/segment; board verification separate")
     print("  direct-ltrb seg : yolov9 seg(c/e) --direct-ltrb (download via model/download.py --direct-ltrb)")
+    for size in ('c', 'e'):
+        record = direct_ltrb_manifest_asset(profile, size)
+        print(f'      --direct-ltrb --model-size {size}: {record.reference}')
     print("  published assets:")
     for entry in family_listing(profile):
         tasks = ", ".join(
@@ -1252,7 +1255,8 @@ def print_dry_run(profile: PlatformProfile, args, plan: dict) -> None:
         return
     print(f"  family          : {args.family}")
     if getattr(args, 'direct_ltrb', False):
-        print("  box encoding    : direct LTRB (manual, COCO 80)")
+        source = "manual" if plan["explicit"] else "published"
+        print(f"  box encoding    : direct LTRB ({source}, COCO 80)")
     print(f"  model file      : {plan['filename']}")
     if plan.get('asset_reference'):
         print(f"  asset reference : {plan['asset_reference']}")

@@ -1,5 +1,6 @@
 """CLI discovery runs without board SDKs."""
 
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 import subprocess
@@ -37,6 +38,16 @@ class Entry(TestCase):
                             r"rdk_s100p/yolo26_semseg/\S+ sha256=[a-f0-9]{64} size_bytes=\d+",
                         )
 
+    def test_rejects_incomplete_manifest(self):
+        path = Path("x5/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin")
+        record = artifacts.published_asset(path)
+        for change in (dict(size_bytes=None), dict(size_bytes=0), dict(sha256=""), dict(url="")):
+            with self.subTest(change=change), patch.object(
+                artifacts, "resolve_asset", return_value=replace(record, **change)
+            ):
+                with self.assertRaisesRegex(ValueError, "Incomplete release manifest"):
+                    artifacts.published_asset(path)
+
     def test_install_checks_size_and_digest(self):
         with tempfile.TemporaryDirectory() as directory:
             dest = (
@@ -44,7 +55,8 @@ class Entry(TestCase):
                 / "x5"
                 / "yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin"
             )
-            url, digest, size = artifacts.describe(dest)
+            record = artifacts.published_asset(dest)
+            url, digest, size = record.url, record.sha256, record.size_bytes
 
             def fake_fetch(asset, path):
                 self.assertEqual(asset.url, url)

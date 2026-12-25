@@ -16,8 +16,17 @@ if [ ! -f "$DATA/zh.txt" ]; then # three pages of the RDK documentation (the fil
   for f in 08_FAQ/01_hardware_and_system.md 02_System_configuration/04_frequency_management.md 07_Advanced_development/04_toolchain_development/expert/user_guide.md; do
     curl -fsSL "https://raw.githubusercontent.com/D-Robotics/rdk_doc/HEAD/docs/$f"; done > "$DATA/zh.txt"
 fi
-for m in "$@"; do for t in wiki zh; do
-  log="$DATA/$(basename "$m" .gguf).$t.log"
-  "$B" -m "$m" -f "$DATA/$t.txt" -c 1024 --chunks 40 -t "${THREADS:-48}" -ngl 0 >"$log" 2>&1 || true
-  r=$(grep -oE "Final estimate: PPL = [0-9.]+ \+/- [0-9.]+" "$log" | tail -n 1 || echo "failed")
-  echo "$(basename "$m") $t $r"; done; done
+status=0
+for m in "$@"; do
+  for t in wiki zh; do
+    log="$DATA/$(basename "$m" .gguf).$t.log"
+    if "$B" -m "$m" -f "$DATA/$t.txt" -c 1024 --chunks 40 -t "${THREADS:-48}" -ngl 0 >"$log" 2>&1 &&
+       r=$(grep -oE 'Final estimate: PPL = [0-9]+([.][0-9]+)? \+/- [0-9]+([.][0-9]+)?[[:space:]]*$' "$log" | tail -n 1); then
+      echo "$(basename "$m") $t $r"
+    else
+      echo "ERROR: $m $t evaluation failed or produced no valid estimate. See $log" >&2
+      status=1
+    fi
+  done
+done
+exit "$status"

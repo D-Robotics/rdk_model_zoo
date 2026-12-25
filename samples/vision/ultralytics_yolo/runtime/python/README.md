@@ -119,7 +119,7 @@ Registered families and their decoder protocol:
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL or manual direct LTRB for seg |
+| `yolov9` | detect, seg | DFL or direct LTRB for seg (S600 requires direct LTRB) |
 | `yolov10` | detect | DFL; NMS-free decode on S-series |
 | `yolo11` | detect, seg, pose, cls | DFL (default family) |
 | `yolo12` | detect | DFL |
@@ -136,7 +136,7 @@ The Default column shows parser values. `null` means resolved later from platfor
 | `--task` | str | `detect` | detect/seg/pose/cls/obb, depending on family. For RDK bundles, omit this option to infer the task from `metadata.yaml`. |
 | `--family` | str | `null` | For single `.bin` or `.hbm` files, the CLI infers the family from the filename and falls back to `yolo11`. We recommend specifying `--family` for custom models. A value that conflicts with a recognized filename is rejected. RDK bundle directories use `metadata.yaml` for the task and decode mode independently of `--family`. |
 | `--model-size` | str | `null` | Family/task default from the published inventory; see model README. |
-| `--direct-ltrb` | flag | `false` | Manual YOLOv9c/e segmentation only. |
+| `--direct-ltrb` | flag | `false` | YOLOv9c/e segmentation, published or custom. |
 | `--model-path` | str | `null` | Local compiled `.bin`/`.hbm` file or, on RDK X5, an Ultralytics `format="rdk"` export directory, its `metadata.yaml` or a `<model>.bin` beside that file. Explicit paths never trigger a download. |
 | `--asset-id` | str | `null` | Exact group:sample:filename reference; constrains manifest selection. |
 | `--input-shape` | HxW | `null` | Fallback input H×W only when runtime metadata is absent. |
@@ -167,11 +167,11 @@ Non-classification tasks default to letterbox. YOLO26 classification defaults to
 <a id="v9-direct-seg"></a>
 ### YOLOv9c/e instance segmentation with direct box distances
 
-From the sample root, use `--direct-ltrb` only with a local YOLOv9c/e segmentation model from this exporter. The flag defaults to off, preserving the published DFL decoder. The direct contract fixes 640 × 640 letterbox, strides 8/16/32, 80 classes and 32 mask coefficients. Score defaults to 0.25 and NMS IoU to 0.70. Use `--dry-run` for a host path check.
+Run from the sample root. With `--direct-ltrb`, the runtime verifies the published c/e model and downloads it if missing. Use `--model-path` for a compatible local export. The flag defaults to off, preserving the published DFL decoder. The direct contract fixes 640 × 640 letterbox, strides 8/16/32, 80 classes and 32 mask coefficients. Score defaults to 0.25 and NMS IoU to 0.70. Use `--dry-run` for a host path check.
 
 ```bash
 bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
-  --model-path model/s600/yolov9c-seg.hbm --test-img test_data/bus.jpg \
+  --test-img test_data/bus.jpg \
   --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
 ```
 

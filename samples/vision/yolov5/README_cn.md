@@ -9,7 +9,7 @@ YOLOv5 是单阶段 anchor 检测器：CSPDarknet backbone 加 FPN+PAN 特征融
 
 新增转换规格 `s-v2.0-native-20261102`、`n-v7.0-native-20261102` 使用独立文件名与精确清单身份。X5 默认 `n-v7.0`、S 默认 `x-672` 均不变。新模型为 640×640，几何为最近邻直接拉伸，三个 NHWC float32 raw head；S 的新 F32 输出不执行旧制品的反量化。新 S 规格仅绑定 Python，历史 C++ S32/672 实现不适用。板端性能、精度和执行状态继续待实测。
 
-YOLOv5 v7.0 实例分割（n/s/m/l/x）在 anchor 检测器基础上增加 prototype 掩码分支，为每个实例输出二值掩码。Python 和 C++ 均提供四板 640×640 实例分割运行接口，制品需按官方 [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 手动转换准备。
+YOLOv5 v7.0 实例分割（n/s/m/l/x）在 anchor 检测器基础上增加 prototype 掩码分支，为每个实例输出二值掩码。Python 和 C++ 均提供四板 640×640 实例分割运行接口，制品可直接下载，也可按官方 [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 手动转换准备。
 
 <a id="directory"></a>
 ## 目录结构
@@ -97,22 +97,17 @@ python3 -m samples.vision.yolov5.runtime.python.main \
 
 第一条命令写入 `samples/vision/yolov5/model/yolov5n_tag_v7.0_detect_640x640_bayese_nv12.bin` 并打印观测 digest；发布 SHA-256 未知。第二条读取 `test_data/bus.jpg`，写入 `test_data/result_unified.jpg`，打印检测数组，成功退出码为 `0`。S100 可将两条命令改为 `--target s100 --variant x-672`；模型路径是 `model/s100/yolov5x_672x672_nv12.hbm`，默认图片是 `test_data/kite.jpg`。
 
-检测的 `--list-models` 只读清单，分割则列出手动准备路径；`--dry-run` 必须显式指定目标板卡，只输出协议，不加载 SDK 或模型。运行时和 `run.sh` 都不会下载或安装依赖。
+检测的 `--list-models` 只读清单，分割则列出下载地址和路径；`--dry-run` 必须显式指定目标板卡，只输出协议，不加载 SDK 或模型。运行时和 `run.sh` 都不会下载或安装依赖。
 
 <a id="segment-quickstart"></a>
 ## 实例分割快速体验
 
-在仓库根目录按[转换指南](conversion/README_cn.md#segment-v7)导出并编译所选 v7.0 分割权重。按[模型准备](model/README_cn.md#segment-preparation)使用本地清单核验实际制品。以下为 X5 示例，先将 `artifact` 替换为核验过的 .bin 路径，最后一条命令在 X5 板端执行。
+在仓库根目录执行以下命令，下载并校验 X5 的 n 模型，然后在板端推理。自行编译时请参考[转换指南](conversion/README_cn.md#segment-v7)和[模型准备](model/README_cn.md#segment-preparation)。
 
 ```bash
 target=x5
 size=n
-extension=bin
-# 替换为转换指南生成的编译制品路径。
-artifact=/path/to/compiled/model.bin
-mkdir -p "samples/vision/yolov5/model/$target"
-cp "$artifact" "samples/vision/yolov5/model/$target/yolov5$size-seg.$extension"
-
+bash samples/vision/yolov5/model/download.sh --task segment --target "$target" --variant "${size}-v7.0"
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target "$target" --variant "${size}-v7.0" --test-img samples/vision/yolov5/test_data/bus.jpg --img-save-path samples/vision/yolov5/test_data/result_seg_python.jpg
 ```
 
@@ -123,7 +118,7 @@ cmake --build "samples/vision/yolov5/runtime/cpp/build/$target" --parallel
 bash samples/vision/yolov5/runtime/cpp/run.sh --task segment --target "$target" --variant "${size}-v7.0" --test-img samples/vision/yolov5/test_data/bus.jpg --label-file samples/vision/yolov5/test_data/coco_classes.names --output samples/vision/yolov5/test_data/result_seg_cpp.jpg
 ```
 
-S100、S100P、S600 分别令 `target` 为 `s100`、`s100p`、`s600`，`extension=hbm`，并将 `artifact` 指向该板卡已核验的 .hbm 文件；s/m/l/x 权重对应将 `size` 改为同名字符。同一 Python 命令以及 C++ 构建/运行命令可在对应板卡上执行。无需板卡或模型文件即可查看四板运行计划：
+S100、S100P、S600 分别令 `target` 为 `s100`、`s100p`、`s600`；s/m/l/x 权重对应将 `size` 改为同名字符。同一 Python 命令以及 C++ 构建/运行命令可在对应板卡上执行。无需板卡或模型文件即可查看四板运行计划：
 
 ```bash
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target x5 --variant n-v7.0 --dry-run
@@ -144,7 +139,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s600 --
 <a id="entry-points"></a>
 ## 入口索引
 
-- [`model/README_cn.md`](./model/README_cn.md)：已发布检测制品、手动分割制品路径与校验值。
+- [`model/README_cn.md`](./model/README_cn.md)：已发布的检测和分割制品路径与校验值。
 - [`runtime/python/README_cn.md`](./runtime/python/README_cn.md)：参数解析器、三阶段和目标张量契约。
 - [`runtime/cpp/README_cn.md`](./runtime/cpp/README_cn.md)：C++ 检测与实例分割构建、运行说明。
 - [`conversion/README_cn.md`](./conversion/README_cn.md)：X5 YAML 与源转换命令。

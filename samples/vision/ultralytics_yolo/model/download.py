@@ -81,7 +81,7 @@ def default_tasks(profile: PlatformProfile) -> tuple:
 
 
 def iter_assets(profile: PlatformProfile):
-    """Yield every asset a platform publishes.
+    """Yield standard family/task/size triples. Direct heads use separate paths.
 
     Args:
         profile: Platform whose inventory is enumerated.
@@ -210,26 +210,28 @@ def main() -> int:
 
     try:
         targets = []
-        if args.direct_ltrb:
+        if args.direct_ltrb and args.all:
+            parser.error('--all already includes direct-LTRB models; omit --direct-ltrb.')
+        if not args.direct_ltrb:
+            for family, task, size in select_assets(args, profile):
+                filename = model_filename(profile, family, task, size)
+                targets.append((
+                    filename,
+                    os.path.join(model_directory(args.model_dir, profile), filename),
+                    manifest_asset(profile, family, task, size),
+                ))
+
+        # The same YOLOv9 task and size can have both DFL and direct heads.
+        if args.direct_ltrb or (args.all and args.family in (None, 'yolov9')):
             if args.family not in (None, 'yolov9'):
                 raise UnsupportedAssetError('--direct-ltrb supports --family yolov9 only.')
-            if args.task not in (None, 'seg'):
+            if args.direct_ltrb and args.task not in (None, 'seg'):
                 raise UnsupportedAssetError('--direct-ltrb supports --task seg only.')
-            sizes = ('c', 'e') if args.model_size is None else (args.model_size.strip().lower(),)
+            sizes = ('c', 'e') if args.all or args.model_size is None else (args.model_size,)
             for size in sizes:
                 asset = direct_ltrb_manifest_asset(profile, size)
                 path = direct_ltrb_model_path(args.model_dir, profile, size)
                 targets.append((os.path.basename(path), path, asset))
-        else:
-            selections = select_assets(args, profile)
-            for family, task, size in selections:
-                filename = model_filename(profile, family, task, size)
-                targets.append((
-                    filename,
-                    os.path.join(
-                        model_directory(args.model_dir, profile), filename),
-                    manifest_asset(profile, family, task, size),
-                ))
     except UnsupportedAssetError as exc:
         print(f"[Error] {exc}", file=sys.stderr)
         return 2

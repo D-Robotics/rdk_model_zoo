@@ -23,6 +23,7 @@ class Asset:
     format: str
     url: Optional[str]
     sha256: Optional[str]
+    size_bytes: Optional[int] = None
 
     @property
     def reference(self) -> str:
@@ -62,7 +63,8 @@ def list_assets(group: str, sample_id: str) -> tuple[Asset, ...]:
         if filename in filenames:
             raise ValueError(f'Duplicate asset filename in {group}:{sample_id}: {filename}.')
         filenames.add(filename)
-        result.append(Asset(group, sample_id, filename, row['format'], row.get('url'), row.get('sha256')))
+        result.append(Asset(group, sample_id, filename, row['format'], row.get('url'),
+                            row.get('sha256'), row.get('size_bytes')))
     return tuple(result)
 
 

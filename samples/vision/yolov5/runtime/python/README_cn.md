@@ -9,7 +9,7 @@
 
 新增转换规格 `s-v2.0-native-20261102`、`n-v7.0-native-20261102` 使用独立文件名与精确清单身份。X5 默认 `n-v7.0`、S 默认 `x-672` 均不变。新模型为 640×640，几何为最近邻直接拉伸，三个 NHWC float32 raw head；S 的新 F32 输出不执行旧制品的反量化。新 S 规格仅绑定 Python，历史 C++ S32/672 实现不适用。板端性能、精度和执行状态继续待实测。
 
-YOLOv5 v7.0 实例分割使用独立的 `YOLOv5Segmentation` 类，可适配 X5、S100、S100P、S600。n/s/m/l/x 五个分割规格需要手动准备制品。
+YOLOv5 v7.0 实例分割使用独立的 `YOLOv5Segmentation` 类，可适配 X5、S100、S100P、S600。n/s/m/l/x 五个分割规格均可按[模型说明](../../model/README_cn.md#segment-preparation)下载。
 
 <a id="directory"></a>
 ## 目录结构
@@ -60,7 +60,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target x5 --va
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s100 --variant n-v7.0 --model-path samples/vision/yolov5/model/s100/yolov5n-seg.hbm
 ```
 
-`--list-models --task segment` 列出四板五种规格的手动准备路径；自定义制品通过 `--model-path` 指定，无需 asset ID。各板均采用 640×640 居中 letterbox、填充值 114。X5 使用 packed NV12；S 使用 Y `(1,640,640,1)` 与 UV `(1,320,320,2)` 分离平面。三个 packed head 为 NHWC `(1,80,80,351)`、`(1,40,40,351)`、`(1,20,20,351)`，prototype 为 `(1,160,160,32)`。X5 输出元数据可能包含额外单例轴。整数输出需有效的 SCALE 元数据，并在解码前转换为 F32。这些手动准备的规格仍需板端执行与精度验证。
+`--list-models --task segment` 列出四板五种规格的下载地址和路径；自定义制品通过 `--model-path` 指定，无需 asset ID。各板均采用 640×640 居中 letterbox、填充值 114。X5 使用 packed NV12；S 使用 Y `(1,640,640,1)` 与 UV `(1,320,320,2)` 分离平面。三个 packed head 为 NHWC `(1,80,80,351)`、`(1,40,40,351)`、`(1,20,20,351)`，prototype 为 `(1,160,160,32)`。X5 输出元数据可能包含额外单例轴。整数输出需有效的 SCALE 元数据，并在解码前转换为 F32。显式指定 `--model-path` 时，`--dry-run` 将模型来源标记为 `manual`。
 
 <a id="parameters"></a>
 ## 参数
@@ -85,7 +85,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s100 --
 | `--strides` | comma int list | `[8, 16, 32]` | 三个输出 stride |
 | `--priority` | int | `0` | 0..255 调度优先级 |
 | `--bpu-cores` | int list | `[0]` | 非负 BPU 核编号 |
-| `--list-models` | flag | `false` | 不加载 SDK，打印检测清单或分割手动准备路径 |
+| `--list-models` | flag | `false` | 不加载 SDK，打印检测清单或分割下载地址和路径 |
 | `--dry-run` | flag | `false` | 需显式目标板卡，输出选择/协议，不加载 SDK |
 
 `--list-models` 与 `--dry-run` 互斥。用户或运行时错误返回 `2`。

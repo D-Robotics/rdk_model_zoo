@@ -113,8 +113,7 @@ from the manifest. Expect `result.jpg` (or `--output <file>`) plus, when
 
 X5, S100, S100P and S600 use a 640×640 segmentation protocol. Prepare
 `model/<target>/yolov5n-seg.bin` (X5) or `yolov5n-seg.hbm` (S series)
-manually using the [conversion guide](../../conversion/README.md).
-Artifacts are unpublished; board accuracy and performance are pending.
+using the [download guide](../../model/README.md#segment-preparation) or [compile locally](../../conversion/README.md).
 
 ```bash
 samples/vision/yolov5/runtime/cpp/run.sh --task segment --target x5 --dry-run

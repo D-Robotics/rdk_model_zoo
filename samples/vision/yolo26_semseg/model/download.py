@@ -5,29 +5,20 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from samples.vision.yolo26_semseg.model.artifacts import describe, show
+from samples.vision.yolo26_semseg.model.artifacts import published_asset, show
 from samples.vision.yolo26_semseg.runtime.python.cli import (
     MARCH,
     list_models,
     model_path,
 )
-from utils.py_utils.assets import Asset, download_asset
+from utils.py_utils.assets import download_asset
 
 
 def install(path):
     """Verify an existing copy or atomically install the selected release."""
-    url, digest, size = describe(path)
-    target = path.parent.name
-    asset = Asset(
-        "x5" if target == "x5" else "s",
-        "yolo26_semseg",
-        f"{target}/{path.name}",
-        path.suffix[1:],
-        url,
-        digest,
-    )
+    asset = published_asset(path)
     download_asset(asset, path)
-    if path.stat().st_size != size:
+    if path.stat().st_size != asset.size_bytes:
         raise ValueError("Artifact size mismatch")
 
 

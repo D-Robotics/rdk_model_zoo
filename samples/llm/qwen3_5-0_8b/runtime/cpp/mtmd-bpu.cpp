@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -28,8 +29,19 @@ struct bpu_api {
 #define X(f) decltype(&::f) f = nullptr;
     BPU_FUNCS(X)
 #undef X
+    void * h = nullptr;
+    bpu_api() = default;
+    bpu_api(const bpu_api &) = delete;
+    bpu_api & operator=(const bpu_api &) = delete;
+
+    ~bpu_api() {
+        if (h) {
+            dlclose(h);
+        }
+    }
+
     bool load() {
-        void * h = dlopen("libdnn.so", RTLD_NOW | RTLD_GLOBAL);
+        h = dlopen("libdnn.so", RTLD_NOW | RTLD_GLOBAL);
         if (!h) {
             LOG_ERR("bpu: %s\n", dlerror());
             return false;
@@ -110,26 +122,19 @@ struct mtmd_bpu_vit::impl {
             const char ** names = nullptr;
             int32_t n = 0;
             if (!check(api.hbDNNInitializeFromFiles(&packed, &path, 1), path)) {
-                release_all();
                 return false;
             }
             packed_handles.push_back(packed);
             if (!check(api.hbDNNGetModelNameList(&names, &n, packed), "hbDNNGetModelNameList")) {
-                release_all();
                 return false;
             }
             for (int32_t i = 0; i < n; i++) {
                 if (!add(packed, names[i])) {
-                    release_all();
                     return false;
                 }
             }
         }
-        if (models.empty()) {
-            release_all();
-            return false;
-        }
-        return true;
+        return !models.empty();
     }
 
     bool add(hbPackedDNNHandle_t packed, const char * name) {
@@ -204,27 +209,27 @@ struct mute_stdout {
 };
 
 mtmd_bpu_vit * mtmd_bpu_vit::get() {
-    static mtmd_bpu_vit * inst = []() -> mtmd_bpu_vit * {
+    // Register the owner after loading libdnn so its SDK calls finish before
+    // the library is unloaded. The public pointer is a non-owning view.
+    static const auto owner = []() -> std::unique_ptr<impl> {
         const char * files = std::getenv("MTMD_BPU_VIT");
         if (!files || !*files) {
             return nullptr;
         }
-        auto * v = new mtmd_bpu_vit();
-        v->p = new impl();
-        bool ok;
-        {
-            mute_stdout mute;
-            ok = v->p->init(files);
-        }
-        if (!ok) {
+        std::unique_ptr<impl> backend(new impl());
+        mute_stdout mute;
+        if (!backend->init(files)) {
             LOG_ERR("bpu: initialisation failed, using the CPU vision encoder\n");
-            delete v->p;
-            delete v;
             return nullptr;
         }
-        return v;
+        return backend;
     }();
-    return inst;
+    static mtmd_bpu_vit instance = [] {
+        mtmd_bpu_vit view;
+        view.p = owner.get();
+        return view;
+    }();
+    return owner ? &instance : nullptr;
 }
 
 std::pair<int, int> mtmd_bpu_vit::pick_size(int w, int h) const {

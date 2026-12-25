@@ -36,7 +36,7 @@ model/
 ├── download.sh  # 模型准备命令
 ├── download_model.sh  # Shell 脚本
 ├── converted_assets.json  # 已转换检测制品身份
-└── <target>/  # 手动准备的目标板卡分割制品
+└── <target>/  # 目标板卡分割制品
 ```
 
 <a id="segment-artifacts"></a>

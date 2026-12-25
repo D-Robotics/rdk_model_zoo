@@ -29,4 +29,8 @@ class SegmentationEntrypoints(unittest.TestCase):
                 ext = ".bin" if target == "x5" else ".hbm"
                 self.assertEqual(Path(result["model_path"]).parts[-2:], (target, "yolov5x-seg" + ext))
                 self.assertEqual(result["artifact_status"], "download")
+                custom = Path(tmp) / ("custom" + ext)
+                plan = json.loads(run("--target", target, "--model-path", str(custom), "--dry-run"))
+                self.assertEqual(plan["model_path"], str(custom))
+                self.assertEqual(plan["artifact_status"], "manual")
             self.assertFalse(marker.exists())

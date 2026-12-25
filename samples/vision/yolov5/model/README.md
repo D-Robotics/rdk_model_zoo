@@ -36,7 +36,7 @@ model/
 ├── download.sh  # Model preparation command
 ├── download_model.sh  # Shell command
 ├── converted_assets.json  # Converted detection asset identities
-└── <target>/  # Manually prepared target-specific segmentation files
+└── <target>/  # Target-specific segmentation files
 ```
 
 <a id="segment-artifacts"></a>

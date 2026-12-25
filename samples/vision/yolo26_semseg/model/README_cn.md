@@ -19,7 +19,7 @@
 <a id="directory"></a>
 ## 目录结构
 
-`artifacts.py` 定义全部 20 个已发布模型清单与校验值，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
+`artifacts.py` 使用 PyYAML 从 `docs/release/{x5,s}/models.yaml` 读取下载地址、大小和 SHA-256，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
 
 <a id="preparation"></a>
 ## 显式准备
