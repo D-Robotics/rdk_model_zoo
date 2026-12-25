@@ -87,14 +87,21 @@ bash samples/vision/ultralytics_yolo/model/fulldownload.sh \
 <a id="v9-direct-seg"></a>
 ### YOLOv9c/e instance segmentation with direct box distances
 
-Manual preparation only. Compile c or e for the exact target. Check the artifact against `artifact_sha256` in `conversion-manifest.json` before copying it to the path below. Public URL unavailable, published SHA-256 is `null (unknown)`. Keep the manifest with the source graph. Use 640 × 640 NV12 and `test_data/coco_classes.names` in COCO order.
+All eight direct-LTRB YOLOv9c/e segmentation models (c/e across X5, S100, S100P and S600) are published on OSS with recorded SHA-256 digests in `docs/release/{x5,s}/models.yaml`. Download and verify them with `--direct-ltrb` (or compile locally via [conversion](../conversion/README.md#v9-direct-seg)):
 
-| Target | Manual artifact under the sample root |
+```bash
+bash samples/vision/ultralytics_yolo/model/download_model.sh \
+  --platform s600 --family yolov9 --task seg --model-size c --direct-ltrb
+```
+
+| Target | Direct-LTRB artifact under the sample root |
 |---|---|
 | x5 | `model/x5/yolov9c-seg.bin`, `model/x5/yolov9e-seg.bin` |
 | s100 | `model/s100/yolov9c-seg.hbm`, `model/s100/yolov9e-seg.hbm` |
 | s100p | `model/s100p/yolov9c-seg.hbm`, `model/s100p/yolov9e-seg.hbm` |
 | s600 | `model/s600/yolov9c-seg.hbm`, `model/s600/yolov9e-seg.hbm` |
+
+Inputs use 640 × 640 NV12 and `test_data/coco_classes.names` in COCO order. Run inference with `--direct-ltrb` (see [Python inference](../runtime/python/README.md#v9-direct-seg)).
 
 <a id="accompanying-files"></a>
 ## Inputs, labels and next steps

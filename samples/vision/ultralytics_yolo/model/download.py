@@ -51,6 +51,8 @@ from samples.vision.ultralytics_yolo.runtime.python.cli import (  # noqa: E402
     PlatformProfile,
     UnsupportedPlatformError,
     available_platforms,
+    direct_ltrb_manifest_asset,
+    direct_ltrb_model_path,
     family_registry,
     model_directory,
     model_filename,
@@ -126,6 +128,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help='Directory the sample stores models in.')
     parser.add_argument('--all', action='store_true',
                         help='Download every asset the platform publishes.')
+    parser.add_argument('--direct-ltrb', action='store_true',
+                        help='Download published direct-LTRB YOLOv9c/e segmentation '
+                             'models into model/<target>/yolov9{c,e}-seg.{bin,hbm}.')
     parser.add_argument('--dry-run', action='store_true',
                         help='Print what would be downloaded, without '
                              'downloading anything.')
@@ -204,16 +209,27 @@ def main() -> int:
         return 2
 
     try:
-        selections = select_assets(args, profile)
         targets = []
-        for family, task, size in selections:
-            filename = model_filename(profile, family, task, size)
-            targets.append((
-                filename,
-                os.path.join(
-                    model_directory(args.model_dir, profile), filename),
-                manifest_asset(profile, family, task, size),
-            ))
+        if args.direct_ltrb:
+            if args.family not in (None, 'yolov9'):
+                raise UnsupportedAssetError('--direct-ltrb supports --family yolov9 only.')
+            if args.task not in (None, 'seg'):
+                raise UnsupportedAssetError('--direct-ltrb supports --task seg only.')
+            sizes = ('c', 'e') if args.model_size is None else (args.model_size.strip().lower(),)
+            for size in sizes:
+                asset = direct_ltrb_manifest_asset(profile, size)
+                path = direct_ltrb_model_path(args.model_dir, profile, size)
+                targets.append((os.path.basename(path), path, asset))
+        else:
+            selections = select_assets(args, profile)
+            for family, task, size in selections:
+                filename = model_filename(profile, family, task, size)
+                targets.append((
+                    filename,
+                    os.path.join(
+                        model_directory(args.model_dir, profile), filename),
+                    manifest_asset(profile, family, task, size),
+                ))
     except UnsupportedAssetError as exc:
         print(f"[Error] {exc}", file=sys.stderr)
         return 2

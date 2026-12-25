@@ -58,3 +58,32 @@ class ManualSegmentation(unittest.TestCase):
                 runtime.model_names.append('duplicate')
                 with self.assertRaisesRegex((ValueError, RuntimeError), 'model'):
                     model_type(config)
+
+    def test_direct_ltrb_downloader_and_default_path_resolution(self):
+        import io
+        from contextlib import redirect_stdout
+        from samples.vision.ultralytics_yolo.model import download
+
+        for target, ext in (('x5', '.bin'), ('s100', '.hbm'), ('s100p', '.hbm'), ('s600', '.hbm')):
+            profile = cli.resolve_platform(target)
+            for size in ('c', 'e'):
+                asset = cli.direct_ltrb_manifest_asset(profile, size)
+                self.assertIn('model-zoo-web.oss-cn-beijing.aliyuncs.com', asset.url)
+                self.assertEqual(len(asset.sha256), 64)
+                args = cli.build_parser().parse_args([
+                    '--platform', target, '--task', 'seg', '--family', 'yolov9',
+                    '--model-size', size, '--direct-ltrb',
+                ])
+                plan = cli.describe_plan(profile, args)
+                self.assertEqual(Path(plan['path']).parts[-2:], (target, f'yolov9{size}-seg{ext}'))
+                self.assertEqual(plan['url'], asset.url)
+        with TemporaryDirectory() as tmp:
+            with patch('sys.argv', [
+                'download.py', '--platform', 's600', '--family', 'yolov9',
+                '--task', 'seg', '--direct-ltrb', '--model-dir', tmp, '--dry-run',
+            ]), redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(download.main(), 0)
+            text = stdout.getvalue()
+            self.assertIn('s600/yolov9c-seg.hbm', text)
+            self.assertIn('s600/yolov9e-seg.hbm', text)
+            self.assertIn('model-zoo-web.oss-cn-beijing.aliyuncs.com', text)

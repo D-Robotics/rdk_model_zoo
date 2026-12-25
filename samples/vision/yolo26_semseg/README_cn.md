@@ -11,7 +11,7 @@
 ## 目录结构
 
 ```text
-model/          手动制品检查
+model/          模型下载与校验
 runtime/python/ Python 接口和命令行
 runtime/cpp/    原生推理与测速
 conversion/     ONNX 导出与量化配方
@@ -30,7 +30,7 @@ tests/          主机回归测试
 | s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
 | s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
-请将编译产物（可从 Model Zoo Web 目录下载或按[转换指南](conversion/README_cn.md)自行编译）放入 `model/<target>/`；本样例仓库发布清单仅登记本地校验入口（`sha256: null (unknown)`）。
+全部 20 个目标板/变体组合均提供 Python 与 C++ 实现。下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
 
 <a id="prerequisites"></a>
 ## 前提
@@ -40,11 +40,9 @@ tests/          主机回归测试
 <a id="quickstart"></a>
 ## 快速开始
 
-在 X5 的 `samples/vision/yolo26_semseg` 目录执行，先将对应模型（来自[转换指南](conversion/README_cn.md)或 Model Zoo Web）放在 `$ARTIFACT_DIR`。
+在 X5 的 `samples/vision/yolo26_semseg` 目录执行。
 
 ```bash
-mkdir -p model/x5
-cp "$ARTIFACT_DIR/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin" model/x5/
 bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result
 ```

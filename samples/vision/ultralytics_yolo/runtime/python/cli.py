@@ -540,7 +540,9 @@ def resolve_size(profile: PlatformProfile,
             f"{profile.key} does not publish {family} for task {task!r}. "
             f"Published tasks: {', '.join(spec.tasks)}.")
     if profile.key == "s600" and family == "yolov9" and task == TASK_SEG:
-        raise UnsupportedAssetError("S600 publishes no YOLOv9 segmentation asset.")
+        raise UnsupportedAssetError(
+            "S600 publishes no legacy DFL YOLOv9 segmentation asset; "
+            "use --direct-ltrb for the published YOLOv9c/e segmentation models.")
     allowed = spec.task_sizes.get(task, spec.sizes)
     chosen = (size or (spec.default_size if spec.default_size in allowed else allowed[0])).strip().lower()
     if chosen not in allowed:
@@ -626,6 +628,33 @@ def model_url(profile: PlatformProfile,
     if not asset.url:
         raise UnsupportedAssetError(f'No download URL recorded for {asset.reference}.')
     return asset.url
+
+
+def direct_ltrb_manifest_asset(profile: PlatformProfile,
+                               size: Optional[str] = None):
+    """Resolve a published direct-LTRB YOLOv9c/e segmentation manifest asset."""
+    from utils.py_utils.assets import resolve_asset
+    chosen = (size or "c").strip().lower()
+    if chosen not in ("c", "e"):
+        raise UnsupportedAssetError(
+            f"Direct-LTRB YOLOv9 segmentation supports sizes c and e, got {chosen!r}.")
+    filename = f"{profile.key}/yolov9{chosen}-seg{profile.model_format}"
+    try:
+        return resolve_asset(f"{profile.family}:ultralytics_yolo:{filename}")
+    except ValueError as exc:
+        raise UnsupportedAssetError(str(exc)) from exc
+
+
+def direct_ltrb_model_path(model_root: str,
+                           profile: PlatformProfile,
+                           size: Optional[str] = None) -> str:
+    """Return the canonical local path for a direct-LTRB YOLOv9c/e segmentation model."""
+    import os
+    chosen = (size or "c").strip().lower()
+    if chosen not in ("c", "e"):
+        raise UnsupportedAssetError(
+            f"Direct-LTRB YOLOv9 segmentation supports sizes c and e, got {chosen!r}.")
+    return os.path.join(model_root, profile.key, f"yolov9{chosen}-seg{profile.model_format}")
 
 
 def manifest_asset(profile: PlatformProfile, family: str, task: str,
@@ -1063,7 +1092,7 @@ def print_model_listing(profile: PlatformProfile) -> None:
     print(f"  NV12 input      : {profile.input_protocol}")
     print(f"  default NMS IoU : {profile.nms_thres}")
     print("  C++ sources     : detect/classify/pose/segment; board verification separate")
-    print("  manual exports  : yolov9 seg(c/e) --direct-ltrb --model-path PATH")
+    print("  direct-ltrb seg : yolov9 seg(c/e) --direct-ltrb (download via model/download.py --direct-ltrb)")
     print("  published assets:")
     for entry in family_listing(profile):
         tasks = ", ".join(
@@ -1144,10 +1173,10 @@ def describe_plan(profile: PlatformProfile, args) -> dict:
         return dict(bundle=info, filename=info.bin_path.name, path=str(info.bin_path),
                     explicit=True, present=True, url=None, asset_reference=None)
     if getattr(args, 'direct_ltrb', False):
-        if (args.family != 'yolov9' or args.task != 'seg' or not args.model_path
+        if (args.family != 'yolov9' or args.task != 'seg'
                 or args.asset_id or args.download or args.model_size not in (None, 'c', 'e')):
             raise UnsupportedAssetError(
-                "--direct-ltrb requires --family yolov9 --task seg and a manual c/e --model-path")
+                "--direct-ltrb requires --family yolov9 --task seg (size c or e) without --asset-id or --download")
         if (args.input_shape not in (None, (640, 640)) or args.classes_num not in (None, 80)
                 or args.mc != 32 or args.reg != 16 or args.strides != [8, 16, 32]
                 or args.resize_type not in (None, 1)):
@@ -1156,6 +1185,18 @@ def describe_plan(profile: PlatformProfile, args) -> dict:
         args.resize_type = 1
         if args.nms_thres is None:
             args.nms_thres = 0.7
+        if not args.model_path:
+            size = args.model_size or 'c'
+            asset = direct_ltrb_manifest_asset(profile, size)
+            path = direct_ltrb_model_path(_MODEL_DIR, profile, size)
+            return {
+                "asset_reference": asset.reference,
+                "filename": os.path.basename(path),
+                "path": path,
+                "url": asset.url,
+                "present": os.path.exists(path),
+                "explicit": False,
+            }
     if args.asset_id:
         select_manifest_reference(profile, args)
     inferred = family_from_filename(profile, args.model_path) if args.model_path else None

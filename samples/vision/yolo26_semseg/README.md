@@ -11,7 +11,7 @@ Assign one of 150 scene classes to each pixel with [Ultralytics YOLO26](https://
 ## Directory structure
 
 ```text
-model/          Manual artifact checks
+model/          Model download and verification
 runtime/python/ Python API and CLI
 runtime/cpp/    Native inference and benchmark
 conversion/     ONNX export and PTQ recipes
@@ -30,7 +30,7 @@ tests/          Host regression tests
 | s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
 | s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
-Place compiled artifacts under `model/<target>/` (obtain precompiled binaries from the Model Zoo Web catalog or build locally via [conversion](conversion/README.md)); this sample's release manifest registers local verification only (`sha256: null (unknown)`).
+All 20 target/variant combinations provide both Python and C++ implementations. The downloader fetches each model from public OSS and checks its byte count and SHA-256.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -40,11 +40,9 @@ Use Python 3.10+, NumPy and OpenCV 4.x. Board inference requires the matching RD
 <a id="quickstart"></a>
 ## Quick start
 
-On X5, start in `samples/vision/yolo26_semseg` after placing your compiled artifact (from [conversion](conversion/README.md) or Model Zoo Web) in `$ARTIFACT_DIR`.
+On X5, run from `samples/vision/yolo26_semseg`.
 
 ```bash
-mkdir -p model/x5
-cp "$ARTIFACT_DIR/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin" model/x5/
 bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result
 ```

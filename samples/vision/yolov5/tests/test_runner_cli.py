@@ -40,4 +40,14 @@ class RunnerCLITests(unittest.TestCase):
             self.assertEqual(path,Path(td)/asset.filename);self.assertIn('s_tag_v2.0',asset.filename)
             fetch.assert_called_once_with(asset,path)
 
+    def test_model_downloader_supports_v7_segmentation_assets(self):
+        from samples.vision.yolov5.model import download
+        for target, ext in (('x5', '.bin'), ('s100', '.hbm'), ('s100p', '.hbm'), ('s600', '.hbm')):
+            with tempfile.TemporaryDirectory() as td, patch.object(download, 'download_asset', return_value='fixture-hash') as fetch:
+                asset, path, digest = download.download_target(target, td, variant='n-v7.0', task='segment')
+                self.assertEqual(path, Path(td) / target / f'yolov5n-seg{ext}')
+                self.assertIn('model-zoo-web.oss-cn-beijing.aliyuncs.com', asset.url)
+                self.assertEqual(len(asset.sha256), 64)
+                fetch.assert_called_once_with(asset, path)
+
 if __name__=='__main__':unittest.main()

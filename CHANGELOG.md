@@ -17,8 +17,8 @@ both bodies, so every in-file link keeps resolving.
 
 ## model-zoo-v2.1.0 — 2026-12-25
 
-- The X5 catalog now lists 268 downloadable artifacts across 45 samples (up
-  from 251 in 2.0.1), and the S-series catalog lists 683 downloadable
+- The X5 catalog now lists 280 downloadable artifacts across 45 samples (up
+  from 251 in 2.0.1), and the S-series catalog lists 719 downloadable
   artifacts across 62 samples (up from 631 in 2.0.1).
 - Added new vision and LLM samples across X5 and S-series targets:
   - **Vision**: `sddf` (stereo depth), `dstereo` (stereo matching,
@@ -41,11 +41,14 @@ both bodies, so every in-file link keeps resolving.
 - Toolchain, runtime, and documentation improvements:
   - Fixed X5 YOLO split-concat export (`simplify=0`) and X5 benchmark CPU
     governor checks.
-  - Pre-release polish: fixed `ultralytics_yolo/runtime/python/run.sh`
-    `format="rdk"` task auto-inference, hardened `qwen3_5-0_8b` BPU resource
-    cleanup and CLI validation, fixed broken runtime/conversion commands and
-    README anchors across samples, and updated root sample counts (`56`
-    vision samples).
+  - Pre-release polish: synced published OSS downloads and SHA-256 digests
+    for `yolo26_semseg` (20), `yolov5` v7.0 segmentation (20), and
+    `ultralytics_yolo` YOLOv9c/e direct-LTRB segmentation (8) into
+    `docs/release/{x5,s}/models.yaml` and sample download scripts; fixed
+    `ultralytics_yolo/runtime/python/run.sh` `format="rdk"` task
+    auto-inference, hardened `qwen3_5-0_8b` BPU resource cleanup and CLI
+    validation, fixed broken runtime/conversion commands and README anchors
+    across samples, and updated root sample counts (`56` vision samples).
 
 ## model-zoo-v2.0.1 — 2026-11-24
 

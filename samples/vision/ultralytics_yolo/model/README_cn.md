@@ -87,14 +87,21 @@ bash samples/vision/ultralytics_yolo/model/fulldownload.sh \
 <a id="v9-direct-seg"></a>
 ### 直接输出边距的 YOLOv9c/e 实例分割
 
-仅支持手动准备。选择 c 或 e，在对应工具链中编译。用 `conversion-manifest.json` 的 `artifact_sha256` 核对编译文件，按下表复制，并保留清单与源图。暂无公开 URL，公开 SHA-256 为 `null (unknown)`。模型输入为 640 × 640 NV12，标签使用 COCO 顺序的 `test_data/coco_classes.names`。
+全部 8 个直接 LTRB 版本的 YOLOv9c/e 分割模型（c/e 覆盖 X5、S100、S100P、S600）已发布至公网 OSS 并在 `docs/release/{x5,s}/models.yaml` 中记录精确 SHA-256。可使用 `--direct-ltrb` 直接下载并校验（或按[转换指南](../conversion/README_cn.md#v9-direct-seg)自行编译）：
 
-| 目标板卡 | Sample 根目录下的手动制品 |
+```bash
+bash samples/vision/ultralytics_yolo/model/download_model.sh \
+  --platform s600 --family yolov9 --task seg --model-size c --direct-ltrb
+```
+
+| 目标板卡 | Sample 根目录下的直接 LTRB 制品 |
 |---|---|
 | x5 | `model/x5/yolov9c-seg.bin`, `model/x5/yolov9e-seg.bin` |
 | s100 | `model/s100/yolov9c-seg.hbm`, `model/s100/yolov9e-seg.hbm` |
 | s100p | `model/s100p/yolov9c-seg.hbm`, `model/s100p/yolov9e-seg.hbm` |
 | s600 | `model/s600/yolov9c-seg.hbm`, `model/s600/yolov9e-seg.hbm` |
+
+模型输入为 640 × 640 NV12，标签使用 COCO 顺序的 `test_data/coco_classes.names`。推理时传入 `--direct-ltrb`（见 [Python 推理](../runtime/python/README_cn.md#v9-direct-seg)）。
 
 <a id="accompanying-files"></a>
 ## 输入、标签与后续步骤

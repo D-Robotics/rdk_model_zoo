@@ -70,12 +70,12 @@ The Python X5 path uses one packed NV12 input and defaults to direct stretch; S 
 
 | target | variant | Python | C++ | artifact / board status |
 |---|---|---|---|---|
-| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.bin`; board benchmarks not yet recorded here |
-| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
-| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
-| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
+| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.bin` via `model/download.sh --task segment` |
+| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
+| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
+| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
 
-The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Local repository manifest download entries are not yet registered for these segmentation artifacts; prepare target-specific files via [Model preparation](model/README.md#segment-preparation) and the [conversion guide](conversion/README.md#segment-v7).
+The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Download precompiled v7.0 segmentation binaries via `bash samples/vision/yolov5/model/download.sh --task segment --target <target> --variant <size>-v7.0` (see [Model preparation](model/README.md#segment-preparation)) or build locally via the [conversion guide](conversion/README.md#segment-v7).
 
 <a id="prerequisites"></a>
 ## Prerequisites

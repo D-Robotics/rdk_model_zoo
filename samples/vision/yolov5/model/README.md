@@ -40,7 +40,7 @@ model/
 ```
 
 <a id="segment-artifacts"></a>
-### Manual v7.0 segmentation artifacts
+### Published v7.0 segmentation artifacts
 
 The following paths are relative to the `model/` directory. Each model is standalone and contains the three anchor heads and mask prototype.
 
@@ -51,7 +51,7 @@ The following paths are relative to the `model/` directory. Each model is standa
 | s100p | `s100p/yolov5n-seg.hbm` | `s100p/yolov5s-seg.hbm` | `s100p/yolov5m-seg.hbm` | `s100p/yolov5l-seg.hbm` | `s100p/yolov5x-seg.hbm` |
 | s600 | `s600/yolov5n-seg.hbm` | `s600/yolov5s-seg.hbm` | `s600/yolov5m-seg.hbm` | `s600/yolov5l-seg.hbm` | `s600/yolov5x-seg.hbm` |
 
-All 20 combinations use **manual** preparation from the official [YOLOv5 v7.0 checkpoints](https://github.com/ultralytics/yolov5/releases/tag/v7.0) and the [conversion guide](../conversion/README.md#segment-v7). Compiled artifacts are not publicly released; for each file the compiled artifact URL is unavailable and `sha256: null (unknown)`. The locally generated conversion manifest supplies the hash for the particular compiled file.
+All 20 combinations are published on OSS with recorded SHA-256 digests in `docs/release/{x5,s}/models.yaml` and can be fetched via `download.sh --task segment` (or compiled locally from the official [YOLOv5 v7.0 checkpoints](https://github.com/ultralytics/yolov5/releases/tag/v7.0) via the [conversion guide](../conversion/README.md#segment-v7)).
 
 <a id="preparation"></a>
 ## Preparation
@@ -67,9 +67,16 @@ python3 -m samples.vision.yolov5.model.download \
 For S100/S600, use `--target s100 --variant x-672` or `--target s600 --variant x-672`. The script creates the nested target path and prints the observed digest plus the publisher value (`unknown`). It downloads only the selected manifest row. `run.sh` and runtime never call this helper.
 
 <a id="segment-preparation"></a>
-## Manual preparation for instance segmentation
+## Preparation for instance segmentation
 
-From the repository root, prepare the toolchain, pinned upstream release, checkpoint and calibration inputs specified in the [conversion guide](../conversion/README.md#segment-v7). Compile each size into a distinct output directory for each board. For example, after compiling YOLOv5n for X5 into `seg-n-x5/`, verify and copy the generated artifact using its conversion manifest:
+Download and verify any published v7.0 segmentation model directly from the repository root:
+
+```bash
+bash samples/vision/yolov5/model/download.sh --task segment --list-models
+bash samples/vision/yolov5/model/download.sh --task segment --target x5 --variant n-v7.0
+```
+
+Alternatively, compile locally with the toolchain, pinned upstream release, checkpoint and calibration inputs specified in the [conversion guide](../conversion/README.md#segment-v7). Compile each size into a distinct output directory for each board. For example, after compiling YOLOv5n for X5 into `seg-n-x5/`, verify and copy the generated artifact using its conversion manifest:
 
 ```bash
 target=x5
@@ -121,7 +128,7 @@ With the commands above, X5 files are under `samples/vision/yolov5/model/`; S fi
 <a id="formats-checksums"></a>
 ## Formats and checksums
 
-Historical X5 artifacts use `.bin`, Bayes-e and compact NV12 at 640×640; historical S100/S600 artifacts use target-relative `.hbm` files and split NV12 at 672×672. Historical publisher SHA-256 values are `null`; converted 640×640 detection additions below have exact recorded digests. Segmentation uses .bin on X5 and .hbm on all S boards, 640×640 NV12. The unpublished release checksum remains `sha256: null (unknown)`; preserve the hash recorded by the local conversion manifest.
+Historical X5 artifacts use `.bin`, Bayes-e and compact NV12 at 640×640; historical S100/S600 artifacts use target-relative `.hbm` files and split NV12 at 672×672. Historical publisher SHA-256 values are `null`; converted 640×640 detection additions below have exact recorded digests. Segmentation uses `.bin` on X5 and `.hbm` on all S boards, 640×640 NV12, with published SHA-256 checksums verified by `download.sh --task segment` (for local self-compiled builds, preserve the hash recorded by `conversion-manifest.json`).
 
 <a id="license"></a>
 ## License
