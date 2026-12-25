@@ -15,7 +15,7 @@
 <a id="environment"></a>
 ## 环境
 
-使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10、NumPy 1.23+ 和 OpenCV 4.6+。主机为 OE 与中间产物预留数 GB 空间，每张校准图需约 3.69 MB。MNN 时间开销随点数上限呈平方增长。 打分主机安装 ONNX Runtime。
+使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10+、NumPy 1.23+ 和 OpenCV 4.6+。打分主机安装 ONNX Runtime。MNN 时间开销随 `--max-kpts` 呈平方增长。
 
 ```bash
 python3 -m pip install onnxruntime numpy opencv-python-headless
@@ -38,6 +38,8 @@ python3 -m samples.vision.xfeat.evaluator.evaluate capture "${args[@]}"
 read -r HASH
 python3 -m samples.vision.xfeat.evaluator.evaluate score "${args[@]}" --sha256 "$HASH" > "$D/scores.json"
 ```
+
+`capture` 与 `score` 还支持与运行时一致的可选匹配参数：`--max-kpts`（默认 `1024`）、`--min-cossim`（默认 `0.82`）与 `--ransac-thresh`（默认 `3.0`）。
 
 <a id="metrics"></a>
 ## 指标

@@ -10,7 +10,7 @@ English | [简体中文](README_cn.md)
 <a id="directory"></a>
 ## Directory
 
-Use `runtime/` on the board, `conversion/` on the host and `evaluator/` across both. `tests/` uses SDK doubles. `model/` and `test_data/` describe external inputs.
+Use `runtime/` on the board, `conversion/` on the host and `evaluator/` across both. `tests/` uses SDK doubles. `model/` downloads or documents artifacts, `test_data/` describes example inputs, and `UPSTREAM_NOTICE.md` records upstream licensing.
 
 <a id="support-matrix"></a>
 ## Support matrix
@@ -27,7 +27,7 @@ Verified model downloads are available for all four boards. 640×480 CNN.
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10, NumPy 1.23+ and OpenCV 4.6+. Reserve several GB on the host for OE, intermediates and 3.69 MB per calibration image. MNN time grows quadratically with the point limit. X5 OE 1.2.8 / S OE 3.7.0.
+Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10+, NumPy 1.23+, OpenCV 4.6+, and PyYAML (required by `model/download.sh`). Reserve several GB on the host for OE, intermediates and 3.69 MB per calibration image. MNN time grows quadratically with the point limit. X5 OE 1.2.8 / S OE 3.7.0.
 
 <a id="quickstart"></a>
 ## S100 quick start
@@ -58,7 +58,7 @@ Single-image feature extraction. Runtime uses `hrt_model_exec perf` with 1000 fr
 <a id="entry-points"></a>
 ## Entry points
 
-- [model](model/README.md) — Local files
+- [model](model/README.md) — Verified downloads and hashes
 - [conversion](conversion/README.md) — Export and compilation
 - [runtime/python](runtime/python/README.md) — Python API
 - [runtime/cpp](runtime/cpp/README.md) — Native API

@@ -5,10 +5,10 @@ English | [简体中文](README_cn.md)
 <a id="dataset"></a>
 ## Dataset and input identity
 
-Obtain [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view) under its dataset terms (archive MD5 in the original record: `65005ab7d12ec1c44de4eeafe813e68a`) and extract it to `/data/Market-1501-v15.09.15`. The expected directories are `bounding_box_train` (12,936 training crops), `query` (3,368 queries) and `bounding_box_test` (15,913 valid gallery images after excluding `-1_*` distractors). Verify the split on the data host:
+Obtain [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view) under its dataset terms (archive MD5 in the original record: `65005ab7d12ec1c44de4eeafe813e68a`) and extract it to `$MARKET1501_ROOT`. The expected directories are `bounding_box_train` (12,936 training crops), `query` (3,368 queries) and `bounding_box_test` (15,913 valid gallery images after excluding `-1_*` distractors). Verify the split locally:
 
 ```bash
-ROOT=/data/Market-1501-v15.09.15
+ROOT="${MARKET1501_ROOT:?Set MARKET1501_ROOT to Market-1501-v15.09.15}"
 set -- "$ROOT"/query/*.jpg
 test "$#" -eq 3368 || exit 1
 valid=0
@@ -53,12 +53,13 @@ The command is a required subcommand (`evaluate` or `parity`):
 Run from this directory. Use new output paths and an existing writable parent. Build the native executable first for parity.
 
 ```bash
-ROOT=/data/Market-1501-v15.09.15
+ROOT="${MARKET1501_ROOT:?Set MARKET1501_ROOT to Market-1501-v15.09.15}"
+WORK_DIR="${WORK_DIR:-$HOME/yolo26_reid_work}"
 MODEL=../model/x5/yolo26n-reid.bpu_bayese_448x448_nv12.bin
 CPP=../runtime/cpp/build/x5/yolo26_reid
-python3 eval_yolo_reid.py evaluate --backend onnx --dataset "$ROOT" --model /data/reid/onnx/yolo26n-reid_op11.onnx --output-dir /data/eval-n-onnx
-python3 eval_yolo_reid.py evaluate --backend x5 --dataset "$ROOT" --model "$MODEL" --output-dir /data/eval-n-x5
-python3 eval_yolo_reid.py parity --backend x5 --dataset "$ROOT" --model "$MODEL" --cpp "$CPP" --output-dir /data/parity-n-x5
+python3 eval_yolo_reid.py evaluate --backend onnx --dataset "$ROOT" --model "$WORK_DIR/onnx/yolo26n-reid_op11.onnx" --output-dir "$WORK_DIR/eval-n-onnx"
+python3 eval_yolo_reid.py evaluate --backend x5 --dataset "$ROOT" --model "$MODEL" --output-dir "$WORK_DIR/eval-n-x5"
+python3 eval_yolo_reid.py parity --backend x5 --dataset "$ROOT" --model "$MODEL" --cpp "$CPP" --output-dir "$WORK_DIR/parity-n-x5"
 ```
 
 <a id="metrics"></a>
@@ -81,7 +82,7 @@ The script prints the metrics object to stdout and writes `metrics.json` with Na
 <a id="reference-results"></a>
 ## Reference results
 
-All 40/40 target/variant combinations were evaluated on the full Market-1501 split (3,368 queries and 15,913 valid gallery images, 19,281 images per run) with both the FP32 ONNX baseline and the board backend, and the 100-crop Python/C++ parity check passed for every combination (minimum cosine similarity at least 0.9999999999999994). All 40/40 mAP drops remain below 5.0 pp (range -0.89 to +4.83 pp) with zero quarantined combinations. Parity scores were recomputed from archived Python float32 and C++ float64 vectors after L2 renormalization in float64.
+All 40/40 target/variant combinations were evaluated on the full Market-1501 split (3,368 queries and 15,913 valid gallery images, 19,281 images per run) with both the FP32 ONNX baseline and the board backend, and the 100-crop Python/C++ parity check passed for every combination (minimum cosine similarity at least 0.9999999999999994). All 40/40 mAP drops remain below 5.0 pp (range -0.89 to +4.83 pp).
 
 FP32 uses the ONNX graph compiled for each platform. Rank-1 and mAP are percentages on Market-1501; the drop is FP32 mAP minus board mAP in percentage points, so positive values are degradations.
 

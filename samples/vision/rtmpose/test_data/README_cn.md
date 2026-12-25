@@ -5,7 +5,7 @@
 <a id="overview"></a>
 ## 图像与框
 
-使用仓库 [bus.jpg](../../../../datasets/coco/assets/bus.jpg)，解码为 BGR uint8。本目录说明左侧人物框。准备 X5 人体模型后在仓库根运行。
+使用仓库 [bus.jpg](../../../../datasets/coco/assets/bus.jpg)，解码为 BGR uint8。本目录说明左侧人物框。在仓库根准备好本地编译的 X5 人体模型（或通过 `model/download.py` 下载 S 系列 `.hbm` 并替换 `--target` 与 `MODEL`）后运行：
 
 ```bash
 export D="$HOME/rtmpose-work"

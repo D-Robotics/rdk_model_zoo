@@ -17,7 +17,7 @@ This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapip
 
 Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The model pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when changing models.
 
-The Web catalog provides deployment files, performance measurements and conversion reports. Follow the [paired evaluation protocol](evaluator/README.md) in this repository to compare both stages against the matching FP32 ONNX pair on identical images. Local acceptance allows a drop of up to four percentage points each for detection rate, PCK@0.2, PCK@0.1 and AUC, and an EPE increase of up to 15%. Single-hand XY evaluation does not establish multi-hand or handedness accuracy.
+The Model Zoo Web catalog publishes deployment artifacts, board performance measurements, and conversion reports. Follow the [paired evaluation protocol](evaluator/README.md) in this repository to compare both stages against the matching FP32 ONNX pair on identical images. Recommended verification tolerances allow a drop of up to four percentage points each for detection rate, PCK@0.2, PCK@0.1, and AUC, and an EPE increase of up to 15%. Single-hand XY evaluation does not establish multi-hand or handedness accuracy.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |

@@ -25,7 +25,7 @@ python/
 <a id="environment"></a>
 ## 环境
 
-- 板卡：RDK X5（RDK OS ≥ 3.5.0；实测 `x5-8g`，Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5）、RDK S100（实测 Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6）或 RDK S600（实测 `s600-64g`，RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6）。不支持 RDK S100P。
+- 板卡：RDK X5 8 GB（RDK OS ≥ 3.5.0，Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5）、RDK S100（Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6）或 RDK S600 64 GB（RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6）。不支持 RDK S100P。
 - Python：系统 Python 3.10；运行时依赖为 NumPy 与 OpenCV。模型下载脚本使用 Python 标准库与仓库公共工具。
 - 在目标板卡上使用系统镜像提供的 `hbm_runtime` 执行推理；`hbm_runtime` 仅存在于板端镜像，由公共运行时模块惰性导入。主机上的列表与 dry-run 不需要板端 SDK。
 

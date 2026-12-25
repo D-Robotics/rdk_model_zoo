@@ -5,10 +5,10 @@
 <a id="dataset"></a>
 ## 数据集与输入身份
 
-按数据集条款获取 [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view)（原始记录中的压缩包 MD5：`65005ab7d12ec1c44de4eeafe813e68a`），解压到 `/data/Market-1501-v15.09.15`。预期目录包括 `bounding_box_train`（12,936 张训练裁剪图）、`query`（3,368 张查询图）与 `bounding_box_test`（排除 `-1_*` 干扰项后 15,913 张有效图库图）。在数据主机核对划分：
+按数据集条款获取 [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view)（原始记录中的压缩包 MD5：`65005ab7d12ec1c44de4eeafe813e68a`），解压到 `$MARKET1501_ROOT`。预期目录包括 `bounding_box_train`（12,936 张训练裁剪图）、`query`（3,368 张查询图）与 `bounding_box_test`（排除 `-1_*` 干扰项后 15,913 张有效图库图）。在本地核对划分：
 
 ```bash
-ROOT=/data/Market-1501-v15.09.15
+ROOT="${MARKET1501_ROOT:?Set MARKET1501_ROOT to Market-1501-v15.09.15}"
 set -- "$ROOT"/query/*.jpg
 test "$#" -eq 3368 || exit 1
 valid=0
@@ -53,12 +53,13 @@ test "$(find "$ROOT/bounding_box_train" -maxdepth 1 -name '*.jpg' | wc -l)" -eq 
 在本目录执行。使用新输出路径及已有可写父目录；对照前先编译原生程序。
 
 ```bash
-ROOT=/data/Market-1501-v15.09.15
+ROOT="${MARKET1501_ROOT:?Set MARKET1501_ROOT to Market-1501-v15.09.15}"
+WORK_DIR="${WORK_DIR:-$HOME/yolo26_reid_work}"
 MODEL=../model/x5/yolo26n-reid.bpu_bayese_448x448_nv12.bin
 CPP=../runtime/cpp/build/x5/yolo26_reid
-python3 eval_yolo_reid.py evaluate --backend onnx --dataset "$ROOT" --model /data/reid/onnx/yolo26n-reid_op11.onnx --output-dir /data/eval-n-onnx
-python3 eval_yolo_reid.py evaluate --backend x5 --dataset "$ROOT" --model "$MODEL" --output-dir /data/eval-n-x5
-python3 eval_yolo_reid.py parity --backend x5 --dataset "$ROOT" --model "$MODEL" --cpp "$CPP" --output-dir /data/parity-n-x5
+python3 eval_yolo_reid.py evaluate --backend onnx --dataset "$ROOT" --model "$WORK_DIR/onnx/yolo26n-reid_op11.onnx" --output-dir "$WORK_DIR/eval-n-onnx"
+python3 eval_yolo_reid.py evaluate --backend x5 --dataset "$ROOT" --model "$MODEL" --output-dir "$WORK_DIR/eval-n-x5"
+python3 eval_yolo_reid.py parity --backend x5 --dataset "$ROOT" --model "$MODEL" --cpp "$CPP" --output-dir "$WORK_DIR/parity-n-x5"
 ```
 
 <a id="metrics"></a>
@@ -81,7 +82,7 @@ python3 eval_yolo_reid.py parity --backend x5 --dataset "$ROOT" --model "$MODEL"
 <a id="reference-results"></a>
 ## 参考结果
 
-全部 40/40 个目标板/变体组合均在完整 Market-1501 划分（3,368 张查询图与 15,913 张有效图库图，单次 19,281 张图）上完成了 FP32 ONNX 基线与板端后端评测；百图 Python/C++ 一致性检查在全部组合通过（最小余弦相似度不低于 0.9999999999999994）。全部 40/40 组合的 mAP 降幅均低于 5.0 pp（区间 -0.89 到 +4.83 pp），无组合被隔离。 百图余弦由留存的 Python float32 与 C++ float64 向量在双精度下重新归一化后复算。
+全部 40/40 个目标板/变体组合均在完整 Market-1501 划分（3,368 张查询图与 15,913 张有效图库图，单次 19,281 张图）上完成了 FP32 ONNX 基线与板端后端评测；百图 Python/C++ 一致性检查在全部组合通过（最小余弦相似度不低于 0.9999999999999994）。全部 40/40 组合的 mAP 降幅均低于 5.0 pp（区间 -0.89 到 +4.83 pp）。
 
 FP32 使用各平台编译对应的 ONNX 图。Rank-1 与 mAP 为 Market-1501 上的百分比；降幅为 FP32 mAP 减去板端 mAP 的百分点差值，正值表示精度下降。
 

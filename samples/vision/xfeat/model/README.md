@@ -17,19 +17,19 @@ Verified model downloads are available for all four boards.
 <a id="directory"></a>
 ## Directory
 
-Store all generated files outside this tree.
+`download.sh` forwards arguments to `download.py`, which resolves URLs and SHA-256 digests from the release manifests (`docs/release/{x5,s}/models.yaml`). Store all downloaded and compiled files outside this repository tree.
 
-Run from the repository root on S100. For other targets use the corresponding filename above.
+<a id="preparation"></a>
+## Download and local build
+
+Download a verified model from the repository root (requires `PyYAML`; verifies SHA-256 and refuses to overwrite mismatched existing files). Supported options: `--target {x5,s100,s100p,s600}`, `--output-dir DIR`, and optional `--with-images` to fetch `ref.png`/`tgt.png`.
 
 ```bash
 export D="$HOME/xfeat-work"
 bash samples/vision/xfeat/model/download.sh --target s100 --output-dir "$D/s100/compiled" --with-images
 ```
 
-<a id="preparation"></a>
-## Local build
-
-Follow the [export and calibration steps](../conversion/README.md) then compile from the repository root with the matching OE. Use a fresh output directory for each retry.
+To compile locally instead, follow the [export and calibration steps](../conversion/README.md) then compile from the repository root with the matching OE. Use a fresh output directory for each retry.
 
 ```bash
 export D="$HOME/xfeat-work"

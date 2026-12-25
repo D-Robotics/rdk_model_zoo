@@ -198,12 +198,12 @@ end2end 输出（`end2end: true` 或旧版 `args.nms: false`，如 YOLO26）。
 `metadata.yaml` 冲突。
 
 ```bash
-# Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
+# 主机干跑校验（仅需 PyYAML，不依赖 hbm_runtime 或 onnxruntime）
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model --dry-run
 
-# On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
+# 在 RDK X5 板端推理（detect/seg/pose/obb 需要 onnxruntime 以运行 tail.onnx）
 python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \

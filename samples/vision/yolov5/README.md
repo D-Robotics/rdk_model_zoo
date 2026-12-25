@@ -56,10 +56,10 @@ yolov5/
 |---|---|---|---|---|
 | X5 | n-v7.0, s/m/l/x-v2.0, s/m/l/x-v7.0 | supported | supported | all nine historical Python variants; C++ build/run per `runtime/cpp/` |
 | S100 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board not-run; Python 640/F32 |
-| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | host bindings checked | not-supported | converted detection; board not-run; Python 640/F32 |
+| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
+| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | host bindings checked | not-supported | converted detection; board validation pending; Python 640/F32 |
 | S600 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board not-run; Python 640/F32 |
+| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
 
 Python and C++ entries use the target-specific artifacts listed above. Prepare the selected variant and its matching board SDK before running; choose `bus.jpg` for X5 and `kite.jpg` for the S100/S600 672×672 model. Dataset scoring follows the [evaluator](evaluator/README.md).
 
@@ -70,12 +70,12 @@ The Python X5 path uses one packed NV12 input and defaults to direct stretch; S 
 
 | target | variant | Python | C++ | artifact / board status |
 |---|---|---|---|---|
-| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .bin; board accuracy and performance not-run |
-| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
-| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
-| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | manual .hbm; board accuracy and performance not-run |
+| x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.bin`; board benchmarks not yet recorded here |
+| s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
+| s100p | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
+| s600 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | local `.hbm`; board benchmarks not yet recorded here |
 
-The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Prepare target-specific artifacts as described in [Model preparation](model/README.md#segment-preparation). These segmentation artifacts are unpublished; no artifact download URL or release checksum exists.
+The segmentation implementation uses 640×640 letterbox on every board. The X5 input is packed NV12, and the S-series input uses separate Y and UV planes. Local repository manifest download entries are not yet registered for these segmentation artifacts; prepare target-specific files via [Model preparation](model/README.md#segment-preparation) and the [conversion guide](conversion/README.md#segment-v7).
 
 <a id="prerequisites"></a>
 ## Prerequisites

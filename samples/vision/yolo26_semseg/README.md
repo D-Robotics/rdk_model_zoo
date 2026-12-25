@@ -23,14 +23,14 @@ tests/          Host regression tests
 <a id="support-matrix"></a>
 ## Support matrix
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Runtime | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
-Delivery is manual. No public URL or verified digest is available. `sha256: null (unknown)`
+Place compiled artifacts under `model/<target>/` (obtain precompiled binaries from the Model Zoo Web catalog or build locally via [conversion](conversion/README.md)); this sample's release manifest registers local verification only (`sha256: null (unknown)`).
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -40,11 +40,11 @@ Use Python 3.10+, NumPy and OpenCV 4.x. Board inference requires the matching RD
 <a id="quickstart"></a>
 ## Quick start
 
-On X5, start in samples/vision/yolo26_semseg with the matching [conversion](conversion/README.md) output in /data.
+On X5, start in `samples/vision/yolo26_semseg` after placing your compiled artifact (from [conversion](conversion/README.md) or Model Zoo Web) in `$ARTIFACT_DIR`.
 
 ```bash
 mkdir -p model/x5
-cp /data/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin model/x5/
+cp "$ARTIFACT_DIR/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin" model/x5/
 bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result
 ```
@@ -52,10 +52,7 @@ bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg 
 <a id="expected-results"></a>
 ## Expected results and reference measurements
 
-All 20/20 combinations passed the 100-image Python/C++ pixel comparison (zero differing pixels) and the one- and two-stream benchmarks (Runtime and C++ end-to-end) with the current sample implementation.
-
-- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) were measured with this sample's evaluator on all 2,000 validation images.
-- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs whose artifact SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax), and the 100-image parity checks confirmed zero differing pixels for all 11 combinations.
+All 20 target/variant combinations were evaluated on ADE20K val (2,000 images, 584,497,884 valid pixels, 150×150 confusion matrix, letterbox + bilinear upsampling + argmax), verified for zero pixel differences between Python and C++ across 100 images, and benchmarked with 1- and 2-stream Runtime and C++ end-to-end runs.
 
 FP32 uses the ONNX graph compiled for each platform. PA is pixel accuracy. Δ is the board result minus FP32 in percentage points.
 

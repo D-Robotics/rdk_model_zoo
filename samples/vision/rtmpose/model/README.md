@@ -5,14 +5,14 @@ English | [简体中文](README_cn.md)
 <a id="artifacts"></a>
 ## Model availability
 
-Each combination is a single top-down graph. Build locally with [conversion](../conversion/README.md).
+Each combination is a single top-down graph. S100, S100P, and S600 provide verified OSS downloads via `download.sh`; X5 models are built locally with [conversion](../conversion/README.md).
 
-| Target | march | opset | NV12 | File |
-| --- | --- | --- | --- | --- |
-| x5 | bayes-e | 11 | packed | `rtmpose_<id>_x5.bin` |
-| s100 | nash-e | 17 | Y + UV | `rtmpose_<id>_s100.hbm` |
-| s100p | nash-m | 17 | Y + UV | `rtmpose_<id>_s100p.hbm` |
-| s600 | nash-p | 17 | Y + UV | `rtmpose_<id>_s600.hbm` |
+| Target | march | opset | NV12 | Source | File |
+| --- | --- | --- | --- | --- | --- |
+| x5 | bayes-e | 11 | packed | manual (local build) | `rtmpose_<id>_x5.bin` |
+| s100 | nash-e | 17 | Y + UV | download | `rtmpose_<id>_s100.hbm` |
+| s100p | nash-m | 17 | Y + UV | download | `rtmpose_<id>_s100p.hbm` |
+| s600 | nash-p | 17 | Y + UV | download | `rtmpose_<id>_s600.hbm` |
 
 | Variant | id | H × W | simcc_x | simcc_y |
 | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ Keep `manifest.json` with `model.onnx` for compilation. Board inference needs th
 <a id="local-paths"></a>
 ## Local paths
 
-Copy `$D/build/compiled/` to the board. Pass the exact file using `--model-path` every time.
+On S100/S100P/S600, `download.sh` saves models to `$D/models/rtmpose_<id>_<target>.hbm`. On X5, copy `$D/build/compiled/` to the board. Pass the exact file using `--model-path` every time.
 
 <a id="formats-checksums"></a>
 ## Checksums

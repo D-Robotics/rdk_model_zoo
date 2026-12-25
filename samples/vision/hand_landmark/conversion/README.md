@@ -10,7 +10,7 @@ The [MediaPipe v1 archive](UPSTREAM_NOTICE.md) contains two float16 TFLite model
 <a id="directory"></a>
 ## Files
 
-`export.py` creates the FP32 graphs. `prepare.py` writes calibration tensors and matching YAML files.
+`export.py` creates the FP32 graphs. `prepare.py` writes calibration tensors and matching YAML files. `x5_palm.py` applies and verifies the X5 PReLU slope split. `UPSTREAM_NOTICE.md` records upstream MediaPipe license and archive details.
 
 <a id="toolchain-targets"></a>
 ## OpenExplorer targets

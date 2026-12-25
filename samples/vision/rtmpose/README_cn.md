@@ -10,7 +10,7 @@
 <a id="directory"></a>
 ## 目录
 
-`conversion/` 导出编译，`model/` 提供下载和本地编译说明，`runtime/{python,cpp}/` 执行单图推理，`test_data/` 提供示例框，`evaluator/` 配对评测，`tests/` 离线回归。
+`conversion/` 导出编译，`model/` 提供下载和本地编译说明，`runtime/{python,cpp}/` 执行单图推理，`test_data/` 提供示例框，`evaluator/` 配对评测，`tests/` 离线回归，`NOTICE` 记录 OpenMMLab 上游许可声明。
 
 <a id="support-matrix"></a>
 ## 平台与配置档
@@ -106,7 +106,7 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 <a id="expected-results"></a>
 ## 结果确认
 
-退出码 0 时打印一组 17 个 `[x,y,score]`，并生成 `$D/results/pose.png`。检查公交车左侧的人体标记。
+退出码 0 时按输入框顺序打印 `1 × 17 × 3` JSON 数组（每个框包含 17 个 `[x,y,score]`），并生成 `$D/results/pose.png`。检查公交车左侧的人体标记。
 
 <a id="entry-points"></a>
 ## 入口

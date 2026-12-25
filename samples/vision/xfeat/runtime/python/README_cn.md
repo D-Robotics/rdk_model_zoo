@@ -15,7 +15,7 @@
 <a id="environment"></a>
 ## 环境
 
-使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10、NumPy 1.23+ 和 OpenCV 4.6+。主机为 OE 与中间产物预留数 GB 空间，每张校准图需约 3.69 MB。MNN 时间开销随点数上限呈平方增长。
+使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10+、NumPy 1.23+ 和 OpenCV 4.6+。MNN 时间开销随 `--max-kpts` 呈平方增长。
 
 ```bash
 sudo apt-get install python3-numpy python3-opencv
@@ -24,7 +24,7 @@ sudo apt-get install python3-numpy python3-opencv
 <a id="usage"></a>
 ## 用法
 
-在仓库根目录使用[本地 S100 模型](../../model/README_cn.md)，省略 image1 时提取单图特征。
+在仓库根目录使用下载或本地编译的 [S100 模型](../../model/README_cn.md)，直接调用 `XFeat.predict` 与 `match`：
 
 ```bash
 export D="$HOME/xfeat-work"
@@ -59,7 +59,7 @@ bash samples/vision/xfeat/runtime/python/run.sh --model-path "$MODEL" --image0 "
 <a id="integration-example"></a>
 ## 集成示例
 
-在仓库根目录使用[本地 S100 模型](../../model/README_cn.md)，省略 image1 时提取单图特征。
+在仓库根目录使用下载或本地编译的 [S100 模型](../../model/README_cn.md)，直接调用 `XFeat.predict` 与 `match`：
 
 ```python
 from pathlib import Path

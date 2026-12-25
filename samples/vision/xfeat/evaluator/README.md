@@ -15,7 +15,7 @@ Use `evaluate.py` for both stages. Keep captures outside the repository.
 <a id="environment"></a>
 ## Environment
 
-Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10, NumPy 1.23+ and OpenCV 4.6+. Reserve several GB on the host for OE, intermediates and 3.69 MB per calibration image. MNN time grows quadratically with the point limit. Install ONNX Runtime on the scoring host.
+Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10+, NumPy 1.23+, and OpenCV 4.6+. Install ONNX Runtime on the scoring host. MNN time grows quadratically with `--max-kpts`.
 
 ```bash
 python3 -m pip install onnxruntime numpy opencv-python-headless
@@ -38,6 +38,8 @@ Copy the capture and identical inputs to the host. Repeat the two variable defin
 read -r HASH
 python3 -m samples.vision.xfeat.evaluator.evaluate score "${args[@]}" --sha256 "$HASH" > "$D/scores.json"
 ```
+
+Optional matching parameters accepted by both `capture` and `score` (defaults match runtime): `--max-kpts` (`1024`), `--min-cossim` (`0.82`), and `--ransac-thresh` (`3.0`).
 
 <a id="metrics"></a>
 ## Metrics

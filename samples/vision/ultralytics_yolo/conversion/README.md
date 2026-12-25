@@ -39,6 +39,7 @@ conversion/
 ├── mapper.py  # Python script
 ├── mapper_s.py  # Python script
 ├── mapper_x5.py  # Python script
+├── prepare_x5_onnx.py  # X5 ONNX pre-processing helper
 ├── requirements.txt  # Source or data file
 ├── verify_ltrb.py  # Direct LTRB verification
 └── workflow.py  # Python script
@@ -49,7 +50,7 @@ Exporters can call `verify_ltrb.verify(raw, reference, strides, classes=80)`. Pa
 For X5 recipes requiring headerless float32 NCHW inputs, run this command from the repository root with 100 matching `.npy` files and a new destination. Keep the manifest with both source and output SHA-256 digests.
 
 ```bash
-python3 utils/py_utils/x5_calibration.py /data/calib-npy /data/calib-raw --shape 1 3 640 640 --count 100 > calibration.json
+python3 utils/py_utils/x5_calibration.py "$CALIB_NPY_DIR" "$CALIB_RAW_DIR" --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>
@@ -62,7 +63,7 @@ verify it before invoking the script. The script calls `ultralytics.YOLO`
 directly; a known bare model name may resolve to an online checkpoint. Pass an
 existing absolute `.pt` path to select the local checkpoint used for export.
 
-Use the matching D-Robotics OpenExplore environment for the second step.
+Use the matching D-Robotics OpenExplorer environment for the second step.
 For the training/export environment, Ubuntu 22.04 with Python 3.10 is
 recommended (a CUDA-capable GPU for training; verify with
 `torch.cuda.is_available()`). Source `.pt` weights should be trained with the
@@ -486,12 +487,12 @@ Run from the repository root. Install PyTorch, ONNX and ONNX Runtime in the expo
 
 ```bash
 python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
-  --weights /models/yolov9c-seg.pt --opset 17 --output /work/v9c \
+  --weights /models/yolov9c-seg.pt --opset 17 --output "$WORK_DIR/v9c" \
   --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
-  --annotation /data/coco/annotations/instances_val2017.json
+  --annotation "$COCO_ROOT/annotations/instances_val2017.json"
 ```
 
-In the target OpenExplore container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY. YOLOv9e-Seg on X5 uses maximum calibration (`calibration_type: max`, `max_percentile: 1.0`). YOLOv9c-Seg on X5 and both variants on S targets use automatic calibration.
+In the target OpenExplorer container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY. YOLOv9e-Seg on X5 uses maximum calibration (`calibration_type: max`, `max_percentile: 1.0`). YOLOv9c-Seg on X5 and both variants on S targets use automatic calibration.
 
 | Platform | Opset | March | Compiler |
 |---|---|---|---|
@@ -502,8 +503,8 @@ In the target OpenExplore container, mount the repository, export, calibration i
 
 ```bash
 python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
-  --platform s600 --onnx /work/v9c/model.onnx --manifest /work/v9c/manifest.json \
-  --cal-images /data/calibration --val-images /data/coco/val2017 --output /work/v9c-s600
+  --platform s600 --onnx "$WORK_DIR/v9c/model.onnx" --manifest "$WORK_DIR/v9c/manifest.json" \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" --output "$WORK_DIR/v9c-s600"
 ```
 
 Check `conversion-manifest.json`, the generated YAML under `work/` and the OE report. Require ten NHWC float32 outputs, three sets of class, distance and coefficient maps (80/4/32 channels) plus a 160 × 160 × 32 prototype. Verify each compiled product on its target before use.
@@ -615,7 +616,7 @@ of the runtime README for the runtime detection protocol.
 ## Troubleshooting
 
 * **`hb_mapper` or `hb_compile` is unavailable:** source the matching
-  OpenExplore environment and rerun its version/help command. The board image
+  OpenExplorer environment and rerun its version/help command. The board image
   is not a compiler environment.
 * **ONNX input is dynamic, not float32, or has multiple inputs:** export a
   static batch-one NCHW graph. The mapper stops before writing
@@ -730,7 +731,7 @@ This recipe exports the iMoonLab detection head as six NHWC tensors and compiles
 
 ### Build Environment
 
-Run model conversion on an x86 Linux host inside the OpenExplore environment instead of installing the toolchain on the board.
+Run model conversion on an x86 Linux host inside the OpenExplorer environment instead of installing the toolchain on the board.
 
 - OE resource entry point (Docker + OE dev package): <https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>
 - OE toolchain online manual: <https://toolchain.d-robotics.cc/>

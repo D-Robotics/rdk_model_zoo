@@ -17,20 +17,17 @@ Download the default graph pairs from OSS or compile locally. Paths are relative
 <a id="directory"></a>
 ## Files
 
-The two README files describe external files.
+`download.py` fetches verified model pairs from the release manifests (`docs/release/{x5,s}/models.yaml`) and optionally downloads the example image (`--with-image`). The two README files document the artifacts and checksums.
 
 <a id="preparation"></a>
 ## Preparation
 
-Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
+Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes, preserves existing files, and supports `--with-image` to fetch and verify the MediaPipe example photo (`hand.jpg`). Skip the download for custom builds. Example for X5 follows.
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
 python3 -m json.tool "$O/result/hands.json"
@@ -49,11 +46,21 @@ Pass absolute paths with `--palm-model` and `--landmark-model`. For `--skip-palm
 <a id="formats-checksums"></a>
 ## Checksums
 
-The release manifests pin both hashes. The links below open original OE reports and board receipts.
+The release manifests ([`docs/release/x5/models.yaml`](../../../../docs/release/x5/models.yaml) and [`docs/release/s/models.yaml`](../../../../docs/release/s/models.yaml)) pin all eight SHA-256 hashes (`download.py` saves each pair to `<target>/<stage>/<stage>.{bin,hbm}`). The links below open original OE reports and board receipts.
+
+| Target | Manifest artifact | SHA-256 |
+| --- | --- | --- |
+| x5 | `mediapipe_palm_x5.bin` | `6aa49bbb30b68afabc384ea7c817fdec72d51687d5808cf4f009d48159a1d9ee` |
+| x5 | `mediapipe_landmark_x5.bin` | `94a3256166c9ea9a141f77266e8b54fc7153ba2b8eb4ae8dacccb1002a639fa7` |
+| s100 | `s100/mediapipe_palm_s100.hbm` | `ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb` |
+| s100 | `s100/mediapipe_landmark_s100.hbm` | `bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856` |
+| s100p | `s100p/mediapipe_palm_s100p.hbm` | `f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7` |
+| s100p | `s100p/mediapipe_landmark_s100p.hbm` | `0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0` |
+| s600 | `s600/mediapipe_palm_s600.hbm` | `815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8` |
+| s600 | `s600/mediapipe_landmark_s600.hbm` | `5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698` |
 
 ```bash
 O="$HOME/hand_landmark_outputs"
-S=samples/vision/hand_landmark
 cd "$O/x5"
 sha256sum palm/palm.bin landmark/landmark.bin > SHA256SUMS
 sha256sum -c SHA256SUMS

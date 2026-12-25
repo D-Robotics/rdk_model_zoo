@@ -5,8 +5,9 @@ under [Apache-2.0](https://github.com/google-ai-edge/mediapipe/blob/master/LICEN
 See the [Hand Landmarker model page](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker#models)
 and the [version 1 float16 task bundle](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task).
 Retain the applicable license and notices when redistributing derived graphs.
-This sample contains conversion code only. The exporter promotes constants to float32,
-changes layout and operator representation, and drops the world-coordinate head.
+This sample does not redistribute upstream TFLite binaries; its conversion
+scripts download and verify the pinned archive, promote constants to float32,
+change layout and operator representation, and drop the world-coordinate head.
 The following SHA-256 pins identify the downloaded bytes and archive members.
 
 | File | SHA-256 |

@@ -20,7 +20,7 @@ run.sh 调用 main.py，cli.py 选择制品，semseg.py 实现推理阶段。
 <a id="usage"></a>
 ## 使用
 
-在本目录执行。
+请先将对应编译产物放到 `../../model/<target>/`（见[模型准备](../../model/README_cn.md)），再在本目录执行。
 
 ```bash
 bash run.sh --help

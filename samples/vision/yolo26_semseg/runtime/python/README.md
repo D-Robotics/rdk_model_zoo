@@ -20,7 +20,7 @@ Use Python 3.10+, NumPy and OpenCV 4.x. Board inference requires the matching RD
 <a id="usage"></a>
 ## Usage
 
-Run from this directory.
+Run from this directory after placing the matching compiled artifact under `../../model/<target>/` (see [model preparation](../../model/README.md)).
 
 ```bash
 bash run.sh --help

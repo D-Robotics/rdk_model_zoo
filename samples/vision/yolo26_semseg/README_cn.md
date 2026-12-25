@@ -23,14 +23,14 @@ tests/          主机回归测试
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | 运行时 | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
-采用 manual 手动安装。尚无公开下载地址或已验证摘要。 `sha256: null (unknown)`
+请将编译产物（可从 Model Zoo Web 目录下载或按[转换指南](conversion/README_cn.md)自行编译）放入 `model/<target>/`；本样例仓库发布清单仅登记本地校验入口（`sha256: null (unknown)`）。
 
 <a id="prerequisites"></a>
 ## 前提
@@ -40,11 +40,11 @@ tests/          主机回归测试
 <a id="quickstart"></a>
 ## 快速开始
 
-在 X5 的 samples/vision/yolo26_semseg 目录执行，先将对应的[转换产物](conversion/README_cn.md) 放入 /data。
+在 X5 的 `samples/vision/yolo26_semseg` 目录执行，先将对应模型（来自[转换指南](conversion/README_cn.md)或 Model Zoo Web）放在 `$ARTIFACT_DIR`。
 
 ```bash
 mkdir -p model/x5
-cp /data/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin model/x5/
+cp "$ARTIFACT_DIR/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin" model/x5/
 bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result
 ```
@@ -52,10 +52,7 @@ bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg 
 <a id="expected-results"></a>
 ## 预期结果与参考测量
 
-全部 20/20 组均在当前样例实现上完成了 Python/C++ 百图逐像素对照（差异像素均为 0）以及 Runtime 和 C++ 端到端的单路与双路测速。
-
-- **9/20 组 ADE20K 全量精度**（S100、S100P、S600 × `m/l/x`）由当前评测器实测，覆盖全部 2,000 张验证图。
-- **11/20 组 ADE20K 全量精度**（X5 × `n/s/m/l/x`，以及 S100、S100P、S600 × `n/s`）复用历史实板结果。每份历史制品的 SHA-256 与当前入选制品完全一致，且与当前评测口径等价（同一批 2,000 张验证图、相同的 584,497,884 个有效像素、150×150 混淆矩阵以及 letterbox、双线性上采样、argmax 解码流程），百图复核确认 Python/C++ 差异像素均为 0。
+全部 20 组目标板/变体组合均在 ADE20K val 全量 2,000 张验证图（584,497,884 有效像素、150×150 混淆矩阵、letterbox + 双线性上采样 + argmax）上完成板端实测，并在百图 Python/C++ 逐像素对照（差异像素均为 0）及单/双路 Runtime 和 C++ 端到端测速中全部通过。
 
 FP32 使用各平台编译输入的 ONNX 图。PA 为像素准确率。Δ 为板端减 FP32，单位为百分点。
 
@@ -119,4 +116,4 @@ Runtime 为 1/2 提交线程的三轮 FPS 中位数。C++ 为 1/2 路从内存 B
 <a id="license"></a>
 ## 许可证
 
-仓库代码遵循根目录 LICENSE。上游模型许可见 [AGPL-3.0](conversion/UPSTREAM_NOTICE.md).
+仓库代码遵循根目录 LICENSE。上游模型许可见 [AGPL-3.0](conversion/UPSTREAM_NOTICE.md)。

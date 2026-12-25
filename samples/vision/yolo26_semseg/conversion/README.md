@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source model and graph boundary
 
-On the remote host, obtain `yolo26{n,s,m,l,x}-sem-ade20k.pt` from the trusted Ultralytics release, place the selected file in `/data` and set `SHA256` from the release digest. Prepare the [official ADE20K split](../evaluator/README.md#dataset) including images/training. Use a fresh output path for each export.
+On your export host, obtain `yolo26{n,s,m,l,x}-sem-ade20k.pt` from the trusted Ultralytics release, place the selected file in `$WORK_DIR` (e.g. `$HOME/semseg-work`) and set `SHA256` from the release digest. Prepare the [official ADE20K split](../evaluator/README.md#dataset) at `$ADE20K_ROOT` including `images/training`. Use a fresh output path for each export.
 
 Use a trusted Ultralytics YOLO26 ADE20K .pt and its independently verified SHA-256. Record package versions and revision with the output. [AGPL-3.0](UPSTREAM_NOTICE.md)
 
@@ -21,26 +21,28 @@ export.py extracts logits, batch_flex.py adapts attention reshapes, prepare_cali
 - X5 OE `v1.2.8` · hb_mapper `1.24.3` · hbdk `3.49.15` · horizon_nn `1.1.0` · O3/default · set_Softmax_input_int8,set_Softmax_output_int8
 - S OE `v3.7.0` · hb_compile `3.5.3` · hbdk `4.7.5` · hmct `2.6.5` · O2/default
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Runtime | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x | manual | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x | manual | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x | manual | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x | manual | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x | Python / C++ | nashp · .hbm |
 
 Use X5 OE hb_mapper with opset 11 or S OE hb_compile with opset 17.
 
 <a id="export"></a>
 ## Export
 
-On a remote export host with torch, ultralytics, onnx, NumPy and OpenCV, start in this directory. Set SHA256 to the trusted checkpoint digest. Work outside the repository.
+On an export host with torch, ultralytics, onnx, NumPy and OpenCV, start in this directory. Set `SHA256` to the trusted checkpoint digest and keep outputs outside the repository.
 
 ```bash
 SRC="$PWD"
-mkdir -p /data/semseg/onnx
-cd /data/semseg
+WORK_DIR="$HOME/semseg-work"
+ADE20K_ROOT="$HOME/datasets/ADEChallengeData2016"
+mkdir -p "$WORK_DIR/onnx"
+cd "$WORK_DIR"
 for op in 11 17; do
-  python3 "$SRC/export.py" --weights /data/yolo26n-sem-ade20k.pt --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-sem-ade20k_op${op}.onnx"
+  python3 "$SRC/export.py" --weights "$WORK_DIR/yolo26n-sem-ade20k.pt" --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-sem-ade20k_op${op}.onnx"
 done
 ```
 
@@ -52,15 +54,15 @@ Keep the same workspace. Use 32 training images with zero SHA-256 overlap agains
 ```bash
 mkdir selected || exit 1
 for id in 284 286 392 1553 1775 2222 3600 4640 4811 5108 5777 6324 6613 8637 12261 12703 12884 12889 12941 15623 15731 16149 16295 16391 16669 16711 17793 19087 19251 19354 19597 19755; do
-  cp "/data/ADEChallengeData2016/images/training/$(printf 'ADE_train_%08d.jpg' "$id")" selected/ || exit 1
+  cp "$ADE20K_ROOT/images/training/$(printf 'ADE_train_%08d.jpg' "$id")" selected/ || exit 1
 done
-python3 "$SRC/prepare_calibration.py" --source selected --validation /data/ADEChallengeData2016/images/validation --output calibration --count 32
+python3 "$SRC/prepare_calibration.py" --source selected --validation "$ADE20K_ROOT/images/validation" --output calibration --count 32
 ```
 
 <a id="compile"></a>
 ## Compile
 
-In the corresponding OE containers mount the workspace and SRC at identical paths. Run the matching command from /data/semseg.
+In the corresponding OE containers mount the workspace and `SRC` at identical paths. Run the matching command from `$WORK_DIR`.
 
 ```bash
 X5=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
@@ -77,7 +79,7 @@ oe "$S" hb_compile -c "$SRC/ptq_yamls/s/yolo26n_sem_ade20k_nashe_640x640_nv12.ya
 <a id="validation"></a>
 ## Validation and interpretation
 
-Check both exported graphs in the remote workspace. After installing the matching artifact, run the second block from the sample root on the board. Replace the X5 n target and artifact together for other boards.
+Check both exported graphs in `$WORK_DIR`. After installing the matching artifact, run the second block from the sample root on the board. Replace the X5 n target and artifact together for other boards.
 
 ```bash
 python3 - <<'PYTHON'
@@ -112,4 +114,4 @@ Copy `work/<prefix>/<prefix>.bin` or .hbm into `model/<target>/` on the board. [
 <a id="known-gaps"></a>
 ## Validation limits
 
-All 20 artifacts use the default PTQ recipes. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) remain below their floating-point baselines; alternative tuning rounds did not yield a material gain. See the [sample results](../README.md#expected-results) and [evaluator results](../evaluator/README.md#reference-results) for final board measurements.
+All 20 artifacts use the default PTQ recipes. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) show larger quantization drops relative to their FP32 baselines. See the [sample results](../README.md#expected-results) and [evaluator results](../evaluator/README.md#reference-results) for board measurements.

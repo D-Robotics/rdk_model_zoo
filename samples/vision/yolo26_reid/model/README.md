@@ -7,7 +7,7 @@ English | [简体中文](README_cn.md)
 
 The downloader checks the byte count and SHA-256 of each model from public OSS.
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Acquisition | Artifact |
 |---|---|---|---|---|
 | x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | bayese · .bin |
 | s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashe · .hbm |
@@ -19,7 +19,7 @@ Run `bash download.sh --list-models` for all 40 candidate paths, or pass `--targ
 <a id="directory"></a>
 ## Directory structure
 
-`download.py` downloads and verifies models. `download.sh` and `download_model.sh` forward the same options.
+`artifacts.py` defines the target/variant artifact catalog and filenames. `download.py` downloads and verifies models. `download.sh` and `download_model.sh` forward the same options.
 
 <a id="preparation"></a>
 ## Explicit preparation
@@ -32,7 +32,7 @@ bash download_model.sh --target x5 --variant n --dry-run
 bash download_model.sh --target x5 --variant n
 ```
 
-For a Market-1501 variant use `--variant n-market` and the matching file name, for example `yolo26n-reid-market.bpu_bayese_448x448_nv12.bin`. For S100, S100P or S600 replace the target and the `.bin` suffix with `.hbm` and the matching march suffix.
+For a Market-1501 variant use `--variant n-market`, which resolves to the matching file name such as `yolo26n-reid-market.bpu_bayese_448x448_nv12.bin`. For S100, S100P or S600 replace `--target x5` with `s100`, `s100p` or `s600`.
 
 <a id="accompanying-files"></a>
 ## Accompanying files

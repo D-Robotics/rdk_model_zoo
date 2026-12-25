@@ -23,12 +23,12 @@ tests/          Host regression tests
 <a id="support-matrix"></a>
 ## Support matrix
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Runtime | Artifact |
 |---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashp · .hbm |
+| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | bayese · .bin |
+| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashe · .hbm |
+| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashm · .hbm |
+| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | Python / C++ | nashp · .hbm |
 
 All 40 target/variant combinations provide both Python and C++ implementations. The downloader checks the byte count and SHA-256 of each model from public OSS.
 
@@ -47,12 +47,12 @@ bash model/download_model.sh --target x5 --variant n
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/person.jpg --output result
 ```
 
-The command exits 0, prints the resolved target and artifact path followed by a 512-value JSON array, and writes `result/embedding.json` whose vector has unit norm. For the Market-1501 variants replace `--variant n` with `--variant n-market` and use the matching `yolo26n-reid-market...` artifact name. Add `--no-save` to print the embedding without creating `result`.
+The command exits 0, prints the resolved target and artifact path followed by a 512-value JSON array, and writes `result/embedding.json` whose vector has unit norm. For Market-1501 variants replace `--variant n` with `--variant n-market` (or `s-market`/`m-market`/`l-market`/`x-market`). Add `--no-save` to print the embedding without creating `result`.
 
 <a id="expected-results"></a>
 ## Expected results and reference measurements
 
-All 40/40 target/variant combinations completed full Market-1501 evaluation (3,368 queries and 15,913 valid gallery images), the 100-crop Python/C++ parity check and the one- and two-stream board benchmarks. All 40/40 combinations keep the mAP drop below 5.0 pp (range -0.89 to +4.83 pp); no combination is quarantined. Across all 40/40 combinations the 100-crop minimum cosine similarity is at least 0.9999999999999994. The downloader checks the byte count and SHA-256 of each model from public OSS. Parity scores were recomputed from archived Python float32 and C++ float64 vectors after L2 renormalization in float64.
+All 40/40 target/variant combinations completed full Market-1501 evaluation (3,368 queries and 15,913 valid gallery images), the 100-crop Python/C++ parity check and the one- and two-stream board benchmarks. All 40/40 combinations keep the mAP drop below 5.0 pp (range -0.89 to +4.83 pp), and across all 40/40 combinations the 100-crop minimum Python/C++ cosine similarity is at least 0.9999999999999994.
 
 The Python runtime prints the resolved target and artifact path, then the embedding as a JSON array of 512 floats. `result/embedding.json` contains the same array and a trailing newline. The vector is L2-normalized in float64 after any integer dequantization; retrieval compares unit vectors by cosine similarity or squared Euclidean distance. There are no class scores, boxes or confidence thresholds.
 
@@ -153,7 +153,7 @@ HRT FPS is the board runtime throughput measured with `hrt_model_exec` for 1 / 2
 
 The following guides cover model downloads, Python inference, C++ benchmarking, conversion, evaluation and example inputs, in order.
 
-[model](model/README.md) · [runtime/python](runtime/python/README.md) · [runtime/cpp](runtime/cpp/README.md) · [conversion](conversion/README.md) · [evaluator](evaluator/README.md)
+[model](model/README.md) · [runtime/python](runtime/python/README.md) · [runtime/cpp](runtime/cpp/README.md) · [conversion](conversion/README.md) · [evaluator](evaluator/README.md) · [test_data](test_data/README.md)
 
 <a id="license"></a>
 ## License

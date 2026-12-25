@@ -56,10 +56,10 @@ yolov5/
 |---|---|---|---|---|
 | X5 | n-v7.0、s/m/l/x-v2.0、s/m/l/x-v7.0 | 支持 | 支持 | Python 覆盖历史九个变体；C++ 构建运行见 `runtime/cpp/` |
 | S100 | x-672 | 支持 | 支持 | Python 使用 `kite.jpg`；C++ 见 `runtime/cpp/` |
-| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；板端 not-run；Python 640/F32 |
-| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | 已核对主机绑定 | 不支持 | 已转换检测模型；板端 not-run；Python 640/F32 |
+| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；待板端实测；Python 640/F32 |
+| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | 已核对主机绑定 | 不支持 | 已转换检测模型；待板端实测；Python 640/F32 |
 | S600 | x-672 | 支持 | 支持 | Python 使用 `kite.jpg`；C++ 见 `runtime/cpp/` |
-| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；板端 not-run；Python 640/F32 |
+| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；待板端实测；Python 640/F32 |
 
 Python 和 C++ 入口使用上表的目标制品。运行前准备所选变体与匹配板端 SDK；X5 使用 `bus.jpg`，S100/S600 的 672×672 模型使用 `kite.jpg`。数据集计分见[评估指南](evaluator/README_cn.md)。
 
@@ -70,12 +70,12 @@ Python X5 使用单个 packed NV12 输入且默认直接拉伸；S Python 使用
 
 | 目标 | 规格 | Python | C++ | 制品与板端状态 |
 |---|---|---|---|---|
-| x5 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 手动 .bin；板端精度与性能 not-run |
-| s100 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 手动 .hbm；板端精度与性能 not-run |
-| s100p | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 手动 .hbm；板端精度与性能 not-run |
-| s600 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 手动 .hbm；板端精度与性能 not-run |
+| x5 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 本地 `.bin`；暂未在此记录板端精度与性能 |
+| s100 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 本地 `.hbm`；暂未在此记录板端精度与性能 |
+| s100p | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 本地 `.hbm`；暂未在此记录板端精度与性能 |
+| s600 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 本地 `.hbm`；暂未在此记录板端精度与性能 |
 
-分割实现统一采用 640×640 letterbox。X5 输入为 packed NV12；S 系列为分离的 Y 和 UV 平面。根据[模型准备](model/README_cn.md#segment-preparation)准备目标板卡制品。分割制品尚未公开发布，无制品下载 URL 或发布校验值。
+分割实现统一采用 640×640 letterbox。X5 输入为 packed NV12；S 系列为分离的 Y 和 UV 平面。本仓库本地下载清单暂未登记分割制品条目，请按[模型准备](model/README_cn.md#segment-preparation)与[转换指南](conversion/README_cn.md#segment-v7)准备各目标板卡制品。
 
 <a id="prerequisites"></a>
 ## 环境前提

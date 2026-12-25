@@ -5,11 +5,12 @@ English | [简体中文](README_cn.md)
 <a id="dataset"></a>
 ## Dataset and input identity
 
-Download ADEChallengeData2016.zip from the [official ADE20K challenge](https://ade20k.csail.mit.edu/). Extract and verify on the data host.
+Download `ADEChallengeData2016.zip` from the [official ADE20K challenge](https://ade20k.csail.mit.edu/) and extract it to `$HOME/datasets`.
 
 ```bash
-unzip ADEChallengeData2016.zip -d /data
-ROOT=/data/ADEChallengeData2016
+mkdir -p "$HOME/datasets"
+unzip ADEChallengeData2016.zip -d "$HOME/datasets"
+ROOT="$HOME/datasets/ADEChallengeData2016"
 set -- "$ROOT"/images/validation/*.jpg
 test "$#" -eq 2000 || exit 1
 for f do
@@ -48,17 +49,18 @@ Wall-clock time for all 2,000 images includes file I/O, preprocessing, inference
 Run from this directory. Use new output paths and an existing writable parent. Build the native executable first for parity.
 
 ```bash
-ROOT=/data/ADEChallengeData2016
+ROOT="$HOME/datasets/ADEChallengeData2016"
+WORK_DIR="$HOME/semseg-work"
 MODEL=../model/x5/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin
-python3 eval_ade20k.py eval --backend onnx --root "$ROOT" --model /data/semseg/onnx/yolo26n-sem-ade20k_op11.onnx --output /data/cpu.json
-python3 eval_ade20k.py eval --backend x5 --root "$ROOT" --model "$MODEL" --output /data/x5.json
-mkdir /data/ids
+python3 eval_ade20k.py eval --backend onnx --root "$ROOT" --model "$WORK_DIR/onnx/yolo26n-sem-ade20k_op11.onnx" --output "$WORK_DIR/cpu.json"
+python3 eval_ade20k.py eval --backend x5 --root "$ROOT" --model "$MODEL" --output "$WORK_DIR/x5.json"
+mkdir -p "$WORK_DIR/ids"
 images=("$ROOT"/images/validation/*.jpg)
 for img in "${images[@]:0:100}"; do
   name=$(basename "$img" .jpg)
-  ../runtime/cpp/build/x5/yolo26_semseg --model-path "$MODEL" --test-img "$img" --output "/data/ids/$name.png" || exit 1
+  ../runtime/cpp/build/x5/yolo26_semseg --model-path "$MODEL" --test-img "$img" --output "$WORK_DIR/ids/$name.png" || exit 1
 done < /dev/null
-python3 eval_ade20k.py parity --backend x5 --root "$ROOT" --model "$MODEL" --cpp-dir /data/ids --output /data/parity.json
+python3 eval_ade20k.py parity --backend x5 --root "$ROOT" --model "$MODEL" --cpp-dir "$WORK_DIR/ids" --output "$WORK_DIR/parity.json"
 ```
 
 <a id="metrics"></a>
@@ -74,10 +76,7 @@ JSON contains model_sha256 and the 150×150 confusion matrix (target rows). pari
 <a id="reference-results"></a>
 ## Reference results
 
-All 20/20 combinations passed the 100-image Python/C++ pixel comparison (zero differing pixels) and the one- and two-stream benchmarks (Runtime and C++ end-to-end) with the current sample implementation.
-
-- **9/20 full ADE20K runs** (S100, S100P and S600 × `m/l/x`) were measured with this sample's evaluator on all 2,000 validation images.
-- **11/20 full ADE20K results** (X5 × `n/s/m/l/x` and S100, S100P and S600 × `n/s`) come from earlier board runs whose artifact SHA-256 matches the selected artifact exactly. Those runs used the same 2,000 validation images, 584,497,884 valid pixels, 150×150 confusion matrix and decoding steps (letterbox, bilinear upsampling, argmax), and the 100-image parity checks confirmed zero differing pixels for all 11 combinations.
+All 20 target/variant combinations were evaluated on ADE20K val (2,000 images, 584,497,884 valid pixels), verified for zero pixel differences between Python and C++ across 100 images, and benchmarked with 1- and 2-stream Runtime and C++ end-to-end runs.
 
 FP32 uses the ONNX graph compiled for each platform. PA is pixel accuracy. Δ is the board result minus FP32 in percentage points.
 

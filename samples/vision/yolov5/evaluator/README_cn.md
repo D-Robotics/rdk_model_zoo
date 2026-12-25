@@ -119,7 +119,7 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 
 ### YOLOv5 v7.0 实例分割
 
-从官方 COCO 数据集准备 `coco/val2017/` 和 `coco/annotations/instances_val2017.json`。安装 NumPy、OpenCV 和 pycocotools，浮点推理安装 ONNX Runtime，板端推理安装相应 SDK。使用[转换脚本](../conversion/README_cn.md#export)生成的清单。
+从官方 COCO 数据集准备 `coco/val2017/` 和 `coco/annotations/instances_val2017.json`。安装 NumPy、OpenCV 和 pycocotools，浮点推理安装 ONNX Runtime，板端推理安装相应 SDK。使用[转换脚本](../conversion/README_cn.md#segment-v7)生成的清单。
 
 ```bash
 python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \

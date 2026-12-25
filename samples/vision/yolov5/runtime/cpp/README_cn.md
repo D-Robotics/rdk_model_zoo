@@ -7,7 +7,7 @@
 以及同一编译单元内由编译期目标宏选择的 X5 HB-DNN 与 S UCP 后端）；
 `inc/cli.hpp` 与 `src/cli.cpp` 负责命令行、证据 dump 写入器与渲染输出；
 `src/main.cpp` 构造模型、执行 `predict` 并报告。发布事实由 `launcher.py`
-通过 `samples.vision.yolov5.runtime.python.model_binding` 解析；原生二进制
+通过 `samples.vision.yolov5.runtime.python.cli` 解析；原生二进制
 不会根据文件名猜测布局。
 
 <a id="overview"></a>

@@ -10,12 +10,12 @@
 <a id="directory"></a>
 ## 目录结构
 
-`inc/pipeline.hpp` 定义接口，`src/pipeline.cpp` 实现几何，`src/backend*` 绑定 SDK 张量，`inc/cli.hpp`、`src/cli.cpp` 与 `src/main.cpp` 实现命令行。
+`inc/pipeline.hpp` 定义接口，`src/pipeline.cpp` 实现几何，`src/backend*` 绑定 SDK 张量，`inc/cli.hpp`、`src/cli.cpp` 与 `src/main.cpp` 实现命令行，`run.sh` 将参数转发至 `${HAND_LANDMARK_BIN:-<dir>/build/hand_landmark}`。
 
 <a id="supported-boards"></a>
 ## 板卡
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。v2 用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。从 v1 升级请换用空目录。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../../evaluator/README_cn.md)。
+默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。校准使用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../../evaluator/README_cn.md)。
 
 | 目标 | OE / march | 手掌 | 关键点 | 运行时 |
 | --- | --- | --- | --- | --- |
@@ -32,13 +32,14 @@
 <a id="build"></a>
 ## 构建
 
-按[转换指南](../../conversion/README_cn.md)编译两个制品，按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。 每次构建显式指定 RDK_TARGET，X5 定义 HAND_X5。主机单测在配置时追加 `-DHAND_FAKE_SDK=ON`，构建后运行 CTest。
+通过 `model/download.py` 下载默认双模型（见[下载说明](../../model/README_cn.md)），或按[转换指南](../../conversion/README_cn.md)自行编译并放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。每次构建显式指定 `RDK_TARGET`，X5 定义 `HAND_X5`。主机单测在配置时追加 `-DHAND_FAKE_SDK=ON`，构建后运行 CTest。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cmake -S "$S/runtime/cpp" -B "$O/build/x5" -DRDK_TARGET=x5 -DSDK_ROOT=/usr/hobot
 cmake --build "$O/build/x5" -j2
+export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
 ```
 
 <a id="run"></a>
@@ -47,12 +48,13 @@ cmake --build "$O/build/x5" -j2
 可按[下载说明](../../model/README_cn.md)获取双模型。须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
 
 ```bash
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-"$O/build/x5/hand_landmark" --list-models
-"$O/build/x5/hand_landmark" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-"$O/build/x5/hand_landmark" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result" --no-save --hand-thres 0.7
+O="$HOME/hand_landmark_outputs"
+S=samples/vision/hand_landmark
+export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
+bash "$S/runtime/cpp/run.sh" --list-models
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result" --no-save --hand-thres 0.7
 ```
 
 <a id="parameters"></a>
@@ -71,7 +73,7 @@ echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.
 | `--output-dir` | path | `outputs` | JSON 目录 |
 | `--skip-palm` | flag | `false` | 直接使用已摆正的裁剪图 |
 | `--no-save` | flag | `false` | 仅打印 |
-| `--list-models` | flag | `false` | 列出手动制品 |
+| `--list-models` | flag | `false` | 列出支持的模型组合 |
 | `--dry-run` | flag | `false` | 预览参数，不加载 SDK |
 
 选项与值以空格分隔。目标须与构建选项和实际板卡一致。

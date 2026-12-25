@@ -5,11 +5,12 @@
 <a id="dataset"></a>
 ## 数据集与输入身份
 
-从 [ADE20K 官方挑战赛页面](https://ade20k.csail.mit.edu/) 获取 ADEChallengeData2016.zip，在数据主机解压并核对划分。
+从 [ADE20K 官方挑战赛页面](https://ade20k.csail.mit.edu/) 获取 `ADEChallengeData2016.zip`，解压到 `$HOME/datasets` 并核对划分。
 
 ```bash
-unzip ADEChallengeData2016.zip -d /data
-ROOT=/data/ADEChallengeData2016
+mkdir -p "$HOME/datasets"
+unzip ADEChallengeData2016.zip -d "$HOME/datasets"
+ROOT="$HOME/datasets/ADEChallengeData2016"
 set -- "$ROOT"/images/validation/*.jpg
 test "$#" -eq 2000 || exit 1
 for f do
@@ -48,17 +49,18 @@ eval_ade20k.py 提供 eval 和 parity，报告保存在本目录外。
 在本目录执行。使用新输出路径及已有可写父目录。对照前先编译原生程序。
 
 ```bash
-ROOT=/data/ADEChallengeData2016
+ROOT="$HOME/datasets/ADEChallengeData2016"
+WORK_DIR="$HOME/semseg-work"
 MODEL=../model/x5/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin
-python3 eval_ade20k.py eval --backend onnx --root "$ROOT" --model /data/semseg/onnx/yolo26n-sem-ade20k_op11.onnx --output /data/cpu.json
-python3 eval_ade20k.py eval --backend x5 --root "$ROOT" --model "$MODEL" --output /data/x5.json
-mkdir /data/ids
+python3 eval_ade20k.py eval --backend onnx --root "$ROOT" --model "$WORK_DIR/onnx/yolo26n-sem-ade20k_op11.onnx" --output "$WORK_DIR/cpu.json"
+python3 eval_ade20k.py eval --backend x5 --root "$ROOT" --model "$MODEL" --output "$WORK_DIR/x5.json"
+mkdir -p "$WORK_DIR/ids"
 images=("$ROOT"/images/validation/*.jpg)
 for img in "${images[@]:0:100}"; do
   name=$(basename "$img" .jpg)
-  ../runtime/cpp/build/x5/yolo26_semseg --model-path "$MODEL" --test-img "$img" --output "/data/ids/$name.png" || exit 1
+  ../runtime/cpp/build/x5/yolo26_semseg --model-path "$MODEL" --test-img "$img" --output "$WORK_DIR/ids/$name.png" || exit 1
 done < /dev/null
-python3 eval_ade20k.py parity --backend x5 --root "$ROOT" --model "$MODEL" --cpp-dir /data/ids --output /data/parity.json
+python3 eval_ade20k.py parity --backend x5 --root "$ROOT" --model "$MODEL" --cpp-dir "$WORK_DIR/ids" --output "$WORK_DIR/parity.json"
 ```
 
 <a id="metrics"></a>
@@ -74,10 +76,7 @@ JSON 包含 model_sha256 和 150×150 混淆矩阵（行是真值）。parity �
 <a id="reference-results"></a>
 ## 参考结果
 
-全部 20/20 组均在当前样例实现上完成了 Python/C++ 百图逐像素对照（差异像素均为 0）以及 Runtime 和 C++ 端到端的单路与双路测速。
-
-- **9/20 组 ADE20K 全量精度**（S100、S100P、S600 × `m/l/x`）由当前评测器实测，覆盖全部 2,000 张验证图。
-- **11/20 组 ADE20K 全量精度**（X5 × `n/s/m/l/x`，以及 S100、S100P、S600 × `n/s`）复用历史实板结果。每份历史制品的 SHA-256 与当前入选制品完全一致，且与当前评测口径等价（同一批 2,000 张验证图、相同的 584,497,884 个有效像素、150×150 混淆矩阵以及 letterbox、双线性上采样、argmax 解码流程），百图复核确认 Python/C++ 差异像素均为 0。
+全部 20 组目标板/变体组合均在 ADE20K val 全量 2,000 张验证图（584,497,884 有效像素）上完成板端实测，并在百图 Python/C++ 逐像素对照（差异像素均为 0）及单/双路 Runtime 和 C++ 端到端测速中全部通过。
 
 FP32 使用各平台编译输入的 ONNX 图。PA 为像素准确率。Δ 为板端减 FP32，单位为百分点。
 

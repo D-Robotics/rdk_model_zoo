@@ -24,7 +24,7 @@ All five artifacts consume NV12 input. The X5 graph has two packed per-view inpu
 model/
 ├── README.md          # English instructions
 ├── README_cn.md       # Chinese instructions
-├── download.py        # Matrix selection, manifest resolution and verified download
+├── download.py        # Matrix selection from variants.json and verified download
 ├── download.sh        # Thin launcher for download.py
 ├── download_model.sh  # Compatibility launcher forwarding to download.sh
 └── variants.json      # Supported target/variant matrix, URLs, sizes and SHA-256 values
@@ -60,7 +60,7 @@ Parameters:
 - `--force`: re-download a staging file, verify it, then replace an existing destination.
 - `--list`: print the complete five-row matrix and current status.
 
-`download_model.sh` forwards all arguments to `download.sh`. Artifacts are fetched from the pinned official URLs below using the shared `utils.py_utils.assets.download_asset` helper, which writes to a temporary file and installs atomically only after the SHA-256 and byte-count checks pass. An existing file is verified and never overwritten; a hash or size mismatch fails without leaving a new artifact. With `--force`, a replacement is downloaded and verified into a staging file before replacing the destination. If the primary download fails, fetch the exact filename from the pinned URL or obtain it from the DStereo release owner and place it under `model/`; a custom location can be passed to the runtimes with `--model`.
+`download_model.sh` forwards all arguments to `download.sh`. Artifacts are fetched from the pinned official URLs below using the shared `utils.py_utils.assets.download_asset` helper, which writes to a temporary file and installs atomically only after the SHA-256 and byte-count checks pass. An existing file is verified and never overwritten; a hash or size mismatch fails without leaving a new artifact. With `--force`, a replacement is downloaded and verified into a staging file before replacing the destination. If the primary download fails, fetch the exact filename manually from the pinned URL below (or from the official `D-Robotics/hobot_stereonet` release) and place it under `model/`; a custom location can be passed to the runtimes with `--model`.
 
 <a id="accompanying-files"></a>
 ## Accompanying Files

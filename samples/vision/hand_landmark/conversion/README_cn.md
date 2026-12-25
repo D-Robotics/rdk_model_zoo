@@ -10,7 +10,7 @@
 <a id="directory"></a>
 ## 目录结构
 
-`export.py` 生成 FP32 图，`prepare.py` 写入校准张量及对应 YAML。
+`export.py` 生成 FP32 图，`prepare.py` 写入校准张量及对应 YAML，`x5_palm.py` 负责 X5 手掌 PReLU 斜率拆分与核验，`UPSTREAM_NOTICE.md` 记录上游 MediaPipe 许可与来源信息。
 
 <a id="toolchain-targets"></a>
 ## OpenExplorer 目标

@@ -44,7 +44,7 @@ There is no `conversion/` or `evaluator/` directory in this sample. Both runtime
 <a id="prerequisites"></a>
 ## Prerequisites
 
-- Board: RDK X5 with RDK OS ≥ 3.5.0 (tested on `x5-8g`, Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5); RDK S100 (tested on Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6); RDK S600 (tested on `s600-64g`, RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6). RDK S100P is not supported.
+- Board: RDK X5 8 GB with RDK OS ≥ 3.5.0 (Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5); RDK S100 (Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6); RDK S600 64 GB (RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6). RDK S100P is not supported.
 - Python: system Python 3.10 with NumPy and OpenCV. The model downloader uses the Python standard library and shared repository utilities. `hbm_runtime` exists only in the board image and is imported lazily.
 - C++: C++17 compiler, CMake ≥ 3.16, OpenCV `core`/`imgproc`/`imgcodecs`, and the matching board SDK (`libdnn` on X5; `libdnn` + `libhbucp` on S100/S600).
 - Model artifact: download the matching target/variant artifact in advance (9.6 MB–350.5 MB per file; see [Quick Start](#quickstart) and [model preparation](model/README.md)).
@@ -80,7 +80,7 @@ A successful run exits `0` and writes source-resolution results under `--output-
 - With both `--fx` and `--baseline`: `depth_m.npy` (float32 metres) and `depth_mm.png` (uint16 millimetres clipped to `0..65535`).
 - `report.json`: target, variant, calibration values, model SHA-256 and the captured `HB_DNN_USER_DEFINED_L2M_SIZES` value.
 
-The bundled inputs are the rectified pair [`test_data/left.png`](test_data/left.png) and [`test_data/right.png`](test_data/right.png), 1280×720 each. Board-recovered visualizations from the same input pair:
+The bundled inputs are the rectified pair [`test_data/left.png`](test_data/left.png) and [`test_data/right.png`](test_data/right.png), 1280×720 each. On-board visualizations from the same input pair:
 
 ![RDK X5 v2.7 disparity](test_data/result_x5_v2_7.png)
 
@@ -100,11 +100,11 @@ Measurement conditions: fixed 1280×720 pair `test_data/{left,right}.png`; Pytho
 
 | Board | Environment | Variant | Python | C++ | HRT `perf` | Py–C++ `max_abs_diff` |
 | --- | --- | --- | --- | --- | --- | --- |
-| RDK X5 (`x5-8g`) | Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5 | `v2.7` (default) | 161.89 ms (6.18 FPS) | 114.71 ms (8.72 FPS) | 65.025 ms | 4.578e-5 px |
-| RDK S100 (`s100`) | Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v2.4` | 37.56 ms (26.63 FPS) | 28.80 ms (34.72 FPS) | 14.157 ms | 4.578e-5 px |
-| RDK S100 (`s100`) | Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v3.1` (default) | 98.41 ms (10.16 FPS) | 96.34 ms (10.38 FPS) | 89.647 ms | 0 px |
-| RDK S600 (`s600-64g`) | RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v2.4` | 15.51 ms (64.47 FPS) | 17.53 ms (57.05 FPS) | 6.208 ms | 0 px |
-| RDK S600 (`s600-64g`) | RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v3.1` (default) | 69.44 ms (14.40 FPS) | 68.03 ms (14.70 FPS) | 63.198 ms | 0 px |
+| RDK X5 (8 GB) | Ubuntu 22.04.5, hobot-dnn 3.0.4 / DNN Runtime 1.24.5 | `v2.7` (default) | 161.89 ms (6.18 FPS) | 114.71 ms (8.72 FPS) | 65.025 ms | 4.578e-5 px |
+| RDK S100 | Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v2.4` | 37.56 ms (26.63 FPS) | 28.80 ms (34.72 FPS) | 14.157 ms | 4.578e-5 px |
+| RDK S100 | Ubuntu 22.04.5, hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v3.1` (default) | 98.41 ms (10.16 FPS) | 96.34 ms (10.38 FPS) | 89.647 ms | 0 px |
+| RDK S600 (64 GB) | RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v2.4` | 15.51 ms (64.47 FPS) | 17.53 ms (57.05 FPS) | 6.208 ms | 0 px |
+| RDK S600 (64 GB) | RDK OS V5.1.0, hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v3.1` (default) | 69.44 ms (14.40 FPS) | 68.03 ms (14.70 FPS) | 63.198 ms | 0 px |
 
 On S600 `v3.1`, both runtimes were also verified after clearing `HB_DNN_USER_DEFINED_L2M_SIZES`; the environment variable is not required to be set manually.
 

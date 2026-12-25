@@ -9,7 +9,7 @@ the X5 HB-DNN and S UCP backends behind compile-time target guards in the same
 translation unit), `inc/cli.hpp` + `src/cli.cpp` own the command line, the
 evidence dump writer and the rendered output, and `src/main.cpp` constructs
 the model, runs `predict` and reports. Publication facts are resolved by
-`launcher.py` through `samples.vision.yolov5.runtime.python.model_binding`; the
+`launcher.py` through `samples.vision.yolov5.runtime.python.cli`; the
 native binary never guesses a layout from a file name.
 
 <a id="overview"></a>

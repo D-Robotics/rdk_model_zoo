@@ -44,8 +44,8 @@ dstereo/
 <a id="prerequisites"></a>
 ## 环境前提
 
-- 板卡：RDK X5（RDK OS ≥ 3.5.0；实测 `x5-8g`，Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5）；RDK S100（实测 Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6）；RDK S600（实测 `s600-64g`，RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6）。不支持 RDK S100P。
-- Python：系统 Python 3.10，依赖 NumPy 与 OpenCV；不依赖发布清单的模型下载脚本仅使用 Python 标准库与仓库公共工具。`hbm_runtime` 仅存在于板端镜像并由公共模块惰性导入。
+- 板卡：RDK X5 8 GB（RDK OS ≥ 3.5.0，Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5）；RDK S100（Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6）；RDK S600 64 GB（RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6）。不支持 RDK S100P。
+- Python：系统 Python 3.10，依赖 NumPy 与 OpenCV；模型下载脚本仅使用 Python 标准库与仓库公共工具。`hbm_runtime` 仅存在于板端镜像并由公共模块惰性导入。
 - C++：C++17 编译器、CMake ≥ 3.16、OpenCV `core`/`imgproc`/`imgcodecs`，以及匹配的板端 SDK（X5 为 `libdnn`；S100/S600 为 `libdnn` + `libhbucp`）。
 - 模型制品：需提前下载匹配 target/variant 的制品（单文件 9.6 MB–350.5 MB，见[快速体验](#quickstart)与[模型准备](model/README_cn.md)）。
 
@@ -80,7 +80,7 @@ python3 samples/vision/dstereo/runtime/python/main.py --target s100 --variant v3
 - 同时提供 `--fx` 与 `--baseline` 时增加 `depth_m.npy`（float32，米）与 `depth_mm.png`（uint16，毫米，裁剪到 `0..65535`）。
 - `report.json`：记录 target、variant、标定值、模型 SHA-256 与实际捕获的 `HB_DNN_USER_DEFINED_L2M_SIZES`。
 
-内置输入为已校正左右图 [`test_data/left.png`](test_data/left.png) 与 [`test_data/right.png`](test_data/right.png)，均为 1280×720。同一输入在真机回收的可视化结果如下：
+内置输入为已校正左右图 [`test_data/left.png`](test_data/left.png) 与 [`test_data/right.png`](test_data/right.png)，均为 1280×720。同一输入在板端实测得到的可视化结果如下：
 
 ![RDK X5 v2.7 视差结果](test_data/result_x5_v2_7.png)
 
@@ -100,11 +100,11 @@ python3 samples/vision/dstereo/runtime/python/main.py --target s100 --variant v3
 
 | 板卡 | 环境 | 版本 | Python | C++ | HRT `perf` | Py–C++ `max_abs_diff` |
 | --- | --- | --- | --- | --- | --- | --- |
-| RDK X5（`x5-8g`） | Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5 | `v2.7`（默认） | 161.89 ms（6.18 FPS） | 114.71 ms（8.72 FPS） | 65.025 ms | 4.578e-5 px |
-| RDK S100（`s100`） | Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v2.4` | 37.56 ms（26.63 FPS） | 28.80 ms（34.72 FPS） | 14.157 ms | 4.578e-5 px |
-| RDK S100（`s100`） | Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v3.1`（默认） | 98.41 ms（10.16 FPS） | 96.34 ms（10.38 FPS） | 89.647 ms | 0 px |
-| RDK S600（`s600-64g`） | RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v2.4` | 15.51 ms（64.47 FPS） | 17.53 ms（57.05 FPS） | 6.208 ms | 0 px |
-| RDK S600（`s600-64g`） | RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v3.1`（默认） | 69.44 ms（14.40 FPS） | 68.03 ms（14.70 FPS） | 63.198 ms | 0 px |
+| RDK X5（8 GB） | Ubuntu 22.04.5，hobot-dnn 3.0.4 / DNN Runtime 1.24.5 | `v2.7`（默认） | 161.89 ms（6.18 FPS） | 114.71 ms（8.72 FPS） | 65.025 ms | 4.578e-5 px |
+| RDK S100 | Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v2.4` | 37.56 ms（26.63 FPS） | 28.80 ms（34.72 FPS） | 14.157 ms | 4.578e-5 px |
+| RDK S100 | Ubuntu 22.04.5，hobot-dnn 4.0.5 / DNN Runtime 3.13.6 | `v3.1`（默认） | 98.41 ms（10.16 FPS） | 96.34 ms（10.38 FPS） | 89.647 ms | 0 px |
+| RDK S600（64 GB） | RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v2.4` | 15.51 ms（64.47 FPS） | 17.53 ms（57.05 FPS） | 6.208 ms | 0 px |
+| RDK S600（64 GB） | RDK OS V5.1.0，hobot-dnn 5.1.0 / DNN Runtime 3.13.6 | `v3.1`（默认） | 69.44 ms（14.40 FPS） | 68.03 ms（14.70 FPS） | 63.198 ms | 0 px |
 
 S600 `v3.1` 在清除 `HB_DNN_USER_DEFINED_L2M_SIZES` 后两套运行时也都实测正常运行，不强制要求手工设置该环境变量。
 

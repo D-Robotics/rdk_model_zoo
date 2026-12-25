@@ -10,7 +10,7 @@ English | [简体中文](README_cn.md)
 <a id="directory"></a>
 ## Directory
 
-`conversion/` exports and compiles graphs. `model/` provides downloads and local build instructions. `runtime/{python,cpp}/` runs one graph. `test_data/` describes example regions. `evaluator/` compares model pairs. `tests/` covers offline behavior.
+`conversion/` exports and compiles graphs. `model/` provides downloads and local build instructions. `runtime/{python,cpp}/` runs one graph. `test_data/` describes example regions. `evaluator/` compares model pairs. `tests/` covers offline behavior. `NOTICE` records OpenMMLab attribution.
 
 <a id="support-matrix"></a>
 ## Targets and profiles
@@ -106,7 +106,7 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 <a id="expected-results"></a>
 ## Expected results
 
-Exit 0 prints one array of 17 `[x,y,score]` triples and writes `$D/results/pose.png`. Inspect the person at the left of the bus.
+Exit 0 prints a `1 × 17 × 3` JSON array (one `17 × 3` `[x,y,score]` table per input box) and writes `$D/results/pose.png`. Inspect the person at the left of the bus.
 
 <a id="entry-points"></a>
 ## Entry points

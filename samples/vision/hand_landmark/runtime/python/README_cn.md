@@ -24,14 +24,12 @@ python3 -c "import cv2, numpy, hbm_runtime"
 <a id="usage"></a>
 ## 使用
 
-按[转换指南](../../conversion/README_cn.md)编译两个制品，按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。可按[下载说明](../../model/README_cn.md)获取双模型。须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
+通过 `model/download.py` 下载默认双模型与示例图像（详见[下载说明](../../model/README_cn.md)），或按[转换指南](../../conversion/README_cn.md)在本地编译并按下方路径放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 bash "$S/runtime/python/run.sh" --list-models
 bash "$S/runtime/python/run.sh" --target x5 --dry-run
 bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
@@ -54,7 +52,7 @@ bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" -
 | `--output-dir` | path | `outputs` | JSON 目录 |
 | `--skip-palm` | flag | `false` | 直接使用已摆正的裁剪图 |
 | `--no-save` | flag | `false` | 仅打印 |
-| `--list-models` | flag | `false` | 列出手动制品 |
+| `--list-models` | flag | `false` | 列出支持的模型对 |
 | `--dry-run` | flag | `false` | 预览参数，不加载 SDK |
 
 <a id="results"></a>

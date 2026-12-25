@@ -10,12 +10,12 @@ This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapip
 <a id="directory"></a>
 ## Files
 
-`inc/pipeline.hpp` exposes the models. `src/pipeline.cpp` handles geometry. `src/backend*` binds SDK tensors. `inc/cli.hpp`, `src/cli.cpp` and `src/main.cpp` implement the executable.
+`inc/pipeline.hpp` exposes the models. `src/pipeline.cpp` handles geometry. `src/backend*` binds SDK tensors. `inc/cli.hpp`, `src/cli.cpp`, and `src/main.cpp` implement the executable; `run.sh` forwards arguments to `${HAND_LANDMARK_BIN:-<dir>/build/hand_landmark}`.
 
 <a id="supported-boards"></a>
 ## Targets
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The v2 pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when upgrading from v1. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../../evaluator/README.md) before considering deployment.
+Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. Calibration used 12 augmented views of one scene for Palm and two crops for Landmark. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../../evaluator/README.md) before considering deployment.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |
@@ -32,13 +32,14 @@ Use CMake ≥ 3.16, C++17, OpenCV 4 development files and SDK headers and librar
 <a id="build"></a>
 ## Build
 
-Build both files with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. Set RDK_TARGET explicitly for each build. The X5 build defines HAND_X5. For host tests append `-DHAND_FAKE_SDK=ON` and run CTest.
+Download the default pair with `model/download.py` (see [download instructions](../../model/README.md)) or compile locally with the [conversion guide](../../conversion/README.md). Place the X5 pair under `$O/x5` as shown below. For S, select the exact target and its two HBM paths. Run the commands from the repository root. Set `RDK_TARGET` explicitly for each build. The X5 build defines `HAND_X5`. For host tests append `-DHAND_FAKE_SDK=ON` and run CTest.
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
 cmake -S "$S/runtime/cpp" -B "$O/build/x5" -DRDK_TARGET=x5 -DSDK_ROOT=/usr/hobot
 cmake --build "$O/build/x5" -j2
+export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
 ```
 
 <a id="run"></a>
@@ -47,12 +48,13 @@ cmake --build "$O/build/x5" -j2
 See the [download instructions](../../model/README.md). Pass both model paths and an image explicitly. Without arguments the CLI reports missing inputs or unknown hardware. For crop-only mode supply an upright hand image, omit `--palm-model` and add `--skip-palm`.
 
 ```bash
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-"$O/build/x5/hand_landmark" --list-models
-"$O/build/x5/hand_landmark" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-"$O/build/x5/hand_landmark" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result" --no-save --hand-thres 0.7
+O="$HOME/hand_landmark_outputs"
+S=samples/vision/hand_landmark
+export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
+bash "$S/runtime/cpp/run.sh" --list-models
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result" --no-save --hand-thres 0.7
 ```
 
 <a id="parameters"></a>
@@ -71,7 +73,7 @@ echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.
 | `--output-dir` | path | `outputs` | JSON directory |
 | `--skip-palm` | flag | `false` | Use full oriented crop |
 | `--no-save` | flag | `false` | Print only |
-| `--list-models` | flag | `false` | List manual pairs |
+| `--list-models` | flag | `false` | List supported model pairs |
 | `--dry-run` | flag | `false` | Preview without loading SDK |
 
 Separate options and values with spaces. The runtime target must match the build and the local board.

@@ -10,7 +10,7 @@
 <a id="directory"></a>
 ## 目录
 
-`inc/matching.hpp` 声明接口，`src/matching.cpp` 管理 SDK 和解码，`src/main.cpp` 与 `src/cli.cpp` 处理参数和输出。
+`inc/matching.hpp` 声明接口，`src/matching.cpp` 管理 SDK 和解码，`inc/cli.hpp`、`src/main.cpp` 与 `src/cli.cpp` 处理参数和输出，`CMakeLists.txt` 构建 `xfeat`，`run.sh` 将参数转发至 `${XFEAT_BIN:-<dir>/build/xfeat}`。
 
 <a id="supported-boards"></a>
 ## 适用板卡
@@ -30,25 +30,28 @@
 <a id="build"></a>
 ## 构建
 
-从仓库根目录为各 RDK_TARGET 分别构建。X5 启用 XFEAT_X5，S 系列使用 UCP。
+从仓库根目录为各 `RDK_TARGET` 分别构建。X5 启用 `XFEAT_X5`，S 系列使用 UCP。
 
 ```bash
 export D="$HOME/xfeat-work"
-cmake -S samples/vision/xfeat/runtime/cpp -B "$D/build" -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
-cmake --build "$D/build" -j2
+cmake -S samples/vision/xfeat/runtime/cpp -B "$D/build-s100" -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
+cmake --build "$D/build-s100" -j2
+export XFEAT_BIN="$D/build-s100/xfeat"
 ```
 
 <a id="run"></a>
 ## 运行
 
-在仓库根目录使用[本地 S100 模型](../../model/README_cn.md)，省略 image1 时提取单图特征。
+在仓库根目录使用下载或本地编译的 [S100 模型](../../model/README_cn.md)，省略 `--image1` 时提取单图特征。
 
 ```bash
 export D="$HOME/xfeat-work"
-MODEL="$D/s100/compiled/xfeat_s100.hbm"
+export XFEAT_BIN="$D/build-s100/xfeat"
+bash samples/vision/xfeat/model/download.sh --target s100 --output-dir "$D/models"
+MODEL="$D/models/xfeat_s100.hbm"
 IMG=datasets/coco/assets/bus.jpg
-"$D/build/xfeat" --target s100 --model-path "$MODEL" --image0 "$IMG" --image1 "$IMG" --output-dir "$D/pair"
-"$D/build/xfeat" --model-path "$MODEL" --image0 "$IMG" --output-dir "$D/single"
+bash samples/vision/xfeat/runtime/cpp/run.sh --target s100 --model-path "$MODEL" --image0 "$IMG" --image1 "$IMG" --output-dir "$D/pair"
+bash samples/vision/xfeat/runtime/cpp/run.sh --model-path "$MODEL" --image0 "$IMG" --output-dir "$D/single"
 ```
 
 <a id="parameters"></a>

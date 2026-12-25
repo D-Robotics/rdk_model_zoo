@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source model and graph boundary
 
-On the remote host, obtain a trusted YOLO26-ReID checkpoint or normalized ONNX for the MSMT17 variants `yolo26{n,s,m,l,x}-reid`, or a trusted Market-1501 checkpoint for `yolo26{n,s,m,l,x}-reid-market`, place the selected file in `/data` and set `SHA256` from the release digest. A `.onnx` input must be a standard static FP32 graph with an NCHW RGB image input and one 512-element output produced by a final `Div` of a `BatchNormalization` (`normalized embedding`); the exporter fixes the input to `[1, 3, 448, 448]` and cuts at the pre-normalization feature. A `.pt` input must load through Ultralytics `YOLO` as a `ReidModel` with `embed_dim == 512`, `train_args.imgsz == 448` and Market-1501 training data. Record package versions and the upstream revision with the output. [AGPL-3.0](UPSTREAM_NOTICE.md)
+Obtain a trusted YOLO26-ReID checkpoint or normalized ONNX for the MSMT17 variants `yolo26{n,s,m,l,x}-reid`, or a trusted Market-1501 checkpoint for `yolo26{n,s,m,l,x}-reid-market`, place the selected file in `$WEIGHTS_DIR` and set `SHA256` from the release digest. A `.onnx` input must be a standard static FP32 graph with an NCHW RGB image input and one 512-element output produced by a final `Div` of a `BatchNormalization` (`normalized embedding`); the exporter fixes the input to `[1, 3, 448, 448]` and cuts at the pre-normalization feature. A `.pt` input must load through Ultralytics `YOLO` as a `ReidModel` with `embed_dim == 512`, `train_args.imgsz == 448` and Market-1501 training data. Record package versions and the upstream revision with the output. [AGPL-3.0](UPSTREAM_NOTICE.md)
 
 Use fresh output paths for every export. No checkpoint, dataset or compiled artifact is included in this repository.
 
@@ -25,15 +25,15 @@ Use fresh output paths for every export. No checkpoint, dataset or compiled arti
 >
 > FP32 mAP was 75.368%. Both runs used `calibration_type: max`. Drops use unrounded scores.
 >
-> **Selected** `max_percentile: 0.9999` achieved 71.163% mAP, a 4.205 pp drop within the 5 pp limit.
+> **Selected (`max_percentile: 0.9999`)**: achieved 71.163% mAP, a 4.205 pp drop within the 5 pp limit.
 >
-> **Rejected control** `max_percentile: 1.0` achieved 61.624% mAP, a 13.743 pp drop.
+> **Reference (`max_percentile: 1.0`)**: achieved 61.624% mAP, a 13.743 pp drop.
 
 **S series · `yolo26m-reid-market` · Market-1501**
 
 FP32 mAP was 75.368%. Default calibration selected 0.99995, exceeding the 5 pp drop limit on all three boards. The selected recipes use `calibration_type: max`, `max_percentile: 0.9999` and `jobs: 2`. Drops use unrounded scores.
 
-| Target | Rejected 0.99995 mAP | Drop (pp) | Selected 0.9999 mAP | Drop (pp) |
+| Target | Default 0.99995 mAP | Drop (pp) | Selected 0.9999 mAP | Drop (pp) |
 |---|---:|---:|---:|---:|
 | S100 | 70.092% | 5.275 | 70.589% | 4.778 |
 | S100P | 70.092% | 5.275 | 70.589% | 4.778 |
@@ -41,7 +41,7 @@ FP32 mAP was 75.368%. Default calibration selected 0.99995, exceeding the 5 pp d
 
 All recipes use `input_type_rt: nv12`, `input_type_train: rgb`, `input_layout_train: NCHW`, `norm_type: data_scale`, `scale_value: 0.003921568627451`, `cal_data_type: float32`, `compile_mode: latency`, `debug: true`. All other recipes use `jobs: 1`. X5 recipes expect `./onnx/<name>_op11.onnx` and `./calibration/x5`; S recipes expect `./onnx/<name>_op17.onnx` and `./calibration/s`.
 
-| Target | march | Variant | Python / C++ | Artifact |
+| Target | march | Variant | Acquisition | Artifact |
 |---|---|---|---|---|
 | x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | bayese · .bin |
 | s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | download | nashe · .hbm |
@@ -53,14 +53,16 @@ Use X5 OE `hb_mapper makertbin` with opset 11 or S OE `hb_compile` with opset 17
 <a id="export"></a>
 ## Export
 
-On a remote export host with torch, a ReID-enabled ultralytics package, onnx, onnxruntime, onnxslim, NumPy and OpenCV, start in this directory. Set `SHA256` to the trusted input digest. Work outside the repository.
+In a Python environment with torch, a ReID-enabled ultralytics package, onnx, onnxruntime, onnxslim, NumPy and OpenCV, start in this directory. Set `WORK_DIR`, `WEIGHTS_DIR` and the trusted input digest `SHA256`, keeping outputs outside the repository.
 
 ```bash
 SRC="$PWD"
-mkdir -p /data/reid/onnx
-cd /data/reid
+WORK_DIR="${WORK_DIR:-$HOME/yolo26_reid_work}"
+WEIGHTS_DIR="${WEIGHTS_DIR:-$WORK_DIR/weights}"
+mkdir -p "$WORK_DIR/onnx"
+cd "$WORK_DIR"
 for op in 11 17; do
-  python3 "$SRC/export.py" --weights /data/yolo26n-reid.onnx --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-reid_op${op}.onnx"
+  python3 "$SRC/export.py" --weights "$WEIGHTS_DIR/yolo26n-reid.onnx" --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-reid_op${op}.onnx"
 done
 ```
 
@@ -68,11 +70,11 @@ For a Market-1501 checkpoint use a `.pt` source; repeat the command for each var
 
 ```bash
 for op in 11 17; do
-  python3 "$SRC/export.py" --weights /data/yolo26n-reid-market.pt --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-reid-market_op${op}.onnx"
+  python3 "$SRC/export.py" --weights "$WEIGHTS_DIR/yolo26n-reid-market.pt" --sha256 "$SHA256" --opset "$op" --output "onnx/yolo26n-reid-market_op${op}.onnx"
 done
 ```
 
-The exporter checks the input SHA-256 before loading it, rejects existing outputs, verifies `--weights`/`--output` suffixes, compares the extracted graph against the source with three seeded normalized 512-dimensional embeddings (`atol=2e-4`, `rtol=1e-4`), and updates `manifest.json` only after the staged output is complete. X5 export lowers the audited graph to opset 11 with `ir_version=7`; S export keeps opset 17 or lowers an audited opset-20 graph to opset 17 with `ir_version=8`.
+The exporter checks the input SHA-256 before loading it, rejects existing outputs, verifies `--weights`/`--output` suffixes, compares the extracted graph against the source with three seeded normalized 512-dimensional embeddings (`atol=2e-4`, `rtol=1e-4`), and updates `manifest.json` only after the staged output is complete. X5 export lowers the verified graph to opset 11 with `ir_version=7`; S export keeps opset 17 or lowers a verified opset-20 graph to opset 17 with `ir_version=8`.
 
 <a id="calibration"></a>
 ## Calibration
@@ -80,7 +82,7 @@ The exporter checks the input SHA-256 before loading it, rejects existing output
 Keep the same workspace. Prepare a source directory containing 32 JPEG crops selected from Market-1501 `bounding_box_train`; `prepare_calibration.py` checks SHA-256 overlap against all 23,100 images (3,368 in `query` and all 19,732 in `bounding_box_test`, including `-1_*` distractors). This strict superset of the 19,281 evaluation images must have zero overlap with calibration. X5 reads headerless float32 NCHW RGB files with values in [0, 255]; S reads normalized NCHW `.npy` tensors divided by 255. The default `--count` is 32.
 
 ```bash
-D=/data/Market-1501-v15.09.15
+D="${MARKET1501_ROOT:?Set MARKET1501_ROOT to Market-1501-v15.09.15}"
 mkdir selected || exit 1
 count=0
 for f in "$D"/bounding_box_train/*.jpg; do
@@ -97,7 +99,7 @@ The script rejects an existing output path, incomplete validation splits, duplic
 <a id="compile"></a>
 ## Compile
 
-In the corresponding OE containers mount the workspace and SRC at identical paths. Run the matching command from `/data/reid`. The 40 YAML templates cover every target/variant combination; choose the recipe whose `output_model_file_prefix` matches the desired artifact name.
+In the corresponding OE containers mount the workspace and SRC at identical paths. Run the matching command from `$WORK_DIR`. The 40 YAML templates cover every target/variant combination; choose the recipe whose `output_model_file_prefix` matches the desired artifact name.
 
 ```bash
 X5=openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310
@@ -116,7 +118,7 @@ For Market-1501 variants use the `_reid_market_` recipe names, for example `yolo
 <a id="validation"></a>
 ## Validation and interpretation
 
-Check exported graphs in the remote workspace. After installing the matching artifact, run the second block from the sample root on the board. Replace the X5 `n` target and artifact together for other boards and variants.
+Check exported graphs in the conversion workspace. After installing the matching artifact, run the second block from the sample root on the board. Replace the X5 `n` target and artifact together for other boards and variants.
 
 ```bash
 python3 - <<'PYTHON'

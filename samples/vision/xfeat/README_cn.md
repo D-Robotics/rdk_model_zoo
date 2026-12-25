@@ -10,12 +10,12 @@
 <a id="directory"></a>
 ## 目录
 
-板端运行 `runtime/`，主机执行 `conversion/`，两端通过 `evaluator/` 配对评测。`tests/` 使用 SDK 替身。`model/` 与 `test_data/` 说明输入来源。
+板端运行 `runtime/`，主机执行 `conversion/`，两端通过 `evaluator/` 配对评测。`tests/` 使用 SDK 替身，`model/` 提供制品下载与校验，`test_data/` 说明示例输入，`UPSTREAM_NOTICE.md` 记录上游许可。
 
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-四个平台的模型均可从 OSS 下载并校验 SHA-256。 640×480 CNN.
+四个平台的模型均可从 OSS 下载并校验 SHA-256（640×480 CNN）。
 
 | Target | march | opset | NV12 | Python / C++ |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@
 <a id="prerequisites"></a>
 ## 环境前提
 
-使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10、NumPy 1.23+ 和 OpenCV 4.6+。主机为 OE 与中间产物预留数 GB 空间，每张校准图需约 3.69 MB。MNN 时间开销随点数上限呈平方增长。 X5 OE 1.2.8 / S OE 3.7.0.
+使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10+、NumPy 1.23+、OpenCV 4.6+ 与 PyYAML（`model/download.sh` 依赖）。主机为 OE 与中间产物预留数 GB 空间，每张校准图需约 3.69 MB。MNN 时间开销随点数上限呈平方增长（X5 OE 1.2.8 / S OE 3.7.0）。
 
 <a id="quickstart"></a>
 ## S100 快速体验
@@ -44,7 +44,7 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 <a id="expected-results"></a>
 ## 预期结果
 
-退出码 0 时打印含模型 SHA-256 的 JSON。单图写入 `features.json`，包括原图像素坐标 `keypoints`、可靠性加权 `scores` 和 64 维 `descriptors`。双图写入 `matches.json`，包括 `indices`、`cosines`、`points0`、`points1`、`match_count`、`inliers`、`inlier_count` 和从 image0 到 image1 的 3×3 `homography`。不足四对匹配或拟合失败时矩阵为 null。`matches.png` 中绿色为内点，红色为外点。 可在 `$D/pair/matches.json` 中核对匹配和内点数。
+退出码 0 时打印含模型 SHA-256 的 JSON。单图写入 `features.json`，包括原图像素坐标 `keypoints`、可靠性加权 `scores` 和 64 维 `descriptors`。双图写入 `matches.json`，包括 `indices`、`cosines`、`points0`、`points1`、`match_count`、`inliers`、`inlier_count` 和从 image0 到 image1 的 3×3 `homography`。不足四对匹配或拟合失败时矩阵为 null。`matches.png` 中绿色为内点，红色为外点。可在 `$D/pair/matches.json` 中核对匹配和内点数。
 
 实测单图稀疏特征提取。Runtime 由 `hrt_model_exec perf` 测量，每种并发度 1000 帧。C++ 从内存 BGR 到关键点和描述子，每路预热 20 帧、计时 500 帧，使用全部在线 CPU 线程。两路按共同墙钟时间计算总吞吐。均不含双图匹配。
 
@@ -58,7 +58,7 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 <a id="entry-points"></a>
 ## 入口索引
 
-- [model](model/README_cn.md) — 本地制品
+- [model](model/README_cn.md) — 已校验下载与哈希
 - [conversion](conversion/README_cn.md) — 导出与编译
 - [runtime/python](runtime/python/README_cn.md) — Python 接口
 - [runtime/cpp](runtime/cpp/README_cn.md) — 原生接口

@@ -20,9 +20,7 @@ Python 3.10, NumPy 1.23, OpenCV 4.6 and image-provided `hbm_runtime`. Use X5 DNN
 <a id="usage"></a>
 ## Usage
 
-From the repository root use [manual preparation](../../model/README.md) and copy the X5 body graph to the path below. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
-
-On S boards, follow the [download instructions](../../model/README.md), replace `x5` with the actual target and use the matching HBM file.
+From the repository root, prepare the X5 body graph with the [model guide](../../model/README.md) (compiled locally) and copy it to the path below, or download prebuilt S-series `.hbm` models with `model/download.py`. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -50,7 +48,7 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 | `--score-thres` | float | `0.3` | Draw peaks ≥ threshold in [0,1] |
 | `--output-dir` | path | `outputs` | Destination for pose.png |
 | `--no-save` | flag | `false` | Print only |
-| `--list-models` | flag | `false` | List local build profiles |
+| `--list-models` | flag | `false` | List supported target/variant profiles |
 | `--dry-run` | flag | `false` | Check arguments without inference |
 
 <a id="results"></a>
