@@ -20,9 +20,9 @@
 
 // resolved at run time so the binary also starts on machines without the BPU runtime
 #define BPU_FUNCS(X) \
-    X(hbDNNInitializeFromFiles) X(hbDNNGetModelNameList) X(hbDNNGetModelHandle) X(hbDNNGetInputCount) \
+    X(hbDNNInitializeFromFiles) X(hbDNNRelease) X(hbDNNGetModelNameList) X(hbDNNGetModelHandle) X(hbDNNGetInputCount) \
     X(hbDNNGetOutputCount) X(hbDNNGetInputTensorProperties) X(hbDNNGetOutputTensorProperties) X(hbDNNInfer) \
-    X(hbDNNWaitTaskDone) X(hbDNNReleaseTask) X(hbDNNGetErrorDesc) X(hbSysAllocCachedMem) X(hbSysFlushMem)
+    X(hbDNNWaitTaskDone) X(hbDNNReleaseTask) X(hbDNNGetErrorDesc) X(hbSysAllocCachedMem) X(hbSysFreeMem) X(hbSysFlushMem)
 
 struct bpu_api {
 #define X(f) decltype(&::f) f = nullptr;
@@ -51,8 +51,33 @@ struct bpu_model {
 
 struct mtmd_bpu_vit::impl {
     bpu_api api;
+    std::vector<hbPackedDNNHandle_t> packed_handles;
     std::vector<bpu_model> models;
     std::mutex mtx; // tensors are shared between calls
+
+    void release_all() {
+        for (auto & m : models) {
+            if (api.hbSysFreeMem && m.in.sysMem[0].virAddr) {
+                api.hbSysFreeMem(&m.in.sysMem[0]);
+                m.in.sysMem[0] = {};
+            }
+            if (api.hbSysFreeMem && m.out.sysMem[0].virAddr) {
+                api.hbSysFreeMem(&m.out.sysMem[0]);
+                m.out.sysMem[0] = {};
+            }
+        }
+        models.clear();
+        for (auto packed : packed_handles) {
+            if (api.hbDNNRelease && packed) {
+                api.hbDNNRelease(packed);
+            }
+        }
+        packed_handles.clear();
+    }
+
+    ~impl() {
+        release_all();
+    }
 
     const bpu_model * find(int w, int h) const {
         for (const auto & m : models) {
@@ -84,17 +109,27 @@ struct mtmd_bpu_vit::impl {
             hbPackedDNNHandle_t packed = nullptr;
             const char ** names = nullptr;
             int32_t n = 0;
-            if (!check(api.hbDNNInitializeFromFiles(&packed, &path, 1), path) ||
-                !check(api.hbDNNGetModelNameList(&names, &n, packed), "hbDNNGetModelNameList")) {
+            if (!check(api.hbDNNInitializeFromFiles(&packed, &path, 1), path)) {
+                release_all();
+                return false;
+            }
+            packed_handles.push_back(packed);
+            if (!check(api.hbDNNGetModelNameList(&names, &n, packed), "hbDNNGetModelNameList")) {
+                release_all();
                 return false;
             }
             for (int32_t i = 0; i < n; i++) {
                 if (!add(packed, names[i])) {
+                    release_all();
                     return false;
                 }
             }
         }
-        return !models.empty();
+        if (models.empty()) {
+            release_all();
+            return false;
+        }
+        return true;
     }
 
     bool add(hbPackedDNNHandle_t packed, const char * name) {
@@ -123,8 +158,12 @@ struct mtmd_bpu_vit::impl {
         }
         m.h = is[2];
         m.w = is[3];
-        if (!check(api.hbSysAllocCachedMem(&m.in.sysMem[0], ip.alignedByteSize), "input alloc (raise ION memory in srpi-config?)") ||
-            !check(api.hbSysAllocCachedMem(&m.out.sysMem[0], op.alignedByteSize), "output alloc (raise ION memory in srpi-config?)")) {
+        if (!check(api.hbSysAllocCachedMem(&m.in.sysMem[0], ip.alignedByteSize), "input alloc (raise ION memory in srpi-config?)")) {
+            return false;
+        }
+        if (!check(api.hbSysAllocCachedMem(&m.out.sysMem[0], op.alignedByteSize), "output alloc (raise ION memory in srpi-config?)")) {
+            api.hbSysFreeMem(&m.in.sysMem[0]);
+            m.in.sysMem[0] = {};
             return false;
         }
         LOG_INF("bpu: loaded vision encoder %s for %dx%d images\n", name, m.w, m.h);
@@ -179,7 +218,9 @@ mtmd_bpu_vit * mtmd_bpu_vit::get() {
         }
         if (!ok) {
             LOG_ERR("bpu: initialisation failed, using the CPU vision encoder\n");
-            return nullptr; // the process keeps running, the small leak is harmless
+            delete v->p;
+            delete v;
+            return nullptr;
         }
         return v;
     }();
@@ -228,7 +269,9 @@ bool mtmd_bpu_vit::encode(const float * rgb, int w, int h, int n_embd, std::vect
             }
         }
     }
-    api.hbSysFlushMem(&m.in.sysMem[0], HB_SYS_MEM_CACHE_CLEAN);
+    if (!p->check(api.hbSysFlushMem(&m.in.sysMem[0], HB_SYS_MEM_CACHE_CLEAN), "hbSysFlushMem (input)")) {
+        return false;
+    }
 
     hbDNNTaskHandle_t task = nullptr;
     hbDNNInferCtrlParam ctrl;
@@ -242,7 +285,9 @@ bool mtmd_bpu_vit::encode(const float * rgb, int w, int h, int n_embd, std::vect
     if (!ok) {
         return false;
     }
-    api.hbSysFlushMem(&m.out.sysMem[0], HB_SYS_MEM_CACHE_INVALIDATE);
+    if (!p->check(api.hbSysFlushMem(&m.out.sysMem[0], HB_SYS_MEM_CACHE_INVALIDATE), "hbSysFlushMem (output)")) {
+        return false;
+    }
 
     // [1, C, H, W] -> one row of C values per image token, tokens in raster order
     get_strides(m.out.properties, st);

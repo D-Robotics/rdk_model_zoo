@@ -27,7 +27,7 @@ bash run.sh --help
 bash run.sh --target x5 --dry-run
 bash ../../model/download.sh --target x5
 bash run.sh --target x5 --variant n --output result
-bash run.sh --target x5 --variant n --test-img test_data/person.jpg --no-save
+bash run.sh --target x5 --variant n --test-img ../../test_data/person.jpg --no-save
 ```
 
 Success means exit code 0, the resolved target and artifact path printed first, then a JSON array of 512 floats, and, when saving is enabled, a new `result/embedding.json`. Use `--output DIR` for a new directory; an existing path raises `FileExistsError` unless `--no-save` is given. `--no-save` prints the same output to stdout without creating the directory or file.
@@ -54,7 +54,7 @@ Defaults are `auto`, `n` and `test_data/person.jpg`. Use an explicit target for 
 <a id="results"></a>
 ## Results
 
-Standard output contains two lines: `<target> <artifact-path>`, then one JSON array of 512 finite floats. The array is an L2-normalized float64 unit vector for the key `embedding.json` when saving. `DIR/embedding.json` contains the same JSON array followed by a newline. The file is a JSON array, not an object with class scores; there are no boxes, thresholds or confidence fields. `--no-save` omits the file and the new directory.
+Standard output contains two lines: `<target> <artifact-path>`, then one JSON array of 512 finite floats. The array is an L2-normalized float64 unit vector and is written to `embedding.json` when saving. `DIR/embedding.json` contains the same JSON array followed by a newline. The file is a JSON array, not an object with class scores; there are no boxes, thresholds or confidence fields. `--no-save` omits the file and the new directory.
 
 All 40/40 target/variant combinations ran on real X5, S100, S100P and S600 boards with the board `hbm_runtime` SDK, and the 100-crop Python/C++ parity check passed for every combination with minimum cosine similarity at least 0.9999999999999994. Measured board runtime throughput (`hrt_model_exec`, 1 / 2 streams) across the ten variants spans:
 

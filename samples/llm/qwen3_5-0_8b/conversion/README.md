@@ -61,7 +61,7 @@ venv-torch/bin/python <sample>/conversion/export_onnx.py --hf models/hf --out bp
 <a id="calibration"></a>
 ## Calibration
 
-- Dataset: 92 photos from COCO val2017 (listed in `prepare_data.py`) and 10 rendered text pages. 20 photos and 2 pages are held out for evaluation; the rest (78 when every photo downloads) are calibration data.
+- Dataset: 90 photos from COCO val2017 (listed in `prepare_data.py`) and 10 rendered text pages. 20 photos and 2 pages are held out for evaluation; the rest (78 when every photo downloads) are calibration data.
 - Published files: 448×448 calibrated on every 5th prepared picture (16 pictures, `STEP=5`); 576×352 and 352×576 on all 78.
 - Config: `make_config.py` — int16 inputs and outputs for every node that supports it, calibration type `max`, percentile 1.0, int8 for tensors that only feed a MatMul.
 
@@ -94,7 +94,7 @@ GATE=q4_0 W=~/qwen35-x5 ./conversion/quantize_text.sh s8 ~/qwen35-x5/models/gguf
 
 Without `GATE=q4_0` the gates of the linear attention layers stay Q8_0 (0.3 MB larger). `s8d8` keeps `ffn_down` at Q8_0 too and `e4` puts everything at Q4_0.
 
-Board programs, cross-compiled (the prebuilt package used by `runtime/cpp/build.sh PREBUILT=1`):
+Board programs, cross-compiled (the prebuilt package used by `PREBUILT=1 ./runtime/cpp/build.sh`):
 
 ```bash
 # cwd: samples/llm/qwen3_5-0_8b; first copy /usr/include/dnn from the board to ~/qwen35-x5/dnn_include/dnn
