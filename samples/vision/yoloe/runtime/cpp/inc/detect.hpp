@@ -184,7 +184,8 @@ std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
 // IoU > NMS, per class.
 std::vector<RawDetection>
 decode_e11(const std::array<std::vector<float>, 10> &outputs,
-           float score_threshold = 0.25f, float nms_threshold = 0.7f);
+           float score_threshold = 0.25f, float nms_threshold = 0.7f,
+           bool x5_dfl = false);
 /// Decode direct LTRB after top-K selection and strict score filtering.
 /// Discard inverted and zero-area boxes without replacing them or applying NMS.
 std::vector<RawDetection>
