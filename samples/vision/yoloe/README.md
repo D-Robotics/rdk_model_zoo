@@ -154,3 +154,15 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Mixed-precision X5 downloads
+
+Run from the repository root. Select `11s-int16`, `11m-int16`, `11l-int16`,
+`v8s-int16`, `v8m-int16` or `v8l-int16`. Defaults are unchanged. Three classification
+outputs use INT16 and seven other outputs use FP32. The 11l dual-stream test left
+only 40 KiB in the 320 MiB dedicated heap. Check available memory before adding cameras.
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```

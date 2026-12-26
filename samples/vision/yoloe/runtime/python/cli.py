@@ -71,8 +71,13 @@ class Selection:
         return self.asset.reference if self.asset is not None else None
 
     @property
+    def published_int16(self):
+        return (self.packed_nv12 and self.asset is not None and not self.local_float
+                and self.asset.filename.endswith("_cls_int16.bin"))
+
+    @property
     def published_float(self):
-        return self.asset is not None and (self.packed_nv12 or self.asset.filename in CONVERTED_S)
+        return self.asset is not None and not self.published_int16 and (self.packed_nv12 or self.asset.filename in CONVERTED_S)
 
 
 def list_models(target=None):
@@ -82,6 +87,16 @@ def list_models(target=None):
     rows = []
     for group, sample in [("x5", "yoloe"), ("s", "yoloe11_seg"), ("s", "yoloe26_seg")]:
         for asset in list_assets(group, sample):
+            mixed = re.fullmatch(
+                r"yoloe_((?:11|v8)[sml])_seg_pf_bayese_640x640_nv12_cls_int16\.bin",
+                asset.filename,
+            )
+            if group == "x5" and mixed:
+                if asset.format != "bin" or not re.fullmatch("[0-9a-f]{64}", asset.sha256 or ""):
+                    raise ValueError(f"Invalid mixed X5 asset: {asset.reference}")
+                if target in (None, "auto", "x5"):
+                    rows.append(("x5", mixed[1] + "-int16", asset))
+                continue
             converted = (CONVERTED_X5 if group == "x5" else CONVERTED_S).get(asset.filename)
             if converted is not None:
                 variant, digest = converted
@@ -137,6 +152,8 @@ def resolve_selection(
             f"No unique YOLOE asset for target={concrete}, variant={variant}, asset_id={asset_id}."
         )
     _, variant, asset = rows[0]
+    if local_float_sha256 is not None and variant and variant.endswith("-int16"):
+        raise ValueError("Use the base variant for local conversions.")
     if local_float_sha256 is not None:
         if (
             model_path is None
@@ -169,7 +186,7 @@ def build_parser():
     p.add_argument(
         "--variant", type=str,
         default=None,
-        help="v8s/m/l, 11s/m/l, 26n/s/m/l/x, or x5 11s-native-20261102; defaults unchanged.",
+        help="v8s/m/l, 11s/m/l, 26n/s/m/l/x, X5 11s-native-20261102 or X5 11/v8 with -int16 suffix; defaults unchanged.",
     )
     p.add_argument(
         "--asset-id", type=str, default=None, help="Exact original publication identity."
@@ -225,7 +242,8 @@ def run_list_models(target) -> int:
                     "target": t,
                     "variant": v,
                     "asset_id": a.reference,
-                    "published_float": t == "x5" or a.filename in CONVERTED_S,
+                    "published_float": (t == "x5" and not v.endswith("-int16")) or a.filename in CONVERTED_S,
+                    "published_int16": v.endswith("-int16"),
                 }
                 for t, v, a in list_models(target)
             ],
@@ -246,6 +264,7 @@ def run_dry_run(selection, config) -> int:
                 "source_asset_id": selection.source_asset_id,
                 "model_path": str(selection.model_path),
                 "published_float": selection.published_float,
+                "published_int16": selection.published_int16,
                 "local_float_sha256": selection.local_float_sha256,
                 "runtime_metadata_verified": False,
                 "config": asdict(config),

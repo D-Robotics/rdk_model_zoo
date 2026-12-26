@@ -63,6 +63,28 @@ def fake_runtime(selection, integer=False):
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_x5_int16_catalog(self):
+        variants = {v for _, v, _ in list_models("x5") if v.endswith("-int16")}
+        self.assertEqual(variants, {f"{f}{s}-int16" for f in ("11", "v8") for s in "sml"})
+        for variant in variants:
+            selected = resolve_selection("x5", variant=variant)
+            self.assertTrue(selected.published_int16)
+            self.assertFalse(selected.published_float)
+            self.assertEqual(selected, resolve_selection("x5", asset_id=selected.asset.reference))
+            with self.assertRaises(ValueError):
+                resolve_selection("x5", variant=variant, model_path="custom.bin",
+                                  local_float_sha256="a" * 64)
+        runtime, _ = fake_runtime(selected)
+        loader = lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime)
+        with self.assertRaisesRegex(ValueError, "requires INT16"):
+            build_runner(selected, runtime_loader=loader)
+        heads = [n for n in runtime.output_dtypes if n.startswith("cls_")]
+        runtime.output_dtypes.update({n: np.int16 for n in heads})
+        runtime.output_quants = {n: SimpleNamespace(quant_type="SCALE", scale=[.01],
+                                                   zero_point=[]) for n in heads}
+        model = YOLOE(selected, runner=build_runner(selected, runtime_loader=loader))
+        self.assertTrue(model.local_int16)
+
     def test_v8_pf_requires_explicit_local_digest(self):
         for target in ("x5", "s100", "s100p", "s600"):
             for variant in ("v8s", "v8m", "v8l"):

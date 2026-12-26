@@ -18,10 +18,10 @@ release:
 summary:
   sample_count: 45
   download_script_count: 47
-  asset_count: 281
-  downloadable_asset_count: 280
+  asset_count: 287
+  downloadable_asset_count: 286
   manual_asset_count: 1
-  sha256_recorded_count: 178
+  sha256_recorded_count: 184
   sha256_unrecorded_count: 103
   benchmark_count: 247
   performance_metric_count: 817
@@ -1993,6 +1993,36 @@ models:
         name: AGPL-3.0
         url: https://www.ultralytics.com/license
         scope: model
+    - filename: yoloe_11s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_11s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: cbb5534008c0670f317d068c562dcd6ec38dc8bff1da7bdfdc16aa692f905dcf
+      size_bytes: 13179690
+    - filename: yoloe_11m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_11m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 3dde4e9a245bffc7569c10b0457e402305ee371b51bc73dc6c7135f7365de479
+      size_bytes: 27532073
+    - filename: yoloe_11l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_11l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: dd64f9f66fcd406569a244d1172e86ca0e0e04a4170ad1d1161d662db70339f7
+      size_bytes: 33364877
+    - filename: yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 02ea489b436e27f4356e6c332b5522ba96d2c969b0dd25243e0b36f29cefa517
+      size_bytes: 14621398
+    - filename: yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 91a2a7ffa44bf860276907797b7e663c48e2cdb07009eaafe2ddc392250bccb2
+      size_bytes: 31333072
+    - filename: yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      format: bin
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 53e2c35a96993d0faa2237242be0b88a153e6b8797f098d216b5837e185cabb4
+      size_bytes: 51387094
 - id: osnet
   name: OSNet
   tasks:

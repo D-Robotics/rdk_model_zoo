@@ -314,8 +314,8 @@ describe("audited benchmark coverage", () => {
     expect(records.every((record) => record.source.path.length > 0 && record.source.section.length > 0)).toBe(true);
 
     const yoloe = platformSlice(catalog, "x5", "yoloe");
-    // The 2026-11-02 float YOLOE-11s bin joined the three earlier X5 assets.
-    expect(yoloe.entry?.assets).toHaveLength(4);
+    // Four earlier X5 assets plus six mixed INT16 classification builds.
+    expect(yoloe.entry?.assets).toHaveLength(10);
     expect(yoloe.entry?.assets.every(asset => /^[a-f0-9]{64}$/.test(asset.sha256 ?? ""))).toBe(true);
     expect(yoloe.benchmarks.flatMap(record => record.performance ?? [])).toHaveLength(12);
     expect(yoloe.benchmarks.every(record => record.performance?.every(metric => metric.concurrency === 1))).toBe(true);

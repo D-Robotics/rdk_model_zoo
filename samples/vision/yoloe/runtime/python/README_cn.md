@@ -173,3 +173,14 @@ Python 使用 `--local-float-sha256`，C++ 使用 `--local-float --model-sha256`
 FP32 时，才启用此混合输出路径。输入使用全范围 NV12。运行时按真实步长读取
 有效通道，在 CPU 上恢复浮点 logits。编译成功后仍需验证板端元数据、双路内存和
 完整数据集精度。此选项不会注册发布模型。
+
+### X5 混合精度权重
+
+在仓库根目录使用下列命令。可选规格为 `11s-int16`、`11m-int16`、`11l-int16`、
+`v8s-int16`、`v8m-int16`、`v8l-int16`。默认规格保持不变。三路分类头保留 INT16，
+其余七个输出为 FP32。11l 双路实测在 320 MiB 专用内存池中仅余 40 KiB，接入相机前请复核内存。
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```

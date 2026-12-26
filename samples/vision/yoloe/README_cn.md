@@ -154,3 +154,14 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### X5 混合精度权重
+
+在仓库根目录使用下列命令。可选规格为 `11s-int16`、`11m-int16`、`11l-int16`、
+`v8s-int16`、`v8m-int16`、`v8l-int16`。默认规格保持不变。三路分类头保留 INT16，
+其余七个输出为 FP32。11l 双路实测在 320 MiB 专用内存池中仅余 40 KiB，接入相机前请复核内存。
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```

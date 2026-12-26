@@ -37,7 +37,7 @@ def main(argv=None):
         print(f"{s.asset.reference}\nPath: {path}\nObserved SHA-256: {digest}")
         if s.asset.sha256 is None:
             print("Publisher SHA-256 unknown; observed digest does not verify origin.")
-        if not s.published_float:
+        if not s.published_float and not s.published_int16:
             print(
                 "Published S output is quantized; this download cannot run through the floating-only canonical entry."
             )
