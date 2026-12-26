@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_from_run": "x5-v8l-w2x",
+  "generated_from_run": "x5-yoloe-v8l-53e2c35a9699",
   "target": {
     "platform": "x5",
     "march": "bayes-e"
@@ -18,1711 +18,1711 @@
       {
         "name": "HZ_PREPROCESS_FOR_images",
         "type": "HzPreprocess",
-        "calibrated_cosine": 1.000033,
+        "calibrated_cosine": 1.000013,
         "cosine": null
       },
       {
         "name": "/model.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.999482,
+        "calibrated_cosine": 0.999212,
         "cosine": null
       },
       {
         "name": "/model.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.999018,
+        "calibrated_cosine": 0.998842,
         "cosine": null
       },
       {
         "name": "/model.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.99674,
+        "calibrated_cosine": 0.997017,
         "cosine": null
       },
       {
         "name": "/model.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.994311,
+        "calibrated_cosine": 0.996021,
         "cosine": null
       },
       {
         "name": "/model.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.994909,
+        "calibrated_cosine": 0.995595,
         "cosine": null
       },
       {
         "name": "/model.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.978187,
+        "calibrated_cosine": 0.984424,
         "cosine": null
       },
       {
         "name": "/model.2/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.978514,
+        "calibrated_cosine": 0.984826,
         "cosine": null
       },
       {
         "name": "/model.2/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.97814,
+        "calibrated_cosine": 0.983509,
         "cosine": null
       },
       {
         "name": "/model.2/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.949905,
+        "calibrated_cosine": 0.962781,
         "cosine": null
       },
       {
         "name": "/model.2/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.913358,
+        "calibrated_cosine": 0.939261,
         "cosine": null
       },
       {
         "name": "/model.2/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.900356,
+        "calibrated_cosine": 0.939892,
         "cosine": null
       },
       {
         "name": "/model.2/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.858941,
+        "calibrated_cosine": 0.921947,
         "cosine": null
       },
       {
         "name": "/model.2/m.0/Add",
         "type": "Add",
-        "calibrated_cosine": 0.948407,
+        "calibrated_cosine": 0.969154,
         "cosine": null
       },
       {
         "name": "/model.2/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.917313,
+        "calibrated_cosine": 0.951136,
         "cosine": null
       },
       {
         "name": "/model.2/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.898707,
+        "calibrated_cosine": 0.937743,
         "cosine": null
       },
       {
         "name": "/model.2/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.920053,
+        "calibrated_cosine": 0.945188,
         "cosine": null
       },
       {
         "name": "/model.2/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.917316,
+        "calibrated_cosine": 0.939915,
         "cosine": null
       },
       {
         "name": "/model.2/m.1/Add",
         "type": "Add",
-        "calibrated_cosine": 0.957055,
+        "calibrated_cosine": 0.971977,
         "cosine": null
       },
       {
         "name": "/model.2/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.957322,
+        "calibrated_cosine": 0.973336,
         "cosine": null
       },
       {
         "name": "/model.2/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.939386,
+        "calibrated_cosine": 0.95799,
         "cosine": null
       },
       {
         "name": "/model.2/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.911562,
+        "calibrated_cosine": 0.940776,
         "cosine": null
       },
       {
         "name": "/model.2/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.928172,
+        "calibrated_cosine": 0.95303,
         "cosine": null
       },
       {
         "name": "/model.2/m.2/Add",
         "type": "Add",
-        "calibrated_cosine": 0.958418,
+        "calibrated_cosine": 0.972505,
         "cosine": null
       },
       {
         "name": "/model.2/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.959746,
+        "calibrated_cosine": 0.973551,
         "cosine": null
       },
       {
         "name": "/model.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.942432,
+        "calibrated_cosine": 0.962712,
         "cosine": null
       },
       {
         "name": "/model.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.896995,
+        "calibrated_cosine": 0.933586,
         "cosine": null
       },
       {
         "name": "/model.3/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.95077,
+        "calibrated_cosine": 0.97283,
         "cosine": null
       },
       {
         "name": "/model.3/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.966875,
+        "calibrated_cosine": 0.981369,
         "cosine": null
       },
       {
         "name": "/model.4/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.941229,
+        "calibrated_cosine": 0.966189,
         "cosine": null
       },
       {
         "name": "/model.4/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.960905,
+        "calibrated_cosine": 0.977211,
         "cosine": null
       },
       {
         "name": "/model.4/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.960444,
+        "calibrated_cosine": 0.977028,
         "cosine": null
       },
       {
         "name": "/model.4/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.965362,
+        "calibrated_cosine": 0.978497,
         "cosine": null
       },
       {
         "name": "/model.4/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.942784,
+        "calibrated_cosine": 0.962953,
         "cosine": null
       },
       {
         "name": "/model.4/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.884719,
+        "calibrated_cosine": 0.926808,
         "cosine": null
       },
       {
         "name": "/model.4/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.94193,
+        "calibrated_cosine": 0.963144,
         "cosine": null
       },
       {
         "name": "/model.4/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.895635,
+        "calibrated_cosine": 0.937364,
         "cosine": null
       },
       {
         "name": "/model.4/m.0/Add",
         "type": "Add",
-        "calibrated_cosine": 0.950027,
+        "calibrated_cosine": 0.969311,
         "cosine": null
       },
       {
         "name": "/model.4/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.938708,
+        "calibrated_cosine": 0.964594,
         "cosine": null
       },
       {
         "name": "/model.4/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.875697,
+        "calibrated_cosine": 0.925631,
         "cosine": null
       },
       {
         "name": "/model.4/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.943944,
+        "calibrated_cosine": 0.966341,
         "cosine": null
       },
       {
         "name": "/model.4/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.911524,
+        "calibrated_cosine": 0.932249,
         "cosine": null
       },
       {
         "name": "/model.4/m.1/Add",
         "type": "Add",
-        "calibrated_cosine": 0.939205,
+        "calibrated_cosine": 0.960468,
         "cosine": null
       },
       {
         "name": "/model.4/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.931405,
+        "calibrated_cosine": 0.962931,
         "cosine": null
       },
       {
         "name": "/model.4/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.858341,
+        "calibrated_cosine": 0.905834,
         "cosine": null
       },
       {
         "name": "/model.4/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.903141,
+        "calibrated_cosine": 0.940792,
         "cosine": null
       },
       {
         "name": "/model.4/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.809736,
+        "calibrated_cosine": 0.898856,
         "cosine": null
       },
       {
         "name": "/model.4/m.2/Add",
         "type": "Add",
-        "calibrated_cosine": 0.925982,
+        "calibrated_cosine": 0.951519,
         "cosine": null
       },
       {
         "name": "/model.4/m.3/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.944013,
+        "calibrated_cosine": 0.967254,
         "cosine": null
       },
       {
         "name": "/model.4/m.3/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.844586,
+        "calibrated_cosine": 0.884656,
         "cosine": null
       },
       {
         "name": "/model.4/m.3/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.853216,
+        "calibrated_cosine": 0.8906,
         "cosine": null
       },
       {
         "name": "/model.4/m.3/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.786889,
+        "calibrated_cosine": 0.840576,
         "cosine": null
       },
       {
         "name": "/model.4/m.3/Add",
         "type": "Add",
-        "calibrated_cosine": 0.898607,
+        "calibrated_cosine": 0.929247,
         "cosine": null
       },
       {
         "name": "/model.4/m.4/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.93848,
+        "calibrated_cosine": 0.958108,
         "cosine": null
       },
       {
         "name": "/model.4/m.4/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.79729,
+        "calibrated_cosine": 0.841702,
         "cosine": null
       },
       {
         "name": "/model.4/m.4/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.758025,
+        "calibrated_cosine": 0.805727,
         "cosine": null
       },
       {
         "name": "/model.4/m.4/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.762346,
+        "calibrated_cosine": 0.80508,
         "cosine": null
       },
       {
         "name": "/model.4/m.4/Add",
         "type": "Add",
-        "calibrated_cosine": 0.86247,
+        "calibrated_cosine": 0.895744,
         "cosine": null
       },
       {
         "name": "/model.4/m.5/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.927113,
+        "calibrated_cosine": 0.945631,
         "cosine": null
       },
       {
         "name": "/model.4/m.5/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.787109,
+        "calibrated_cosine": 0.80604,
         "cosine": null
       },
       {
         "name": "/model.4/m.5/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.748275,
+        "calibrated_cosine": 0.775455,
         "cosine": null
       },
       {
         "name": "/model.4/m.5/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.812013,
+        "calibrated_cosine": 0.836065,
         "cosine": null
       },
       {
         "name": "/model.4/m.5/Add",
         "type": "Add",
-        "calibrated_cosine": 0.856809,
+        "calibrated_cosine": 0.879027,
         "cosine": null
       },
       {
         "name": "/model.4/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.90229,
+        "calibrated_cosine": 0.922053,
         "cosine": null
       },
       {
         "name": "/model.4/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.889633,
+        "calibrated_cosine": 0.918663,
         "cosine": null
       },
       {
         "name": "/model.4/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.84433,
+        "calibrated_cosine": 0.876902,
         "cosine": null
       },
       {
         "name": "/model.5/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.877817,
+        "calibrated_cosine": 0.911158,
         "cosine": null
       },
       {
         "name": "/model.5/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.781176,
+        "calibrated_cosine": 0.837401,
         "cosine": null
       },
       {
         "name": "/model.6/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.754817,
+        "calibrated_cosine": 0.835287,
         "cosine": null
       },
       {
         "name": "/model.6/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.741997,
+        "calibrated_cosine": 0.841586,
         "cosine": null
       },
       {
         "name": "/model.6/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.735564,
+        "calibrated_cosine": 0.839608,
         "cosine": null
       },
       {
         "name": "/model.6/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.844789,
+        "calibrated_cosine": 0.87652,
         "cosine": null
       },
       {
         "name": "/model.6/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.927736,
+        "calibrated_cosine": 0.939458,
         "cosine": null
       },
       {
         "name": "/model.6/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.798912,
+        "calibrated_cosine": 0.840019,
         "cosine": null
       },
       {
         "name": "/model.6/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.884449,
+        "calibrated_cosine": 0.898369,
         "cosine": null
       },
       {
         "name": "/model.6/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.771577,
+        "calibrated_cosine": 0.828197,
         "cosine": null
       },
       {
         "name": "/model.6/m.0/Add",
         "type": "Add",
-        "calibrated_cosine": 0.819525,
+        "calibrated_cosine": 0.864598,
         "cosine": null
       },
       {
         "name": "/model.6/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.928698,
+        "calibrated_cosine": 0.946496,
         "cosine": null
       },
       {
         "name": "/model.6/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.803725,
+        "calibrated_cosine": 0.847978,
         "cosine": null
       },
       {
         "name": "/model.6/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.892543,
+        "calibrated_cosine": 0.919102,
         "cosine": null
       },
       {
         "name": "/model.6/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.824801,
+        "calibrated_cosine": 0.870598,
         "cosine": null
       },
       {
         "name": "/model.6/m.1/Add",
         "type": "Add",
-        "calibrated_cosine": 0.817243,
+        "calibrated_cosine": 0.86095,
         "cosine": null
       },
       {
         "name": "/model.6/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.937533,
+        "calibrated_cosine": 0.954108,
         "cosine": null
       },
       {
         "name": "/model.6/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.792768,
+        "calibrated_cosine": 0.846883,
         "cosine": null
       },
       {
         "name": "/model.6/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.8513,
+        "calibrated_cosine": 0.889473,
         "cosine": null
       },
       {
         "name": "/model.6/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.771339,
+        "calibrated_cosine": 0.836233,
         "cosine": null
       },
       {
         "name": "/model.6/m.2/Add",
         "type": "Add",
-        "calibrated_cosine": 0.803468,
+        "calibrated_cosine": 0.851198,
         "cosine": null
       },
       {
         "name": "/model.6/m.3/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.938071,
+        "calibrated_cosine": 0.953131,
         "cosine": null
       },
       {
         "name": "/model.6/m.3/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.76305,
+        "calibrated_cosine": 0.833952,
         "cosine": null
       },
       {
         "name": "/model.6/m.3/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.77027,
+        "calibrated_cosine": 0.845699,
         "cosine": null
       },
       {
         "name": "/model.6/m.3/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.739283,
+        "calibrated_cosine": 0.836348,
         "cosine": null
       },
       {
         "name": "/model.6/m.3/Add",
         "type": "Add",
-        "calibrated_cosine": 0.789224,
+        "calibrated_cosine": 0.848143,
         "cosine": null
       },
       {
         "name": "/model.6/m.4/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.941773,
+        "calibrated_cosine": 0.960834,
         "cosine": null
       },
       {
         "name": "/model.6/m.4/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.797108,
+        "calibrated_cosine": 0.847651,
         "cosine": null
       },
       {
         "name": "/model.6/m.4/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.737654,
+        "calibrated_cosine": 0.801111,
         "cosine": null
       },
       {
         "name": "/model.6/m.4/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.734473,
+        "calibrated_cosine": 0.815968,
         "cosine": null
       },
       {
         "name": "/model.6/m.4/Add",
         "type": "Add",
-        "calibrated_cosine": 0.782124,
+        "calibrated_cosine": 0.843484,
         "cosine": null
       },
       {
         "name": "/model.6/m.5/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.936303,
+        "calibrated_cosine": 0.957309,
         "cosine": null
       },
       {
         "name": "/model.6/m.5/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.73607,
+        "calibrated_cosine": 0.789917,
         "cosine": null
       },
       {
         "name": "/model.6/m.5/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.708633,
+        "calibrated_cosine": 0.758358,
         "cosine": null
       },
       {
         "name": "/model.6/m.5/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.754036,
+        "calibrated_cosine": 0.808244,
         "cosine": null
       },
       {
         "name": "/model.6/m.5/Add",
         "type": "Add",
-        "calibrated_cosine": 0.788077,
+        "calibrated_cosine": 0.838343,
         "cosine": null
       },
       {
         "name": "/model.6/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.769612,
+        "calibrated_cosine": 0.839432,
         "cosine": null
       },
       {
         "name": "/model.6/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.888929,
+        "calibrated_cosine": 0.918737,
         "cosine": null
       },
       {
         "name": "/model.6/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.791905,
+        "calibrated_cosine": 0.832513,
         "cosine": null
       },
       {
         "name": "/model.7/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.890613,
+        "calibrated_cosine": 0.924545,
         "cosine": null
       },
       {
         "name": "/model.7/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.772931,
+        "calibrated_cosine": 0.829822,
         "cosine": null
       },
       {
         "name": "/model.8/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.79793,
+        "calibrated_cosine": 0.852497,
         "cosine": null
       },
       {
         "name": "/model.8/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.853395,
+        "calibrated_cosine": 0.875037,
         "cosine": null
       },
       {
         "name": "/model.8/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.848467,
+        "calibrated_cosine": 0.871361,
         "cosine": null
       },
       {
         "name": "/model.8/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.894767,
+        "calibrated_cosine": 0.90432,
         "cosine": null
       },
       {
         "name": "/model.8/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.920955,
+        "calibrated_cosine": 0.926978,
         "cosine": null
       },
       {
         "name": "/model.8/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.804093,
+        "calibrated_cosine": 0.817661,
         "cosine": null
       },
       {
         "name": "/model.8/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.873798,
+        "calibrated_cosine": 0.92067,
         "cosine": null
       },
       {
         "name": "/model.8/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.809002,
+        "calibrated_cosine": 0.85076,
         "cosine": null
       },
       {
         "name": "/model.8/m.0/Add",
         "type": "Add",
-        "calibrated_cosine": 0.871779,
+        "calibrated_cosine": 0.895994,
         "cosine": null
       },
       {
         "name": "/model.8/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.935844,
+        "calibrated_cosine": 0.951605,
         "cosine": null
       },
       {
         "name": "/model.8/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.823864,
+        "calibrated_cosine": 0.868253,
         "cosine": null
       },
       {
         "name": "/model.8/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.863314,
+        "calibrated_cosine": 0.916863,
         "cosine": null
       },
       {
         "name": "/model.8/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.796757,
+        "calibrated_cosine": 0.868776,
         "cosine": null
       },
       {
         "name": "/model.8/m.1/Add",
         "type": "Add",
-        "calibrated_cosine": 0.855626,
+        "calibrated_cosine": 0.899475,
         "cosine": null
       },
       {
         "name": "/model.8/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.904584,
+        "calibrated_cosine": 0.949162,
         "cosine": null
       },
       {
         "name": "/model.8/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.710466,
+        "calibrated_cosine": 0.834826,
         "cosine": null
       },
       {
         "name": "/model.8/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.786768,
+        "calibrated_cosine": 0.899433,
         "cosine": null
       },
       {
         "name": "/model.8/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.740018,
+        "calibrated_cosine": 0.861719,
         "cosine": null
       },
       {
         "name": "/model.8/m.2/Add",
         "type": "Add",
-        "calibrated_cosine": 0.794277,
+        "calibrated_cosine": 0.88218,
         "cosine": null
       },
       {
         "name": "/model.8/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.823814,
+        "calibrated_cosine": 0.882632,
         "cosine": null
       },
       {
         "name": "/model.8/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.838696,
+        "calibrated_cosine": 0.894561,
         "cosine": null
       },
       {
         "name": "/model.8/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.772099,
+        "calibrated_cosine": 0.857826,
         "cosine": null
       },
       {
         "name": "/model.9/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.949356,
+        "calibrated_cosine": 0.970743,
         "cosine": null
       },
       {
         "name": "/model.9/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.971006,
+        "calibrated_cosine": 0.981231,
         "cosine": null
       },
       {
         "name": "/model.9/m/MaxPool",
         "type": "MaxPool",
-        "calibrated_cosine": 0.992638,
+        "calibrated_cosine": 0.994665,
         "cosine": null
       },
       {
         "name": "/model.9/m_1/MaxPool",
         "type": "MaxPool",
-        "calibrated_cosine": 0.995036,
+        "calibrated_cosine": 0.996345,
         "cosine": null
       },
       {
         "name": "/model.9/m_2/MaxPool",
         "type": "MaxPool",
-        "calibrated_cosine": 0.996221,
+        "calibrated_cosine": 0.996863,
         "cosine": null
       },
       {
         "name": "/model.9/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.991235,
+        "calibrated_cosine": 0.994033,
         "cosine": null
       },
       {
         "name": "/model.9/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.926837,
+        "calibrated_cosine": 0.960227,
         "cosine": null
       },
       {
         "name": "/model.9/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.818112,
+        "calibrated_cosine": 0.861833,
         "cosine": null
       },
       {
         "name": "/model.10/Resize",
         "type": "Resize",
-        "calibrated_cosine": 0.818077,
+        "calibrated_cosine": 0.861862,
         "cosine": null
       },
       {
         "name": "/model.11/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.806861,
+        "calibrated_cosine": 0.846346,
         "cosine": null
       },
       {
         "name": "/model.12/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.861958,
+        "calibrated_cosine": 0.899714,
         "cosine": null
       },
       {
         "name": "/model.12/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.806663,
+        "calibrated_cosine": 0.857487,
         "cosine": null
       },
       {
         "name": "/model.12/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.813567,
+        "calibrated_cosine": 0.858858,
         "cosine": null
       },
       {
         "name": "/model.12/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.776829,
+        "calibrated_cosine": 0.853801,
         "cosine": null
       },
       {
         "name": "/model.12/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.844009,
+        "calibrated_cosine": 0.898287,
         "cosine": null
       },
       {
         "name": "/model.12/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.691689,
+        "calibrated_cosine": 0.793888,
         "cosine": null
       },
       {
         "name": "/model.12/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.840399,
+        "calibrated_cosine": 0.920563,
         "cosine": null
       },
       {
         "name": "/model.12/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.773289,
+        "calibrated_cosine": 0.864053,
         "cosine": null
       },
       {
         "name": "/model.12/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.843273,
+        "calibrated_cosine": 0.914967,
         "cosine": null
       },
       {
         "name": "/model.12/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.768282,
+        "calibrated_cosine": 0.855722,
         "cosine": null
       },
       {
         "name": "/model.12/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.865608,
+        "calibrated_cosine": 0.927772,
         "cosine": null
       },
       {
         "name": "/model.12/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.736342,
+        "calibrated_cosine": 0.833643,
         "cosine": null
       },
       {
         "name": "/model.12/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.843437,
+        "calibrated_cosine": 0.908534,
         "cosine": null
       },
       {
         "name": "/model.12/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.627608,
+        "calibrated_cosine": 0.781583,
         "cosine": null
       },
       {
         "name": "/model.12/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.803904,
+        "calibrated_cosine": 0.898313,
         "cosine": null
       },
       {
         "name": "/model.12/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.670698,
+        "calibrated_cosine": 0.80658,
         "cosine": null
       },
       {
         "name": "/model.12/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.783029,
+        "calibrated_cosine": 0.848888,
         "cosine": null
       },
       {
         "name": "/model.12/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.86463,
+        "calibrated_cosine": 0.917072,
         "cosine": null
       },
       {
         "name": "/model.12/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.737606,
+        "calibrated_cosine": 0.82787,
         "cosine": null
       },
       {
         "name": "/model.13/Resize",
         "type": "Resize",
-        "calibrated_cosine": 0.737879,
+        "calibrated_cosine": 0.827474,
         "cosine": null
       },
       {
         "name": "/model.14/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.770561,
+        "calibrated_cosine": 0.844219,
         "cosine": null
       },
       {
         "name": "/model.15/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.897957,
+        "calibrated_cosine": 0.939646,
         "cosine": null
       },
       {
         "name": "/model.15/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.934904,
+        "calibrated_cosine": 0.959876,
         "cosine": null
       },
       {
         "name": "/model.15/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.942226,
+        "calibrated_cosine": 0.964733,
         "cosine": null
       },
       {
         "name": "/model.15/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.828183,
+        "calibrated_cosine": 0.89358,
         "cosine": null
       },
       {
         "name": "/model.15/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.827191,
+        "calibrated_cosine": 0.898748,
         "cosine": null
       },
       {
         "name": "/model.15/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.849408,
+        "calibrated_cosine": 0.903898,
         "cosine": null
       },
       {
         "name": "/model.15/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.831829,
+        "calibrated_cosine": 0.895375,
         "cosine": null
       },
       {
         "name": "/model.15/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.783047,
+        "calibrated_cosine": 0.860061,
         "cosine": null
       },
       {
         "name": "/model.15/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.816199,
+        "calibrated_cosine": 0.894946,
         "cosine": null
       },
       {
         "name": "/model.15/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.786397,
+        "calibrated_cosine": 0.859046,
         "cosine": null
       },
       {
         "name": "/model.15/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.819356,
+        "calibrated_cosine": 0.882284,
         "cosine": null
       },
       {
         "name": "/model.15/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.776361,
+        "calibrated_cosine": 0.851424,
         "cosine": null
       },
       {
         "name": "/model.15/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.84068,
+        "calibrated_cosine": 0.897686,
         "cosine": null
       },
       {
         "name": "/model.15/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.687097,
+        "calibrated_cosine": 0.791479,
         "cosine": null
       },
       {
         "name": "/model.15/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.77492,
+        "calibrated_cosine": 0.83451,
         "cosine": null
       },
       {
         "name": "/model.15/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.846602,
+        "calibrated_cosine": 0.900008,
         "cosine": null
       },
       {
         "name": "/model.15/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.905792,
+        "calibrated_cosine": 0.940914,
         "cosine": null
       },
       {
         "name": "/model.15/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.853161,
+        "calibrated_cosine": 0.909768,
         "cosine": null
       },
       {
         "name": "/model.15/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.855808,
+        "calibrated_cosine": 0.906311,
         "cosine": null
       },
       {
         "name": "/model.16/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.84653,
+        "calibrated_cosine": 0.929493,
         "cosine": null
       },
       {
         "name": "/model.16/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.698807,
+        "calibrated_cosine": 0.794338,
         "cosine": null
       },
       {
         "name": "/model.17/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.72758,
+        "calibrated_cosine": 0.818376,
         "cosine": null
       },
       {
         "name": "/model.18/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.773009,
+        "calibrated_cosine": 0.855541,
         "cosine": null
       },
       {
         "name": "/model.18/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.785889,
+        "calibrated_cosine": 0.867377,
         "cosine": null
       },
       {
         "name": "/model.18/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.790379,
+        "calibrated_cosine": 0.873294,
         "cosine": null
       },
       {
         "name": "/model.18/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.7598,
+        "calibrated_cosine": 0.829001,
         "cosine": null
       },
       {
         "name": "/model.18/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.818972,
+        "calibrated_cosine": 0.887544,
         "cosine": null
       },
       {
         "name": "/model.18/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.718785,
+        "calibrated_cosine": 0.804587,
         "cosine": null
       },
       {
         "name": "/model.18/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.830507,
+        "calibrated_cosine": 0.902986,
         "cosine": null
       },
       {
         "name": "/model.18/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.741035,
+        "calibrated_cosine": 0.840089,
         "cosine": null
       },
       {
         "name": "/model.18/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.831293,
+        "calibrated_cosine": 0.912955,
         "cosine": null
       },
       {
         "name": "/model.18/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.731095,
+        "calibrated_cosine": 0.830648,
         "cosine": null
       },
       {
         "name": "/model.18/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.852315,
+        "calibrated_cosine": 0.919739,
         "cosine": null
       },
       {
         "name": "/model.18/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.781228,
+        "calibrated_cosine": 0.880326,
         "cosine": null
       },
       {
         "name": "/model.18/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.888615,
+        "calibrated_cosine": 0.942551,
         "cosine": null
       },
       {
         "name": "/model.18/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.697695,
+        "calibrated_cosine": 0.818789,
         "cosine": null
       },
       {
         "name": "/model.18/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.808816,
+        "calibrated_cosine": 0.8948,
         "cosine": null
       },
       {
         "name": "/model.18/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.724405,
+        "calibrated_cosine": 0.858229,
         "cosine": null
       },
       {
         "name": "/model.18/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.767088,
+        "calibrated_cosine": 0.861629,
         "cosine": null
       },
       {
         "name": "/model.18/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.861012,
+        "calibrated_cosine": 0.920455,
         "cosine": null
       },
       {
         "name": "/model.18/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.702951,
+        "calibrated_cosine": 0.810361,
         "cosine": null
       },
       {
         "name": "/model.19/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.812804,
+        "calibrated_cosine": 0.908987,
         "cosine": null
       },
       {
         "name": "/model.19/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.656543,
+        "calibrated_cosine": 0.819222,
         "cosine": null
       },
       {
         "name": "/model.20/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.742534,
+        "calibrated_cosine": 0.835849,
         "cosine": null
       },
       {
         "name": "/model.21/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.818782,
+        "calibrated_cosine": 0.907023,
         "cosine": null
       },
       {
         "name": "/model.21/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.769277,
+        "calibrated_cosine": 0.861307,
         "cosine": null
       },
       {
         "name": "/model.21/Slice",
         "type": "Slice",
-        "calibrated_cosine": 0.761623,
+        "calibrated_cosine": 0.854828,
         "cosine": null
       },
       {
         "name": "/model.21/Slice_1",
         "type": "Slice",
-        "calibrated_cosine": 0.807921,
+        "calibrated_cosine": 0.892199,
         "cosine": null
       },
       {
         "name": "/model.21/m.0/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.860157,
+        "calibrated_cosine": 0.938503,
         "cosine": null
       },
       {
         "name": "/model.21/m.0/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.815098,
+        "calibrated_cosine": 0.907928,
         "cosine": null
       },
       {
         "name": "/model.21/m.0/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.885251,
+        "calibrated_cosine": 0.957023,
         "cosine": null
       },
       {
         "name": "/model.21/m.0/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.851142,
+        "calibrated_cosine": 0.92719,
         "cosine": null
       },
       {
         "name": "/model.21/m.1/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.903589,
+        "calibrated_cosine": 0.959475,
         "cosine": null
       },
       {
         "name": "/model.21/m.1/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.837844,
+        "calibrated_cosine": 0.924373,
         "cosine": null
       },
       {
         "name": "/model.21/m.1/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.924298,
+        "calibrated_cosine": 0.969308,
         "cosine": null
       },
       {
         "name": "/model.21/m.1/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.869994,
+        "calibrated_cosine": 0.933295,
         "cosine": null
       },
       {
         "name": "/model.21/m.2/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.930919,
+        "calibrated_cosine": 0.967821,
         "cosine": null
       },
       {
         "name": "/model.21/m.2/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.813788,
+        "calibrated_cosine": 0.907269,
         "cosine": null
       },
       {
         "name": "/model.21/m.2/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.883657,
+        "calibrated_cosine": 0.944522,
         "cosine": null
       },
       {
         "name": "/model.21/m.2/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.817612,
+        "calibrated_cosine": 0.920617,
         "cosine": null
       },
       {
         "name": "/model.21/Concat",
         "type": "Concat",
-        "calibrated_cosine": 0.795959,
+        "calibrated_cosine": 0.891197,
         "cosine": null
       },
       {
         "name": "/model.21/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.867758,
+        "calibrated_cosine": 0.945789,
         "cosine": null
       },
       {
         "name": "/model.21/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.706599,
+        "calibrated_cosine": 0.831177,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.0/cv3.0.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.847251,
+        "calibrated_cosine": 0.909498,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.0/cv3.0.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.64551,
+        "calibrated_cosine": 0.742459,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.0/cv3.0.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.662828,
+        "calibrated_cosine": 0.779569,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.0/cv3.0.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.748852,
+        "calibrated_cosine": 0.837738,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.0/cv2.0.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.780958,
+        "calibrated_cosine": 0.85458,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.0/cv2.0.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.781836,
+        "calibrated_cosine": 0.852907,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.0/cv2.0.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.737413,
+        "calibrated_cosine": 0.817402,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.0/cv2.0.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.813274,
+        "calibrated_cosine": 0.874022,
         "cosine": null
       },
       {
         "name": "/raw_head/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.990145,
+        "calibrated_cosine": 0.993843,
         "cosine": null
       },
       {
         "name": "/raw_head/loc/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.907194,
+        "calibrated_cosine": 0.918438,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.0/cv5.0.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.839687,
+        "calibrated_cosine": 0.896487,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.0/cv5.0.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.77582,
+        "calibrated_cosine": 0.858445,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.0/cv5.0.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.781476,
+        "calibrated_cosine": 0.883524,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.0/cv5.0.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.802547,
+        "calibrated_cosine": 0.899921,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.0/cv5.0.2/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.879398,
+        "calibrated_cosine": 0.938352,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose",
         "type": "Transpose",
-        "calibrated_cosine": 0.990142,
+        "calibrated_cosine": 0.993836,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_1",
         "type": "Transpose",
-        "calibrated_cosine": 0.907192,
+        "calibrated_cosine": 0.918438,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_2",
         "type": "Transpose",
-        "calibrated_cosine": 0.879398,
+        "calibrated_cosine": 0.938352,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.1/cv3.1.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.792465,
+        "calibrated_cosine": 0.881399,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.1/cv3.1.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.625613,
+        "calibrated_cosine": 0.761903,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.1/cv3.1.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.660766,
+        "calibrated_cosine": 0.819605,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.1/cv3.1.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.756301,
+        "calibrated_cosine": 0.856302,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.1/cv2.1.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.824112,
+        "calibrated_cosine": 0.904826,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.1/cv2.1.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.855705,
+        "calibrated_cosine": 0.917049,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.1/cv2.1.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.792827,
+        "calibrated_cosine": 0.896396,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.1/cv2.1.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.844284,
+        "calibrated_cosine": 0.926483,
         "cosine": null
       },
       {
         "name": "/raw_head/Conv_1",
         "type": "Conv",
-        "calibrated_cosine": 0.98451,
+        "calibrated_cosine": 0.990118,
         "cosine": null
       },
       {
         "name": "/raw_head/loc_1/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.897757,
+        "calibrated_cosine": 0.937172,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.1/cv5.1.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.82679,
+        "calibrated_cosine": 0.903409,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.1/cv5.1.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.795661,
+        "calibrated_cosine": 0.876448,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.1/cv5.1.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.828524,
+        "calibrated_cosine": 0.903685,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.1/cv5.1.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.807642,
+        "calibrated_cosine": 0.897043,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.1/cv5.1.2/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.873551,
+        "calibrated_cosine": 0.932825,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_3",
         "type": "Transpose",
-        "calibrated_cosine": 0.984513,
+        "calibrated_cosine": 0.99012,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_4",
         "type": "Transpose",
-        "calibrated_cosine": 0.897757,
+        "calibrated_cosine": 0.937172,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_5",
         "type": "Transpose",
-        "calibrated_cosine": 0.873551,
+        "calibrated_cosine": 0.932825,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.2/cv3.2.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.808861,
+        "calibrated_cosine": 0.90045,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.2/cv3.2.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.64549,
+        "calibrated_cosine": 0.798299,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.2/cv3.2.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.707094,
+        "calibrated_cosine": 0.850765,
         "cosine": null
       },
       {
         "name": "/raw_head/cv3.2/cv3.2.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.805775,
+        "calibrated_cosine": 0.888024,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.2/cv2.2.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.871854,
+        "calibrated_cosine": 0.94673,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.2/cv2.2.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.87849,
+        "calibrated_cosine": 0.942092,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.2/cv2.2.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.866167,
+        "calibrated_cosine": 0.941179,
         "cosine": null
       },
       {
         "name": "/raw_head/cv2.2/cv2.2.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.906308,
+        "calibrated_cosine": 0.959106,
         "cosine": null
       },
       {
         "name": "/raw_head/vocab/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.984594,
+        "calibrated_cosine": 0.990789,
         "cosine": null
       },
       {
         "name": "/raw_head/loc_2/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.928331,
+        "calibrated_cosine": 0.966898,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.2/cv5.2.0/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.81356,
+        "calibrated_cosine": 0.915688,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.2/cv5.2.0/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.797688,
+        "calibrated_cosine": 0.883792,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.2/cv5.2.1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.823509,
+        "calibrated_cosine": 0.906885,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.2/cv5.2.1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.83081,
+        "calibrated_cosine": 0.90066,
         "cosine": null
       },
       {
         "name": "/raw_head/cv5.2/cv5.2.2/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.920357,
+        "calibrated_cosine": 0.954725,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_6",
         "type": "Transpose",
-        "calibrated_cosine": 0.984595,
+        "calibrated_cosine": 0.990787,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_7",
         "type": "Transpose",
-        "calibrated_cosine": 0.92833,
+        "calibrated_cosine": 0.966898,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_8",
         "type": "Transpose",
-        "calibrated_cosine": 0.920357,
+        "calibrated_cosine": 0.954725,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv1/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.845669,
+        "calibrated_cosine": 0.922949,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv1/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.789962,
+        "calibrated_cosine": 0.880213,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/upsample/ConvTranspose",
         "type": "ConvTranspose",
-        "calibrated_cosine": 0.871378,
+        "calibrated_cosine": 0.922134,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv2/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.952936,
+        "calibrated_cosine": 0.972029,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv2/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.919341,
+        "calibrated_cosine": 0.953587,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv3/conv/Conv",
         "type": "Conv",
-        "calibrated_cosine": 0.827927,
+        "calibrated_cosine": 0.914021,
         "cosine": null
       },
       {
         "name": "/raw_head/proto/cv3/act/Mul",
         "type": "HzSwish",
-        "calibrated_cosine": 0.838355,
+        "calibrated_cosine": 0.923432,
         "cosine": null
       },
       {
         "name": "/raw_head/Transpose_9",
         "type": "Transpose",
-        "calibrated_cosine": 0.838354,
+        "calibrated_cosine": 0.923432,
         "cosine": null
       }
     ]
@@ -1731,25 +1731,25 @@
     {
       "name": "main_graph_subgraph_0",
       "perf": {
-        "latency_ms": 89.62769999999999,
-        "fps": 11.16,
-        "ddr_mb_per_frame": 373.72076416015625
+        "latency_ms": 150.4576,
+        "fps": 6.65,
+        "ddr_mb_per_frame": 862.8296508789062
       }
     }
   ],
   "aggregate": {
-    "latency_ms": 89.62769999999999,
-    "fps_derived": 11.157264997316679,
-    "ddr_mb_per_frame": 373.72076416015625,
+    "latency_ms": 150.4576,
+    "fps_derived": 6.646390743970394,
+    "ddr_mb_per_frame": 862.8296508789062,
     "derivation": "sum of compiler subgraph estimates, excludes CPU"
   },
   "provenance": {
-    "artifact_sha256": "c20b6e9c7b882b75d53f80cee998d244bc749faf285614bbe0288bcec16f9a89",
-    "oe_html_sha256": "4f75a44e170175a3f806af1c1c0d45cd1fe473e1543b081036f957b48bc03c10",
+    "artifact_sha256": "53e2c35a96993d0faa2237242be0b88a153e6b8797f098d216b5837e185cabb4",
+    "oe_html_sha256": "9af7b22bee58f291074a2670fae49baf7207418dba90a0357fbae7e260b3ac84",
     "files": {
-      "main_graph_subgraph_0.html": "4f75a44e170175a3f806af1c1c0d45cd1fe473e1543b081036f957b48bc03c10",
-      "yoloe_v8l_seg_pf_bayese_640x640_nv12_float_quant_info.json": "81d51730378cf29153495f7e4788bb4d43acd59b8cc6dc16c36ea1e946613bf7",
-      "main_graph_subgraph_0.json": "6fd91d2c018012d4fc47f67e80bd65087b197522c5168ee04e3f79de463cf66f"
+      "main_graph_subgraph_0.html": "9af7b22bee58f291074a2670fae49baf7207418dba90a0357fbae7e260b3ac84",
+      "pf_defv8l_quant_info.json": "08b4f3fd849389a0bc730650fc1a39e94971286a921c7a5ad7678714b08ed104",
+      "main_graph_subgraph_0.json": "276e6bc75831b45cc9074524991d217f77309628d625e0198e80e466e02e80f2"
     }
   }
 }

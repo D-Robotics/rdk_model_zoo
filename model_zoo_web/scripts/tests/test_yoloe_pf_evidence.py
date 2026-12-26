@@ -31,14 +31,18 @@ class YoloeEvidenceTest(unittest.TestCase):
                         self.assertRegex(review["board_evidence_sha256"], r"^[0-9a-f]{64}$")
                         self.assertNotIn(url, receipts)
                         receipts.add(url)
-                        if review.get("equivalence_status") == "passed":
-                            self.assertEqual(review["equivalence_url"], url)
-                        for stage, field, count in (("runtime", "measurements", "threads"),
-                                                    ("cpp", "end_to_end", "pipeline_streams")):
-                            streams = [run[count] for run in perf[field]]
-                            self.assertIn(1, streams)
-                            if review.get(stage + "_2") == "failed":
-                                self.assertNotIn(2, streams)
-                            else:
-                                self.assertIn(2, streams)
+                        self.assertEqual(review["equivalence_status"], "passed")
+                        self.assertEqual(review["equivalence_url"], url)
+                        self.assertEqual(row["accuracy"]["images"], 5000)
+                        for field, count in (("measurements", "threads"),
+                                             ("end_to_end", "pipeline_streams")):
+                            self.assertCountEqual([run[count] for run in perf[field]], [1, 2])
+                        if row["platform"] == "x5":
+                            name = f"yoloe_{family[5:]}{variant['size']}_seg_pf_bayese_640x640_nv12_cls_int16.bin"
+                            self.assertEqual(row["artifact"]["filename"], name)
+                            self.assertEqual(data["provenance"]["artifact_sha256"], row["artifact"]["sha256"])
+                            self.assertIn(data["provenance"]["oe_html_sha256"],
+                                          row["provenance"]["oe_reports"].values())
+                            for run in perf["end_to_end"]:
+                                self.assertEqual(run["timed_frames"], 600 * run["pipeline_streams"])
         self.assertEqual(len(receipts), 24)
