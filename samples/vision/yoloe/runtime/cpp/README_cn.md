@@ -285,3 +285,19 @@ PNG 存储值为 0/255，内存掩码为 0/1。数据集级精度来自[评估�
 测速模式输出 `benchmark.json`，关闭渲染。各流独占 SDK 上下文，每轮预热 20 帧，计时 200 帧，共三轮。吞吐量按所有流共用的实际时间计算。单帧延迟包含 BGR 预处理、同步推理和掩码恢复，排除文件读写及可视化。所有 PF 报告包含 `score_threshold`、`resize_type` 和 `max_det`。E11/v8 在 NMS 后最多保留 300 个框，报告包含 `nms_threshold`。E26 省略该字段。
 
 E26 的 benchmark.json 记录实际配置的 `max_det`。进行 COCO 限框测速时，单路和双路都使用 `--score-thres 0.001 --max-det 100`，全量精度评测另行记录。
+
+### X5 本地 INT16 分类头
+
+仅对本地 YOLOE-11/v8 PF 的 s、m、l 规格启用。转换时在原有命令上加
+`--target x5 --local-graph --x5-int16-cls --compile`，并用
+`--validation-images` 指定独立的验证集。本次 11l、v8s、v8m、v8l 各用 32 张校准图，
+11s、11m 各用 64 张。配方使用 O1 和两个编译任务。11l、v8s、v8l
+使用自动校准，其余规格使用 max 校准（分位数 0.99999）。编译后用 `hb_model_modifier` 仅移除
+`cls_8`、`cls_16`、`cls_32` 的反量化节点，使用生成的
+`*_cls_int16.bin` 及其 SHA-256，勿混用中间文件的摘要。
+
+Python 使用 `--local-float-sha256`，C++ 使用 `--local-float --model-sha256`
+传入本地模型摘要。仅当三个分类头均为对称、单尺度 INT16 且其余七个头为
+FP32 时，才启用此混合输出路径。输入使用全范围 NV12。运行时按真实步长读取
+有效通道，在 CPU 上恢复浮点 logits。编译成功后仍需验证板端元数据、双路内存和
+完整数据集精度。此选项不会注册发布模型。

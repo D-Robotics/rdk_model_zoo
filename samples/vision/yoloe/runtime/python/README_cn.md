@@ -157,3 +157,19 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 ### 本地转换验证
 
 可通过 Python 入口指定 `--target`、`--variant`、`--model-path` 和 `--local-float-sha256` 验证四板的 v8s/m/l、11s/m/l、26n/s/m/l/x 免提示模型。需要十个浮点输出头。原生 C++ 命令行使用 `--local-float` 与 `--model-sha256`。未收录的组合没有发布资产 ID，不能据此视为已支持。实际执行仍校验板卡、文件摘要与张量。
+
+### X5 本地 INT16 分类头
+
+仅对本地 YOLOE-11/v8 PF 的 s、m、l 规格启用。转换时在原有命令上加
+`--target x5 --local-graph --x5-int16-cls --compile`，并用
+`--validation-images` 指定独立的验证集。本次 11l、v8s、v8m、v8l 各用 32 张校准图，
+11s、11m 各用 64 张。配方使用 O1 和两个编译任务。11l、v8s、v8l
+使用自动校准，其余规格使用 max 校准（分位数 0.99999）。编译后用 `hb_model_modifier` 仅移除
+`cls_8`、`cls_16`、`cls_32` 的反量化节点，使用生成的
+`*_cls_int16.bin` 及其 SHA-256，勿混用中间文件的摘要。
+
+Python 使用 `--local-float-sha256`，C++ 使用 `--local-float --model-sha256`
+传入本地模型摘要。仅当三个分类头均为对称、单尺度 INT16 且其余七个头为
+FP32 时，才启用此混合输出路径。输入使用全范围 NV12。运行时按真实步长读取
+有效通道，在 CPU 上恢复浮点 logits。编译成功后仍需验证板端元数据、双路内存和
+完整数据集精度。此选项不会注册发布模型。

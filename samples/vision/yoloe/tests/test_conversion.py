@@ -94,6 +94,27 @@ class CalibrationTests(unittest.TestCase):
 
 
 class ConversionTests(unittest.TestCase):
+    def test_x5_integer_classification_recipe(self):
+        from samples.vision.yoloe.conversion.configuration import make_config
+        from samples.vision.yoloe.conversion.calibration import LocalGraph
+
+        names = ("small", "medium", "large")
+        for variant in ("11s", "11m", "11l", "v8s", "v8m", "v8l"):
+            config, _ = make_config(LocalGraph("x5", variant), self.root,
+                                    {"softmax_nodes": []}, int16_convs=names)
+            overrides = config["model_parameters"]["node_info"]
+            self.assertEqual(overrides, {n: {"OutputType": "int16"} for n in names})
+            cal = config["calibration_parameters"]
+            if variant in ("11l", "v8s", "v8l"):
+                self.assertEqual(cal["calibration_type"], "default")
+                self.assertNotIn("max_percentile", cal)
+            else:
+                self.assertEqual(cal["max_percentile"], 0.99999)
+        for target, variant in (("s100", "11s"), ("x5", "26n")):
+            with self.assertRaises(ValueError):
+                make_config(LocalGraph(target, variant), self.root,
+                            {"softmax_nodes": []}, int16_convs=names)
+
     def test_x5_large_recipe_keeps_both_source_attention_overrides(self):
         from samples.vision.yoloe.conversion.configuration import make_config
         from samples.vision.yoloe.runtime.python.cli import resolve_selection

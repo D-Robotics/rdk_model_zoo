@@ -155,3 +155,22 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 ### Private conversions
 
 Use the Python entry point with `--target`, `--variant`, `--model-path` and `--local-float-sha256` for v8s/m/l, 11s/m/l or 26n/s/m/l/x PF verification on the four boards. Ten float heads are required. Direct C++ invocations use `--local-float` with `--model-sha256`. Unlisted combinations have no publication ID. Execution still checks board identity, file digest and tensors.
+
+### Local X5 INT16 classification heads
+
+For local YOLOE-11/v8 PF s, m and l conversions, add
+`--target x5 --local-graph --x5-int16-cls --compile` to the preparation command
+and supply a disjoint validation set via `--validation-images`. Use 32 calibration images for 11l, v8s, v8m and v8l and 64 for 11s and 11m
+to match the tested sample counts. With O1 and two compiler jobs, the recipe
+uses automatic calibration for 11l, v8s and v8l and max calibration
+(percentile 0.99999) for the other variants.
+After compilation, `hb_model_modifier` removes only the dequantizers for
+`cls_8`, `cls_16` and `cls_32`. Use the resulting `*_cls_int16.bin` and its own
+SHA-256 digest.
+
+Pass the digest via `--local-float-sha256` in Python or
+`--local-float --model-sha256` in C++. This mixed path requires three symmetric
+scalar SCALE INT16 classification heads and seven FP32 heads. It uses full-range
+NV12 and restores floating logits on the CPU, respecting the physical tensor
+strides. Verify the board metadata, dual-stream memory and full validation accuracy
+separately. This option does not register a release artifact.

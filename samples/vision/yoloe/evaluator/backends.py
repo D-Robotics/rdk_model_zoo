@@ -163,8 +163,8 @@ def create_predictor(
         local = resolve_selection(
             target, variant=variant, model_path=path, local_float_sha256=digest
         )
-        # Only an exact catalog match can opt into native integer outputs.
-        # Private conversions keep the runtime's float-only binding checks.
+        # Catalog routes require an exact digest. The local X5 PF11/v8
+        # binding also accepts symmetric INT16 classification outputs.
         if local.asset is not None and digest == local.asset.sha256:
             local = replace(local, local_float_sha256=None)
         return BoardPredictor(local, cfg)

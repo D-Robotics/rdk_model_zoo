@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from utils.py_utils.assets import sha256_file
 from samples.vision.yoloe.conversion.contract import inspect_graph
-from samples.vision.yoloe.conversion.configuration import make_config
+from samples.vision.yoloe.conversion.configuration import classification_convs, make_config
 
 
 def write_json(path, value):
@@ -26,7 +26,7 @@ def write_json(path, value):
     )
 
 
-def compile_prepared(root, selection, config, executable):
+def compile_prepared(root, selection, config, executable, *, int16_cls=False):
     """Record a real command; an exit-zero artifact is still precision-unverified."""
     # Keep the exact compiler input separate from the relocatable recipe.
     snapshot = root / "config.compiled.yaml"
@@ -68,6 +68,25 @@ def compile_prepared(root, selection, config, executable):
     if not path.is_file() or not path.stat().st_size:
         record["error"] = f"Compiler did not produce a nonempty artifact: {path.relative_to(root)}"
         return "compile_failed", record, None
+    if int16_cls:
+        mixed = path.with_name(path.stem.removesuffix("_float") + "_cls_int16.bin")
+        args = ["hb_model_modifier", path.name]
+        for stride in (8, 16, 32):
+            args.extend(["-r", f"cls_{stride}_HzDequantize"])
+        args.extend(["-o", mixed.name])
+        step = record["modifier"] = dict(argv=args, cwd="compiler_output",
+                                         input_sha256=sha256_file(path), log="modifier.log")
+        try:
+            with (root / "modifier.log").open("w") as log:
+                step["returncode"] = subprocess.run(
+                    args, cwd=path.parent, stdout=log, stderr=subprocess.STDOUT
+                ).returncode
+        except OSError as error:
+            step.update(returncode=None, error=str(error))
+        record["finished_utc"] = datetime.now(timezone.utc).isoformat()
+        if step["returncode"] != 0 or not mixed.is_file() or not mixed.stat().st_size:
+            return "compile_failed", record, None
+        path = mixed
     return (
         "compiled_unverified",
         record,
@@ -88,6 +107,7 @@ def prepare_conversion(
     compiler=None,
     local_graph=False,
     validation_images=None,
+    int16_cls=False,
 ):
     """Snapshot validated inputs, prepare calibration/YAML and optionally compile.
 
@@ -108,6 +128,8 @@ def prepare_conversion(
     source = Path(onnx_path).expanduser().resolve()
     names = Path(names_path).expanduser().resolve()
     graph = inspect_graph(source, names, selection.variant)
+    if int16_cls and (not local_graph or target != "x5" or variant.startswith("26")):
+        raise ValueError("--x5-int16-cls requires --local-graph and an X5 PF11/v8 model")
     if selection.target == "x5" and graph["opset"] > 11:
         raise ValueError(f"X5 requires ONNX opset <= 11, got {graph['opset']}")
     paths = select_images(images, sample_count)
@@ -137,7 +159,8 @@ def prepare_conversion(
             "started_utc": datetime.now(timezone.utc).isoformat(),
             "source": str(source),
             "graph": graph,
-            "expected_output_dtype": "float32",
+            "expected_output_dtype": ({"cls": "int16", "other": "float32"}
+                                      if int16_cls else "float32"),
             "observed_output_dtype": None,
             "board": "not-run",
             "dataset_accuracy": "not-run",
@@ -159,7 +182,9 @@ def prepare_conversion(
                 validation_hashes=excluded,
             )
             write_json(root / "calibration.json", records)
-            config, warnings = make_config(selection, root if compile_model else destination, graph)
+            convs = classification_convs(root / "source/model.onnx") if int16_cls else ()
+            config, warnings = make_config(selection, root if compile_model else destination,
+                                           graph, int16_convs=convs)
             report["warnings"] = warnings + (
                 ["fewer than 20 calibration images; no accuracy acceptance"]
                 if len(records) < 20
@@ -181,11 +206,11 @@ def prepare_conversion(
             report["status"] = "config_only"
             if compile_model:
                 report["status"], report["compiler"], report["artifact"] = compile_prepared(
-                    root, selection, config, executable
+                    root, selection, config, executable, int16_cls=int16_cls
                 )
                 if sha256_file(root / report["compiler"]["config"]) != report["config_sha256"]:
                     raise ValueError("Compiler input changed during conversion.")
-                final_config, _ = make_config(selection, destination, graph)
+                final_config, _ = make_config(selection, destination, graph, int16_convs=convs)
                 (root / "config.yaml").write_text(yaml.safe_dump(final_config, sort_keys=False))
                 report["config_sha256"] = sha256_file(root / "config.yaml")
                 if report["artifact"]:
@@ -218,6 +243,8 @@ def build_parser():
     p.add_argument("--cal-images", required=True, type=Path)
     p.add_argument("--output-dir", required=True, type=Path)
     p.add_argument("--sample-count", type=int, default=100)
+    p.add_argument("--x5-int16-cls", action="store_true",
+                   help="Keep three local X5 PF11/v8 classification heads in INT16 after compilation")
     p.add_argument("--compile", action="store_true")
     p.add_argument(
         "--compiler",
@@ -241,7 +268,7 @@ def main(argv=None):
             sample_count=args.sample_count,
             compile_model=args.compile,
             compiler=args.compiler,
-            local_graph=args.local_graph,
+            local_graph=args.local_graph, int16_cls=args.x5_int16_cls,
         )
         print(json.dumps(report, indent=2))
         return 1 if report["status"] == "compile_failed" else 0

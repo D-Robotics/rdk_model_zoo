@@ -1,18 +1,41 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Generate target-specific PTQ configurations retaining floating output nodes."""
+"""Generate target-specific PTQ configurations, with optional X5 INT16 classification."""
 
 MARCHES = {"x5": "bayes-e", "s100": "nash-e", "s100p": "nash-m", "s600": "nash-p"}
 ATTENTION_NODE = "/model.10/m/m.0/attn/Softmax"
 
 
-def make_config(selection, root, graph):
+def classification_convs(path):
+    """Resolve the three PF classification outputs to their own named convolutions."""
+    import onnx
+
+    nodes = onnx.load(str(path)).graph.node
+    producers = {out: node for node in nodes for out in node.output}
+    names = []
+    for stride in (8, 16, 32):
+        output = producers.get(f"cls_{stride}")
+        if output is None or output.op_type != "Transpose" or len(output.input) != 1:
+            raise ValueError("Expected cls output from NHWC Transpose")
+        conv = producers.get(output.input[0])
+        if (conv is None or conv.op_type != "Conv" or not conv.name
+                or sum(node.name == conv.name for node in nodes) != 1
+                or conv.name in names):
+            raise ValueError("Expected distinct named classification convolutions")
+        names.append(conv.name)
+    return names
+
+
+def make_config(selection, root, graph, *, int16_convs=()):
     """Keep source compile policies but omit all output-removal requests.
 
     Floating output precision is an intent until inspected on the compiled model.
     The variant name is caller-declared; graph shapes do not certify architecture.
     """
     target = selection.target
+    if int16_convs and (target != "x5" or len(set(int16_convs)) != 3
+                        or selection.variant not in ("11s", "11m", "11l", "v8s", "v8m", "v8l")):
+        raise ValueError("INT16 classification requires X5 PF11/v8 and three convolutions")
     march = MARCHES[target]
     prefix = (
         f'yoloe_{selection.variant}_seg_pf_{march.replace("-", "")}_640x640_nv12_float'
@@ -59,6 +82,11 @@ def make_config(selection, root, graph):
                 }
             else:
                 warnings.append(f"source attention node absent: {name}")
+        if int16_convs:
+            overrides.update({name: {"OutputType": "int16"} for name in int16_convs})
+            if selection.variant not in ("11l", "v8s", "v8l"):
+                calibration.update(calibration_type="max", max_percentile=0.99999)
+            compiler.update(jobs=2, optimize_level="O1")
         if overrides:
             model["node_info"] = overrides
     elif selection.variant.startswith("26"):

@@ -156,11 +156,12 @@ def build_runner(selection, *, runtime_loader=None):
         raise BindingError("YOLOE requires exactly one model.")
     metadata = RuntimeMetadata.from_runtime(model)
     binding = bind_yoloe_outputs(selected, metadata, allow_integer=not (
-        selection.published_float or selection.local_float))
+        selection.published_float or selection.local_float),
+        local_x5=selection.local_float and selection.target == "x5")
     return YOLOERunner(model, binding, metadata)
 
 
-def bind_yoloe_outputs(selection, metadata, *, allow_integer):
+def bind_yoloe_outputs(selection, metadata, *, allow_integer, local_x5=False):
     """Bind ten unique NHWC heads by shape and validate their native quantization.
 
     Integer S heads retain their SCALE metadata until postprocess. Float heads
@@ -170,6 +171,7 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer):
         selection: Runtime selection carrying the PF11 or PF26 contract.
         metadata: Native SDK names, shapes, dtypes and quantization descriptors.
         allow_integer: Whether this is a published S native-output route.
+        local_x5: Permit three symmetric INT16 classification heads on local PF11.
 
     Returns:
         ModelBinding: Physical inputs and ten semantic output roles.
@@ -193,6 +195,7 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer):
     expected["protos"] = (1, 160, 160, 32)
     if len(metadata.output_names) != 10 or len(set(metadata.output_names)) != 10:
         raise BindingError("YOLOE requires exactly ten unique NHWC outputs.")
+    scaled = 0
     roles = {}
     for role, shape in expected.items():
         names = [n for n in metadata.output_names if metadata.output_shapes.get(n) == shape]
@@ -202,12 +205,22 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer):
         dtype = metadata.output_dtypes.get(name)
         if dtype == np.dtype("float32"):
             continue
+        if (local_x5 and selection.target == "x5" and box_channels == 64
+                and role.startswith("cls_") and dtype == np.dtype("int16")):
+            info = metadata.output_quantization.get(name)
+            validate_scale_quantization(info, shape)
+            if np.size(info.scale) != 1 or np.any(getattr(info, "zero_point", [])):
+                raise BindingError("Expected symmetric scalar INT16 classification.")
+            scaled += 1
+            continue
         expected_dtype = np.dtype("int32")
         if role == "protos":
             expected_dtype = np.dtype("int8" if box_channels == 4 else "int16")
         if not allow_integer or dtype != expected_dtype:
             raise BindingError(f"Unsupported YOLOE dtype for {name}: {dtype}.")
         validate_scale_quantization(metadata.output_quantization.get(name), shape)
+    if scaled not in (0, 3):
+        raise BindingError("Expected three INT16 classification heads.")
     output = YOLOEOutputBinding(
         model_name=metadata.model_name, role_to_name=roles,
         shapes=metadata.output_shapes, dtypes=metadata.output_dtypes,
@@ -369,6 +382,9 @@ class YOLOE:
         if self.binding.selection != selected or self.runner.input_size != (640, 640):
             raise ValueError("Injected runner does not match the YOLOE selection.")
         self.contract = self.binding.contract
+        self.local_int16 = (selection.local_float and selection.target == "x5" and
+                            np.dtype("int16") in self.binding.metadata.output_dtypes.values()
+                            and not selection.variant.startswith("26"))
 
     def set_scheduling_params(self, *, priority=None, bpu_cores=None):
         """Apply explicit scheduling values to the loaded board runtime."""
@@ -394,7 +410,7 @@ class YOLOE:
         else:
             pixels, context = resize_with_transform(image, (640, 640), self.cfg.resize_type)
         convert = (bgr_to_regular_nv12_planes
-                   if (self.selection.variant == "11s-native-20261102" or
+                   if (self.local_int16 or self.selection.variant == "11s-native-20261102" or
                        (self.selection.packed_nv12 and self.selection.variant.startswith(("26", "v8"))))
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
