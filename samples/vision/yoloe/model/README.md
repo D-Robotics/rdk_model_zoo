@@ -171,3 +171,24 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
 <!-- END CPU S CONVERSIONS 20261104 -->
+
+### Mixed-precision X5 downloads
+
+Run from the repository root. Select `11s-int16`, `11m-int16`, `11l-int16`,
+`v8s-int16`, `v8m-int16` or `v8l-int16`. Defaults are unchanged. Three classification
+outputs use INT16 and seven other outputs use FP32. The 11l dual-stream test left
+only 40 KiB in the 320 MiB dedicated heap. Check available memory before adding cameras.
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```
+
+| Variant | Asset ID | SHA-256 |
+|---|---|---|
+| `11s-int16` | `x5:yoloe:yoloe_11s_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `cbb5534008c0670f317d068c562dcd6ec38dc8bff1da7bdfdc16aa692f905dcf` |
+| `11m-int16` | `x5:yoloe:yoloe_11m_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `3dde4e9a245bffc7569c10b0457e402305ee371b51bc73dc6c7135f7365de479` |
+| `11l-int16` | `x5:yoloe:yoloe_11l_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `dd64f9f66fcd406569a244d1172e86ca0e0e04a4170ad1d1161d662db70339f7` |
+| `v8s-int16` | `x5:yoloe:yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `02ea489b436e27f4356e6c332b5522ba96d2c969b0dd25243e0b36f29cefa517` |
+| `v8m-int16` | `x5:yoloe:yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `91a2a7ffa44bf860276907797b7e663c48e2cdb07009eaafe2ddc392250bccb2` |
+| `v8l-int16` | `x5:yoloe:yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16.bin` | `53e2c35a96993d0faa2237242be0b88a153e6b8797f098d216b5837e185cabb4` |

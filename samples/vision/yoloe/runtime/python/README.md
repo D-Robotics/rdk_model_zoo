@@ -174,3 +174,15 @@ scalar SCALE INT16 classification heads and seven FP32 heads. It uses full-range
 NV12 and restores floating logits on the CPU, respecting the physical tensor
 strides. Verify the board metadata, dual-stream memory and full validation accuracy
 separately. This option does not register a release artifact.
+
+### Mixed-precision X5 downloads
+
+Run from the repository root. Select `11s-int16`, `11m-int16`, `11l-int16`,
+`v8s-int16`, `v8m-int16` or `v8l-int16`. Defaults are unchanged. Three classification
+outputs use INT16 and seven other outputs use FP32. The 11l dual-stream test left
+only 40 KiB in the 320 MiB dedicated heap. Check available memory before adding cameras.
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```

@@ -156,8 +156,10 @@ def build_runner(selection, *, runtime_loader=None):
         raise BindingError("YOLOE requires exactly one model.")
     metadata = RuntimeMetadata.from_runtime(model)
     binding = bind_yoloe_outputs(selected, metadata, allow_integer=not (
-        selection.published_float or selection.local_float),
-        local_x5=selection.local_float and selection.target == "x5")
+        selection.published_float or selection.local_float or selection.published_int16),
+        local_x5=(selection.local_float or selection.published_int16) and selection.target == "x5")
+    if selection.published_int16 and np.dtype("int16") not in metadata.output_dtypes.values():
+        raise BindingError("Published mixed X5 model requires INT16 classification heads.")
     return YOLOERunner(model, binding, metadata)
 
 
@@ -382,7 +384,7 @@ class YOLOE:
         if self.binding.selection != selected or self.runner.input_size != (640, 640):
             raise ValueError("Injected runner does not match the YOLOE selection.")
         self.contract = self.binding.contract
-        self.local_int16 = (selection.local_float and selection.target == "x5" and
+        self.local_int16 = ((selection.local_float or selection.published_int16) and selection.target == "x5" and
                             np.dtype("int16") in self.binding.metadata.output_dtypes.values()
                             and not selection.variant.startswith("26"))
 
