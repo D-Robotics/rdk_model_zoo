@@ -104,6 +104,11 @@ int test_infer(void **task, hbDNNTensor *output, hbDNNTensor *input) {
     if (outs[i].quantiType == SCALE) {
       if (outs[i].tensorType == HB_DNN_TENSOR_TYPE_S8) {
         reinterpret_cast<int8_t *>(values)[0] = -8;
+      } else if (outs[i].tensorType == HB_DNN_TENSOR_TYPE_S16) {
+        auto *v = reinterpret_cast<int16_t *>(values);
+        v[0] = -2;
+        v[4585] = 999; // alignment padding
+        v[outs[i].stride[2] / 2] = 6;
       } else {
         auto *v = reinterpret_cast<int32_t *>(values);
         v[0] = -2;
@@ -196,6 +201,44 @@ int main(int argc, char **argv) {
   auto gate = [&](const yoloe::SdkModel &s) {
     expect(s.path == path && models == 0);
   };
+#ifdef YOLO_DNN_STACK_X5
+  auto mixed = spec;
+  mixed.local_float = true;
+  float scalar = 0.5f;
+  auto prepare = [&]() {
+    setup(false);
+    for (auto &p : outs) {
+      if (p.validShape.dimensionSize[3] != 4585) continue;
+      p.tensorType = HB_DNN_TENSOR_TYPE_S16;
+      p.tensorLayout = HB_DNN_LAYOUT_NCHW;
+      p.quantiType = SCALE;
+      p.scale = {1, &scalar, 0, nullptr};
+      for (auto &stride : p.stride) stride /= 2;
+      p.alignedByteSize = p.stride[0];
+    }
+  };
+  prepare();
+  {
+    yoloe::SdkRunner runner(mixed, gate);
+    expect(runner.full_range_nv12());
+    yoloe::Nv12Input input;
+    input.y.assign(640 * 640, 82);
+    input.uv.assign(640 * 320, 128);
+    auto values = runner.infer(input);
+    expect(values[0][0] == -1 && values[0][4585] == 3);
+  }
+  prepare();
+  rejects([&] { yoloe::SdkRunner runner(spec, gate); });
+  prepare();
+  outs.back() = descriptor(80, 80, 4585);
+  rejects([&] { yoloe::SdkRunner runner(mixed, gate); });
+  prepare();
+  outs.back().alignedByteSize -= 3;
+  rejects([&] { yoloe::SdkRunner runner(mixed, gate); });
+  prepare();
+  scalar = 0;
+  rejects([&] { yoloe::SdkRunner runner(mixed, gate); });
+#endif
 #ifdef YOLO_DNN_STACK_UCP
   std::vector<float> scales(4585, 0.5f);
   scales[1] = 0.25f;

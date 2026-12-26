@@ -257,3 +257,19 @@ python3 -m samples.vision.yoloe.conversion.prepare --local-graph --target x5 --v
 ```
 
 X5 使用 opset 11 以及 0 到 255 的 RGB float32 校准数据。S100、S100P、S600 上的 E26、E11 和 v8 均使用 opset 17 图和 0 到 1 的 NPY 数据。E26 统一使用 114 补边。加 `--compile` 后在目标平台对应的 OE 环境中编译，制品仍需单独验证。
+
+### X5 本地 INT16 分类头
+
+仅对本地 YOLOE-11/v8 PF 的 s、m、l 规格启用。转换时在原有命令上加
+`--target x5 --local-graph --x5-int16-cls --compile`，并用
+`--validation-images` 指定独立的验证集。本次 11l、v8s、v8m、v8l 各用 32 张校准图，
+11s、11m 各用 64 张。配方使用 O1 和两个编译任务。11l、v8s、v8l
+使用自动校准，其余规格使用 max 校准（分位数 0.99999）。编译后用 `hb_model_modifier` 仅移除
+`cls_8`、`cls_16`、`cls_32` 的反量化节点，使用生成的
+`*_cls_int16.bin` 及其 SHA-256，勿混用中间文件的摘要。
+
+Python 使用 `--local-float-sha256`，C++ 使用 `--local-float --model-sha256`
+传入本地模型摘要。仅当三个分类头均为对称、单尺度 INT16 且其余七个头为
+FP32 时，才启用此混合输出路径。输入使用全范围 NV12。运行时按真实步长读取
+有效通道，在 CPU 上恢复浮点 logits。编译成功后仍需验证板端元数据、双路内存和
+完整数据集精度。此选项不会注册发布模型。

@@ -734,16 +734,22 @@ struct HeadPlan {
 
 HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
   HeadPlan plan;
-#ifdef YOLO_DNN_STACK_UCP
   if (allow_scale && p.quantiType == SCALE) {
     const auto *dim = p.validShape.dimensionSize;
     if (p.validShape.numDimensions != 4 || dim[0] != 1 || dim[1] <= 0 ||
         dim[2] <= 0 || dim[3] <= 0 || dim[3] > 4585 || p.alignedByteSize <= 0)
       throw std::invalid_argument("Invalid YOLOE SCALE shape");
     plan.shape = {dim[1], dim[2], dim[3]};
+#ifdef YOLO_DNN_STACK_UCP
     const bool proto = dim[1] == 160;
     const int width = proto ? 1 : 4;
     if (p.tensorType != (proto ? HB_DNN_TENSOR_TYPE_S8 : HB_DNN_TENSOR_TYPE_S32) ||
+#else
+    constexpr int width = 2;
+    if (dim[3] != 4585 || p.scale.scaleLen != 1 ||
+        p.scale.zeroPointLen < 0 || p.scale.zeroPointLen > 1 ||
+        p.tensorType != HB_DNN_TENSOR_TYPE_S16 ||
+#endif
         p.stride[3] != width || p.stride[2] < width * dim[3] ||
         p.stride[1] <= 0 || p.stride[0] <= 0)
       throw std::invalid_argument("Invalid YOLOE integer layout");
@@ -772,9 +778,7 @@ HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
     }
     return plan;
   }
-#else
-  (void)allow_scale;
-#endif
+
   plan.floating = yolo::bind_float_nhwc(p);
   plan.shape = plan.floating.shape;
   return plan;
@@ -806,8 +810,12 @@ std::vector<float> copy_head(const void *data, size_t bytes, const HeadPlan &pla
     return yolo::copy_float_output(data, bytes, plan.floating);
   if (!data || bytes < plan.required)
     throw std::invalid_argument("Missing or short YOLOE output");
+#ifndef YOLO_DNN_STACK_UCP
+  return unpack<int16_t>(data, plan);
+#else
   return plan.shape.h == 160 ? unpack<int8_t>(data, plan)
                              : unpack<int32_t>(data, plan);
+#endif
 }
 } // namespace
 
@@ -859,13 +867,23 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
       impl_->plan.input_w != 640)
     throw std::invalid_argument("Expected target-specific 640x640 NV12: " +
                                 error);
-  const bool allow_scale = !spec.local_float && impl_->family == Protocol::E26 &&
-                           (spec.target == "s100" || spec.target == "s100p");
+  const bool local_x5 = spec.local_float && spec.target == "x5" &&
+                        impl_->family == Protocol::E11;
+  int scaled = 0;
+  const bool allow_scale = local_x5 || (!spec.local_float && impl_->family == Protocol::E26 &&
+                           (spec.target == "s100" || spec.target == "s100p"));
   impl_->output.bind_with(
       impl_->model, 10, [&](const std::vector<yolo::OutputShape> &shapes) {
         impl_->roles =
             bind_heads(shapes, impl_->family == Protocol::E11 ? 64 : 4);
-      }, [&](const hbDNNTensorProperties &p) { return plan_head(p, allow_scale); });
+      }, [&](const hbDNNTensorProperties &p) {
+        auto plan = plan_head(p, allow_scale);
+        if (!plan.scales.empty()) ++scaled;
+        return plan;
+      });
+  if (local_x5 && scaled != 0 && scaled != 3)
+    throw std::invalid_argument("Expected three INT16 classification heads");
+  if (local_x5 && scaled == 3) impl_->full_range = true;
   if (!impl_->input.allocate(impl_->model, impl_->plan))
     throw std::runtime_error("Cannot allocate YOLOE input");
   impl_->output.allocate();

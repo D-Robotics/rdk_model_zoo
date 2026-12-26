@@ -33,6 +33,31 @@ def native_metadata(variant):
 
 
 class QuantizedRuntimeTests(unittest.TestCase):
+    def test_local_x5_symmetric_classification(self):
+        selected = runtime_selection(resolve_selection("x5", variant="11s"))
+        meta = native_metadata("11s")
+        types = {n: np.int16 if sh[-1] == 4585 else np.float32
+                 for n, sh in meta.output_shapes.items()}
+        info = SimpleNamespace(quant_type="SCALE", scale=[0.125], zero_point=[])
+        meta = replace(meta, input_names=("images",), input_shapes={"images": (1, 3, 640, 640)},
+                       input_dtypes={"images": np.uint8}, output_dtypes=types,
+                       output_quantization={n: info for n in types if types[n] == np.int16})
+
+        def bind():
+            return bind_yoloe_outputs(selected, meta, allow_integer=False, local_x5=True)
+
+        bind()
+        with self.assertRaises(ValueError):
+            bind_yoloe_outputs(selected, meta, allow_integer=False)
+        info.zero_point = [1]
+        with self.assertRaises(ValueError):
+            bind()
+        info.zero_point = []
+        types["output0"] = np.float32
+        meta = replace(meta, output_dtypes=types)
+        with self.assertRaises(ValueError):
+            bind()
+
     def test_mixed_e11_and_per_channel_e26_numeric_dequantization(self):
         for variant in ("11s", "26n"):
             metadata = native_metadata(variant)

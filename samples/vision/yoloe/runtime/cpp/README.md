@@ -292,3 +292,22 @@ Run the native Linux binary directly with the same verified inputs and a new out
 Benchmark mode writes `benchmark.json` instead of rendering. Each stream owns its SDK context and performs 20 warmups and 200 timed frames per round for three rounds. Throughput uses shared wall time. Frame latency includes BGR preprocessing, synchronous inference and mask restoration. File I/O and visualization are excluded. All PF reports include `score_threshold`, `resize_type` and `max_det`. E11/v8 cap results at 300 after NMS and report `nms_threshold`. E26 omits this field.
 
 For E26, benchmark.json records the configured `max_det`. For the capped COCO benchmark use `--score-thres 0.001 --max-det 100` on both streams and keep the full accuracy evaluation separate.
+
+### Local X5 INT16 classification heads
+
+For local YOLOE-11/v8 PF s, m and l conversions, add
+`--target x5 --local-graph --x5-int16-cls --compile` to the preparation command
+and supply a disjoint validation set via `--validation-images`. Use 32 calibration images for 11l, v8s, v8m and v8l and 64 for 11s and 11m
+to match the tested sample counts. With O1 and two compiler jobs, the recipe
+uses automatic calibration for 11l, v8s and v8l and max calibration
+(percentile 0.99999) for the other variants.
+After compilation, `hb_model_modifier` removes only the dequantizers for
+`cls_8`, `cls_16` and `cls_32`. Use the resulting `*_cls_int16.bin` and its own
+SHA-256 digest.
+
+Pass the digest via `--local-float-sha256` in Python or
+`--local-float --model-sha256` in C++. This mixed path requires three symmetric
+scalar SCALE INT16 classification heads and seven FP32 heads. It uses full-range
+NV12 and restores floating logits on the CPU, respecting the physical tensor
+strides. Verify the board metadata, dual-stream memory and full validation accuracy
+separately. This option does not register a release artifact.
