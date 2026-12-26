@@ -1,0 +1,2083 @@
+schema_version: 1
+id: yoloe/yoloev8/seg
+name: YOLOE-v8
+domain: vision
+source: yoloe
+provider: ultralytics
+family: yoloev8
+task: seg
+description:
+  zh: YOLOE-v8 使用 DFL 边框回归与原型掩码，完成固定 4585 类词表的免提示实例分割。
+  en: YOLOE-v8 uses DFL box regression and prototype masks for prompt-free instance segmentation over a fixed
+    4,585-class vocabulary.
+license:
+  name: Apache-2.0
+  url: https://www.apache.org/licenses/LICENSE-2.0
+  scope: sample-code
+sample_path: samples/vision/yoloe
+sample_revision: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+variants:
+- size: s
+  display_name: YOLOE-v8s-Seg-PF
+  model:
+    parameter_count: 15415982
+    gflops: 40.6386176
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 x THOP MACs for 1x3x640x640,
+      THOP 2.2.2, Ultralytics 8.4.127 get_flops
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox
+  platforms:
+  - platform: x5
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 1
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      filename: yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 02ea489b436e27f4356e6c332b5522ba96d2c969b0dd25243e0b36f29cefa517
+      size_bytes: 14621398
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.2721943976577007
+        mask_ap: 0.22907648993368512
+      runtime:
+        box_ap: 0.25512748541474806
+        mask_ap: 0.2158144189614236
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+        board_evidence_sha256: 8793867ab11aca22e5b7511de8de6e99b7d31c25b83799a5a0766b4bb94acccf
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8s_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 70.937004
+        observed_min_latency_ms: 70.804001
+        observed_max_latency_ms: 73.614998
+        aggregate_fps: 14.093088666666667
+      - threads: 2
+        average_latency_ms: 133.06012466666667
+        observed_min_latency_ms: 74.307999
+        observed_max_latency_ms: 140.046005
+        aggregate_fps: 14.988777666666667
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 1110212.395409
+        metrics_ms:
+          preprocess:
+            mean: 18.965833
+            p50: 18.959762
+            p95: 19.012139
+            min: 18.903159
+            max: 19.047909
+          runtime:
+            mean: 678.07587
+            p50: 678.072273
+            p95: 678.427445
+            min: 677.451227
+            max: 678.74044
+          postprocess:
+            mean: 1094.993145
+            p50: 1095.367837
+            p95: 1098.432414
+            min: 1087.620542
+            max: 1100.898402
+          end_to_end:
+            mean: 1792.034848
+            p50: 1792.366172
+            p95: 1795.584194
+            min: 1784.711976
+            max: 1798.197712
+        throughput_fps: 0.540437
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 1211910.975238
+        metrics_ms:
+          preprocess:
+            mean: 19.080485
+            p50: 19.031013
+            p95: 19.332383
+            min: 18.871305
+            max: 21.741881
+          runtime:
+            mean: 687.069104
+            p50: 683.558583
+            p95: 704.807977
+            min: 677.693066
+            max: 746.719147
+          postprocess:
+            mean: 1247.321114
+            p50: 1250.628144
+            p95: 1279.175264
+            min: 1130.129323
+            max: 1330.955824
+          end_to_end:
+            mean: 1953.470703
+            p50: 1956.467963
+            p95: 1986.196958
+            min: 1834.443236
+            max: 2089.666428
+        throughput_fps: 0.990172
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      note: Two in-memory BGR pipelines on an X5 8 GB with a 320 MiB carveout. Camera capture and concurrent
+        applications were excluded.
+    provenance:
+      repository_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      sample_source_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
+      onnx_sha256: e70d4eb5d8a2541b65890476dcf97d877a109dcbc91ca5a6001e43b09c4719ea
+      build_id: x5-yoloe-v8s-02ea489b436e
+      precision_policy: INT8/INT16
+      oe_reports:
+        main_graph_subgraph_0.html: 2bd39aceae1e1768d1ecaef9acfaa5eec20e739f9a91c1d54d17ba1200eb1b69
+  - platform: s100
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      filename: yoloe_v8s_seg_pf_nashe_640x640_nv12_float.hbm
+      sha256: 4d2ef5d7540e3be41a69ed90c57ebebd20111ee920b3c5365f5e2c290349923f
+      size_bytes: 180308304
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.2721943976577007
+        mask_ap: 0.21477403054579572
+      runtime:
+        box_ap: 0.258441520907083
+        mask_ap: 0.20511861880060256
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: 153fe4db0b49aaed5a180cf572488cf543d4fcd6fd1a3c3bf6216ff7b3239ebb
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8s_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 11.918456333333333
+        observed_min_latency_ms: 11.771
+        observed_max_latency_ms: 12.566
+        aggregate_fps: 83.53433333333334
+      - threads: 2
+        average_latency_ms: 23.040517666666666
+        observed_min_latency_ms: 12.112
+        observed_max_latency_ms: 23.951
+        aggregate_fps: 86.35666666666667
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 181665.979417
+        metrics_ms:
+          preprocess:
+            mean: 0.537939
+            p50: 0.533457
+            p95: 0.569223
+            min: 0.514345
+            max: 0.652493
+          runtime:
+            mean: 166.203086
+            p50: 166.129788
+            p95: 166.613575
+            min: 165.610767
+            max: 168.420645
+          postprocess:
+            mean: 134.712373
+            p50: 134.678249
+            p95: 135.124406
+            min: 133.726813
+            max: 137.061028
+          end_to_end:
+            mean: 301.453398
+            p50: 301.398878
+            p95: 302.150428
+            min: 300.002796
+            max: 304.190724
+        throughput_fps: 3.302765
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 183517.322087
+        metrics_ms:
+          preprocess:
+            mean: 0.663019
+            p50: 0.582607
+            p95: 1.341091
+            min: 0.53107
+            max: 2.242454
+          runtime:
+            mean: 167.533472
+            p50: 167.370699
+            p95: 168.757503
+            min: 165.710752
+            max: 178.571529
+          postprocess:
+            mean: 135.84404
+            p50: 135.571314
+            p95: 138.30689
+            min: 133.830775
+            max: 149.653156
+          end_to_end:
+            mean: 304.040531
+            p50: 303.962598
+            p95: 306.621586
+            min: 300.581636
+            max: 320.204958
+        throughput_fps: 6.538892
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
+      onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
+      build_id: s100-v8s-w2s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8s_seg_pf_nashe_640x640_nv12_float.html: 36fa7ad7da8cb2fe1656c6cc01bac00b4d0f01a9c0401de4571636b16553efd7
+  - platform: s100p
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      filename: yoloe_v8s_seg_pf_nashm_640x640_nv12_float.hbm
+      sha256: 92ee38468b3d7c5fedc3dc90f0040efca1e9bf2fb0cab457a5be152e82161a5b
+      size_bytes: 182141328
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.2721943976577007
+        mask_ap: 0.21477403054579572
+      runtime:
+        box_ap: 0.258441520907083
+        mask_ap: 0.2051186188006026
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: 287232157f4c351d319e035a9aa590c2abbfa9ae8e9ac90d79e470b25900191d
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8s_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 10.373068666666667
+        observed_min_latency_ms: 10.252
+        observed_max_latency_ms: 11.186
+        aggregate_fps: 95.981
+      - threads: 2
+        average_latency_ms: 20.064069333333332
+        observed_min_latency_ms: 10.608
+        observed_max_latency_ms: 21.198
+        aggregate_fps: 99.167
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 137489.403009
+        metrics_ms:
+          preprocess:
+            mean: 0.431386
+            p50: 0.423648
+            p95: 0.449482
+            min: 0.400649
+            max: 3.554009
+          runtime:
+            mean: 126.030248
+            p50: 126.000405
+            p95: 126.295552
+            min: 125.637157
+            max: 128.064493
+          postprocess:
+            mean: 101.556376
+            p50: 101.548003
+            p95: 101.827416
+            min: 100.841074
+            max: 104.247067
+          end_to_end:
+            mean: 228.01801
+            p50: 227.990777
+            p95: 228.459299
+            min: 226.932029
+            max: 231.543234
+        throughput_fps: 4.363973
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 138507.146693
+        metrics_ms:
+          preprocess:
+            mean: 0.487836
+            p50: 0.462654
+            p95: 0.564332
+            min: 0.425306
+            max: 1.516791
+          runtime:
+            mean: 126.350217
+            p50: 126.334397
+            p95: 127.039261
+            min: 125.445893
+            max: 136.157045
+          postprocess:
+            mean: 102.617358
+            p50: 102.490983
+            p95: 104.576225
+            min: 100.952795
+            max: 112.846271
+          end_to_end:
+            mean: 229.455411
+            p50: 229.143916
+            p95: 231.539923
+            min: 227.552579
+            max: 242.471422
+        throughput_fps: 8.663813
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
+      onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
+      build_id: s100p-v8s-w2s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8s_seg_pf_nashm_640x640_nv12_float.html: 6d27ca4be355f6443f71aa5c91c30b6aea5cd5280afb4a91a19c0a9dab90879e
+  - platform: s600
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      filename: yoloe_v8s_seg_pf_nashp_640x640_nv12_float.hbm
+      sha256: 4b52748df0a39810c65d8966c4b8d3d420d258c94aa81b4536d2f9f6f1ebd64c
+      size_bytes: 19930064
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.2721943976577007
+        mask_ap: 0.21477403054579572
+      runtime:
+        box_ap: 0.25899463053641425
+        mask_ap: 0.20482373141754967
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: 9fdf0bea9315bd9af650ee8b201a5c62d039c687ae15b76ae6bf85667e52cd9c
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8s_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 3.134646666666667
+        observed_min_latency_ms: 3.099
+        observed_max_latency_ms: 3.837
+        aggregate_fps: 317.11533333333335
+      - threads: 2
+        average_latency_ms: 5.710226666666667
+        observed_min_latency_ms: 3.88
+        observed_max_latency_ms: 6.577
+        aggregate_fps: 347.993
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 134657.264541
+        metrics_ms:
+          preprocess:
+            mean: 0.306806
+            p50: 0.30394
+            p95: 0.327807
+            min: 0.292578
+            max: 0.416928
+          runtime:
+            mean: 127.27562
+            p50: 127.289732
+            p95: 127.760854
+            min: 126.811641
+            max: 128.093389
+          postprocess:
+            mean: 95.912969
+            p50: 95.885389
+            p95: 96.23606
+            min: 95.526113
+            max: 97.202561
+          end_to_end:
+            mean: 223.495395
+            p50: 223.526676
+            p95: 224.094443
+            min: 222.712457
+            max: 224.854901
+        throughput_fps: 4.455757
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 135985.612661
+        metrics_ms:
+          preprocess:
+            mean: 0.396791
+            p50: 0.317752
+            p95: 0.927716
+            min: 0.271172
+            max: 0.998333
+          runtime:
+            mean: 128.018209
+            p50: 127.937482
+            p95: 129.162711
+            min: 126.979631
+            max: 139.667071
+          postprocess:
+            mean: 96.962566
+            p50: 96.735194
+            p95: 98.877025
+            min: 95.757686
+            max: 102.928976
+          end_to_end:
+            mean: 225.377566
+            p50: 225.034286
+            p95: 227.595663
+            min: 223.505485
+            max: 239.904783
+        throughput_fps: 8.824463
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: df213f389d69a0df544cc1a3e500f567176468e4b4ed2ce933b8073c27539ac1
+      onnx_sha256: 6ff2fe95e8e1eb2892ca6a8c1248224f5bf3e1bc3195c9e06f046c0d6b3616c3
+      build_id: s600-v8s-w3s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8s_seg_pf_nashp_640x640_nv12_float.html: d61936ba19fd64ae1ab93401a2bd27d80e70a236b0e261709432563d7a350c31
+- size: m
+  display_name: YOLOE-v8m-Seg-PF
+  model:
+    parameter_count: 33491070
+    gflops: 118.80211648
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 x THOP MACs for 1x3x640x640,
+      THOP 2.2.2, Ultralytics 8.4.127 get_flops
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox
+  platforms:
+  - platform: x5
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 1
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      filename: yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 91a2a7ffa44bf860276907797b7e663c48e2cdb07009eaafe2ddc392250bccb2
+      size_bytes: 31333072
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.3386083723654541
+        mask_ap: 0.2773513106005024
+      runtime:
+        box_ap: 0.33290156188011183
+        mask_ap: 0.27418226406218893
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+        board_evidence_sha256: 1fd8c42b716e57444a8b753f55c8b15f7a5cf0f8c18d9125a037c3049ae9ae52
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8m_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 116.317172
+        observed_min_latency_ms: 115.938004
+        observed_max_latency_ms: 119.054001
+        aggregate_fps: 8.595779
+      - threads: 2
+        average_latency_ms: 224.103755
+        observed_min_latency_ms: 119.883003
+        observed_max_latency_ms: 231.197006
+        aggregate_fps: 8.900767
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 1107909.365478
+        metrics_ms:
+          preprocess:
+            mean: 18.96077
+            p50: 18.953927
+            p95: 19.015959
+            min: 18.884618
+            max: 19.311409
+          runtime:
+            mean: 724.321889
+            p50: 724.324541
+            p95: 724.822257
+            min: 723.615916
+            max: 725.480652
+          postprocess:
+            mean: 1045.427826
+            p50: 1045.336945
+            p95: 1048.973464
+            min: 1040.112911
+            max: 1053.721232
+          end_to_end:
+            mean: 1788.710485
+            p50: 1788.570158
+            p95: 1792.337068
+            min: 1783.454542
+            max: 1796.965213
+        throughput_fps: 0.541561
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 1167790.120398
+        metrics_ms:
+          preprocess:
+            mean: 18.975451
+            p50: 18.956508
+            p95: 19.159343
+            min: 18.860424
+            max: 19.452508
+          runtime:
+            mean: 733.56234
+            p50: 726.116583
+            p95: 745.603592
+            min: 721.422947
+            max: 837.465055
+          postprocess:
+            mean: 1109.058058
+            p50: 1108.420802
+            p95: 1238.864042
+            min: 992.237334
+            max: 1298.287459
+          end_to_end:
+            mean: 1861.595849
+            p50: 1870.277937
+            p95: 1996.761401
+            min: 1735.179648
+            max: 2133.284424
+        throughput_fps: 1.027582
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      note: Two in-memory BGR pipelines on an X5 8 GB with a 320 MiB carveout. Camera capture and concurrent
+        applications were excluded.
+    provenance:
+      repository_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      sample_source_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
+      onnx_sha256: 65d4fe8b58b0192503395c58b0a7452e136bff35d3fa1df9c1e60f193694ad94
+      build_id: x5-yoloe-v8m-91a2a7ffa44b
+      precision_policy: INT8/INT16
+      oe_reports:
+        main_graph_subgraph_0.html: 79566e310de582acbd94e7208db3d862732c4e709d76e17813526474a61d5eac
+  - platform: s100
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      filename: yoloe_v8m_seg_pf_nashe_640x640_nv12_float.hbm
+      sha256: 51decf4b3442dd0af54811d974a74f9e475f711022e88f0cedcb7e74f40822e6
+      size_bytes: 196269736
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.3386083723654541
+        mask_ap: 0.26076237191866014
+      runtime:
+        box_ap: 0.3283202398113139
+        mask_ap: 0.2540938468711967
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: 18f5e0ad43771425f4017e650884835c761bfca6607aa6f5d38e97a15bbf7d3c
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8m_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 14.793146666666667
+        observed_min_latency_ms: 14.637
+        observed_max_latency_ms: 15.239
+        aggregate_fps: 67.34166666666667
+      - threads: 2
+        average_latency_ms: 28.787198333333333
+        observed_min_latency_ms: 14.967
+        observed_max_latency_ms: 29.965
+        aggregate_fps: 69.143
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 171696.582068
+        metrics_ms:
+          preprocess:
+            mean: 0.553713
+            p50: 0.535187
+            p95: 0.57477
+            min: 0.512713
+            max: 9.184475
+          runtime:
+            mean: 169.079814
+            p50: 169.02742
+            p95: 169.582161
+            min: 168.399185
+            max: 173.145566
+          postprocess:
+            mean: 115.152684
+            p50: 115.102795
+            p95: 115.481925
+            min: 114.519517
+            max: 124.696791
+          end_to_end:
+            mean: 284.786212
+            p50: 284.717425
+            p95: 285.665205
+            min: 283.540383
+            max: 294.105909
+        throughput_fps: 3.494537
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 173116.274803
+        metrics_ms:
+          preprocess:
+            mean: 0.702925
+            p50: 0.583576
+            p95: 1.356221
+            min: 0.525989
+            max: 7.265725
+          runtime:
+            mean: 170.130492
+            p50: 170.099083
+            p95: 171.003254
+            min: 168.455737
+            max: 183.263373
+          postprocess:
+            mean: 116.086598
+            p50: 115.971404
+            p95: 117.98751
+            min: 114.625139
+            max: 126.372204
+          end_to_end:
+            mean: 286.920014
+            p50: 286.657527
+            p95: 288.711223
+            min: 284.675497
+            max: 301.829267
+        throughput_fps: 6.931757
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
+      onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
+      build_id: s100-v8m-w2s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8m_seg_pf_nashe_640x640_nv12_float.html: 5920d3e217529d212bc78b5018c837b2e3e1aaf9bfbacad206c8930aa127ac11
+  - platform: s100p
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      filename: yoloe_v8m_seg_pf_nashm_640x640_nv12_float.hbm
+      sha256: 294ea31f8dcebd1755ef601ec69b19772bf3229a39f54d34129f092bedab81da
+      size_bytes: 199375216
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.3386083723654541
+        mask_ap: 0.26076237191866014
+      runtime:
+        box_ap: 0.3283202398113139
+        mask_ap: 0.2540938468711966
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: 10c7199410f05eee4326c3f3ebf01aa0d65a5f380ef91fd56515d0f58e6e51a3
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8m_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 11.779045333333334
+        observed_min_latency_ms: 11.655
+        observed_max_latency_ms: 12.815
+        aggregate_fps: 84.59633333333333
+      - threads: 2
+        average_latency_ms: 22.864838333333335
+        observed_min_latency_ms: 12.023
+        observed_max_latency_ms: 23.264999
+        aggregate_fps: 87.05666666666667
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 129753.952774
+        metrics_ms:
+          preprocess:
+            mean: 0.427739
+            p50: 0.423969
+            p95: 0.45185
+            min: 0.404469
+            max: 1.059759
+          runtime:
+            mean: 127.838608
+            p50: 127.819783
+            p95: 128.062428
+            min: 127.579169
+            max: 128.734206
+          postprocess:
+            mean: 86.811778
+            p50: 86.795882
+            p95: 87.048941
+            min: 86.291619
+            max: 88.212403
+          end_to_end:
+            mean: 215.078124
+            p50: 215.050974
+            p95: 215.418749
+            min: 214.479447
+            max: 216.490044
+        throughput_fps: 4.624137
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 131194.759307
+        metrics_ms:
+          preprocess:
+            mean: 0.587055
+            p50: 0.468318
+            p95: 1.032297
+            min: 0.417469
+            max: 1.302655
+          runtime:
+            mean: 128.752826
+            p50: 128.853568
+            p95: 129.652934
+            min: 127.40258
+            max: 139.009371
+          postprocess:
+            mean: 87.877482
+            p50: 87.828164
+            p95: 89.397498
+            min: 86.296231
+            max: 98.358084
+          end_to_end:
+            mean: 217.217363
+            p50: 217.060428
+            p95: 218.485448
+            min: 215.11872
+            max: 229.578382
+        throughput_fps: 9.146707
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
+      onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
+      build_id: s100p-v8m-w2s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8m_seg_pf_nashm_640x640_nv12_float.html: 7995229027c1d19838e1b147c70d08280cae33784c19d3a761bbe76593c0f5cb
+  - platform: s600
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      filename: yoloe_v8m_seg_pf_nashp_640x640_nv12_float.hbm
+      sha256: 7a779273d1c2d6303ea2e4f39d7a9dfc06a71b5fd58f27e566cae08e9143c317
+      size_bytes: 36779984
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.3386083723654541
+        mask_ap: 0.26076237191866014
+      runtime:
+        box_ap: 0.3302537492462467
+        mask_ap: 0.2558483000640681
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: a2981fa6982fe75119673bc0f0b332cbba5920f1eb86d6f7c3e484f13c95a8f8
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8m_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 5.14702
+        observed_min_latency_ms: 5.099
+        observed_max_latency_ms: 5.791
+        aggregate_fps: 190.993
+      - threads: 2
+        average_latency_ms: 9.71834
+        observed_min_latency_ms: 5.899
+        observed_max_latency_ms: 10.605
+        aggregate_fps: 204.73966666666666
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 127841.070446
+        metrics_ms:
+          preprocess:
+            mean: 0.308063
+            p50: 0.304951
+            p95: 0.332877
+            min: 0.291126
+            max: 0.399476
+          runtime:
+            mean: 128.973174
+            p50: 128.908728
+            p95: 129.445045
+            min: 128.396327
+            max: 131.159554
+          postprocess:
+            mean: 82.795575
+            p50: 82.719641
+            p95: 83.252688
+            min: 82.347823
+            max: 91.015031
+          end_to_end:
+            mean: 212.076812
+            p50: 212.022122
+            p95: 213.162014
+            min: 211.212629
+            max: 219.958418
+        throughput_fps: 4.693327
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 128922.763519
+        metrics_ms:
+          preprocess:
+            mean: 0.462227
+            p50: 0.315514
+            p95: 0.95142
+            min: 0.276925
+            max: 0.993578
+          runtime:
+            mean: 129.654931
+            p50: 129.470011
+            p95: 130.678396
+            min: 128.487773
+            max: 141.271107
+          postprocess:
+            mean: 83.659367
+            p50: 83.549489
+            p95: 84.690882
+            min: 82.580088
+            max: 89.775814
+          end_to_end:
+            mean: 213.776525
+            p50: 213.629211
+            p95: 215.265398
+            min: 212.164613
+            max: 226.427144
+        throughput_fps: 9.307899
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: d087e8e0ea53cf56c5329939a3df9246e6ec45cdd41a3fe82ba38dce89b9d538
+      onnx_sha256: 7a6348e6bf6f98643977fa0c05afaa6f6484628c0d0e557068afd48636df8cdd
+      build_id: s600-v8m-w3s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8m_seg_pf_nashp_640x640_nv12_float.html: 6abf67f32d85ece46a33ed6256691b0231b09ce94069eb76f5d7aa007ae33c54
+- size: l
+  display_name: YOLOE-v8l-Seg-PF
+  model:
+    parameter_count: 55034190
+    gflops: 242.58503168
+    measurement_method: Unfused FP32 checkpoint, sum of parameter elements and 2 x THOP MACs for 1x3x640x640,
+      THOP 2.2.2, Ultralytics 8.4.127 get_flops
+  input:
+    width: 640
+    height: 640
+    source:
+      format: rgb
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+      geometry: letterbox
+  platforms:
+  - platform: x5
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 1
+    artifact:
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      filename: yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      sha256: 53e2c35a96993d0faa2237242be0b88a153e6b8797f098d216b5837e185cabb4
+      size_bytes: 51387094
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.36625801099214045
+        mask_ap: 0.29818664738938644
+      runtime:
+        box_ap: 0.3509529018127765
+        mask_ap: 0.28547534716369716
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+        board_evidence_sha256: 7d34da9b69122c9b44d09f0d6553fd7541ba074345467a180af371cdc2a52488
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/yoloe/yoloe_v8l_seg_pf_bayese_640x640_nv12_cls_int16/v1/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 171.25038133333334
+        observed_min_latency_ms: 170.328995
+        observed_max_latency_ms: 174.024002
+        aggregate_fps: 5.838598333333334
+      - threads: 2
+        average_latency_ms: 333.79830933333335
+        observed_min_latency_ms: 174.919998
+        observed_max_latency_ms: 341.187988
+        aggregate_fps: 5.975945
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 1152941.234504
+        metrics_ms:
+          preprocess:
+            mean: 18.957497
+            p50: 18.956413
+            p95: 19.012082
+            min: 18.879541
+            max: 19.106166
+          runtime:
+            mean: 779.599046
+            p50: 779.561545
+            p95: 779.992659
+            min: 778.994844
+            max: 780.279288
+          postprocess:
+            mean: 1064.507025
+            p50: 1064.357628
+            p95: 1068.167808
+            min: 1059.212162
+            max: 1071.69547
+          end_to_end:
+            mean: 1863.063568
+            p50: 1862.874017
+            p95: 1866.794071
+            min: 1857.577037
+            max: 1870.149272
+        throughput_fps: 0.520408
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 1253338.21333
+        metrics_ms:
+          preprocess:
+            mean: 19.107337
+            p50: 19.118051
+            p95: 19.278023
+            min: 18.87497
+            max: 22.721506
+          runtime:
+            mean: 792.514951
+            p50: 786.633294
+            p95: 817.343788
+            min: 779.204803
+            max: 948.554276
+          postprocess:
+            mean: 1210.004761
+            p50: 1210.015753
+            p95: 1231.035928
+            min: 1116.137852
+            max: 1291.329436
+          end_to_end:
+            mean: 2021.627049
+            p50: 2020.705211
+            p95: 2045.951918
+            min: 1919.841438
+            max: 2259.056348
+        throughput_fps: 0.957443
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 3ed1ceba9fad5e74d5ce1e5a6fc991d6bcb45aaf498708bcd0e6a6cfc2ec233c
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500
+        bpu_frequency_mhz: 996
+      note: Two in-memory BGR pipelines on an X5 8 GB with a 320 MiB carveout. Camera capture and concurrent
+        applications were excluded.
+    provenance:
+      repository_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      sample_source_commit: e7206c071ffd0b939a0c368d50af339ebe01b0fd
+      source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
+      onnx_sha256: c4ab5487215ca80a77d457592151eee863a835b5e645a7f4faec43b8105bf71a
+      build_id: x5-yoloe-v8l-53e2c35a9699
+      precision_policy: INT8/INT16
+      oe_reports:
+        main_graph_subgraph_0.html: 9af7b22bee58f291074a2670fae49baf7207418dba90a0357fbae7e260b3ac84
+  - platform: s100
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-e
+      runtime_input: nv12
+      filename: yoloe_v8l_seg_pf_nashe_640x640_nv12_float.hbm
+      sha256: 898c0b352e986982c6682f4273c7ecf982eae0e0aba1b6ff613981e8143feb87
+      size_bytes: 218227872
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.36625801099214045
+        mask_ap: 0.2798136729456338
+      runtime:
+        box_ap: 0.3552412338684249
+        mask_ap: 0.27095220610538084
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: ba77ecdb15d8881c9c25ce96c22b55ff28cd404ec3e4b0ce7f19ff9d0b329973
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/yoloe/yoloe_v8l_seg_pf_nashe_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 21.256078
+        observed_min_latency_ms: 21.049
+        observed_max_latency_ms: 21.704
+        aggregate_fps: 46.92
+      - threads: 2
+        average_latency_ms: 41.632128333333334
+        observed_min_latency_ms: 21.478001
+        observed_max_latency_ms: 42.738998
+        aggregate_fps: 47.845666666666666
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 174554.471533
+        metrics_ms:
+          preprocess:
+            mean: 0.535654
+            p50: 0.532347
+            p95: 0.56539
+            min: 0.508633
+            max: 0.666737
+          runtime:
+            mean: 175.531892
+            p50: 175.501919
+            p95: 175.990127
+            min: 174.869462
+            max: 180.375854
+          postprocess:
+            mean: 113.544437
+            p50: 113.510466
+            p95: 113.936387
+            min: 112.849027
+            max: 117.257391
+          end_to_end:
+            mean: 289.611983
+            p50: 289.549055
+            p95: 290.346249
+            min: 288.406395
+            max: 294.193178
+        throughput_fps: 3.437322
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 176104.918712
+        metrics_ms:
+          preprocess:
+            mean: 0.674911
+            p50: 0.587069
+            p95: 1.343586
+            min: 0.527705
+            max: 10.623367
+          runtime:
+            mean: 176.653273
+            p50: 176.579052
+            p95: 177.514537
+            min: 175.114487
+            max: 196.562983
+          postprocess:
+            mean: 114.489405
+            p50: 114.402831
+            p95: 116.29445
+            min: 113.001043
+            max: 123.740971
+          end_to_end:
+            mean: 291.81759
+            p50: 291.571488
+            p95: 293.888229
+            min: 289.046627
+            max: 315.422483
+        throughput_fps: 6.81412
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 1000.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
+      onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
+      build_id: s100-v8l-w3s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8l_seg_pf_nashe_640x640_nv12_float.html: c6bc9e0c5005e695c13187b959cf825cde7ed90042b6f87d4fbd1b4f98b081e1
+  - platform: s100p
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-m
+      runtime_input: nv12
+      filename: yoloe_v8l_seg_pf_nashm_640x640_nv12_float.hbm
+      sha256: c0bfe0900c56e08e945f0c6db7f5c917820b8418ebd5776f2ed8f59f6628bc88
+      size_bytes: 217830352
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.36625801099214045
+        mask_ap: 0.2798136729456338
+      runtime:
+        box_ap: 0.3552412338684249
+        mask_ap: 0.27095220610538084
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: b602880857dd10dc14362c69adaaf72013dfc81a533ada9edf2d25075d76e27c
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/yoloe/yoloe_v8l_seg_pf_nashm_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 16.260751666666668
+        observed_min_latency_ms: 16.112
+        observed_max_latency_ms: 16.653999
+        aggregate_fps: 61.33233333333333
+      - threads: 2
+        average_latency_ms: 31.778011
+        observed_min_latency_ms: 16.459999
+        observed_max_latency_ms: 32.856998
+        aggregate_fps: 62.653
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 131661.601317
+        metrics_ms:
+          preprocess:
+            mean: 0.425529
+            p50: 0.422845
+            p95: 0.448138
+            min: 0.399457
+            max: 0.642712
+          runtime:
+            mean: 132.203412
+            p50: 132.165931
+            p95: 132.421911
+            min: 131.881753
+            max: 134.151346
+          postprocess:
+            mean: 85.602186
+            p50: 85.580396
+            p95: 85.873109
+            min: 85.080803
+            max: 87.90919
+          end_to_end:
+            mean: 218.231127
+            p50: 218.181815
+            p95: 218.651279
+            min: 217.38781
+            max: 220.501601
+        throughput_fps: 4.557137
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 6
+        opencv_threads: 6
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 132891.196031
+        metrics_ms:
+          preprocess:
+            mean: 0.539535
+            p50: 0.464983
+            p95: 1.02637
+            min: 0.413382
+            max: 2.58644
+          runtime:
+            mean: 132.942334
+            p50: 133.016479
+            p95: 133.959735
+            min: 131.458677
+            max: 148.396841
+          postprocess:
+            mean: 86.570279
+            p50: 86.569439
+            p95: 88.201172
+            min: 85.085711
+            max: 92.138576
+          end_to_end:
+            mean: 220.052148
+            p50: 219.903785
+            p95: 221.430231
+            min: 218.006837
+            max: 236.551872
+        throughput_fps: 9.029944
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: fe6e61534648b7c860340427fdbf032e1417a74f6bc6ad56997c475f43fcf584
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2000.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
+      onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
+      build_id: s100p-v8l-w3s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8l_seg_pf_nashm_640x640_nv12_float.html: 979759eddaa209b5348a743d1df8fc2bd92345d4f62a09f475e4e67cc733695c
+  - platform: s600
+    license:
+      name: AGPL-3.0
+      url: https://www.ultralytics.com/license
+      scope: model
+    status: released
+    released_at: '2026-12-26'
+    metadata_revision: 2
+    artifact:
+      format: hbm
+      march: nash-p
+      runtime_input: nv12
+      filename: yoloe_v8l_seg_pf_nashp_640x640_nv12_float.hbm
+      sha256: e1e65455913099f005b1b44bbf45f45fd35ef6cc4d3c9bcc5711309e31d4651f
+      size_bytes: 57945296
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float.hbm
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/SHA256SUMS
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/oe_report_data.json
+    accuracy:
+      dataset: COCO val2017 instance segmentation
+      task: instance segmentation
+      images: 5000
+      float_onnx:
+        box_ap: 0.36625801099214045
+        mask_ap: 0.2798136729456338
+      runtime:
+        box_ap: 0.3562972120544306
+        mask_ap: 0.2712203305687568
+    performance:
+      review:
+        board_evidence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+        board_evidence_sha256: e1544f07df50655d5cb8fbe45f4e81b64a64686b496d474e4045ce3672ece2ae
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/yoloe/yoloe_v8l_seg_pf_nashp_640x640_nv12_float/v2/board-evidence.json
+      tool: hrt_model_exec perf
+      implementation: native_cpp_cli
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 1
+      warmup_frames_per_condition: 20
+      runs_per_condition: 3
+      frames_per_run: 200
+      input_kind: fixed_nv12
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 9.009472
+        observed_min_latency_ms: 8.946
+        observed_max_latency_ms: 9.719
+        aggregate_fps: 109.859
+      - threads: 2
+        average_latency_ms: 17.371898666666667
+        observed_min_latency_ms: 9.096
+        observed_max_latency_ms: 18.424999
+        aggregate_fps: 114.02533333333334
+      end_to_end:
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 600
+        aggregate_wall_ms: 127681.223912
+        metrics_ms:
+          preprocess:
+            mean: 0.313267
+            p50: 0.310945
+            p95: 0.335225
+            min: 0.295096
+            max: 0.40422
+          runtime:
+            mean: 132.916639
+            p50: 132.899013
+            p95: 133.298903
+            min: 132.381689
+            max: 133.502738
+          postprocess:
+            mean: 78.575801
+            p50: 78.546049
+            p95: 78.83167
+            min: 78.242344
+            max: 86.561714
+          end_to_end:
+            mean: 211.805707
+            p50: 211.838208
+            p95: 212.253405
+            min: 211.012111
+            max: 220.126115
+        throughput_fps: 4.699203
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+      - implementation: yoloe_cpp_pf
+        timing_scope: in_memory_bgr_to_instances
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 18
+        opencv_threads: 18
+        warmup_frames_per_round: 20
+        runs_per_round: 200
+        rounds: 3
+        timed_frames: 1200
+        aggregate_wall_ms: 128361.682487
+        metrics_ms:
+          preprocess:
+            mean: 0.420524
+            p50: 0.31886
+            p95: 0.932118
+            min: 0.296972
+            max: 0.973816
+          runtime:
+            mean: 133.013095
+            p50: 133.215434
+            p95: 134.084394
+            min: 130.889163
+            max: 144.15326
+          postprocess:
+            mean: 79.139226
+            p50: 78.941206
+            p95: 80.338042
+            min: 78.319851
+            max: 81.105813
+          end_to_end:
+            mean: 212.572845
+            p50: 212.594
+            p95: 214.02448
+            min: 210.022859
+            max: 225.492233
+        throughput_fps: 9.348584
+        max_det: 300
+        score_threshold: 0.001
+        nms_threshold: 0.7
+        executable_sha256: 6a3592f7689b143fc505929edc3e394ecdaf3a29bd8ee45bba5ea99b075f80d5
+        tool: yoloe_cpp --benchmark
+        frames_per_round: 200
+        cpu_governor: performance
+        cpu_frequency_mhz: 2100.0
+        bpu_frequency_mhz: 1500.0
+    provenance:
+      repository_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      sample_source_commit: 1e82be39e2f987586b62d4ac6dc4be95e49525d0
+      source_checkpoint_sha256: 0d2fb81eac1f56ed8ac078fb8f4290da8f3a5c13e2c8ca655895a7d6ce08ee37
+      onnx_sha256: c6f965350fb81a7db237cd7d25818188a89f0645fcf036fb6259b334661f6b01
+      build_id: s600-v8l-w3s
+      precision_policy: INT8/INT16
+      oe_reports:
+        yoloe_v8l_seg_pf_nashp_640x640_nv12_float.html: 8eabb84657defe3a71fb90504e854d85be355c5c2b5a5cfead6377f944a9aa1c
