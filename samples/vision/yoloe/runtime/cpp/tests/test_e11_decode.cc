@@ -83,6 +83,12 @@ int main() {
   outputs[9][0] = std::numeric_limits<float>::infinity();
   rejects([&] { yoloe::decode_e11(outputs); });
   outputs[9][0] = 0;
+  // NumPy float32 softmax followed by sum(probability * bin) for X5.
+  for (int bin = 0; bin < 16; ++bin)
+    outputs[1][bin] = bin == 2 ? 0.f : -15.f;
+  result = yoloe::decode_e11(outputs, 0.5f, 0.7f, true);
+  EXPECT(result.size() == 1);
+  EXPECT(std::abs(result[0].box[0] + 12.000216f) < 3e-6f);
   // Extreme finite logits must not destabilize the shared softmax.
   for (int side = 0; side < 4; ++side) {
     for (int bin = 0; bin < 16; ++bin)

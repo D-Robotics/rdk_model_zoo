@@ -380,9 +380,34 @@ std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
 
 // Ten compact float NHWC vectors, ordered cls/DFL64/coeff32 at strides 8/16/32
 // then prototype. Score >= threshold, suppress IoU > NMS, per class.
+namespace {
+// Match the NumPy float32 reduction over 16 contiguous bins. A sequential
+// weighted sum can flip an IoU comparison at the NMS threshold.
+float sum_bins(const std::array<float, 16> &values) {
+  std::array<float, 8> pairs;
+  for (int i = 0; i < 8; ++i)
+    pairs[i] = values[i] + values[i + 8];
+  return ((pairs[0] + pairs[1]) + (pairs[2] + pairs[3])) +
+         ((pairs[4] + pairs[5]) + (pairs[6] + pairs[7]));
+}
+
+void decode_x5_distances(const float *bins, float *distances) {
+  for (int side = 0; side < 4; ++side, bins += 16) {
+    const float peak = *std::max_element(bins, bins + 16);
+    std::array<float, 16> weights;
+    for (int i = 0; i < 16; ++i)
+      weights[i] = std::exp(bins[i] - peak);
+    const float sum = sum_bins(weights);
+    for (int i = 0; i < 16; ++i)
+      weights[i] = (weights[i] / sum) * i;
+    distances[side] = sum_bins(weights);
+  }
+}
+} // namespace
+
 std::vector<RawDetection>
 decode_e11(const std::array<std::vector<float>, 10> &outputs,
-           float score_threshold, float nms_threshold) {
+           float score_threshold, float nms_threshold, bool x5_dfl) {
   if (!std::isfinite(score_threshold) || score_threshold <= 0 ||
       score_threshold >= 1 || !std::isfinite(nms_threshold) ||
       nms_threshold < 0 || nms_threshold > 1)
@@ -410,9 +435,12 @@ decode_e11(const std::array<std::vector<float>, 10> &outputs,
       detection.label = label;
       detection.score = yolo::sigmoid(cls[label]);
       float distances[4];
-      yolo::decode_box_dfl(outputs[3 * scale + 1].data() +
-                               static_cast<size_t>(anchor) * 64,
-                           distances);
+      const float *bins = outputs[3 * scale + 1].data() +
+                          static_cast<size_t>(anchor) * 64;
+      if (x5_dfl)
+        decode_x5_distances(bins, distances);
+      else
+        yolo::decode_box_dfl(bins, distances);
       float x = anchor % grid + 0.5f, y = anchor / grid + 0.5f;
       yolo::box_from_distances(x, y, distances, static_cast<float>(stride),
                                &detection.box[0], &detection.box[1],
@@ -610,7 +638,7 @@ Result decode_result(const Heads &heads, const Geometry &geometry,
         "Postprocessing geometry/configuration mismatch");
   auto candidates = cfg.protocol == Protocol::E11
                         ? decode_e11(heads, cfg.score_threshold,
-                                     cfg.nms_threshold.value_or(0.7f))
+                                     cfg.nms_threshold.value_or(0.7f), full_masks)
                         : decode_e26(heads, cfg.score_threshold, cfg.max_det,
                                      cfg.single_label);
   candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
