@@ -414,19 +414,21 @@ inline std::vector<float> copy_float_output(const void* data, size_t bytes,
   return result;
 }
 struct TaskHeadPlan {
-  std::array<int, 3> cls, box, extra;
+  std::array<int, 4> cls{}, box{}, extra{};
+  int scales = 3;
   int prototype = -1;
   bool direct_ltrb = false;
 };
 inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
                                     int h, int w, bool segment) {
-  if (h <= 0 || h != w || h % 32 || shapes.size() != (segment ? 10u : 9u))
-    throw std::invalid_argument(
-        "Pose/segment require square stride-32 geometry and exactly 9/10 "
-        "heads.");
+  const bool p6 = !segment && shapes.size() == 12;
+  const size_t expected = segment ? 10 : (p6 ? 12 : 9);
+  if (h <= 0 || h != w || h % (p6 ? 64 : 32) || shapes.size() != expected)
+    throw std::invalid_argument("Invalid pose or segmentation geometry and head count.");
   TaskHeadPlan plan;
+  plan.scales = p6 ? 4 : 3;
   int box_channels = 0;
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < plan.scales; ++i) {
     const int grid = h / (8 << i);
     plan.cls[i] = find_output_by_shape(shapes, grid, grid, segment ? 80 : 1);
     plan.extra[i] = find_output_by_shape(shapes, grid, grid, segment ? 32 : 51);
@@ -446,6 +448,8 @@ inline TaskHeadPlan bind_task_heads(const std::vector<OutputShape>& shapes,
     if (plan.prototype < 0)
       throw std::invalid_argument("Expected a unique stride-4 NHWC prototype.");
   }
+  if (p6 && box_channels != 64)
+    throw std::invalid_argument("Expected 16-bin DFL boxes for Pose-P6.");
   plan.direct_ltrb = box_channels == 4;
   return plan;
 }

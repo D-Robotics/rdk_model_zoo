@@ -633,8 +633,9 @@ class DFLPoseContract(DFLDetectionContract):
 
     def __init__(self, reg_bins=16, strides=(8, 16, 32), nkpt=17,
                  input_roles=None, output_roles=None, output_layouts=None):
-        if int(reg_bins) != 16 or tuple(strides) != (8, 16, 32) or int(nkpt) != 17:
-            raise BindingError("DFL pose requires 16 bins, strides 8/16/32 and 17 COCO keypoints.")
+        if (int(reg_bins) != 16 or tuple(strides) not in ((8, 16, 32), (8, 16, 32, 64))
+                or int(nkpt) != 17):
+            raise BindingError("DFL pose requires 16 bins, strides 8/16/32 or 8/16/32/64 and 17 COCO keypoints.")
         super().__init__(classes=1, reg_bins=reg_bins, strides=strides, task="pose",
                          input_roles=input_roles, output_roles=output_roles,
                          output_layouts=output_layouts)
