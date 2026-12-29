@@ -2,9 +2,14 @@
 
 # ByteTrack 转换
 
-## Rebuilt YOLOv5x v7 S profiles
+## S 系列 YOLOv5x v7 转换配置
 
-The 2026-11-04 profile `yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02` uses the official YOLOv5 v7 source commit `915bbf294bb74c859f0b41f1c23bc395014ea679` and trained `yolov5x.pt` SHA-256 `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859` (GPL-3.0). Each accepted target is listed in `converted_targets_20261104.json`; only these exact manifest IDs select the new raw-F32 ABI. The historical `x-672` defaults retain their old contracts.
+配置 `yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02` 使用以下源码与权重（GPL-3.0）。
+
+- YOLOv5 v7 官方源码提交为 `915bbf294bb74c859f0b41f1c23bc395014ea679`。
+- `yolov5x.pt` 的 SHA-256 为 `9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859`。
+
+各板卡对应的制品见 `converted_targets_20261104.json`。使用清单中对应的制品 ID 选择原始 F32 检测头，默认的 `x-672` 仍使用原有接口。
 
 ```bash
 # x86 Linux/dev-server only; source tree, weights and a pinned real 200-image manifest already present.
@@ -14,10 +19,15 @@ python3 -m samples.vision.bytetrack.conversion.prepare export --source /path/to/
 hb_compile -c /path/to/new/export/config.yaml
 ```
 
-S100 / S100P / S600 require independent `nash-e` / `nash-m` / `nash-p` builds. Exact observed tools: hb_compile3.5.3, HMCT2.6.5, HBDK4.7.5; cached S SDK3.7.0 CPU image. INT16 max percentile0.9999, O1, one core, two jobs. Source input: RGB float32 `[1,3,672,672]`, stretch `INTER_NEAREST`, divide by255 once. PTQ calibration uses source-normalized0..1 RGB NPY files; compiler mean/scale is inserted only for the later NV12 runtime boundary. Raw0..255 files remain export-reference inputs and must not be used as S PTQ calibration. Source eval raw heads are bit-exact before export, then all three NHWC80-class heads pass source/ORT checks on three real images and seed42 random input at atol1e-4/rtol1e-3. CPU SDK full-output gates passed separately. Actual HBM has split U8 Y/UV inputs and raw F32 heads at84/42/21; no second dequantization or legacy letterboxing.
+S100、S100P、S600 分别按 `nash-e`、`nash-m`、`nash-p` 单独编译。转换环境为 S SDK 3.7.0 CPU 镜像、hb_compile 3.5.3、HMCT 2.6.5、HBDK 4.7.5。使用 INT16、max percentile 0.9999、O1、单核、两个编译任务。
 
-The effective original recipe, trained source pair, calibration manifest, CPU gates, compiler receipt, actual HBM interface and complete original NodeInfo/OE reports are frozen per target. Board smoke, accuracy, Runtime1/2 and C++1/2 remain `not-run`. The exporter here is the subsequent portable entry; original Workbench producer hashes remain in the acceptance evidence. The sections below preserve historical artifact instructions.
+- 将 RGB 图像按 `INTER_NEAREST` 拉伸至 float32 `[1,3,672,672]`，只除以 255 一次。
+- PTQ 校准使用已归一化至 [0, 1] 的 RGB NPY 文件。原始 [0, 255] 文件只用于导出对照。编译器的 mean/scale 仅用于运行时 NV12 输入。
+- HBM 接收分离的 U8 Y/UV 平面，输出 84、42、21 三种网格的原始 F32 检测头。无需再次反量化或使用旧版 letterbox。
 
+导出前的检测头与源模型逐位一致。使用 3 张真实图片及种子为 42 的随机输入比较源模型与 ONNX Runtime，三个 NHWC 80 类检测头均满足 `atol=1e-4`、`rtol=1e-3`。各目标的 CPU SDK 全量输出也已单独核对。
+
+各目标分别保存源模型、校准清单、编译配置与记录、HBM 接口和 NodeInfo/OE 报告。下文说明原有版本的转换步骤。
 
 <a id="source-model"></a>
 ## 源模型
@@ -70,4 +80,4 @@ X5 BIN 和 S 系列 HBM 的文件名与路径见 [模型说明](../model/README_
 
 X5、S100、S600 检测模型按[准备命令](../model/README_cn.md#preparation)下载。S100P 需准备匹配的本地 nash-m 检测模型。S 系列转换需要外部 YOLOv5x 672×672 ONNX 导出器、目标板卡 YAML 和校准数据；本目录未提供完整的 S 系列转换脚本及 YAML。输入视频使用 `--input` 指定。
 
-The R01 artifacts were retired before Archive upload after an actual SDK-loader check found an unnormalized calibration boundary. Their models/configs/logs remain in Workbench; only independently calibrated R02 artifacts may be registered for download.
+R01 的校准输入缺少归一化，未上传到 Archive。下载时请使用各板卡独立校准的 R02 版本。

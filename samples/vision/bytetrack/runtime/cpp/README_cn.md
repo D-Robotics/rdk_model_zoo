@@ -17,13 +17,15 @@ cpp/
 ├── CMakeLists.txt  # 按板卡构建：host、x5、s100、s100p、s600
 ├── run.sh  # 构建并运行指定板卡程序
 ├── inc/
+│   ├── detect.hpp  # 本地检测器接口
 │   ├── tracking.hpp  # ByteTracker 与 ByteTrackModel 公开接口（不含 SDK 头）
 │   ├── cli.hpp  # CLI 选项、回放读取、记录写出、视频读写
 │   ├── parallel.hpp  # 帧内并行使用的线程调度
 │   └── lapjv.h  # 内置线性分配求解器接口
 ├── src/
+│   ├── detect.cpp  # X5 和 S 系列的 YOLOv5 检测器
 │   ├── tracking.cpp  # 轨迹关联与 YOLOv5 推理
-│   ├── lapjv.cpp  # 内置 lap 0.5.12 求解器（原样编译）
+│   ├── lapjv.cpp  # 内置 lap 0.5.12 求解器
 │   ├── parallel.cpp  # ByteTracker 并行区间的线程池
 │   ├── cli.cpp  # 参数解析、回放 IO、记录 TSV、视频 IO 与渲染
 │   └── main.cpp  # 入口：解析 -> 构造模型 -> 逐帧 predict
@@ -59,16 +61,16 @@ cpp/
 <a id="build"></a>
 ## 构建
 
-通过 `BYTETRACK_TARGET` 选择 `host`、`x5`、`s100`、`s100p` 或 `s600`。以下命令构建 X5 程序：
+通过 `RDK_TARGET` 选择 `host`、`x5`、`s100`、`s100p` 或 `s600`。以下命令构建 X5 程序：
 
 ```bash
 # cwd：samples/vision/bytetrack/runtime/cpp
-cmake -S . -B build/x5 -DBYTETRACK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/x5 -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/x5 --target bytetrack -j
 # 预期：build/x5/bytetrack
 ```
 
-构建其他目标时，同时修改 `-B build/<target>` 和 `-DBYTETRACK_TARGET=<target>`。生成的程序位于 `build/<target>/bytetrack`。
+构建其他目标时，同时修改 `-B build/<target>` 和 `-DRDK_TARGET=<target>`。生成的程序位于 `build/<target>/bytetrack`。
 
 启动脚本封装了同样的两条命令（在仓库根目录执行）：
 

@@ -2,10 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The readable stage surface (preprocess/infer/postprocess) on YOLOWorldTask.
 
-These tests pin the accepted readable-runtime contract: the new stage names
-carry the real implementation, the established ``pre_process``/``forward``/
-``post_process`` names delegate to them (no second implementation),
-``predict`` equals the explicit three-step chain with this call's prompt
+The canonical stages are the only task API. ``predict`` matches the explicit
+three-step chain with this call's prompt
 context, one ``predict`` is exactly one runner call, and different prompts
 keep their own text-embedding context. All execution uses the injected host
 fixture from ``test_yoloworld``; no board SDK is loaded and no board
@@ -34,14 +32,15 @@ class YoloWorldReadableStageTests(unittest.TestCase):
         self.assertEqual(staged.prompts, composed.prompts)
         self.assertGreater(len(composed.scores), 0)
 
-    def test_legacy_stage_names_delegate_to_the_new_methods(self):
+    def test_predict_uses_only_the_canonical_stages(self):
         task, _ = fixture()
         image = np.zeros((20, 50, 3), np.uint8)
         with mock.patch.object(task, 'preprocess', wraps=task.preprocess) as pre, \
                 mock.patch.object(task, 'infer', wraps=task.infer) as infer, \
                 mock.patch.object(task, 'postprocess', wraps=task.postprocess) as post:
-            prepared = task.pre_process(image, ['dog'])
-            task.post_process(task.forward(prepared), prepared.context)
+            task.predict(image, ['dog'])
+        for alias in ('pre_process', 'forward', 'post_process'):
+            self.assertFalse(hasattr(task, alias))
         pre.assert_called_once()
         infer.assert_called_once()
         post.assert_called_once()

@@ -35,7 +35,9 @@ python3 samples/vision/yoloworld/evaluator/compare.py --target x5 --output-dir /
 
 `--model-path /absolute/yolo_world.bin` 必须同时给出精确 `--asset-id`。
 `--test-img`、`--vocab-file`、`--prompts`、`--score-thres`、`--nms-thres`、
-`--priority` 和 `--bpu-cores` 会同时作用于两套实现。命令先检查真实目标板卡，再
+`--priority` 和 `--bpu-cores` 会同时作用于两套实现。
+
+命令先检查真实目标板卡，再
 用同一图片、词向量与模型运行两套实现的 pre/infer/post，并捕获两边的
 预处理输入、raw 分数/框张量与最终检测结果。仅当全部检查通过时返回 0，两边
 不一致返回 1，运行失败返回 2。
@@ -49,7 +51,9 @@ python3 samples/vision/yoloworld/evaluator/compare.py --target x5 --output-dir /
 的输入、raw 输出与结果数组各自的 `.npy` 文件。清单用 SHA-256 绑定
 `target`、`asset_id`、模型、图像、词向量与代码摘要，记录两边实际运行时
 元数据、prompt 列表、阈值、`argv`、`cwd`、`started_utc`/`finished_utc` 与
-`return_code`，并逐个列出保存的数组文件及其摘要。输入与类别 ID 要求完全相等；
+`return_code`，并逐个列出保存的数组文件及其摘要。
+
+输入与类别 ID 要求完全相等；
 raw 张量 `atol=1e-5`，框 `1e-4`，分数 `1e-5`。执行失败时仍写出带 `error`、
 `return_code: 2`、`passed: false` 的清单，任何输出目录都不会覆盖。
 

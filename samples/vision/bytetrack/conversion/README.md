@@ -14,10 +14,15 @@ python3 -m samples.vision.bytetrack.conversion.prepare export --source /path/to/
 hb_compile -c /path/to/new/export/config.yaml
 ```
 
-S100 / S100P / S600 require independent `nash-e` / `nash-m` / `nash-p` builds. Exact observed tools: hb_compile3.5.3, HMCT2.6.5, HBDK4.7.5; cached S SDK3.7.0 CPU image. INT16 max percentile0.9999, O1, one core, two jobs. Source input: RGB float32 `[1,3,672,672]`, stretch `INTER_NEAREST`, divide by255 once. PTQ calibration uses source-normalized0..1 RGB NPY files; compiler mean/scale is inserted only for the later NV12 runtime boundary. Raw0..255 files remain export-reference inputs and must not be used as S PTQ calibration. Source eval raw heads are bit-exact before export, then all three NHWC80-class heads pass source/ORT checks on three real images and seed42 random input at atol1e-4/rtol1e-3. CPU SDK full-output gates passed separately. Actual HBM has split U8 Y/UV inputs and raw F32 heads at84/42/21; no second dequantization or legacy letterboxing.
+Compile S100, S100P and S600 separately for `nash-e`, `nash-m` and `nash-p`, respectively. The builds used the S SDK 3.7.0 CPU image, hb_compile 3.5.3, HMCT 2.6.5 and HBDK 4.7.5 with INT16, max percentile 0.9999, O1, one core and two jobs.
 
-The effective original recipe, trained source pair, calibration manifest, CPU gates, compiler receipt, actual HBM interface and complete original NodeInfo/OE reports are frozen per target. Board smoke, accuracy, Runtime1/2 and C++1/2 remain `not-run`. The exporter here is the subsequent portable entry; original Workbench producer hashes remain in the acceptance evidence. The sections below preserve historical artifact instructions.
+- Stretch RGB images with `INTER_NEAREST` to float32 `[1,3,672,672]` and divide by 255 once.
+- Use normalized [0, 1] RGB NPY files for PTQ calibration. Reserve raw [0, 255] files for export comparisons. The compiler applies mean/scale only at the NV12 runtime input.
+- The HBM accepts split U8 Y/UV planes and returns raw F32 heads at grid sizes 84, 42 and 21. Skip further dequantization and legacy letterboxing.
 
+The raw heads matched the source model bit for bit before export. All three NHWC 80-class heads matched ONNX Runtime on three real images and random input with seed 42 at `atol=1e-4` and `rtol=1e-3`. The CPU SDK full-output checks passed separately for each target.
+
+Each target has its own source and weight records, calibration manifest, compiler settings and receipt, HBM interface and NodeInfo/OE reports. The following sections cover the original artifacts.
 
 <a id="source-model"></a>
 ## Source model

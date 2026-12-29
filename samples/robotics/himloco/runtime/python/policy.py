@@ -19,7 +19,7 @@ import numpy as np
 from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import NamedArrayRunner
-from samples.robotics.himloco.runtime.python.cli import ModelSelection, validate_selection
+from .spec import ModelSelection, validate_selection
 
 INPUT_NAME = "obs_history"
 OUTPUT_NAME = "actions"
@@ -27,6 +27,8 @@ OUTPUT_NAME = "actions"
 
 @dataclass(frozen=True)
 class ModelBinding:
+    """Validated X5 selection and physical SDK layouts for history and actions."""
+
     selection: ModelSelection
     metadata: RuntimeMetadata
     input_name: str = "obs_history"
@@ -72,6 +74,16 @@ class RuntimeModelRunner(NamedArrayRunner):
     """Lazy raw transport using shared board/hash gates and scheduling support."""
 
     def __init__(self, selection, *, runtime_factory=None, runtime=None):
+        """Validate the X5 publication and configure lazy policy loading.
+
+        Args:
+            selection: Manifest entry and path for the fused policy.
+            runtime_factory: Optional callable that opens a runtime by path.
+            runtime: Optional runtime instance to use directly.
+
+        Raises:
+            ValueError: The selection differs from the published policy.
+        """
         validate_selection(selection)
         super().__init__(
             selection,
@@ -154,6 +166,14 @@ class HimLocoTask:
     """
 
     def __init__(self, runner):
+        """Wrap a callable that maps observation history to policy actions.
+
+        Args:
+            runner: Bound runner accepting a named float32 tensor mapping.
+
+        Raises:
+            TypeError: The supplied runner is not callable.
+        """
         if not callable(runner):
             raise TypeError("runner must be callable")
         self.runner = runner
@@ -225,12 +245,16 @@ class HimLocoTask:
     # ------------------------------------------------------------------
 
     def preprocess(self, observation):
-        """Pack exactly 270 finite real numeric values into owned float32 [1,270].
+        """Pack six observations in the supplied order, current first.
 
-        Preserve source flattening order and values (apart from float32 casting).
-        Accept a flat vector, [1,270], [6,45], or another 270-value numeric shape.
-        Reject complex, boolean/string/object values and float32 overflow. This
-        boundary consumes prepared training observations, not raw sensor data.
+        Args:
+            observation: 270 real values in C order, typically shaped (6, 45).
+
+        Returns:
+            PreparedInput holding an owned float32 obs_history array of shape (1, 270).
+
+        Raises:
+            ValueError: The values have the wrong count or cannot form finite float32 data.
         """
         value = np.asarray(observation)
         if value.size != 270 or value.dtype.kind not in "fiu":
@@ -244,13 +268,16 @@ class HimLocoTask:
         return PreparedInput({INPUT_NAME: tensor})
 
     def infer(self, tensors):
-        """Call one runner with float32 obs_history [1,270], preserve raw actions.
+        """Measure one synchronous runner call, excluding tensor checks and copies.
 
-        The runner returns exactly actions float32 [1,12]. Names, shape, dtype
-        and finite values are checked; no decoding/scaling/clipping is applied.
-        Latency measures only the synchronous runner call, not this method's
-        copies/validation, preprocessing or postprocessing. No device-only timing
-        is claimed. Returned arrays own storage independent of runner buffers.
+        Args:
+            tensors: Mapping containing float32 obs_history of shape (1, 270).
+
+        Returns:
+            RawOutputs with owned float32 actions (1, 12) and elapsed milliseconds.
+
+        Raises:
+            ValueError: An input or output violates the fixed tensor contract.
         """
         value = _physical(tensors, INPUT_NAME, (1, 270))
         start = perf_counter()
@@ -260,14 +287,19 @@ class HimLocoTask:
         return RawOutputs({OUTPUT_NAME: actions}, elapsed)
 
     def postprocess(self, outputs):
-        """Return owned actions [1,12] unchanged, with this raw call's latency.
+        """Copy the policy actions without scaling, clipping or applying joint offsets.
 
-        Requires RawOutputs, finite nonnegative latency and exact float32 actions.
-        Does not multiply by 0.25 or add default joint positions: those are external
-        control-system responsibilities, not offline inference behavior.
+        Args:
+            outputs: RawOutputs returned by the corresponding infer call.
+
+        Returns:
+            HimLocoResult with owned float32 actions (1, 12) and runner latency in ms.
+
+        Raises:
+            ValueError: The action tensor or latency is invalid.
         """
         if not isinstance(outputs, RawOutputs):
-            raise ValueError("Expected RawOutputs from the corresponding forward call")
+            raise ValueError("Expected RawOutputs from the corresponding infer call")
         if (
             isinstance(outputs.latency_ms, bool)
             or not isinstance(outputs.latency_ms, (int, float))
@@ -280,23 +312,16 @@ class HimLocoTask:
         )
 
     def predict(self, observation):
-        """Execute preprocess → infer → postprocess with no retained call state."""
+        """Run one offline policy step without retaining observation history.
+
+        Args:
+            observation: 270 prepared values, ordered from newest to oldest.
+
+        Returns:
+            HimLocoResult with float32 actions (1, 12) and runner latency in ms.
+
+        Raises:
+            ValueError: The observation or model output violates the policy contract.
+        """
         prepared = self.preprocess(observation)
         return self.postprocess(self.infer(prepared.tensors))
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, observation):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(observation)
-
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)

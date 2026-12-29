@@ -15,7 +15,9 @@ python/
 ├── tracker_backend/  # BYTETracker association, Kalman filtering and matching
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, detector selection and preview
+├── cli.py  # Arguments and preview
+├── spec.py  # Manifest selection and local paths
+├── detection.py  # YOLOv5 detection and tensor validation
 ├── main.py  # CLI entry: construct model and call predict
 ├── run.sh  # Run the sample
 └── tracking.py  # Model initialization and inference stages

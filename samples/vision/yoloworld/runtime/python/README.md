@@ -12,7 +12,8 @@ Run YOLOWorld detection using the bundled offline vocabulary embeddings and per-
 
 ```text
 python/
-├── cli.py  # Arguments, model selection and result presentation
+├── cli.py  # Arguments and result presentation
+├── spec.py  # Manifest selection and local paths
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── run.sh  # Locate the Python entry and forward arguments
 └── yoloworld.py  # Model stages and prediction
@@ -102,9 +103,9 @@ requires an X5 and the prepared model.
 
 | Stage | Input | Output and responsibility |
 | --- | --- | --- |
-| `preprocess` (alias `pre_process`) | BGR HxWx3 uint8/F32 image, prompt sequence | immutable image F32[1,3,640,640], text F32[1,32,512,1], scale/original-shape/prompt-ID context |
-| `infer` (alias `forward`) | prepared tensors | native raw F32[1,8400,32] and F32[1,8400,4], with no reshape/dequant/NMS |
-| `postprocess` (alias `post_process`) | raw tensors plus that call's context | argmax slot, score threshold, class-wise NMS, coordinate scaling and result arrays |
+| `preprocess` | BGR HxWx3 uint8/F32 image, prompt sequence | immutable image F32[1,3,640,640], text F32[1,32,512,1], scale/original-shape/prompt-ID context |
+| `infer` | prepared tensors | native raw F32[1,8400,32] and F32[1,8400,4], with no reshape/dequant/NMS |
+| `postprocess` | raw tensors plus that call's context | argmax slot, score threshold, class-wise NMS, coordinate scaling and result arrays |
 | `predict` | image and prompts | exactly the explicit three stages for one call |
 
 The runner validates observed metadata before execution and never changes native

@@ -62,9 +62,13 @@ python3 samples/vision/yoloworld/runtime/python/main.py --target x5 --prompts do
 
 模型输入为 `float32[1,3,640,640]` RGB NCHW 与
 `float32[1,32,512,1]` 文本向量。图片按最长边缩放，放在零填充画布左上角，
-不做 mean/std 归一化。原生 raw 输出逻辑形状为 `float32[1,8400,32]` 分数和
+不做 mean/std 归一化。
+
+原生 raw 输出逻辑形状为 `float32[1,8400,32]` 分数和
 `float32[1,8400,4]` 框；源运行时可能额外暴露末尾 singleton，推理执行器原样保留，
-由 post-process 消费且不做数值转换。后处理为每行选择最高文本槽、score 阈值 `0.05`、
+由 post-process 消费且不做数值转换。
+
+后处理为每行选择最高文本槽、score 阈值 `0.05`、
 按类别 NMS `0.45`、坐标还原，结果为 `boxes[N,4]`、`scores[N]` 和词汇
 `class_ids[N]`。
 
@@ -74,8 +78,7 @@ python3 samples/vision/yoloworld/runtime/python/main.py --target x5 --prompts do
 - `runtime/python/main.py`、`runtime/python/run.sh`：推理 CLI。
 - `model/download.py`、`model/download.sh`：显式模型准备。
 - `evaluator/compare.py`：实现对拍比较，不下载。
-- Python API：`YOLOWorldTask.preprocess`、`infer`、`postprocess`、`predict`
-  （`pre_process`/`forward`/`post_process` 为方法别名）。
+- Python API：`YOLOWorldTask.preprocess`、`infer`、`postprocess`、`predict`。
 
 <a id="license"></a>
 ## 许可证

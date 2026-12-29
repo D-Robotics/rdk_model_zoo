@@ -23,9 +23,9 @@ from samples.vision.yoloworld.runtime.python.cli import (  # noqa: F401 - build_
     dry_run,
     list_models,
     parse_prompts,
+    resolve_selection,
     save_image,
 )
-from samples.vision.yoloworld.runtime.python.cli import resolve_selection
 
 
 def main(argv=None) -> int:
@@ -44,6 +44,7 @@ def main(argv=None) -> int:
     """
     args = build_parser().parse_args(argv)
     try:
+        # Listing reads the catalog without probing the host board.
         if args.list_models:
             return list_models(args.target)
         if args.dry_run and args.target == 'auto':
@@ -52,6 +53,7 @@ def main(argv=None) -> int:
         selection = resolve_selection(args.target, model_path=args.model_path, asset_id=args.asset_id)
         if args.dry_run:
             return dry_run(selection, prompts, args)
+        # Defer image and runtime imports until after both preview modes.
         from utils.py_utils.platforms import require_execution_target
         require_execution_target(selection.target)
         if not selection.model_path.is_file():
@@ -61,6 +63,7 @@ def main(argv=None) -> int:
         image = cv2.imread(str(Path(args.test_img).expanduser()), cv2.IMREAD_COLOR)
         if image is None:
             raise ValueError(f'Cannot read image: {args.test_img}')
+        # Preserve JSON insertion order because it defines the vocabulary IDs.
         with Path(args.vocab_file).expanduser().open(encoding='utf-8') as handle:
             vocabulary = json.load(handle)
         task = YOLOWorldTask(selection, vocabulary, score_thres=args.score_thres, nms_thres=args.nms_thres)

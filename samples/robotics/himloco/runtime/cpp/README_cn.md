@@ -54,18 +54,21 @@ cpp/
 <a id="build"></a>
 ## 构建
 
-以下命令均在仓库根目录执行。构建 `himloco_policy` 静态库：
+在仓库根目录执行以下命令，构建 `himloco_policy` 静态库并运行无需 SDK 的测试。测试使用 X5 策略接口，因此在主机上也需指定 `RDK_TARGET=x5`。
 
 ```bash
-cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-host
+cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-host -DRDK_TARGET=x5 -DHIMLOCO_BUILD_TESTS=ON
 cmake --build /tmp/himloco-host --parallel 2
+(cd /tmp/himloco-host && ctest --output-on-failure)
 ```
+
+使用仓库的 `utils/tools/host_validation/run.py` 时，添加 `--cmake-define himloco-cpp-tests:RDK_TARGET=x5`。
 
 板端启动器自动执行原生构建。若需要手动构建（X5 或配置好的交叉编译环境）：
 
 ```bash
 cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-native \
-  -DHIMLOCO_BUILD_SDK=ON -DHIMLOCO_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release
+  -DRDK_TARGET=x5 -DHIMLOCO_BUILD_SDK=ON -DHIMLOCO_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/himloco-native --parallel 2
 ```
 
@@ -166,6 +169,7 @@ auto result = model.predict(observation);
 运行时要求单模型、单输入 `obs_history`、单输出 `actions`，float32 且无需手动反量化。
 校验 X5 四维有效／对齐形状、元素数与分配容量后才复制数据。输入按紧凑提交方式写入，
 并清零剩余缓冲区；输出按对齐跨度取出 12 个逻辑值。返回数据独立持有。
+
 每次任务退出释放 task handle，构造失败和析构均先释放张量再释放 packed model。
 `input_metadata`／`output_metadata`、`model_name`、`runtime_version` 与
 `priority` 提供报告信息，不在推理文件中写报告。
@@ -186,6 +190,7 @@ auto result = model.predict(observation);
 
 动作文件按源索引命名，例如 `000003.bin`，每个 48 字节（12 个小端 float32）。
 报告记录模型／输入清单摘要、每条输入输出摘要、SDK 元数据、预热完成次数、调度和计时。
+
 `status: completed` 表示本次全部完成；`failed` 保留错误、当前源索引及已完成记录，
 不包含整批延迟。成功汇总含 min/mean/p50/p95/max，mean 大于零时附顺序 FPS。
 退出码 0 表示完成或帮助，2 表示执行或参数错误；启动器构建失败也返回 2。

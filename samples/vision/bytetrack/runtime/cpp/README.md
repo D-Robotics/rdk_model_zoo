@@ -17,13 +17,15 @@ cpp/
 ├── CMakeLists.txt  # Explicit-target build: host, x5, s100, s100p, s600
 ├── run.sh  # Build and run for one target
 ├── inc/
+│   ├── detect.hpp  # Local detector API
 │   ├── tracking.hpp  # ByteTracker + ByteTrackModel public API (SDK-free)
 │   ├── cli.hpp  # CLI options, replay reader, records writer, video reader/sink
 │   ├── parallel.hpp  # Thread scheduling within a frame
 │   └── lapjv.h  # Vendored linear-assignment solver interface
 ├── src/
+│   ├── detect.cpp  # YOLOv5 detector for X5 and S boards
 │   ├── tracking.cpp  # Tracking and YOLOv5 inference
-│   ├── lapjv.cpp  # Vendored lap 0.5.12 solver (verbatim)
+│   ├── lapjv.cpp  # Vendored lap 0.5.12 solver
 │   ├── parallel.cpp  # Thread pool behind ByteTracker's parallel regions
 │   ├── cli.cpp  # Argument parsing, replay IO, records TSV, video IO/rendering
 │   └── main.cpp  # Entry: parse -> construct model -> predict per frame
@@ -59,16 +61,16 @@ Select the model for your board from the [model guide](../../model/README.md).
 <a id="build"></a>
 ## Build
 
-Set `BYTETRACK_TARGET` to `host`, `x5`, `s100`, `s100p`, or `s600`. These commands build the X5 executable:
+Set `RDK_TARGET` to `host`, `x5`, `s100`, `s100p`, or `s600`. These commands build the X5 executable:
 
 ```bash
 # cwd: samples/vision/bytetrack/runtime/cpp
-cmake -S . -B build/x5 -DBYTETRACK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/x5 -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/x5 --target bytetrack -j
 # expect: build/x5/bytetrack
 ```
 
-For another target, change both `-B build/<target>` and `-DBYTETRACK_TARGET=<target>`. The executable is written to `build/<target>/bytetrack`.
+For another target, change both `-B build/<target>` and `-DRDK_TARGET=<target>`. The executable is written to `build/<target>/bytetrack`.
 
 The launcher wraps the same two commands (run from the repository root):
 

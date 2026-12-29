@@ -57,19 +57,22 @@ Published model inference requires neither Torch nor a quantization toolchain.
 <a id="build"></a>
 ## Build
 
-Run all commands from repository root. Build the `himloco_policy` static library:
+Run these commands from the repository root to build `himloco_policy` and run its SDK-free tests. Set `RDK_TARGET=x5` even on a host because the tests use the X5 policy interface.
 
 ```bash
-cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-host
+cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-host -DRDK_TARGET=x5 -DHIMLOCO_BUILD_TESTS=ON
 cmake --build /tmp/himloco-host --parallel 2
+(cd /tmp/himloco-host && ctest --output-on-failure)
 ```
+
+When using the repository’s `utils/tools/host_validation/run.py`, add `--cmake-define himloco-cpp-tests:RDK_TARGET=x5`.
 
 The launcher builds the native executable automatically on X5. For a manual build
 (on X5 or in a configured cross-compilation environment):
 
 ```bash
 cmake -S samples/robotics/himloco/runtime/cpp -B /tmp/himloco-native \
-  -DHIMLOCO_BUILD_SDK=ON -DHIMLOCO_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release
+  -DRDK_TARGET=x5 -DHIMLOCO_BUILD_SDK=ON -DHIMLOCO_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/himloco-native --parallel 2
 ```
 
@@ -179,6 +182,7 @@ The model holds its SDK resources for its lifetime; do not share them
 concurrently. The runtime requires one model, one `obs_history` input and one
 `actions` output, float32 without manual dequantization. It checks four-dimensional
 X5 logical/aligned shapes, element counts and allocation capacity before copying.
+
 Input uses compact submission, with remaining memory
 zeroed. Output extraction follows aligned strides to return 12 owned logical values.
 Task handles release on every exit; failed construction and destruction release

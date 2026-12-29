@@ -12,7 +12,8 @@ Run the HIMLoco policy offline on X5 from six frames of observation history. `Hi
 
 ```text
 python/
-├── cli.py  # Arguments, model selection and result presentation
+├── cli.py  # Arguments and result presentation
+├── spec.py  # Manifest selection and local paths
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── policy.py  # Model stages and prediction
 └── run.sh  # Locate the Python entry and forward arguments
@@ -90,7 +91,9 @@ Successful CLI execution returns 0 and writes `000000.bin`-style source-indexed
 little-endian float32 files, 48 bytes each, plus a `completed` JSON report. The
 report includes model/input/output digests, manifest provenance, runtime metadata,
 requested scheduling, completed warmups, UTC times and minimum/mean/p50/p95/maximum
-runner latency. After output creation, errors return 2 and preserve a `failed`
+runner latency.
+
+After output creation, errors return 2 and preserve a `failed`
 report, current source index and completed files; aggregate latency is absent on
 partial failure. Preflight failures create no result directory. Existing results
 are never reused or overwritten. A killed process can leave a `running` report;
@@ -135,7 +138,7 @@ source scale 0.25), projected gravity (3), relative joint positions (12), relati
 joint velocities (12, source scale 0.05), and previous actions (12). The current
 observation comes first, followed by five earlier observations. Apply the training policy’s scales, history stacking and joint order before calling the task.
 
-`preprocess` owns the packed features; `infer` executes one model call; `postprocess` validates and owns the action array; `predict` composes the three stages. `pre_process`, `forward` and `post_process` delegate to the same stage implementations. Results and timing records belong to each call.
+`preprocess` owns the packed features; `infer` executes one model call; `postprocess` validates and owns the action array; `predict` composes the three stages. Results and timing records belong to each call.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

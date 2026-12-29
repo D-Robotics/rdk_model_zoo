@@ -2,8 +2,7 @@
 
 The entry point (``main.py``) parses arguments, constructs the task, and
 calls ``predict``; everything presentational lives here — the parser with
-the published defaults, the published X5 asset identity/selection, the
-model-free ``--list-models`` and ``--dry-run`` modes, prompt parsing, and
+the published defaults, model-free listing and dry-run, prompt parsing, and
 the annotated-image drawing. Nothing in this module loads the board SDK,
 NumPy, or OpenCV at import time. The tensor binding and task stages live in
 ``yoloworld.py``.
@@ -13,48 +12,14 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import dataclass
 from pathlib import Path
 
-from utils.py_utils.assets import Asset, list_assets
-from utils.py_utils.platforms import resolve_target
-
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-
-
-@dataclass(frozen=True)
-class ModelSelection:
-    target: str
-    asset: Asset
-    model_path: Path
-
-
-def list_available_assets(target: str | None = None) -> tuple[Asset, ...]:
-    """Return the one published X5 model asset; no target detection is done."""
-    key = (target or "auto").lower()
-    if key in {"auto", "x5"}:
-        assets = tuple(list_assets("x5", "yoloworld"))
-        if len(assets) != 1 or assets[0].filename != "yolo_world.bin":
-            raise ValueError("The published YOLOWorld asset facts changed; review this sample.")
-        return assets
-    if key in {"s100", "s100p", "s600"}:
-        return ()
-    raise ValueError(f"Unknown target {target!r}.")
-
-
-def resolve_selection(target: str = "auto", *, model_path: str | Path | None = None,
-                      asset_id: str | None = None) -> ModelSelection:
-    """Resolve X5 and require exact asset identity for an external model path."""
-    concrete = resolve_target(target)
-    if concrete != "x5":
-        raise ValueError(f"YOLOWorld has a published model only for x5, not {concrete}.")
-    asset = list_available_assets(concrete)[0]
-    if model_path is not None and asset_id is None:
-        raise ValueError("--model-path requires the exact --asset-id.")
-    if asset_id is not None and asset_id != asset.reference:
-        raise ValueError(f"Expected asset-id {asset.reference}, got {asset_id!r}.")
-    path = Path(model_path).expanduser() if model_path is not None else SAMPLE_DIR / "model" / asset.filename
-    return ModelSelection(concrete, asset, path)
+from .spec import (
+    SAMPLE_DIR,
+    ModelSelection as ModelSelection,
+    list_available_assets,
+    resolve_selection as resolve_selection,
+)
 
 
 def parse_prompts(value: str) -> list[str]:
@@ -69,6 +34,7 @@ def parse_prompts(value: str) -> list[str]:
     Raises:
         ValueError: On empty entries or more than 32 prompts.
     """
+    # Keep empty slots visible so a trailing comma fails validation.
     pieces = [part.strip() for part in value.split(',')]
     if not pieces or any(not part for part in pieces):
         raise ValueError('Prompts must contain one or more nonempty comma-separated words; empty prompts are rejected.')
@@ -148,11 +114,13 @@ def draw_results(image, result, class_names):
     """
     import cv2
 
+    # Preserve the original pixels for callers that reuse this frame.
     output = image.copy()
     for box, score, cid in zip(result.boxes, result.scores, result.class_ids):
         x1, y1, x2, y2 = map(int, box)
         color = (0, 180, 255)
         cv2.rectangle(output, (x1, y1), (x2, y2), color, 2)
+        # IDs refer to the full vocabulary, independent of prompt order.
         name = class_names[int(cid)] if 0 <= int(cid) < len(class_names) else str(int(cid))
         cv2.putText(output, f"{name}: {float(score):.3f}", (x1, max(0, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, .6, color, 2)
     return output

@@ -44,22 +44,22 @@ class YOLOWorldTests(unittest.TestCase):
 
     def test_source_geometry_dtype_slots_and_empty_prompt(self):
         task,_=fixture(); image=np.zeros((720,1280,3),np.uint8)
-        prepared=task.pre_process(image,['dog']); self.assertEqual(prepared.tensors[task.binding.image_input_name].shape,(1,3,640,640))
+        prepared=task.preprocess(image,['dog']); self.assertEqual(prepared.tensors[task.binding.image_input_name].shape,(1,3,640,640))
         self.assertEqual(prepared.tensors[task.binding.image_input_name].dtype,np.float32)
         self.assertEqual(prepared.tensors[task.binding.text_input_name].shape,(1,32,512,1)); self.assertEqual(prepared.context.class_ids[-1],task.class_names.index('dog'))
-        with self.assertRaises(ValueError): task.pre_process(image,[])
-        with self.assertRaises(ValueError): task.pre_process(image,[''])
-        with self.assertRaises(KeyError): task.pre_process(image,['not-in-vocabulary'])
-        with self.assertRaises(ValueError): task.pre_process(image,['dog']*33)
+        with self.assertRaises(ValueError): task.preprocess(image,[])
+        with self.assertRaises(ValueError): task.preprocess(image,[''])
+        with self.assertRaises(KeyError): task.preprocess(image,['not-in-vocabulary'])
+        with self.assertRaises(ValueError): task.preprocess(image,['dog']*33)
 
     def test_predict_equals_explicit_stages_and_ab_a_context(self):
         task,runtime=fixture(); rng=np.random.default_rng(4)
         runtime.scores[0,7,0]=.9;runtime.boxes[0,7]=[1,2,100,200]
         a=rng.integers(0,256,(20,50,3),np.uint8); b=rng.integers(0,256,(70,30,3),np.uint8)
-        pa=task.pre_process(a,['dog']); saved=pa.tensors[task.binding.image_input_name].copy()
-        pb=task.pre_process(b,['person','dog']); again=task.pre_process(a,['dog'])
+        pa=task.preprocess(a,['dog']); saved=pa.tensors[task.binding.image_input_name].copy()
+        pb=task.preprocess(b,['person','dog']); again=task.preprocess(a,['dog'])
         self.assertNotEqual(pa.context,pb.context); self.assertEqual(pa.context,again.context); np.testing.assert_array_equal(pa.tensors[task.binding.image_input_name],saved)
-        explicit=task.post_process(task.forward(pa),pa.context); composed=task.predict(a,['dog'])
+        explicit=task.postprocess(task.infer(pa),pa.context); composed=task.predict(a,['dog'])
         np.testing.assert_array_equal(explicit.boxes,composed.boxes); np.testing.assert_array_equal(explicit.class_ids,composed.class_ids)
         self.assertEqual(runtime.calls[-1]['yolo']['image'].shape,(1,3,640,640))
 
@@ -79,7 +79,7 @@ class YOLOWorldTests(unittest.TestCase):
         old.class_names = list(old.vocabulary)
         image = np.random.default_rng(11).integers(0, 256, (37, 91, 3), dtype=np.uint8)
         source_inputs = old.pre_process(image, ["person", "dog"]) ["yolo"]
-        prepared = task.pre_process(image, ["person", "dog"])
+        prepared = task.preprocess(image, ["person", "dog"])
         np.testing.assert_array_equal(prepared.tensors["image"], source_inputs["image"])
         np.testing.assert_array_equal(prepared.tensors["text"], source_inputs["text"])
         runtime.scores.fill(0); runtime.boxes.fill(0)
@@ -87,14 +87,14 @@ class YOLOWorldTests(unittest.TestCase):
         runtime.boxes[0, 13] = [1, 2, 30, 20]; runtime.boxes[0, 21] = [2, 3, 31, 21]
         old._scale = prepared.context.scale; old._selected_class_ids = np.asarray(prepared.context.class_ids, dtype=np.int32)
         source_result = old.post_process({"yolo": {"scores": runtime.scores[..., None], "boxes": runtime.boxes[..., None]}}, image.shape[1], image.shape[0])
-        unified_result = task.post_process({"scores": runtime.scores, "boxes": runtime.boxes}, prepared.context)
+        unified_result = task.postprocess({"scores": runtime.scores, "boxes": runtime.boxes}, prepared.context)
         for got, expected in zip(unified_result.boxes, source_result[0]): np.testing.assert_array_equal(got, expected)
         np.testing.assert_array_equal(unified_result.scores, source_result[1]); np.testing.assert_array_equal(unified_result.class_ids, source_result[2])
 
     def test_runner_preserves_native_outputs_and_rejects_wrong_input(self):
-        task,runtime=fixture(); prepared=task.pre_process(np.zeros((10,10,3),np.uint8),['dog']); raw=task.forward(prepared)
+        task,runtime=fixture(); prepared=task.preprocess(np.zeros((10,10,3),np.uint8),['dog']); raw=task.infer(prepared)
         self.assertIs(raw[task.binding.score_output_name],runtime.scores); self.assertIs(raw[task.binding.box_output_name],runtime.boxes)
-        with self.assertRaises(ValueError): task.forward({'wrong':prepared.tensors[task.binding.image_input_name]})
+        with self.assertRaises(ValueError): task.infer({'wrong':prepared.tensors[task.binding.image_input_name]})
 
     def test_vocabulary_is_a_read_only_owned_snapshot(self):
         """A caller mutating its own embedding array must not change later calls."""
@@ -107,11 +107,11 @@ class YOLOWorldTests(unittest.TestCase):
         runner = RuntimeModelRunner(resolve_selection('x5'), runtime=runtime)
         task = YOLOWorldTask(resolve_selection('x5'), supplied, runner=runner)
         image = np.zeros((40, 60, 3), np.uint8)
-        before = task.pre_process(image, [key]).tensors[task.binding.text_input_name].copy()
+        before = task.preprocess(image, [key]).tensors[task.binding.text_input_name].copy()
         self.assertFalse(task.vocabulary[key].flags.writeable)
         self.assertIsNot(task.vocabulary[key], caller_array)
         caller_array[:] = 12345.0
-        np.testing.assert_array_equal(task.pre_process(image, [key]).tensors[task.binding.text_input_name], before)
+        np.testing.assert_array_equal(task.preprocess(image, [key]).tensors[task.binding.text_input_name], before)
 
     def test_binding_rejects_a_forged_publication_row(self):
         import dataclasses
