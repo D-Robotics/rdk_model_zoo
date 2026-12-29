@@ -1,6 +1,8 @@
-# Ultralytics official `format="rdk"` local export requires ultralytics>=8.4.236.
-# Install rdkx5-yolo-mapper in an isolated Python 3.10 virtual environment
-# to avoid dependency conflicts.
+# Main training/export environment dependencies.
+# For Ultralytics official `format="rdk"` local export (RDK X5), upgrade to
+# ultralytics>=8.4.236 (with onnx, onnxslim, onnxruntime) and install
+# `rdkx5-yolo-mapper` in a separate Python 3.10 virtual environment to avoid
+# dependency conflicts:
+#   python3.10 -m venv rdk-mapper && rdk-mapper/bin/pip install rdkx5-yolo-mapper
 ultralytics>=8.3.0
-rdkx5-yolo-mapper
 scipy
