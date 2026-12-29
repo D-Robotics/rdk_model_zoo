@@ -3,6 +3,12 @@
 """Manifest-backed download of one or more UNet X5 variants."""
 import argparse
 from pathlib import Path
+import sys
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 from utils.py_utils.assets import download_asset
 from samples.vision.unet.runtime.python.cli import VARIANTS, resolve_selection
 

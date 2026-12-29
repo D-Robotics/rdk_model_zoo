@@ -15,18 +15,18 @@ both bodies, so every in-file link keeps resolving.
 
 ---
 
-## model-zoo-v2.1.0 — 2026-12-25
+## model-zoo-v2.1.0 — 2026-12-29
 
-- The X5 catalog now lists 280 downloadable artifacts across 45 samples (up
+- The X5 catalog now lists 286 downloadable artifacts across 45 samples (up
   from 251 in 2.0.1), and the S-series catalog lists 719 downloadable
   artifacts across 62 samples (up from 631 in 2.0.1).
 - Added new vision and LLM samples across X5 and S-series targets:
-  - **Vision**: `sddf` (stereo depth), `dstereo` (stereo matching,
-    S100/S100P/S600 + X5), `yolo26_semseg` (ADE20K semantic segmentation),
-    `rtmpose` (body-17, hand-21, wholebody-133 pose estimation),
-    `hand_landmark` (MediaPipe two-stage palm + 21-keypoint pipeline),
-    `xfeat` (sparse keypoint extraction and matching), and `yolo26_reid`
-    (Market-1501 / MSMT17 512-dim person ReID).
+  - **Vision**: `sddf` (open-vocabulary camouflaged object detection, RDK X5),
+    `dstereo` (stereo matching, S100/S100P/S600 + X5), `yolo26_semseg`
+    (ADE20K semantic segmentation), `rtmpose` (body-17, hand-21,
+    wholebody-133 pose estimation), `hand_landmark` (MediaPipe two-stage palm
+    + 21-keypoint pipeline), `xfeat` (sparse keypoint extraction and
+    matching), and `yolo26_reid` (Market-1501 / MSMT17 512-dim person ReID).
   - **LLM**: `qwen3_5-0_8b` (RDK X5 BPU vision + llama.cpp multimodal
     runtime).
 - Expanded existing vision samples:
@@ -36,8 +36,10 @@ both bodies, so every in-file link keeps resolving.
     shared Ultralytics base helpers, and RDK X5 support for Ultralytics
     `format="rdk"` exported bundles (`metadata.yaml` + `.bin` + optional
     `tail.onnx`).
-  - `yoloe`: added four-board prompt-free YOLOE-11/v8 support and fixed the
-    GCC 14 OpenCV input probe and X5 memory accounting.
+  - `yoloe`: added four-board prompt-free YOLOE-11/v8 support, RDK X5 mixed
+    INT16 classification-output support with six verified X5 INT16 model
+    downloads, and fixes for the GCC 14 OpenCV input probe, X5 memory
+    accounting, and X5 DFL reduction near NMS boundaries.
 - Toolchain, runtime, and documentation improvements:
   - Fixed X5 YOLO split-concat export (`simplify=0`) and X5 benchmark CPU
     governor checks.
@@ -47,8 +49,10 @@ both bodies, so every in-file link keeps resolving.
     `docs/release/{x5,s}/models.yaml` and sample download scripts; fixed
     `ultralytics_yolo/runtime/python/run.sh` `format="rdk"` task
     auto-inference, hardened `qwen3_5-0_8b` BPU resource cleanup and CLI
-    validation, fixed broken runtime/conversion commands and README anchors
-    across samples, and updated root sample counts (`56` vision samples).
+    validation, enabled direct `python3 samples/vision/<sample>/model/download.py`
+    invocation across eight legacy vision downloaders, fixed broken
+    runtime/conversion commands and README anchors across samples, and
+    updated root sample counts (`56` vision samples).
 
 ## model-zoo-v2.0.1 — 2026-11-24
 
