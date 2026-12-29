@@ -1633,11 +1633,127 @@ def validate_sdk_official(record, variant, platform, sample_path, label):
         raise CatalogError(f'{label}: SDK series banner provenance mismatch')
 
 
+def validate_x5_multimodal_llm(record: dict[str, Any], variant: dict[str, Any],
+                               platform: dict[str, Any], sample_path: str, label: str) -> None:
+    """Validate the RDK X5 Qwen3.5-0.8B multimodal package (BPU ViT + CPU llama.cpp)."""
+    profile = variant['size']
+    if (record['domain'], record['task'], platform.get('platform')) != ('llm', 'vlm', 'x5'):
+        raise CatalogError(f'{label}: X5 multimodal official profile requires llm/vlm on x5')
+    if (record['id'], record['source'], record['family']) != ('qwen/qwen3-5-0-8b/vlm', 'qwen', 'qwen3-5-0-8b'):
+        raise CatalogError(f'{label}: X5 multimodal contract is scoped to qwen/qwen3-5-0-8b/vlm')
+    if profile != 'qwen3-5-0-8b-s8':
+        raise CatalogError(f'{label}: unknown X5 Qwen3.5-0.8B profile')
+    for field in ('artifact', 'accuracy', 'performance', 'reports'):
+        if field not in platform or platform[field] is not None:
+            raise CatalogError(f'{label}.{field} must be null; multimodal measurements are recorded separately')
+    paths = {
+        'model_manifest': f'{sample_path}/model/manifests/qwen3-5-0-8b-x5.json',
+        'board_result': f'{sample_path}/evaluator/board_results/qwen3-5-0-8b-x5.json',
+        'official_benchmark': f'{sample_path}/evaluator/official_benchmarks.json',
+    }
+    documents = {}
+    for key, expected in paths.items():
+        if platform.get(key) != expected:
+            raise CatalogError(f'{label}.{key} must be {expected}')
+        try:
+            documents[key] = json.loads((ROOT / expected).read_text(encoding='utf-8'))
+        except (OSError, ValueError) as error:
+            raise CatalogError(f'{label}.{key}: cannot read the X5 multimodal record') from error
+    manifest = require_mapping(documents['model_manifest'], label + '.model_manifest')
+    if (manifest.get('schema_version'), manifest.get('profile'), manifest.get('target'), manifest.get('scope')) != (
+            1, profile, 'x5', 'vlm'):
+        raise CatalogError(f'{label}: X5 multimodal artifact identity mismatch')
+    if (manifest.get('id'), manifest.get('model_size')) != ('qwen3-5-0-8b-s8-x5', '0.8B'):
+        raise CatalogError(f'{label}: X5 multimodal model id/size mismatch')
+    require_string(manifest.get('display_name'), label + '.model_manifest.display_name')
+    source = require_mapping(manifest.get('source'), label + '.source')
+    if (source.get('kind'), source.get('publisher'), source.get('sdk_version')) != (
+            'x5-multimodal', 'D-Robotics', 'RDK OS 3.5.0'):
+        raise CatalogError(f'{label}: expected RDK X5 multimodal provenance')
+    if source.get('model_id') != 'Qwen/Qwen3.5-0.8B' or source.get('revision') is not None:
+        raise CatalogError(f'{label}: preserve the upstream Qwen3.5-0.8B model identity')
+    if source.get('license') != record.get('license'):
+        raise CatalogError(f'{label}: official model license mismatch')
+    conversion = require_mapping(manifest.get('conversion'), label + '.conversion')
+    if (conversion.get('status'), conversion.get('march'), conversion.get('cores')) != (
+            'official-precompiled', 'bayes-e', 1):
+        raise CatalogError(f'{label}: expected RDK X5 bayes-e precompiled profile')
+    require_string(conversion.get('compiler'), label + '.conversion.compiler')
+    require_string(conversion.get('precision_policy'), label + '.conversion.precision_policy')
+    if (conversion.get('prefill_chunk_size'), conversion.get('context_length')) != (512, 4096):
+        raise CatalogError(f'{label}: compiled chunk/context mismatch')
+    if variant.get('input') != {'kind': 'image-text', 'context_length': 4096, 'prefill_chunk_size': 512, 'image_resolution': [448, 448]}:
+        raise CatalogError(f'{label}: input must match the compiled image-text profile')
+    runtime = require_mapping(manifest.get('runtime'), label + '.runtime')
+    if (runtime.get('type'), runtime.get('entrypoint'), runtime.get('vision_companion_required')) != (
+            'llama.cpp + X5 BPU', 'runtime/cpp/run.sh', False):
+        raise CatalogError(f'{label}: expected llama.cpp + X5 BPU runtime')
+    require_string(runtime.get('version'), label + '.runtime.version')
+    names, roles = set(), set()
+    for asset in require_list(manifest.get('files'), label + '.files'):
+        name = require_string(asset.get('name'), label + '.file.name')
+        if PurePosixPath(name).name != name or name in ('.', '..') or name in names:
+            raise CatalogError(f'{label}: duplicate or unsafe artifact filename')
+        names.add(name)
+        roles.add(asset.get('role'))
+        require_positive_int(asset.get('bytes'), label + '.file.bytes')
+        if not SHA256_RE.fullmatch(str(asset.get('sha256', ''))) or asset.get('crc_verified') is not True:
+            raise CatalogError(f'{label}: each X5 multimodal file needs its full SHA256 and CRC check')
+    if not {'language-gguf', 'vision-cpu-fallback', 'vision-bpu'} <= roles:
+        raise CatalogError(f'{label}: incomplete X5 multimodal model package')
+    availability = require_mapping(manifest.get('availability'), label + '.availability')
+    filename = 'qwen3.5-0.8b-rdk-x5.zip'
+    base = f'{ARCHIVE_BASE}/rdk_x5/qwen3_5-0_8b'
+    if (availability.get('kind'), availability.get('name'), availability.get('package_url'),
+        availability.get('checksums_url')) != ('web-oss', filename, f'{base}/{filename}', f'{base}/SHA256SUMS'):
+        raise CatalogError(f'{label}: expected the canonical Web OSS X5 ZIP package')
+    require_positive_int(availability.get('size_bytes'), label + '.availability.size_bytes')
+    verification = require_mapping(availability.get('verification'), label + '.availability.verification')
+    if not SHA256_RE.fullmatch(str(availability.get('sha256', ''))) or (
+            verification.get('status'), verification.get('method'), verification.get('zip_crc')) != (
+            'verified', 'anonymous-https-full-sha256', 'passed'):
+        raise CatalogError(f'{label}: X5 multimodal ZIP needs full anonymous HTTPS SHA256 and CRC verification')
+    require_string(verification.get('checked_at'), label + '.availability.verification.checked_at')
+    board = require_mapping(documents['board_result'], label + '.board_result')
+    if (board.get('model'), board.get('target'), board.get('status'), manifest.get('board_tests')) != (
+            manifest.get('id'), 'x5', 'measured', 'measured'):
+        raise CatalogError(f'{label}: X5 multimodal board status must be measured')
+    for field in ('ttft_ms', 'decode_tokens_per_second', 'vision_encode_ms', 'peak_memory_bytes'):
+        if require_number(board.get(field), label + '.board_result.' + field) <= 0:
+            raise CatalogError(f'{label}: measured board {field} must be positive')
+    if board.get('generation_checks') != 'passed':
+        raise CatalogError(f'{label}: measured board generation_checks must be passed')
+    require_string(board.get('environment'), label + '.board_result.environment')
+    benchmarks = require_mapping(documents['official_benchmark'], label + '.official_benchmark')
+    reference = require_mapping(benchmarks.get('profiles', {}).get(profile), label + '.benchmark.profile')
+    conditions = require_mapping(reference.get('source'), label + '.benchmark.source')
+    if (conditions.get('publisher'), conditions.get('hardware'), conditions.get('runtime_concurrency'),
+        conditions.get('memory_scope'), conditions.get('mode')) != (
+            'D-Robotics', 'RDK X5', 1, 'linux-plus-ion', 'standard'):
+        raise CatalogError(f'{label}: preserve single-request RDK X5 benchmark conditions')
+    _require_https(conditions.get('url'), label + '.benchmark.source.url')
+    metrics = require_mapping(reference.get('metrics'), label + '.benchmark.metrics')
+    for field in ('ttft_ms', 'decode_tokens_per_second', 'vision_ms', 'memory_gb'):
+        if require_number(metrics.get(field), label + '.benchmark.' + field) <= 0:
+            raise CatalogError(f'{label}: benchmark {field} must be positive')
+    if metrics.get('ppl') is not None:
+        raise CatalogError(f'{label}: official summary metric ppl must remain null')
+    cover = require_mapping(record.get('official_cover'), label + '.official_cover')
+    expected_cover = f'model_zoo_web/release/assets/official-oellm/{record["family"]}.png'
+    if cover.get('file') != expected_cover or cover.get('provenance') != expected_cover.removesuffix('.png') + '.json':
+        raise CatalogError(f'{label}: X5 multimodal model needs its own reviewed banner')
+    provenance = json.loads((ROOT / cover['provenance']).read_text(encoding='utf-8'))
+    if provenance.get('family') != record['family'] or provenance.get('sha256') != hashlib.sha256((ROOT / expected_cover).read_bytes()).hexdigest():
+        raise CatalogError(f'{label}: X5 multimodal banner provenance mismatch')
+
+
 def validate_official_llm(record: dict[str, Any], variant: dict[str, Any],
                           platform: dict[str, Any], sample_path: str, label: str) -> None:
     """Vendor packages have published metrics, with local board results kept separate."""
     if sample_path == 'samples/llm/oellm':
         return validate_sdk_official(record, variant, platform, sample_path, label)
+    if sample_path == 'samples/llm/qwen3_5-0_8b':
+        return validate_x5_multimodal_llm(record, variant, platform, sample_path, label)
     profile = variant['size']
     if (record['domain'], record['task'], platform.get('platform')) != ('llm', 'text-generation', 's600'):
         raise CatalogError(f'{label}: official LLM packages are S600 text-generation profiles')

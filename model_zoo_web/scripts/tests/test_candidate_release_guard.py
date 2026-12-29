@@ -39,6 +39,10 @@ class CandidateReleaseGuardTest(unittest.TestCase):
                             self.assertIn((model["domain"], model["task"]),
                                           {("llm", "text-gen"), ("llm", "vlm"), ("speech", "asr")})
                             self.assertEqual(platform["platform"], "s600")
+                        elif model["sample_path"] == "samples/llm/qwen3_5-0_8b":
+                            self.assertEqual(platform["status"], "official")
+                            self.assertEqual((model["domain"], model["task"], platform["platform"]),
+                                             ("llm", "vlm", "x5"))
                         else:
                             self.assertEqual((model["domain"], model["task"], platform["platform"]),
                                              ("llm", "text-generation", "s600"))

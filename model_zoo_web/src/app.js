@@ -28,12 +28,14 @@
     'video-cls':    { key: 'video-cls',  domain: 'vision',     zh: '视频分类',   en: 'Video classification' },
     '文本生成':     { key: 'text-gen',   domain: 'llm',        zh: '文本生成',   en: 'Text generation' },
     '视觉语言模型': { key: 'vlm',        domain: 'multimodal', zh: '视觉语言模型', en: 'Vision-language model' },
+    '开放词汇检测': { key: 'ov-detect',  domain: 'multimodal', zh: '开放词汇检测', en: 'Open-vocabulary detection' },
     'similarity':   { key: 'similarity', domain: 'multimodal', zh: '图文匹配',   en: 'Image-text similarity' },
     '语音识别':     { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
     'asr':          { key: 'asr',        domain: 'audio',      zh: '语音识别',   en: 'Speech recognition' },
   };
 
   TASK_MAP['语义分割'] = TASK_MAP['semantic-segmentation'] = TASK_MAP.semseg;
+  TASK_MAP['ov-detect'] = TASK_MAP['open-vocabulary-object-detection'] = TASK_MAP['开放词汇检测'];
 
   const DOMAINS = [
     { id: 'vision',     zh: '计算机视觉', en: 'Computer Vision', color: '#2563eb' },
@@ -210,7 +212,9 @@
     const src = (m.upstreamModelUrl || '').toLowerCase();
     if (cid.startsWith('ultralytics') || cid.startsWith('yolov5')) return 'Ultralytics';
     if (cid.startsWith('yoloe')) return 'THU-MIG · YOLOE';
+    if (cid.startsWith('sddf')) return 'Zh1fen · CVPR 2026';
     if (cid.startsWith('gemma')) return 'Google · OellmRuntime';
+    if (cid === 'qwen/qwen3-5-0-8b/vlm') return 'Alibaba Qwen · X5 BPU';
     if (cid.startsWith('qwen')) return 'Alibaba Qwen · OellmRuntime';
     if (cid.startsWith('microsoft/phi')) return 'Microsoft · OellmRuntime';
     if (cid.startsWith('opengvlab')) return 'OpenGVLab · OellmRuntime';
@@ -275,6 +279,7 @@
     const raw = String(
       asset.precisionPolicy || asset.benchmark?.precision || asset.benchmark?.precisionPolicy || ''
     ).toLowerCase();
+    if (raw.includes('s8') && raw.includes('vit')) return 'S8 + BPU ViT';
     if (/\bw4\b/.test(raw)) return 'W4';
     if (/\bw8\b/.test(raw)) return 'W8';
     if (raw.includes('fp16')) return 'FP16';
@@ -665,7 +670,8 @@
     let benchNote = t('benchNoteBoard');
 
     if (isOfficial) {
-      benchNote = t('benchNoteSdk');
+      const isX5Official = asset.releasePlatform === 'X5';
+      benchNote = isX5Official ? t('benchNoteBoard') : t('benchNoteSdk');
       const m = asset.officialBenchmark?.metrics || {};
       const src = asset.officialBenchmark?.source || {};
       const decodeText = m.decode_tokens_per_second != null
@@ -684,8 +690,10 @@
         <div class="inst-kpi"><div class="inst-kpi-lbl">${fourthLbl}</div><strong>${fourthVal}</strong><small>${fourthSub}</small></div>
       </div>`;
 
-      accHTML = `<div class="inst-acc-hd"><h3>OellmRuntime</h3></div>
-        <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>SDK v${esc(src.sdk_version || '2.0.0')}</small></div>
+      const rtHeading = isX5Official ? (asset.deployment?.runtime || 'llama.cpp + X5 BPU') : 'OellmRuntime';
+      const sdkSub = src.sdk_version ? (/^RDK\s/i.test(src.sdk_version) ? src.sdk_version : `SDK v${src.sdk_version}`) : 'SDK v2.0.0';
+      accHTML = `<div class="inst-acc-hd"><h3>${esc(rtHeading)}</h3></div>
+        <div class="acc-tile"><span>PRECISION</span><strong>${esc(getPrecisionLabel(asset))}</strong><small>${esc(sdkSub)}</small></div>
         <div class="acc-tile"><span>PACKAGE SIZE</span><strong class="is-accent">${primaryFile ? fmtBytes(primaryFile.sizeBytes) : '—'}</strong><small>${esc((primaryFile?.format || 'zip').toUpperCase())}</small></div>`;
     } else if ((isReleased || asset.releaseStatus === 'converted') && perfList.length) {
       const latObj = perfList.find(p => p.metric === 'latency' && (p.concurrency || 1) === state.conc)
@@ -791,8 +799,8 @@
     }
     const qsSteps = buildQuickStartSteps(asset);
     const docs = (state.lang === 'en' && asset.documentsEn) ? asset.documentsEn : asset.documents;
-    const statusClass = isOfficial ? 'is-sdk' : isReleased ? 'is-ok' : 'is-conv';
-    const statusText = isOfficial ? t('statusSdk') : isReleased ? t('statusVerified') : t('statusConv');
+    const statusClass = isOfficial ? (asset.releasePlatform === 'X5' ? 'is-ok' : 'is-sdk') : isReleased ? 'is-ok' : 'is-conv';
+    const statusText = isOfficial ? (asset.releasePlatform === 'X5' ? t('statusVerified') : t('statusSdk')) : isReleased ? t('statusVerified') : t('statusConv');
 
     return `<div class="detail-shell">
       <nav class="breadcrumb">

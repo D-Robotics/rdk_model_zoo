@@ -1,0 +1,133 @@
+diff --git a/tools/mtmd/CMakeLists.txt b/tools/mtmd/CMakeLists.txt
+index 273c514..3b2a7f2 100644
+--- a/tools/mtmd/CMakeLists.txt
++++ b/tools/mtmd/CMakeLists.txt
+@@ -29,6 +29,8 @@ set(MTMD_CORE_SOURCES
+     mtmd-impl.h
+     mtmd-model.h
+     mtmd-graph.h
++    mtmd-bpu.cpp
++    mtmd-bpu.h
+ )
+ 
+ if (MTMD_VIDEO)
+@@ -130,6 +132,14 @@ target_link_libraries     (mtmd PRIVATE Threads::Threads vendor::hash vendor::mi
+ target_include_directories(mtmd PUBLIC  .)
+ target_compile_features   (mtmd PRIVATE cxx_std_17)
+ 
++option(MTMD_BPU "mtmd: RDK X5 BPU vision encoder for Qwen3.5 (needs the hobot-dnn headers)" OFF)
++if (MTMD_BPU)
++    set(MTMD_BPU_INCLUDE "/usr/include" CACHE PATH "directory that contains dnn/hb_dnn.h")
++    target_include_directories(mtmd PRIVATE ${MTMD_BPU_INCLUDE})
++    target_compile_definitions(mtmd PRIVATE MTMD_USE_BPU)
++    target_link_libraries     (mtmd PRIVATE ${CMAKE_DL_LIBS})
++endif()
++
+ # for M_PI, set here because a unity batch can include <cmath> before the source that needs it
+ target_compile_definitions(mtmd PRIVATE _USE_MATH_DEFINES)
+ 
+diff --git a/tools/mtmd/mtmd-image.cpp b/tools/mtmd/mtmd-image.cpp
+index c69930f..40ff8bd 100644
+--- a/tools/mtmd/mtmd-image.cpp
++++ b/tools/mtmd/mtmd-image.cpp
+@@ -1,4 +1,5 @@
+ #include "mtmd-image.h"
++#include "mtmd-bpu.h"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -904,6 +905,19 @@ mtmd_image_preproc_out mtmd_image_preprocessor_qwen3vl::preprocess_video_frame(c
+     });
+ }
+ 
++mtmd_image_preproc_out mtmd_image_preprocessor_qwen3vl::preprocess(const mtmd_image_u8 & img) const {
++    const mtmd_bpu_vit * bpu = mtmd_bpu_vit::get();
++    if (!bpu) {
++        return mtmd_image_preprocessor_dyn_size::preprocess(img);
++    }
++    const auto size = bpu->pick_size(img.get_size().width, img.get_size().height);
++    mtmd_image_u8 resized_image;
++    img_tool::resize(img, resized_image, mtmd_image_size{size.first, size.second}, hparams.image_resize_algo, PAD_NONE);
++    mtmd_image_preproc_out output;
++    output.append(hparams, resized_image, true);
++    return output;
++}
++
+ mtmd_image_preproc_out mtmd_image_preprocessor_qwen3vl::resize_to(const mtmd_image_u8 & img, const mtmd_image_size & size) const {
+     mtmd_image_u8 resized_image;
+     img_tool::resize(img, resized_image, size,
+diff --git a/tools/mtmd/mtmd-image.h b/tools/mtmd/mtmd-image.h
+index b11f001..82d9750 100644
+--- a/tools/mtmd/mtmd-image.h
++++ b/tools/mtmd/mtmd-image.h
+@@ -152,6 +152,8 @@ struct mtmd_image_preprocessor_kimik25 : mtmd_image_preprocessor {
+ // Qwen3-VL, same as dyn_size for images, video frames are sized as Qwen3VLVideoProcessor
+ struct mtmd_image_preprocessor_qwen3vl : mtmd_image_preprocessor_dyn_size {
+     using mtmd_image_preprocessor_dyn_size::mtmd_image_preprocessor_dyn_size;
++    // images go to a fixed size when the BPU encoder is active
++    mtmd_image_preproc_out preprocess(const mtmd_image_u8 & img) const override;
+     // the video helper sizes the frames (get_video_frame_size), they are only snapped to the grid
+     mtmd_image_preproc_out preprocess_video_frame(const mtmd_image_u8 & img) const override;
+     bool get_video_frame_size(int n_frames, int width, int height, mtmd_image_size & out) const override;
+diff --git a/tools/mtmd/mtmd-subcontext.cpp b/tools/mtmd/mtmd-subcontext.cpp
+index 42e6265..77f5382 100644
+--- a/tools/mtmd/mtmd-subcontext.cpp
++++ b/tools/mtmd/mtmd-subcontext.cpp
+@@ -2,6 +2,7 @@
+ #include "mtmd-graph.h"
+ #include "models/models.h"
+ #include "mtmd-audio.h"
++#include "mtmd-bpu.h"
+ 
+ #include "ggml.h"
+ #include "ggml-cpp.h"
+@@ -746,7 +747,15 @@ bool mtmd_subcontext::encode_batch(int n_threads, const mtmd_image_f32_batch * i
+     if (model.proj_type == PROJECTOR_TYPE_NEMOTRON_TRANSCRIBE) {
+         return mtmd_graph_nemotron_transcribe::encode_windows(this, model, &params);
+     }
+-    return encode(&params);
++    const int64_t t0 = ggml_time_ms();
++    const bool ok = encode(&params);
++    if (ok && model.proj_type == PROJECTOR_TYPE_QWEN3VL && !imgs_c_ptr->entries.empty()) {
++        const auto & img = imgs_c_ptr->entries[0];
++        mtmd_bpu_vit * bpu = mtmd_bpu_vit::get();
++        LOG_INF("vision: %dx%d image encoded on the %s in %.2f s\n", img.nx(), img.ny(),
++                bpu && bpu->supports(img.nx(), img.ny()) && imgs_c_ptr->entries.size() == 1 ? "BPU" : "CPU", (ggml_time_ms() - t0) / 1000.0);
++    }
++    return ok;
+ }
+ 
+ // persisted state slots of the gen-audio decoders and the streaming audio encoders
+@@ -1038,6 +1047,15 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
+         return false;
+     }
+ 
++    if (model.proj_type == PROJECTOR_TYPE_QWEN3VL && n_batch_cur == 1 && params->out_embd && !imgs.entries[0].is_placeholder()) {
++        const auto & img = imgs.entries[0];
++        mtmd_bpu_vit * bpu = mtmd_bpu_vit::get();
++        if (bpu && bpu->supports(img.nx(), img.ny()) &&
++            bpu->encode(img.get_ro_buf().data(), img.nx(), img.ny(), model.n_mmproj_embd(), *params->out_embd)) {
++            return true;
++        }
++    }
++
+     // if buffers are not allocated, we need to do a warmup run to allocate them
+     if (!is_allocated) {
+         warmup(*params->imgs);
+diff --git a/tools/mtmd/mtmd.cpp b/tools/mtmd/mtmd.cpp
+index 0be3e25..b7bb98f 100644
+--- a/tools/mtmd/mtmd.cpp
++++ b/tools/mtmd/mtmd.cpp
+@@ -1,3 +1,4 @@
++#include "mtmd-bpu.h"
+ #include "mtmd-subcontext.h"
+ #include "models/models.h"
+ #include "mtmd-impl.h"
+@@ -1123,6 +1124,7 @@ struct mtmd_context {
+                     img_beg = "<|vision_start|>";
+                     img_end = "<|vision_end|>";
+                     image_preproc = std::make_unique<mtmd_image_preprocessor_qwen3vl>(models.v.get());
++                    mtmd_bpu_vit::get(); // load the BPU models now, not on the first image
+                 } break;
+             case PROJECTOR_TYPE_QWEN2VL:
+             case PROJECTOR_TYPE_QWEN25VL:

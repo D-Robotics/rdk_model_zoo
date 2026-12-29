@@ -392,6 +392,7 @@ const taskMetadata = {
   embed: { id: 'image-embedding', label: '视觉特征提取', description: '图像向量与局部特征提取模型' },
   depth: { id: 'monocular-depth-estimation', label: '深度估计', description: '单张图像的相对深度估计模型' },
   obb: { id: 'object-detection', label: '旋转框检测', description: '旋转框目标检测模型' },
+  'ov-detect': { id: taskRegistry.tasks['ov-detect'].facet_id, label: taskRegistry.tasks['ov-detect'].label_zh, description: '开放词汇目标检测模型' },
 };
 
 // Derive labels and facet IDs for registered accuracy profiles without a custom description.

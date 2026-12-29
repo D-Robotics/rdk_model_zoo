@@ -1,0 +1,4952 @@
+{
+  "schema_version": 1,
+  "generated_from_run": "sddf-l-x5-eac09ca10415",
+  "generated_at": "2026-12-30T00:43:23+08:00",
+  "model": {
+    "sample": "sddf",
+    "family": "sddf",
+    "task": "ov-detect",
+    "size": "l"
+  },
+  "target": {
+    "platform": "x5",
+    "march": "bayes-e"
+  },
+  "toolchain": {
+    "hbdk": "3.49.15",
+    "hb_mapper": "1.24.3",
+    "horizon_nn": "1.1.0",
+    "runtime": "3.15.55.0"
+  },
+  "io": {
+    "inputs": [
+      {
+        "name": "images",
+        "shape": [
+          1,
+          3,
+          640,
+          640
+        ],
+        "dtype": "float32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "logits_8",
+        "shape": [
+          1,
+          80,
+          80,
+          87
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "logits_16",
+        "shape": [
+          1,
+          40,
+          40,
+          87
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "logits_32",
+        "shape": [
+          1,
+          20,
+          20,
+          87
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "dist_8",
+        "shape": [
+          1,
+          80,
+          80,
+          64
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "dist_16",
+        "shape": [
+          1,
+          40,
+          40,
+          64
+        ],
+        "dtype": "float32"
+      },
+      {
+        "name": "dist_32",
+        "shape": [
+          1,
+          20,
+          20,
+          64
+        ],
+        "dtype": "float32"
+      }
+    ]
+  },
+  "quantization": {
+    "summary": {
+      "total_nodes": 508,
+      "unit_counts": {
+        "BPU": 508
+      },
+      "dtype_counts": {
+        "int8": 347,
+        "int16": 161
+      },
+      "measured_nodes": 455,
+      "weakest_node": {
+        "name": "sf_keep_row_8",
+        "type": "HzSElementwiseSub",
+        "cosine": 0.441978
+      },
+      "weakest_nodes": [
+        {
+          "name": "sf_keep_row_8",
+          "type": "HzSElementwiseSub",
+          "cosine": 0.441978
+        },
+        {
+          "name": "numerator_sum_32",
+          "type": "HzSQuantizedConv",
+          "cosine": 0.861635
+        },
+        {
+          "name": "local_square_norm_16",
+          "type": "HzSQuantizedReduceSum",
+          "cosine": 0.870466
+        },
+        {
+          "name": "local_clamped_norm_16",
+          "type": "HzLut2Layer",
+          "cosine": 0.870466
+        },
+        {
+          "name": "norm_sum_32",
+          "type": "HzSQuantizedConv",
+          "cosine": 0.876974
+        }
+      ],
+      "cosine_percentiles": {
+        "p10": 0.957725,
+        "median": 0.989625
+      }
+    },
+    "nodes": [
+      {
+        "name": "HZ_PREPROCESS_FOR_images",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedPreprocess",
+        "cosine": 0.999929,
+        "threshold": 127.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stem/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999942,
+        "threshold": 1.02122,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stem/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999304,
+        "threshold": 32.552,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.995964,
+        "threshold": 18.2485,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.995786,
+        "threshold": 50.3726,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.996529,
+        "threshold": 41.8626,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.991455,
+        "threshold": 53.4236,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.989386,
+        "threshold": 14.6091,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.989956,
+        "threshold": 14.6091,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.981472,
+        "threshold": 16.3841,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988451,
+        "threshold": 7.16052,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.993484,
+        "threshold": 8.45158,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.0/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.994892,
+        "threshold": 5.98235,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982339,
+        "threshold": 12.1003,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.985749,
+        "threshold": 11.5126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984565,
+        "threshold": 6.19991,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.985154,
+        "threshold": 17.2024,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.1/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.994488,
+        "threshold": 7.52483,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988261,
+        "threshold": 14.2235,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.974274,
+        "threshold": 5.78516,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.966943,
+        "threshold": 2.4839,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.988581,
+        "threshold": 24.8322,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/blocks.2/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.99383,
+        "threshold": 23.4581,
+        "dtype": "int8"
+      },
+      {
+        "name": "...1/stage1.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...1/stage1.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...1.1/blocks.0/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...1.1/blocks.1/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.993737,
+        "threshold": 14.6091,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988444,
+        "threshold": 27.1232,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage1/stage1.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.974446,
+        "threshold": 7.9234,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.992432,
+        "threshold": 4.13642,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.994902,
+        "threshold": 7.93113,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.989667,
+        "threshold": 5.63631,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.992576,
+        "threshold": 24.2148,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.992565,
+        "threshold": 22.5472,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991561,
+        "threshold": 22.5472,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.977357,
+        "threshold": 13.6255,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991696,
+        "threshold": 8.59376,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.984986,
+        "threshold": 12.2603,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.0/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.990361,
+        "threshold": 6.3734,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991919,
+        "threshold": 6.13722,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.982888,
+        "threshold": 10.8689,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.989248,
+        "threshold": 4.5164,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.981238,
+        "threshold": 6.89525,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.1/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.989609,
+        "threshold": 4.71371,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.993034,
+        "threshold": 5.95877,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.972025,
+        "threshold": 12.8986,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.978899,
+        "threshold": 12.0872,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.969801,
+        "threshold": 9.07842,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.2/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.986339,
+        "threshold": 7.54945,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.3/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991729,
+        "threshold": 9.17103,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.3/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.966368,
+        "threshold": 11.2002,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.3/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.968021,
+        "threshold": 5.01083,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.3/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.96322,
+        "threshold": 7.9661,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.3/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.984343,
+        "threshold": 5.96417,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.4/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991497,
+        "threshold": 9.3563,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.4/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.967027,
+        "threshold": 9.20803,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.4/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.965266,
+        "threshold": 3.91856,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.4/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.966315,
+        "threshold": 9.09692,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.4/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.983296,
+        "threshold": 7.38617,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.5/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990202,
+        "threshold": 11.914,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.5/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.955415,
+        "threshold": 10.1693,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.5/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.955345,
+        "threshold": 5.61268,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.5/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.959575,
+        "threshold": 30.6102,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/blocks.5/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.975704,
+        "threshold": 28.4408,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2/stage2.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2/stage2.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2.1/blocks.0/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2.1/blocks.1/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2.1/blocks.2/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2.1/blocks.3/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...2.1/blocks.4/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.984155,
+        "threshold": 22.5472,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.979581,
+        "threshold": 22.3055,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage2/stage2.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.962873,
+        "threshold": 10.1952,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982949,
+        "threshold": 4.79186,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.974015,
+        "threshold": 9.09899,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.970118,
+        "threshold": 6.62452,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.952205,
+        "threshold": 35.7614,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.951031,
+        "threshold": 28.1543,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986179,
+        "threshold": 28.1543,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.948117,
+        "threshold": 15.1613,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.972259,
+        "threshold": 7.80602,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.960103,
+        "threshold": 8.04213,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.0/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.964012,
+        "threshold": 5.92779,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986762,
+        "threshold": 6.92899,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.951585,
+        "threshold": 13.1137,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.975614,
+        "threshold": 6.03251,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.953267,
+        "threshold": 8.92544,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.1/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.960766,
+        "threshold": 5.28257,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.987847,
+        "threshold": 7.38189,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.95958,
+        "threshold": 12.5652,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.972407,
+        "threshold": 5.38009,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.948959,
+        "threshold": 9.37426,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.2/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.95942,
+        "threshold": 5.35025,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.3/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988843,
+        "threshold": 8.11514,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.3/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.941754,
+        "threshold": 12.8133,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.3/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.96141,
+        "threshold": 5.05324,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.3/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.946574,
+        "threshold": 8.74585,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.3/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.958773,
+        "threshold": 5.60491,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.4/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991312,
+        "threshold": 9.0159,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.4/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.935266,
+        "threshold": 13.739,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.4/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.958551,
+        "threshold": 5.34086,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.4/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.93902,
+        "threshold": 11.5649,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.4/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.957763,
+        "threshold": 7.63989,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.5/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988727,
+        "threshold": 10.8068,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.5/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.924766,
+        "threshold": 13.9076,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.5/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.948609,
+        "threshold": 7.16807,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.5/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.951273,
+        "threshold": 30.8577,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/blocks.5/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.961757,
+        "threshold": 22.874,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3/stage3.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3/stage3.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3.1/blocks.0/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3.1/blocks.1/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3.1/blocks.2/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3.1/blocks.3/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...3.1/blocks.4/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.9577,
+        "threshold": 28.1543,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982957,
+        "threshold": 23.2342,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage3/stage3.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.953748,
+        "threshold": 14.2851,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986469,
+        "threshold": 6.38235,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.969754,
+        "threshold": 12.0074,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.962763,
+        "threshold": 7.24204,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.950776,
+        "threshold": 30.9559,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.948221,
+        "threshold": 30.8798,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988503,
+        "threshold": 30.8798,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.962917,
+        "threshold": 15.8617,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.987538,
+        "threshold": 8.69235,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.973119,
+        "threshold": 14.9134,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.0/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.974166,
+        "threshold": 8.2736,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991509,
+        "threshold": 10.7684,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.970482,
+        "threshold": 12.3908,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.987081,
+        "threshold": 6.41319,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.975327,
+        "threshold": 17.4307,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.1/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.975967,
+        "threshold": 14.9406,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.993907,
+        "threshold": 15.6089,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.970797,
+        "threshold": 12.3024,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.985762,
+        "threshold": 6.66963,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.984146,
+        "threshold": 30.3836,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/blocks.2/Add",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.983912,
+        "threshold": 26.9782,
+        "dtype": "int8"
+      },
+      {
+        "name": "...4/stage4.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...4/stage4.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...4.1/blocks.0/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...4.1/blocks.1/Add_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.971945,
+        "threshold": 30.8798,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983435,
+        "threshold": 28.4928,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.982362,
+        "threshold": 14.9216,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.996798,
+        "threshold": 14.8186,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.997532,
+        "threshold": 38.1049,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/poolings/MaxPool",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedMaxPool",
+        "cosine": 0.998348,
+        "threshold": 39.7126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/poolings_1/MaxPool",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedMaxPool",
+        "cosine": 0.998348,
+        "threshold": 39.7126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/poolings_2/MaxPool",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedMaxPool",
+        "cosine": 0.998263,
+        "threshold": 39.7126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.998179,
+        "threshold": 39.7126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.992461,
+        "threshold": 39.7126,
+        "dtype": "int8"
+      },
+      {
+        "name": "/backbone/stage4/stage4.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.977896,
+        "threshold": 18.0913,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/upsample_layers.0/Resize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedResizeUpsample",
+        "cosine": 0.977966,
+        "threshold": 9.3646,
+        "dtype": "int8"
+      },
+      {
+        "name": "..._layers.0/Resize_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...onv/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.964353,
+        "threshold": 9.3646,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.978836,
+        "threshold": 6.69695,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.959731,
+        "threshold": 16.5047,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.955569,
+        "threshold": 10.844,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984317,
+        "threshold": 10.844,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.967332,
+        "threshold": 13.0452,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984969,
+        "threshold": 6.88886,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.9669,
+        "threshold": 11.0458,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.985176,
+        "threshold": 5.53855,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.965837,
+        "threshold": 11.3736,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986049,
+        "threshold": 5.97901,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.967746,
+        "threshold": 8.0777,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982468,
+        "threshold": 4.84323,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.948035,
+        "threshold": 11.0702,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.981627,
+        "threshold": 6.0199,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.959473,
+        "threshold": 15.7363,
+        "dtype": "int8"
+      },
+      {
+        "name": "...n_layers.0/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...n_layers.0/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.961169,
+        "threshold": 10.844,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984415,
+        "threshold": 10.1085,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.0/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.978775,
+        "threshold": 9.76773,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/upsample_layers.1/Resize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedResizeUpsample",
+        "cosine": 0.978878,
+        "threshold": 7.82447,
+        "dtype": "int8"
+      },
+      {
+        "name": "..._layers.1/Resize_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...onv/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/Concat_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.973613,
+        "threshold": 7.82447,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982759,
+        "threshold": 7.82878,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.986564,
+        "threshold": 11.6785,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.986706,
+        "threshold": 11.6724,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984418,
+        "threshold": 11.6724,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.981864,
+        "threshold": 5.71947,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983421,
+        "threshold": 4.18307,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.984653,
+        "threshold": 9.36313,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.98136,
+        "threshold": 4.46373,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.966757,
+        "threshold": 7.39481,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.98248,
+        "threshold": 4.82684,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.977514,
+        "threshold": 14.7483,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.984376,
+        "threshold": 5.4223,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.970695,
+        "threshold": 15.8038,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.980921,
+        "threshold": 5.97447,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.992772,
+        "threshold": 34.1472,
+        "dtype": "int8"
+      },
+      {
+        "name": "...n_layers.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...n_layers.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.989625,
+        "threshold": 11.6724,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.981138,
+        "threshold": 12.6,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/top_down_layers.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.970695,
+        "threshold": 19.9109,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/downsample_layers.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990661,
+        "threshold": 3.74609,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/downsample_layers.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.990073,
+        "threshold": 10.8935,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/Concat_2",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.984471,
+        "threshold": 7.82447,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.974589,
+        "threshold": 7.82447,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.976822,
+        "threshold": 18.1968,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.977457,
+        "threshold": 17.5048,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982095,
+        "threshold": 17.5048,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.96778,
+        "threshold": 10.0783,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983,
+        "threshold": 7.28574,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.972867,
+        "threshold": 11.017,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983885,
+        "threshold": 7.63187,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.966791,
+        "threshold": 18.3363,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.985742,
+        "threshold": 9.93276,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.975427,
+        "threshold": 10.7497,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988212,
+        "threshold": 8.20977,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.952724,
+        "threshold": 24.2725,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.978076,
+        "threshold": 9.16581,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.980117,
+        "threshold": 22.5753,
+        "dtype": "int8"
+      },
+      {
+        "name": "...p_layers.0/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...p_layers.0/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.977717,
+        "threshold": 17.5048,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.987078,
+        "threshold": 16.7709,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.0/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.952564,
+        "threshold": 28.2811,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/downsample_layers.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983935,
+        "threshold": 5.83201,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/downsample_layers.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.96488,
+        "threshold": 13.3705,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/Concat_3",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.969557,
+        "threshold": 9.3646,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/main_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.977402,
+        "threshold": 9.3646,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/main_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.970829,
+        "threshold": 18.5571,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/Split",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Split",
+        "cosine": 0.969084,
+        "threshold": 13.4297,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.0/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.985661,
+        "threshold": 13.4297,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.0/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.97857,
+        "threshold": 16.4901,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.0/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.988817,
+        "threshold": 10.838,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.0/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.983616,
+        "threshold": 15.5306,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.1/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990147,
+        "threshold": 10.8881,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.1/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.985146,
+        "threshold": 13.6041,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.1/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.992932,
+        "threshold": 11.7463,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.1/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.988741,
+        "threshold": 12.6984,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.2/conv1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.99434,
+        "threshold": 9.1125,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.2/conv1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.982434,
+        "threshold": 12.3118,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.2/conv2/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990077,
+        "threshold": 7.61463,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/blocks.2/conv2/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.986902,
+        "threshold": 21.5275,
+        "dtype": "int8"
+      },
+      {
+        "name": "...p_layers.1/Split_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...p_layers.1/Split_output_1_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "...nv2/activate/Mul_output_0_calibrated_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/Concat",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "Concat",
+        "cosine": 0.980917,
+        "threshold": 13.4297,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/final_conv/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991503,
+        "threshold": 13.3314,
+        "dtype": "int8"
+      },
+      {
+        "name": "/neck/bottom_up_layers.1/final_conv/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.971108,
+        "threshold": 25.7207,
+        "dtype": "int8"
+      },
+      {
+        "name": "/GlobalAveragePool",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedGlobalAveragePool",
+        "cosine": 0.998812,
+        "threshold": 3.74609,
+        "dtype": "int8"
+      },
+      {
+        "name": "/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999542,
+        "threshold": 1.22279,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.0/embeddings.0.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990408,
+        "threshold": 3.74609,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.0/embeddings.0.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.97998,
+        "threshold": 10.9835,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.0/embeddings.0.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.98556,
+        "threshold": 7.49948,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.0/embeddings.0.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.922704,
+        "threshold": 131.719,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.0/embeddings.0.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.967129,
+        "threshold": 131.089,
+        "dtype": "int8"
+      },
+      {
+        "name": "/GlobalAveragePool_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedGlobalAveragePool",
+        "cosine": 0.998016,
+        "threshold": 5.83201,
+        "dtype": "int8"
+      },
+      {
+        "name": "/Conv_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999658,
+        "threshold": 1.33227,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.1/embeddings.1.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986439,
+        "threshold": 5.83201,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.1/embeddings.1.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.959593,
+        "threshold": 13.2812,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.1/embeddings.1.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986045,
+        "threshold": 7.40739,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.1/embeddings.1.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.9261,
+        "threshold": 111.161,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.1/embeddings.1.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.96842,
+        "threshold": 110.326,
+        "dtype": "int8"
+      },
+      {
+        "name": "/GlobalAveragePool_2",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedGlobalAveragePool",
+        "cosine": 0.997807,
+        "threshold": 6.6898,
+        "dtype": "int8"
+      },
+      {
+        "name": "/Conv_2",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986053,
+        "threshold": 2.07309,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.2/embeddings.2.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990603,
+        "threshold": 6.6898,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.2/embeddings.2.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.972242,
+        "threshold": 18.5114,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.2/embeddings.2.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.986448,
+        "threshold": 10.1528,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.2/embeddings.2.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.963521,
+        "threshold": 77.3637,
+        "dtype": "int8"
+      },
+      {
+        "name": "/embeddings.2/embeddings.2.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.983783,
+        "threshold": 70.9447,
+        "dtype": "int8"
+      },
+      {
+        "name": "local_square_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.928832,
+        "threshold": 63.5492,
+        "dtype": "int8"
+      },
+      {
+        "name": "local_square_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 0.923289,
+        "threshold": 4038.5,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_clamped_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.923289,
+        "threshold": 93875.3,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_inverse_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.995022,
+        "threshold": 93875.3,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_normalized_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.979946,
+        "threshold": 63.5492,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_square_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999839,
+        "threshold": 2.13458,
+        "dtype": "int8"
+      },
+      {
+        "name": "global_square_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 1.0,
+        "threshold": 4.55644,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_clamped_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 68.5528,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_inverse_norm_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 68.5528,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_normalized_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999542,
+        "threshold": 2.13458,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_sim_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999981,
+        "threshold": 0.263109,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_square_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.878311,
+        "threshold": 65.7899,
+        "dtype": "int8"
+      },
+      {
+        "name": "local_square_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 0.870466,
+        "threshold": 4328.32,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_clamped_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.870466,
+        "threshold": 126205.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_inverse_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.990002,
+        "threshold": 126205.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_normalized_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.990307,
+        "threshold": 65.7899,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_square_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999766,
+        "threshold": 1.70104,
+        "dtype": "int8"
+      },
+      {
+        "name": "global_square_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 1.0,
+        "threshold": 2.89353,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_clamped_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 97.4432,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_inverse_norm_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 97.4432,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_normalized_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999658,
+        "threshold": 1.70104,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_sim_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999988,
+        "threshold": 0.19067,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_square_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.96706,
+        "threshold": 84.2208,
+        "dtype": "int8"
+      },
+      {
+        "name": "local_square_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 0.966287,
+        "threshold": 7093.15,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_clamped_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.966287,
+        "threshold": 269450.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_inverse_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.975109,
+        "threshold": 269450.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "local_normalized_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.986358,
+        "threshold": 84.2208,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_square_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.985285,
+        "threshold": 0.901189,
+        "dtype": "int8"
+      },
+      {
+        "name": "global_square_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedReduceSum",
+        "cosine": 1.0,
+        "threshold": 0.812141,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_clamped_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 29.6974,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_inverse_norm_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 29.6974,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_normalized_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.986053,
+        "threshold": 0.901189,
+        "dtype": "int16"
+      },
+      {
+        "name": "global_sim_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.993076,
+        "threshold": 0.183745,
+        "dtype": "int16"
+      },
+      {
+        "name": "similarity_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999755,
+        "threshold": 0.391204,
+        "dtype": "int16"
+      },
+      {
+        "name": "centered_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999143,
+        "threshold": 0.899858,
+        "dtype": "int16"
+      },
+      {
+        "name": "scaled_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999143,
+        "threshold": 1.11923,
+        "dtype": "int16"
+      },
+      {
+        "name": "exp_attention_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999627,
+        "threshold": 1.95866,
+        "dtype": "int16"
+      },
+      {
+        "name": "gram_projection_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999948,
+        "threshold": 7.08979,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_gram_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.99944,
+        "threshold": 7.08979,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_cos_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999957,
+        "threshold": 7.08979,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_sum_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999793,
+        "threshold": 245.819,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_floor_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999793,
+        "threshold": 2153.62,
+        "dtype": "int16"
+      },
+      {
+        "name": "numerator_sum_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999994,
+        "threshold": 4.92981,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_inverse_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999966,
+        "threshold": 2153.62,
+        "dtype": "int16"
+      },
+      {
+        "name": "fused_cosine_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999968,
+        "threshold": 41.3449,
+        "dtype": "int16"
+      },
+      {
+        "name": "classification_scaled_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999999,
+        "threshold": 0.992384,
+        "dtype": "int16"
+      },
+      {
+        "name": "similarity_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.99974,
+        "threshold": 0.388025,
+        "dtype": "int16"
+      },
+      {
+        "name": "centered_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999465,
+        "threshold": 0.897521,
+        "dtype": "int16"
+      },
+      {
+        "name": "scaled_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999465,
+        "threshold": 1.17717,
+        "dtype": "int16"
+      },
+      {
+        "name": "exp_attention_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999387,
+        "threshold": 1.9469,
+        "dtype": "int16"
+      },
+      {
+        "name": "gram_projection_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999592,
+        "threshold": 7.00692,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_gram_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.995454,
+        "threshold": 7.00692,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_cos_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999873,
+        "threshold": 7.00692,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_sum_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.995858,
+        "threshold": 231.376,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_floor_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.995858,
+        "threshold": 1884.97,
+        "dtype": "int16"
+      },
+      {
+        "name": "numerator_sum_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999939,
+        "threshold": 5.47044,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_inverse_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999889,
+        "threshold": 1884.97,
+        "dtype": "int16"
+      },
+      {
+        "name": "fused_cosine_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999834,
+        "threshold": 40.3477,
+        "dtype": "int16"
+      },
+      {
+        "name": "classification_scaled_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999992,
+        "threshold": 0.992118,
+        "dtype": "int16"
+      },
+      {
+        "name": "similarity_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.995094,
+        "threshold": 0.372534,
+        "dtype": "int16"
+      },
+      {
+        "name": "centered_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.995988,
+        "threshold": 0.889879,
+        "dtype": "int16"
+      },
+      {
+        "name": "scaled_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.995989,
+        "threshold": 1.24798,
+        "dtype": "int16"
+      },
+      {
+        "name": "exp_attention_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.927808,
+        "threshold": 3.34233,
+        "dtype": "int16"
+      },
+      {
+        "name": "gram_projection_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.925935,
+        "threshold": 25.1195,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_gram_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.884877,
+        "threshold": 25.1195,
+        "dtype": "int16"
+      },
+      {
+        "name": "weighted_cos_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.882266,
+        "threshold": 25.1195,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_sum_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.876974,
+        "threshold": 1043.57,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_floor_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.876974,
+        "threshold": 4000.07,
+        "dtype": "int16"
+      },
+      {
+        "name": "numerator_sum_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.861635,
+        "threshold": 22.0922,
+        "dtype": "int16"
+      },
+      {
+        "name": "norm_inverse_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.997246,
+        "threshold": 4000.07,
+        "dtype": "int16"
+      },
+      {
+        "name": "fused_cosine_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.994356,
+        "threshold": 57.5903,
+        "dtype": "int16"
+      },
+      {
+        "name": "classification_scaled_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.999445,
+        "threshold": 0.987442,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_class_peak_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999998,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_saliency_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_max_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999995,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.997807,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.997784,
+        "threshold": 5.63272,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.997784,
+        "threshold": 5.63077,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "variable_1448_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 79.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 80.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_delta_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999954,
+        "threshold": 79.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_distance_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999954,
+        "threshold": 78.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_other_rows_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 1.0,
+        "threshold": 78.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_keep_row_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.441978,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_outside_row_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_suppress_other_rows_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_selected_row_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 12.4277,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_max_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999996,
+        "threshold": 24.0931,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 24.0931,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999331,
+        "threshold": 24.0931,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999328,
+        "threshold": 5.64733,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999328,
+        "threshold": 5.64538,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "variable_1450_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 79.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 80.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_y_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999954,
+        "threshold": 79.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_x_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999966,
+        "threshold": 79.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_dy_sq_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999844,
+        "threshold": 78.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_dx_sq_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999807,
+        "threshold": 79.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_sq_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999786,
+        "threshold": 6241.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999735,
+        "threshold": 9529.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_tempered_dist_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.925828,
+        "threshold": 97.6166,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_decay_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.998762,
+        "threshold": 5.49897,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_weighted_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 1.0,
+        "threshold": 0.960915,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_biased_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999975,
+        "threshold": 0.0009,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_8_reciprocal",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.994922,
+        "threshold": 0.995926,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_8_mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.994886,
+        "threshold": 0.998531,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_gate_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999733,
+        "threshold": 11.0903,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_residual_multiplier_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 1.000041,
+        "threshold": 0.999985,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_gated_feature_8",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.970234,
+        "threshold": 3.74609,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_class_peak_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999982,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_saliency_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 1.0,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_max_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999764,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.998768,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.998768,
+        "threshold": 5.11052,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999936,
+        "threshold": 5.10857,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 40.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 40.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_delta_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999986,
+        "threshold": 39.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_distance_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999986,
+        "threshold": 39.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_other_rows_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 1.0,
+        "threshold": 39.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_keep_row_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.897376,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_outside_row_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_suppress_other_rows_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_selected_row_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999988,
+        "threshold": 11.3967,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_max_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999727,
+        "threshold": 21.9784,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 21.9784,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999597,
+        "threshold": 21.9784,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999598,
+        "threshold": 5.11621,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.998534,
+        "threshold": 5.11426,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "variable_1452_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 38.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 40.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_y_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999986,
+        "threshold": 39.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_x_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999978,
+        "threshold": 39.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_dy_sq_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999968,
+        "threshold": 39.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_dx_sq_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999962,
+        "threshold": 39.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_sq_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999941,
+        "threshold": 1521.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999869,
+        "threshold": 2746.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_tempered_dist_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.919917,
+        "threshold": 52.4023,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_decay_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.998994,
+        "threshold": 5.49897,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_weighted_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 1.0,
+        "threshold": 0.960788,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_biased_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999962,
+        "threshold": 0.001949,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_16_reciprocal",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.995223,
+        "threshold": 0.995926,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_16_mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.99521,
+        "threshold": 1.00528,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_gate_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999791,
+        "threshold": 11.0903,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_residual_multiplier_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999954,
+        "threshold": 0.999985,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_gated_feature_16",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.951956,
+        "threshold": 5.83201,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_class_peak_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999224,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_saliency_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.888254,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_max_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.99884,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.996351,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.996348,
+        "threshold": 5.88949,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.980251,
+        "threshold": 5.88754,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "variable_1449_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 17.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 20.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_delta_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999954,
+        "threshold": 19.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_row_distance_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999954,
+        "threshold": 16.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_other_rows_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 1.0,
+        "threshold": 16.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_keep_row_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999411,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_outside_row_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_suppress_other_rows_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_selected_row_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999865,
+        "threshold": 9.60828,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_max_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 0.999319,
+        "threshold": 22.1396,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_max_value",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 22.1396,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_gap",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.998407,
+        "threshold": 22.1396,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_shifted",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.998406,
+        "threshold": 5.93551,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_bounded",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.985066,
+        "threshold": 5.93356,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_nonpeak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedBitShift",
+        "cosine": 1.0,
+        "threshold": 0.999969,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_nonpeak_Add_1",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_is_peak",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_ranked",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 1.0,
+        "threshold": 1.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "variable_1451_Requantize",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzRequantize",
+        "cosine": null,
+        "threshold": null,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32_first",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzQuantizedReduceMax",
+        "cosine": 1.0,
+        "threshold": 16.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_col_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 1.0,
+        "threshold": 20.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_y_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999954,
+        "threshold": 19.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_delta_x_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseSub",
+        "cosine": 0.999912,
+        "threshold": 19.0,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_dy_sq_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999784,
+        "threshold": 16.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_dx_sq_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.999784,
+        "threshold": 19.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_sq_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.99975,
+        "threshold": 361.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_distance_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999605,
+        "threshold": 530.0,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_tempered_dist_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.965462,
+        "threshold": 23.0217,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_decay_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.999258,
+        "threshold": 5.49897,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_weighted_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.888114,
+        "threshold": 0.959421,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_biased_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999991,
+        "threshold": 0.032625,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_32_reciprocal",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.995751,
+        "threshold": 0.995926,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_spatially_weighted_32_mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.995733,
+        "threshold": 1.05133,
+        "dtype": "int8"
+      },
+      {
+        "name": "sf_gate_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut2Layer",
+        "cosine": 0.999799,
+        "threshold": 11.0903,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_residual_multiplier_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseAdd",
+        "cosine": 0.999969,
+        "threshold": 0.999985,
+        "dtype": "int16"
+      },
+      {
+        "name": "sf_gated_feature_32",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSElementwiseMul",
+        "cosine": 0.970083,
+        "threshold": 6.6898,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.0/box_heads.0.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.965218,
+        "threshold": 5.59051,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.0/box_heads.0.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.972247,
+        "threshold": 13.3574,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.0/box_heads.0.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.951061,
+        "threshold": 8.05824,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.0/box_heads.0.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.959815,
+        "threshold": 20.1557,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.0/box_heads.0.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.971034,
+        "threshold": 19.5321,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.1/box_heads.1.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982684,
+        "threshold": 8.88,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.1/box_heads.1.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.986669,
+        "threshold": 14.5636,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.1/box_heads.1.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.974875,
+        "threshold": 10.7179,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.1/box_heads.1.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.979413,
+        "threshold": 20.2074,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.1/box_heads.1.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.982892,
+        "threshold": 20.197,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.2/box_heads.2.0/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.991233,
+        "threshold": 10.3622,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.2/box_heads.2.0/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.991156,
+        "threshold": 14.229,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.2/box_heads.2.1/conv/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.990745,
+        "threshold": 11.8457,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.2/box_heads.2.1/activate/Mul",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzLut",
+        "cosine": 0.992641,
+        "threshold": 17.4043,
+        "dtype": "int8"
+      },
+      {
+        "name": "regression_/box_heads.2/box_heads.2.2/Conv",
+        "on": "BPU",
+        "subgraph": 0,
+        "type": "HzSQuantizedConv",
+        "cosine": 0.99429,
+        "threshold": 17.2725,
+        "dtype": "int8"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "logits_8",
+        "cosine": 0.999999,
+        "l1_distance": 0.051837,
+        "l2_distance": 7.6e-05,
+        "chebyshev_distance": 0.179737
+      },
+      {
+        "name": "logits_16",
+        "cosine": 0.999992,
+        "l1_distance": 0.023572,
+        "l2_distance": 0.000134,
+        "chebyshev_distance": 1.350861
+      },
+      {
+        "name": "logits_32",
+        "cosine": 0.999445,
+        "l1_distance": 0.113317,
+        "l2_distance": 0.001659,
+        "chebyshev_distance": 3.819234
+      },
+      {
+        "name": "dist_8",
+        "cosine": 0.971033,
+        "l1_distance": 0.843333,
+        "l2_distance": 0.002088,
+        "chebyshev_distance": 13.771718
+      },
+      {
+        "name": "dist_16",
+        "cosine": 0.982892,
+        "l1_distance": 0.655941,
+        "l2_distance": 0.003417,
+        "chebyshev_distance": 11.877706
+      },
+      {
+        "name": "dist_32",
+        "cosine": 0.99429,
+        "l1_distance": 0.423947,
+        "l2_distance": 0.004513,
+        "chebyshev_distance": 11.481987
+      }
+    ]
+  },
+  "subgraphs": [
+    {
+      "name": "sddf_l_full_subgraph_0",
+      "perf": {
+        "fps": 11.46,
+        "latency_ms": 87.29,
+        "ddr_mb_per_frame": 382.954,
+        "bpu_ops_per_frame": 189775336200,
+        "core_number": 1,
+        "march": "B25E"
+      },
+      "intervals": {
+        "count": 44,
+        "interval_ms": 2.0,
+        "utilization": [
+          0.844,
+          0.822,
+          0.93,
+          0.74,
+          0.885,
+          0.896,
+          0.895,
+          0.911,
+          0.796,
+          0.832,
+          0.807,
+          0.89,
+          0.906,
+          0.663,
+          0.695,
+          0.757,
+          0.869,
+          0.731,
+          0.848,
+          0.943,
+          0.784,
+          0.834,
+          0.825,
+          0.723,
+          0.718,
+          0.895,
+          0.951,
+          0.809,
+          0.716,
+          0.733,
+          0.995,
+          0.642,
+          0.624,
+          0.878,
+          0.877,
+          0.879,
+          0.799,
+          0.684,
+          0.701,
+          0.717,
+          0.807,
+          0.645,
+          0.725,
+          0.523
+        ],
+        "load_bandwidth_mbs": [
+          618.0,
+          1674.0,
+          2904.0,
+          3554.0,
+          3175.0,
+          2055.0,
+          1755.0,
+          1965.0,
+          3009.0,
+          2585.0,
+          1532.0,
+          1709.0,
+          1597.0,
+          2907.0,
+          3675.0,
+          2659.0,
+          1676.0,
+          1882.0,
+          3323.0,
+          2592.0,
+          2748.0,
+          2862.0,
+          1388.0,
+          1856.0,
+          3026.0,
+          2290.0,
+          957.0,
+          1265.0,
+          1874.0,
+          2501.0,
+          2439.0,
+          2643.0,
+          3208.0,
+          3007.0,
+          2827.0,
+          2827.0,
+          3068.0,
+          4711.0,
+          5399.0,
+          3740.0,
+          3133.0,
+          3715.0,
+          3369.0,
+          2351.0
+        ],
+        "store_bandwidth_mbs": [
+          1743.0,
+          2949.0,
+          3464.0,
+          2167.0,
+          1877.0,
+          1972.0,
+          1598.0,
+          1673.0,
+          1782.0,
+          1198.0,
+          600.0,
+          507.0,
+          527.0,
+          1250.0,
+          1142.0,
+          693.0,
+          664.0,
+          1250.0,
+          2382.0,
+          2207.0,
+          2089.0,
+          1425.0,
+          558.0,
+          922.0,
+          877.0,
+          573.0,
+          939.0,
+          958.0,
+          1551.0,
+          2922.0,
+          3503.0,
+          3420.0,
+          3141.0,
+          2811.0,
+          2659.0,
+          2657.0,
+          2431.0,
+          1253.0,
+          1047.0,
+          2254.0,
+          2395.0,
+          2009.0,
+          1604.0,
+          1301.0
+        ]
+      }
+    }
+  ],
+  "aggregate": {
+    "latency_ms": 87.29,
+    "fps_derived": 11.46,
+    "ddr_mb_per_frame": 382.954,
+    "bpu_ops_per_frame": 189775336200,
+    "derivation": "latency = sum of subgraph latency; fps_derived = 1000 / latency (sequential subgraph execution assumption); values from hbdk static estimation, not board measurement"
+  },
+  "similarity_provenance": {
+    "stage": "ptq-simulation",
+    "method": "x86 quantized simulation vs float ONNX (hb_mapper makertbin)",
+    "calibration_samples": 48,
+    "source_log": "build/sddf-l/hb_mapper_makertbin.log"
+  },
+  "performance_provenance": {
+    "stage": "compiler-static-estimate",
+    "source": "makertbin-workdir",
+    "method": "hbdk-cc static latency estimate of the compiled release artifact",
+    "note": "Estimates describe the compiled artifact; on-board measurements live in the model benchmark."
+  },
+  "board_measurement": null,
+  "provenance": {
+    "artifact_sha256": "eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b",
+    "oe_html_sha256": "56b8ddbea21e7d05d2a90a8187ae0883a21b7c8c0fb09b13821739382d11c6ab",
+    "compiler_json_sha256": "ddc64f3c8634047903b075d40736d38811cd66af1e28ba9b5f5110261ee49386",
+    "makertbin_log_sha256": "06dc3802c1d9820852593882f51226230ac93d09262402f3f972558739b65033",
+    "quant_info_sha256": "72787190ff49de1d11540e543d9d6004fba9e20fd6e8fd4f42f55c43ae3a83d0",
+    "perf_reports": [
+      {
+        "name": "sddf_l_full_subgraph_0",
+        "sha256": "ddc64f3c8634047903b075d40736d38811cd66af1e28ba9b5f5110261ee49386"
+      }
+    ]
+  }
+}
