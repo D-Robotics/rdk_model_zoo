@@ -440,134 +440,145 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline> &pipelines,
   return true;
 }
 
+int online_threads() {
+  return std::max(1u, std::thread::hardware_concurrency());
+}
+
 } // namespace
 
 Options parse(int argc, char **argv) {
-  Options o;
-  auto &b = o.benchmark;
+  Options options;
+  auto &controls = options.benchmark;
   std::set<std::string> seen;
   bool timing_only = false;
   for (int i = 1; i < argc; ++i) {
-    std::string k = argv[i];
-    if (!seen.insert(k).second)
-      throw std::invalid_argument("Duplicate " + k);
-    if (k == "--no-save") {
-      o.save = false;
+    std::string key = argv[i];
+    if (!seen.insert(key).second)
+      throw std::invalid_argument("Duplicate " + key);
+    if (key == "--no-save") {
+      options.save = false;
       continue;
     }
-    if (k == "--benchmark") {
-      o.timing = true;
+    if (key == "--benchmark") {
+      options.timing = true;
       continue;
     }
     if (++i >= argc || !*argv[i] || std::string(argv[i]).rfind("--", 0) == 0)
-      throw std::invalid_argument("Missing value " + k);
-    std::string v = argv[i];
-    if (k == "--model-path")
-      o.model = v;
-    else if (k == "--test-img")
-      o.image = v;
-    else if (k == "--output")
-      o.output = v;
-    else if (k == "--opencv-threads" && v == "all")
-      b.opencv_threads = 0;
-    else if (k == "--runtime-source-sha256" || k == "--executable-sha256") {
-      if (v.size() != 64 ||
-          v.find_first_not_of("abcdefABCDEF0123456789") != std::string::npos)
-        throw std::invalid_argument("Invalid digest for " + k);
-      (k == "--runtime-source-sha256" ? b.runtime_source_sha256
-                                      : b.executable_sha256) = v;
+      throw std::invalid_argument("Missing value " + key);
+    std::string value = argv[i];
+    if (key == "--model-path")
+      options.model = value;
+    else if (key == "--test-img")
+      options.image = value;
+    else if (key == "--output")
+      options.output = value;
+    else if (key == "--opencv-threads" && value == "all")
+      controls.opencv_threads = 0;
+    else if (key == "--runtime-source-sha256" || key == "--executable-sha256") {
+      if (value.size() != 64 ||
+          value.find_first_not_of("abcdefABCDEF0123456789") !=
+              std::string::npos)
+        throw std::invalid_argument("Invalid digest for " + key);
+      (key == "--runtime-source-sha256" ? controls.runtime_source_sha256
+                                        : controls.executable_sha256) = value;
       timing_only = true;
-    } else if (k == "--json") {
-      b.json_path = v;
+    } else if (key == "--json") {
+      controls.json_path = value;
       timing_only = true;
     } else {
-      int n = 0;
-      auto end = v.data() + v.size();
+      int number = 0;
+      auto end = value.data() + value.size();
       // Reject trailing characters so values like 20ms cannot become 20 frames.
-      auto result = std::from_chars(v.data(), end, n);
+      auto result = std::from_chars(value.data(), end, number);
       if (result.ec != std::errc() || result.ptr != end ||
-          n < (k == "--warmup" ? 0 : 1))
-        throw std::invalid_argument("Invalid " + k);
-      if (k == "--opencv-threads") {
-        b.opencv_threads = n;
+          number < (key == "--warmup" ? 0 : 1))
+        throw std::invalid_argument("Invalid " + key);
+      if (key == "--opencv-threads") {
+        controls.opencv_threads = number;
         continue;
       }
       timing_only = true;
-      if (k == "--pipeline-streams" && n <= 2)
-        b.pipeline_streams = n;
-      else if (k == "--warmup")
-        b.warmup_frames = n;
-      else if (k == "--runs")
-        b.runs_per_round = n;
-      else if (k == "--rounds")
-        b.rounds = n;
+      if (key == "--pipeline-streams" && number <= 2)
+        controls.pipeline_streams = number;
+      else if (key == "--warmup")
+        controls.warmup_frames = number;
+      else if (key == "--runs")
+        controls.runs_per_round = number;
+      else if (key == "--rounds")
+        controls.rounds = number;
       else
-        throw std::invalid_argument("Unsupported " + k);
+        throw std::invalid_argument("Unsupported " + key);
     }
   }
   // Check mode conflicts after parsing so --benchmark can appear last.
-  if (o.image.empty() || o.model.empty() || (timing_only && !o.timing) ||
-      std::filesystem::path(o.output).extension() != ".png" ||
-      (o.timing && seen.count("--output")))
+  if (options.image.empty() || options.model.empty() ||
+      (timing_only && !options.timing) ||
+      std::filesystem::path(options.output).extension() != ".png" ||
+      (options.timing && seen.count("--output")))
     throw std::invalid_argument(
         "Expected model, image and compatible output options");
-  return o;
+  return options;
 }
 
-int execute(const Options &o) {
-  auto b = o.benchmark;
+cv::Mat load_image(const Options &options) {
   // Check the intended PNG or JSON destination before loading the model.
-  auto dest = o.timing ? b.json_path : o.output;
-  if (o.save && !dest.empty() &&
-      (std::filesystem::exists(dest) || std::filesystem::is_symlink(dest)))
-    throw std::invalid_argument("Output exists");
-  if (!o.save)
-    b.json_path.clear();
-  BenchmarkMeta meta;
-  meta.model_path = o.model;
-  meta.image_path = o.image;
-  meta.implementation = "native_cpp_yolo26_semseg";
-  meta.online_cpu_threads = std::max(1u, std::thread::hardware_concurrency());
-  if (b.opencv_threads)
-    meta.cpu_thread_policy = "fixed";
-  cv::setNumThreads(b.opencv_threads ? b.opencv_threads
-                                     : meta.online_cpu_threads);
-  meta.opencv_threads = cv::getNumThreads();
+  const auto &destination =
+      options.timing ? options.benchmark.json_path : options.output;
+  if (options.save && !destination.empty() &&
+      (std::filesystem::exists(destination) ||
+       std::filesystem::is_symlink(destination)))
+    throw std::invalid_argument("Output exists: " + destination);
 
-  // Decode once outside the timer. All streams read the same BGR frame.
-  auto image = cv::imread(o.image);
+  const int threads = options.benchmark.opencv_threads;
+  cv::setNumThreads(threads ? threads : online_threads());
+  auto image = cv::imread(options.image);
   if (image.empty())
-    throw std::invalid_argument("Unreadable image");
-  if (!o.timing) {
-    Yolo26SemSeg model(o.model);
-    auto labels = model.predict(image);
-    if (o.save && !cv::imwrite(o.output, labels))
-      throw std::runtime_error("PNG write failed");
-    return 0;
-  }
+    throw std::invalid_argument("Unreadable image: " + options.image);
+  return image;
+}
+
+void save_labels(const std::string &path, const cv::Mat &labels) {
+  if (!cv::imwrite(path, labels))
+    throw std::runtime_error("PNG write failed: " + path);
+}
+
+int benchmark(const Options &options, const cv::Mat &image) {
+  auto controls = options.benchmark;
+  if (!options.save)
+    controls.json_path.clear();
+
+  BenchmarkMeta meta;
+  meta.model_path = options.model;
+  meta.image_path = options.image;
+  meta.implementation = "native_cpp_yolo26_semseg";
+  meta.online_cpu_threads = online_threads();
+  if (controls.opencv_threads)
+    meta.cpu_thread_policy = "fixed";
+  meta.opencv_threads = cv::getNumThreads();
 
   // Each stream needs private SDK buffers because infer reuses them.
   std::vector<BenchmarkPipeline> streams;
-  for (int i = 0; i < b.pipeline_streams; i++) {
-    auto model = std::make_shared<Yolo26SemSeg>(o.model);
+  for (int i = 0; i < controls.pipeline_streams; i++) {
+    auto model = std::make_shared<Yolo26SemSeg>(options.model);
     streams.emplace_back(
-        [model, &image](StageTiming *t, size_t *count, std::string *) {
+        [model, &image](StageTiming *timing, size_t *count, std::string *) {
           using Clock = std::chrono::steady_clock;
           using Ms = std::chrono::duration<double, std::milli>;
           auto start = Clock::now();
           auto input = model->preprocess(image);
           auto pre = Clock::now();
-          // The infer interval includes NV12 upload, BPU execution and copy-out.
+          // The infer interval includes NV12 upload, BPU execution and
+          // copy-out.
           auto raw = model->infer(input);
           auto runtime = Clock::now();
           auto labels = model->postprocess(raw);
           auto end = Clock::now();
-          *t = {Ms(pre - start).count(), Ms(runtime - pre).count(),
-                Ms(end - runtime).count(), Ms(end - start).count()};
+          *timing = {Ms(pre - start).count(), Ms(runtime - pre).count(),
+                     Ms(end - runtime).count(), Ms(end - start).count()};
           *count = labels.total();
           return true;
         });
   }
-  return run_benchmark(streams, b, 640 * 640, meta) ? 0 : 1;
+  return run_benchmark(streams, controls, 640 * 640, meta) ? 0 : 1;
 }
 } // namespace yolo

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Look up the selected deployment artifact in the shared release manifest."""
 
 from utils.py_utils.assets import resolve_asset

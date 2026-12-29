@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """ADE20K inference with a batch-one NV12 image and stride-eight logits."""
 
 import math
@@ -7,9 +10,9 @@ import numpy as np
 from collections.abc import Mapping
 from utils.py_utils.runtime_meta import canonicalise_dtype
 from utils.py_utils.image import bgr_to_nv12_planes
+from utils.py_utils.platforms import resolve_target
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
-from .cli import resolve_platform
 
 
 def _dtype(value):
@@ -47,18 +50,12 @@ def _bind_inputs(field, packed):
 
 @dataclass(frozen=True)
 class Result:
-    """Hold the decoded maps and visualization for one BGR frame.
+    """Own the decoded maps and preview across subsequent predictions.
 
-    Args:
+    Attributes:
         canvas: Padded uint8 (640, 640) map of class IDs 0–149.
         labels: Unpadded uint8 (H, W) IDs at source resolution.
         overlay: Blended uint8 (H, W, 3) BGR preview.
-
-    Returns:
-        A frozen record whose arrays remain valid after subsequent predictions.
-
-    Raises:
-        TypeError: A required field is missing or an unknown field is supplied.
     """
 
     canvas: np.ndarray
@@ -131,16 +128,14 @@ def semantic_map(logits):
 class YOLO26SemSeg:
     """Run batch-one ADE20K segmentation with a reusable board session.
 
-    Args:
-        model_path: Compiled X5 .bin or S-series .hbm file.
-        target: Board key or "auto" to detect the local board.
-
-    Returns:
-        A model whose predict method maps uint8 BGR frames to Result objects.
-
-    Raises:
-        ValueError: Board identity or tensor metadata is incompatible.
-        RuntimeError: The board SDK is unavailable or model loading fails.
+    Attributes:
+        session: Board runtime session, or None after close().
+        model_name: Name of the single model in the compiled file.
+        inputs: Packed NV12 input name or ordered Y and UV names.
+        output: Name of the stride-eight logit tensor.
+        shape: Batch-one NCHW or NHWC logit dimensions.
+        dtype: NumPy dtype of the raw logits.
+        quant: SCALE metadata for integer logits, if applicable.
     """
 
     def __init__(self, model_path, target="auto"):
@@ -157,8 +152,9 @@ class YOLO26SemSeg:
             ValueError: Board, shape, dtype or SCALE metadata is invalid.
             RuntimeError: The SDK cannot load the model.
         """
-        profile = resolve_platform(target)
-        self.session = RuntimeSession(model_path, target=profile.target)
+        target = resolve_target(target)
+        packed = target == "x5"
+        self.session = RuntimeSession(model_path, target=target)
         try:
             self.session.load()
             runtime = self.session.runtime
@@ -177,12 +173,12 @@ class YOLO26SemSeg:
                 return {}
 
             # Validate input bindings and the single dense head before processing frames.
-            self.inputs = _bind_inputs(field, profile.packed)
+            self.inputs = _bind_inputs(field, packed)
             (self.output,) = field("output_names")
             self.shape = tuple(field("output_shapes").get(self.output, ()))
             dtype = _dtype(field("output_dtypes", "output_dtype").get(self.output))
             allowed = ("float32", "int8", "int16", "int32")
-            if not profile.packed:
+            if not packed:
                 allowed += ("uint8",)
             if self.shape not in ((1, 150, 80, 80), (1, 80, 80, 150)) or dtype not in allowed:
                 raise ValueError("Invalid logits shape or dtype")

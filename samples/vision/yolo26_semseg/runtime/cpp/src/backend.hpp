@@ -17,13 +17,9 @@
 #ifndef YOLO26_SEMSEG_BACKEND_HPP_
 #define YOLO26_SEMSEG_BACKEND_HPP_
 
-#include "semseg.hpp"
-
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <functional>
-#include <limits>
 #include <string>
 
 // Stack selection relies on the packaged header layout: X5 images expose the
@@ -127,10 +123,10 @@ public:
   Nv12Input &operator=(const Nv12Input &) = delete;
 
   /** Allocate buffers after a second descriptor check. */
-  bool allocate(hbDNNHandle_t model, const InputPlan &plan);
+  void allocate(hbDNNHandle_t model, const InputPlan &plan);
 
   /** Validate and upload compact Y and interleaved UV planes. */
-  bool upload_planes(const InputPlan &plan, const uint8_t *y, size_t y_bytes,
+  void upload_planes(const InputPlan &plan, const uint8_t *y, size_t y_bytes,
                      const uint8_t *uv, size_t uv_bytes);
 
   /** Borrow the input array for synchronous execution. */
@@ -139,7 +135,7 @@ public:
   int input_count() const { return input_count_; }
 
 private:
-  void release();
+  int release() noexcept;
 
   hbDNNTensor tensors_[2];
   bool allocated_[2] = {false, false};

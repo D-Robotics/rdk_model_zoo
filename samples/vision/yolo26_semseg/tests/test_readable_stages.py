@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Check call order and frame-local stage arguments."""
 
 from unittest import TestCase

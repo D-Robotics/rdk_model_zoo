@@ -10,12 +10,19 @@
 <a id="directory"></a>
 ## 目录结构
 
-inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行、SDK 与主入口，run.sh 调用 launcher.py。
+```text
+cpp/
+├── inc/                    # 公开接口 semseg.hpp 和 cli.hpp
+├── src/                    # 程序入口、命令行、推理阶段与 SDK 私有实现
+├── CMakeLists.txt          # 选择板端 SDK 并构建程序
+├── launcher.py             # 选择模型并启动原生程序
+└── run.sh                  # 将参数转交给 launcher.py
+```
 
 <a id="supported-boards"></a>
 ## 支持的板卡
 
-| Target | march | Variant | 运行时 | Artifact |
+| 板卡 | 目标架构 | 变体 | 运行时 | 制品格式 |
 |---|---|---|---|---|
 | x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
 | s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |
@@ -68,8 +75,6 @@ bash run.sh --target x5 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 
 
 `--json` 指定新报告路径，默认打印到终端。`--no-save` 关闭文件写入，测速时仍向终端输出 JSON。
 
-测速可传入 64 位十六进制的 `--runtime-source-sha256` 和 `--executable-sha256`。报告原样记录调用方提供的摘要。
-
 <a id="interface-lifecycle"></a>
 ## API、阶段与资源生命周期
 
@@ -77,7 +82,7 @@ bash run.sh --target x5 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 
 
 - `preprocess` 接收 `CV_8UC3` BGR 图像，生成 Y 和交错 UV 平面。
 - `infer` 返回独立的输出字节副本、步长和量化参数。
-- `postprocess` 还原得分并解码为 `CV_8U` 类别图。
+- `postprocess` 返回保留填充区的 640×640 `CV_8U` 类别图。可用 `RawResult::transform` 在原图和画布之间转换坐标。
 
 <a id="results-interpretation"></a>
 ## 结果解读

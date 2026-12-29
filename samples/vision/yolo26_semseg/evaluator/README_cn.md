@@ -24,7 +24,12 @@ done
 <a id="directory"></a>
 ## 目录结构
 
-`eval_ade20k.py` 提供两种模式。`eval` 计算分割精度，`parity` 对比 Python 与 C++ 的类别图。将报告保存到本目录外。
+```text
+evaluator/
+└── eval_ade20k.py          # 评测 ADE20K 精度或对比 Python 与 C++ 类别图
+```
+
+用 `eval` 计算精度，用 `parity` 对比类别图。将报告保存到本目录外。
 
 <a id="environment"></a>
 ## 环境

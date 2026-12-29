@@ -10,7 +10,14 @@ Save ID maps or measure one or two independent pipelines.
 <a id="directory"></a>
 ## Directory structure
 
-inc/ exposes semseg.hpp, cli.hpp and backend.hpp. src/ implements the stages, CLI, SDK and main. run.sh uses launcher.py.
+```text
+cpp/
+├── inc/                    # Public interfaces in semseg.hpp and cli.hpp
+├── src/                    # Entry point, CLI, model stages and private SDK backend
+├── CMakeLists.txt          # Select the board SDK and build the executable
+├── launcher.py             # Select the model and launch the native executable
+└── run.sh                  # Forward arguments to launcher.py
+```
 
 <a id="supported-boards"></a>
 ## Supported boards
@@ -68,8 +75,6 @@ bash run.sh --target x5 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 
 
 `--json` selects a new report path. Reports go to stdout by default. `--no-save` disables file output and keeps benchmark JSON on stdout.
 
-Optional benchmark flags `--runtime-source-sha256` and `--executable-sha256` record caller-supplied digests of 64 hexadecimal digits.
-
 <a id="interface-lifecycle"></a>
 ## API, stages and resource lifetime
 
@@ -77,7 +82,7 @@ Each `Yolo26SemSeg` instance owns its SDK tensors until destruction. Use one ins
 
 - `preprocess` converts a `CV_8UC3` BGR frame to Y and interleaved UV planes.
 - `infer` returns an independent copy of the output bytes, strides and quantization parameters.
-- `postprocess` decodes the scores into a `CV_8U` class map.
+- `postprocess` returns a padded 640×640 `CV_8U` class map. Use `RawResult::transform` to map coordinates between the source and canvas.
 
 <a id="results-interpretation"></a>
 ## Interpreting results

@@ -7,7 +7,7 @@
 
 下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
 
-| Target | march | Variant | 获取方式 | Artifact |
+| 板卡 | 目标架构 | 变体 | 获取方式 | 制品格式 |
 |---|---|---|---|---|
 | x5 | bayes-e | n/s/m/l/x | 下载 | bayese · .bin |
 | s100 | nash-e | n/s/m/l/x | 下载 | nashe · .hbm |
@@ -19,9 +19,16 @@
 <a id="directory"></a>
 ## 目录结构
 
-- `artifacts.py` 使用 PyYAML 从 `docs/release/{x5,s}/models.yaml` 读取下载地址、大小和 SHA-256。
-- `download.py` 下载并校验模型。
-- `download.sh` 与 `download_model.sh` 向下载程序转发相同参数。
+```text
+model/
+├── artifacts.py            # 读取下载地址、文件大小和 SHA-256 校验值
+├── download.py             # 下载并校验选定的模型
+├── download.sh             # 启动下载程序
+├── download_model.sh       # 接受与 download.sh 相同的参数
+└── <target>/               # 存放下载到本地的对应板卡模型
+```
+
+下载程序使用 PyYAML 读取 `docs/release/{x5,s}/models.yaml` 中的模型清单。
 
 <a id="preparation"></a>
 ## 下载模型

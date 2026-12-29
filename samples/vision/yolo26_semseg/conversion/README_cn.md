@@ -16,7 +16,15 @@
 <a id="directory"></a>
 ## 目录结构
 
-export.py 提取 logits，batch_flex.py 改写注意力层形状，prepare_calibration.py 校验数据划分，ptq_yamls/ 包含 20 份模板。
+```text
+conversion/
+├── export.py               # 从 ONNX 模型提取步长为 8 的类别得分
+├── batch_flex.py           # 调整注意力层的形状以支持批量校准
+├── prepare_calibration.py  # 校验数据集划分并生成校准输入
+├── ptq_yamls/              # X5 和 S 系列的 20 份量化模板
+├── UPSTREAM_NOTICE.md      # 上游模型与许可说明
+└── licenses/               # 上游许可原文
+```
 
 <a id="toolchain-targets"></a>
 ## 工具链与目标配置
@@ -25,7 +33,7 @@ export.py 提取 logits，batch_flex.py 改写注意力层形状，prepare_calib
 - X5 OE `v1.2.8` · hb_mapper `1.24.3` · hbdk `3.49.15` · horizon_nn `1.1.0` · O3/default · set_Softmax_input_int8,set_Softmax_output_int8
 - S OE `v3.7.0` · hb_compile `3.5.3` · hbdk `4.7.5` · hmct `2.6.5` · O2/default
 
-| Target | march | Variant | 运行时 | Artifact |
+| 板卡 | 目标架构 | 变体 | 运行时 | 制品格式 |
 |---|---|---|---|---|
 | x5 | bayes-e | n/s/m/l/x | Python / C++ | bayese · .bin |
 | s100 | nash-e | n/s/m/l/x | Python / C++ | nashe · .hbm |

@@ -14,7 +14,15 @@ Set `SHA256` from the independently obtained release digest and record package v
 <a id="directory"></a>
 ## Directory structure
 
-export.py extracts logits, batch_flex.py adapts attention reshapes, prepare_calibration.py checks splits, ptq_yamls/ holds 20 templates.
+```text
+conversion/
+├── export.py               # Extract stride-eight logits from ONNX
+├── batch_flex.py           # Adapt attention reshapes for calibration batches
+├── prepare_calibration.py  # Check dataset splits and prepare calibration inputs
+├── ptq_yamls/              # 20 X5 and S-series quantization templates
+├── UPSTREAM_NOTICE.md      # Upstream model and license details
+└── licenses/               # Upstream license text
+```
 
 <a id="toolchain-targets"></a>
 ## Toolchains and target recipes
