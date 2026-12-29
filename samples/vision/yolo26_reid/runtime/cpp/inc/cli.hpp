@@ -16,7 +16,14 @@
  */
 
 #include <string>
+#include <vector>
+
+namespace cv {
+class Mat;
+}
+
 namespace yolo {
+
 /** Timing controls for private per-stream pipelines. */
 struct BenchmarkOptions {
   int warmup_frames = 20;
@@ -30,6 +37,7 @@ struct BenchmarkOptions {
   std::string json_path;
 };
 
+/** Native single-crop or benchmark arguments after launcher selection. */
 struct Options {
   std::string model, image, output = "embedding.json";
   BenchmarkOptions benchmark;
@@ -37,8 +45,19 @@ struct Options {
   bool resize_type_given = false;
   bool timing = false, save = true;
 };
+
 /** Parse strict native flags and reject conflicting benchmark controls. */
 Options parse(int argc, char **argv);
+
 /** Run one prediction or benchmark independent streams on a decoded frame. */
 int execute(const Options &);
+
+namespace detail {
+/** Validate output paths, configure OpenCV and decode a CV_8UC3 crop. */
+cv::Mat load_image(const Options &options, int online_threads);
+
+/** Print the unit vector and optionally save it as a flat JSON array. */
+void write_embedding(const Options &options, const std::vector<double> &embedding);
+} // namespace detail
+
 } // namespace yolo

@@ -1,30 +1,37 @@
 [English](README.md) | 简体中文
 
-# YOLO26 ReID · 制品
+# YOLO26 ReID 模型下载
 
 <a id="artifacts"></a>
-## 已发布制品
+## 模型清单
 
-下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。
+Python 和 C++ 共用同一份板端模型提取特征。下载时先选板卡，再选变体。
 
-| Target | march | Variant | 获取方式 | Artifact |
-|---|---|---|---|---|
-| x5 | bayes-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | bayese · .bin |
-| s100 | nash-e | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashe · .hbm |
-| s100p | nash-m | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashm · .hbm |
-| s600 | nash-p | n/s/m/l/x, n-market/s-market/m-market/l-market/x-market | 下载 | nashp · .hbm |
+| `--target` | march | 文件名后缀 |
+| --- | --- | --- |
+| `x5` | bayes-e | `.bpu_bayese_448x448_nv12.bin` |
+| `s100` | nash-e | `.bpu_nashe_448x448_nv12.hbm` |
+| `s100p` | nash-m | `.bpu_nashm_448x448_nv12.hbm` |
+| `s600` | nash-p | `.bpu_nashp_448x448_nv12.hbm` |
 
-请用 `bash download.sh --list-models` 查看全部 40 个候选路径，也可传入 `--target x5` 等具体目标板只列出该板的 10 个路径。10 个变体包括五个 MSMT17 训练的 `yolo26{n,s,m,l,x}-reid` 模型和五个 Market-1501 微调的 `yolo26{n,s,m,l,x}-reid-market` 模型。
+- **MSMT17 训练版** 用 `--variant n`（默认）、`s`、`m`、`l` 或 `x` 选择 `yolo26<size>-reid`。
+- **Market-1501 微调版** 用 `n-market`、`s-market`、`m-market`、`l-market` 或 `x-market` 选择 `yolo26<size>-reid-market`。
 
 <a id="directory"></a>
 ## 目录结构
 
-`artifacts.py` 定义全部目标板/变体清单与文件名，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
+```text
+model/
+├── artifacts.py       # OSS 地址、文件大小与 SHA-256
+├── download.py        # 下载并校验单个模型
+├── download.sh        # 下载入口
+└── download_model.sh  # 与 download.sh 参数相同
+```
 
 <a id="preparation"></a>
-## 显式准备
+## 准备模型
 
-在本目录执行。前两条命令只显示发布信息。最后一条命令下载模型或校验已有文件，校验失败时保留原文件。
+在 `samples/vision/yolo26_reid/model` 下执行。前两条命令查看发布信息，最后一条下载 X5 模型或校验已有文件。
 
 ```bash
 bash download.sh --list-models
@@ -32,29 +39,77 @@ bash download_model.sh --target x5 --variant n --dry-run
 bash download_model.sh --target x5 --variant n
 ```
 
-使用 Market-1501 变体时改为 `--variant n-market`，脚本会自动解析对应文件（例如 `yolo26n-reid-market.bpu_bayese_448x448_nv12.bin`）。使用 S100、S100P 或 S600 时将 `--target x5` 替换为 `s100`、`s100p` 或 `s600`。
+- 给 `--list-models` 加上 `--target s100`，即可只看 S100 对应的 10 个文件。
+- 板卡离线时，在主机指定目标下载，将对应板卡目录复制到本目录，再运行相同下载命令校验。若校验失败，移走原文件后重试。
 
 <a id="accompanying-files"></a>
-## 附属文件
+## 伴随文件
 
-无需额外标签文件。每个模型输出一个 512 维特征；身份匹配与检索使用评测指南中的 Market-1501 协议，不使用检测阈值或 NMS 配置文件。
+除模型外只需一张[行人裁剪图](../test_data/person.jpg)。检索时直接比较向量，无需标签文件。
 
 <a id="local-paths"></a>
-## 本地路径与外部副本
+## 本地路径
 
-`model/<target>/yolo26{n,s,m,l,x}-reid.bpu_{bayese,nashe,nashm,nashp}_448x448_nv12.{bin,hbm}`
+两个运行入口默认从 `model/<target>/` 读取模型。使用自行编译的模型时，用 `--model-path` 指定文件。
 
-`model/<target>/yolo26{n,s,m,l,x}-reid-market.bpu_{bayese,nashe,nashm,nashp}_448x448_nv12.{bin,hbm}`
-
-后缀必须与目标板匹配：X5 使用 `bayese`/`.bin`，S100 使用 `nashe`/`.hbm`，S100P 使用 `nashm`/`.hbm`，S600 使用 `nashp`/`.hbm`。可用 `--model-path` 指定本地制品。
+```text
+model/x5/yolo26n-reid.bpu_bayese_448x448_nv12.bin
+model/s100/yolo26n-reid-market.bpu_nashe_448x448_nv12.hbm
+```
 
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
-下载脚本从公网 OSS 获取模型，并校验字节数和 SHA-256。可将下方命令输出与 `--dry-run` 的摘要比对。
+脚本按 [artifacts.py](artifacts.py) 校验字节数和 SHA-256。发布清单见 [X5 BIN](../../../../docs/release/x5/models.yaml) 和 [S 系列 HBM](../../../../docs/release/s/models.yaml)。
 
 ```bash
 sha256sum x5/yolo26n-reid.bpu_bayese_448x448_nv12.bin
 ```
 
-X5 制品为 `.bin`，S100、S100P 和 S600 制品为 `.hbm`。建议在每个本地副本旁记录转换清单与工具链版本。
+<details>
+<summary>按板卡和变体查看 SHA-256（40 个文件）</summary>
+
+| `--target` | `--variant` | SHA-256 |
+| --- | --- | --- |
+| `x5` | `n` | `26799b5fb25d49e2f7f9956de6ee0560fd2dc0209dd06e7881c65b7df6850399` |
+| `x5` | `n-market` | `5f0ed897834de73474df76e612761bdaa047b346eb77eb76b28bff1464fc27a0` |
+| `x5` | `s` | `22c1fe8e085339f5e0924fa9a5a3232ca82eaa1d44f7248bc4b4220ae0e28e16` |
+| `x5` | `s-market` | `85d7cd3b0b63edc2dc1cb9e4e41f5200f6be53668b4a55eac6d792368e0d5256` |
+| `x5` | `m` | `2aeffbe08e1b654b54ed7215e3c1df187efc740d1abe5172574a614b5e59f7d4` |
+| `x5` | `m-market` | `789a660ab228af615447bcd1293b82af5428e5aa9063c828d242be7f6333b8cf` |
+| `x5` | `l` | `a4c9e86b41d2cf5d393ca5dded865344343410ea1557ba9197c0a7ff10d2a5b6` |
+| `x5` | `l-market` | `652aa225d30b2d9de468ce2c5ca29fc754d6ddfd3df3f3c7b2d72366a1acdb66` |
+| `x5` | `x` | `224160cf5a0e9f4aa10fc9e11d5cfa084bcff4a575c19fab500cdffb693d755e` |
+| `x5` | `x-market` | `bfb28a0aa66087f1028ce95283e54e96dbbad92c7f298ca412804e2b09c0a6ca` |
+| `s100` | `n` | `a02f9ddcf3d57558d920f0cb80ed23f323a0943d59fb7339830d19d071ee9acb` |
+| `s100` | `n-market` | `a3e54479095f8775fccfa90491379ca36155ec0e358e40d7a62d05a36ab40290` |
+| `s100` | `s` | `e84dcea9bb155df50624fc8b8c8a40c945d7ccf11a32cae40de8ec620a268f8f` |
+| `s100` | `s-market` | `9bf5993bafe8dce6b76ff103d4f9f997403a2985d74586d73c042f7f054ad21a` |
+| `s100` | `m` | `35e3afe5671277513c507ec70a6f3d6734f1924be3291e6f780f93ee011fe6f8` |
+| `s100` | `m-market` | `e7c5041ffb011906d429e70e36e7538b405dce67c285c3d58dad3275c9119359` |
+| `s100` | `l` | `368fd127d69f81fd3ff3880a0ebb1ece75d59f2787c0592431dc6f318472e3ca` |
+| `s100` | `l-market` | `ecfa1fc123d40a5983d186149e53f3ebffcdc14b9bae506eb4809559dfc6c063` |
+| `s100` | `x` | `ca142f808cb24750b0baf34eabb02367ae500f591edcceba7244ce1717354485` |
+| `s100` | `x-market` | `0b79f7c076ff210b3c6f9f83e9842c629744c5c048dc5afd37ce988433f33ce7` |
+| `s100p` | `n` | `de529c43e2a21aa03824c1eac3230ff9c696beab42ef07c784c25b39e6ba52f4` |
+| `s100p` | `n-market` | `0536b7cabda3396e987b61dc5855be3da2359268be7f4ceb1344aafbea795ccc` |
+| `s100p` | `s` | `ff767df9c1c5aa2cec146d109fde189f49931b2190794c40340d7cd445ec1263` |
+| `s100p` | `s-market` | `10c395288451d6f55c5cc376b4b59d99594b8cd3480bbac8f5926d9a528748b6` |
+| `s100p` | `m` | `4055a16a67c16e905add5894868049616c34f7ae982a8439e9f60229f3c3528d` |
+| `s100p` | `m-market` | `2ac0498fb0c4b7a0b1a5c2e63ffa776d780fcaf2a7abae35eb30690145aa3533` |
+| `s100p` | `l` | `ddde682b92d42b8a481e5ccda59390f66160e581b0ddf1288bd20c475b63c940` |
+| `s100p` | `l-market` | `0bc0a2adbf27564801c0229c8d082433e0b4ebe21d317fc2be79e73555029b7d` |
+| `s100p` | `x` | `2017e2b9e2ff52af4bd8e106c9fdd6527243514b9ec0c76e351e2489b5b06c57` |
+| `s100p` | `x-market` | `7dded98b6516888374807e9a5e5fa53de52b391eb7597fa77825663b87b84091` |
+| `s600` | `n` | `2f3ee1698cf64e734dd813ed4b4a71568cb1f6186e9c7065886ea7b6284638d5` |
+| `s600` | `n-market` | `ebd0f1f51c0d273c371c22305dc1b3b74ef5f4ddf460357ac28605c7bd792285` |
+| `s600` | `s` | `ddcc27851b06b57780ec0345f90dd4849fd6b8008a4471172210758f1ee62435` |
+| `s600` | `s-market` | `3a4357f9e85e69578e9a954ec5473d3424b1b96711823a93375085b510833d5d` |
+| `s600` | `m` | `7b2923ae5fddc43718704720200fbfa517ddb90d3d8b58d4d3bc9aad7cca52b4` |
+| `s600` | `m-market` | `21c73e86004ae954fce829dabbbcdb32050daee603d2985f4ded42ee59843383` |
+| `s600` | `l` | `500a4e3df72d50c227f953465d22bc8a69697465cee2f0bca55bbcb110857a8e` |
+| `s600` | `l-market` | `eca55f2fc9a4c8ebe4e0133d584a990c2de5ee57f1d1d7039ad8240ae7affdce` |
+| `s600` | `x` | `1aee14081949a5863eb6771a6f19c0ae79623e43e9b3e0f1b23fad7b12c75c09` |
+| `s600` | `x-market` | `9af5f324a4e8e9c0933601835fb55803fbce741c11ee043198c4792bb2f7d8de` |
+
+</details>

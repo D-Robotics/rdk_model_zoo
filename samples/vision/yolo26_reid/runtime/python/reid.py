@@ -1,12 +1,15 @@
-"""Extract one 512-dimensional descriptor from a BGR person crop."""
+"""Stretch a person crop, run NV12 inference and L2-normalize the embedding."""
+
+from collections.abc import Mapping
 
 import cv2
 import numpy as np
-from collections.abc import Mapping
-from utils.py_utils.runtime_meta import canonicalise_dtype
+
 from utils.py_utils.image import bgr_to_nv12_planes
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
+from utils.py_utils.runtime_meta import canonicalise_dtype
+
 from .cli import resolve_platform
 
 
@@ -17,9 +20,12 @@ def _dtype(value):
 
 
 def _bind_inputs(field, packed):
+    """Return physical input names in upload order, independent of SDK order."""
     names = tuple(field("input_names"))
     shapes = field("input_shapes")
     types = field("input_dtypes", "input_dtype")
+
+    # X5 describes a three-channel image but receives one packed NV12 buffer.
     if packed:
         if (
             len(names) != 1
@@ -29,25 +35,55 @@ def _bind_inputs(field, packed):
         ):
             raise ValueError("Expected one 448x448 NV12 input")
         return names
-    for y, uv in (("images_y", "images_uv"), ("y", "uv")):
+
+    # On S boards, bind by name so a reversed SDK listing still maps Y first.
+    for y_name, uv_name in (("images_y", "images_uv"), ("y", "uv")):
         if (
             len(names) == 2
-            and set(names) == {y, uv}
-            and all(_dtype(types.get(k)) == "uint8" for k in names)
-            and tuple(shapes.get(y, ())) == (1, 448, 448, 1)
-            and tuple(shapes.get(uv, ())) == (1, 224, 224, 2)
+            and set(names) == {y_name, uv_name}
+            and all(_dtype(types.get(name)) == "uint8" for name in names)
+            and tuple(shapes.get(y_name, ())) == (1, 448, 448, 1)
+            and tuple(shapes.get(uv_name, ())) == (1, 224, 224, 2)
         ):
-            return y, uv
+            return y_name, uv_name
     raise ValueError("Expected split 448x448 NV12 planes")
 
 
 class Yolo26ReID:
-    """Bind one board model and keep all image geometry local to each call."""
+    """Extract one person descriptor per crop using a reusable BPU session.
+
+    Args:
+        model_path: Local X5 BIN or S-series HBM file.
+        target: Board identifier or "auto" for local detection.
+        resize_type: Use 0 to stretch each crop to 448×448 pixels.
+
+    Returns:
+        A model whose predict method returns a unitless float64 (1, 512) vector.
+
+    Raises:
+        ValueError: Invalid configuration or model metadata.
+        RuntimeError: The board SDK cannot load the model.
+    """
 
     def __init__(self, model_path, target="auto", resize_type=0):
-        """Load a local artifact and validate all descriptors before inference."""
+        """Load one graph and bind its NV12 inputs and 512-value output.
+
+        Args:
+            model_path: Path to a compiled .bin or .hbm file.
+            target: "auto", "x5", "s100", "s100p" or "s600".
+            resize_type: Direct stretch (0) to 448×448 pixels.
+
+        Returns:
+            None. The instance owns the session until close().
+
+        Raises:
+            ValueError: Invalid target, resize mode, tensors or SCALE metadata.
+            RuntimeError: The SDK is unavailable or fails to load the graph.
+        """
         if resize_type != 0:
             raise ValueError("Only stretch resize_type=0 is supported")
+
+        # RuntimeSession checks the local board before loading the SDK.
         profile = resolve_platform(target)
         self.session = RuntimeSession(model_path, target=profile.target)
         try:
@@ -57,6 +93,7 @@ class Yolo26ReID:
                 raise ValueError("Expected one model")
             (self.model_name,) = runtime.model_names
 
+            # SDK versions expose either flat or model-keyed metadata.
             def field(*keys):
                 for key in keys:
                     data = getattr(runtime, key, None)
@@ -69,9 +106,12 @@ class Yolo26ReID:
             self.inputs = _bind_inputs(field, profile.packed)
             (self.output,) = field("output_names")
             if not all(
-                isinstance(n, str) and n.strip() for n in (self.model_name, self.output)
+                isinstance(name, str) and name.strip()
+                for name in (self.model_name, self.output)
             ):
                 raise ValueError("Missing tensor or model name")
+
+            # The feature axis follows the batch or comes last in a 4D output.
             self.shape = tuple(field("output_shapes").get(self.output, ()))
             dtype = _dtype(field("output_dtypes", "output_dtype").get(self.output))
             allowed = ("float32", "int8", "int16", "int32")
@@ -83,6 +123,8 @@ class Yolo26ReID:
             ):
                 raise ValueError("Invalid embedding shape or dtype")
             self.dtype = np.dtype(dtype)
+
+            # Integer outputs use one scale per tensor or per feature.
             self.quant = field(
                 "output_quants",
                 "output_quantization",
@@ -96,16 +138,12 @@ class Yolo26ReID:
                 ) not in (1, 512):
                     raise ValueError("Invalid SCALE metadata")
         except Exception:
+            # Binding may fail after a successful load.
             self.close()
             raise
 
     def close(self):
-        """Drop the session reference and close it only if the SDK exposes close().
-
-        RuntimeSession itself defines no close protocol; without an explicit
-        close() method the reference is cleared so garbage collection can
-        release the underlying SDK resources.
-        """
+        """Detach the session once and invoke its optional close hook."""
         session, self.session = self.session, None
         if hasattr(session, "close"):
             session.close()
@@ -114,10 +152,14 @@ class Yolo26ReID:
         """Stretch a crop and form the native NV12 inputs.
 
         Args:
-            image: Nonempty HWC uint8 BGR image.
+            image: Nonempty uint8 BGR crop (H, W, 3), pixels in [0, 255].
 
         Returns:
-            Model mapping with packed bytes or split Y and UV planes.
+            Model and tensor names mapped to uint8 NV12 data: 301056 packed
+            bytes or Y (1, 448, 448, 1) and UV (1, 224, 224, 2).
+
+        Raises:
+            ValueError: The crop is empty or has the wrong layout or dtype.
         """
         if (
             not isinstance(image, np.ndarray)
@@ -127,45 +169,64 @@ class Yolo26ReID:
             or not image.size
         ):
             raise ValueError("Expected nonempty uint8 HWC BGR")
-        y, uv = bgr_to_nv12_planes(cv2.resize(image, (448, 448)))
+
+        # Match training geometry with a direct bilinear stretch, then encode NV12.
+        resized = cv2.resize(image, (448, 448))
+        y_plane, uv_plane = bgr_to_nv12_planes(resized)
+
+        # X5 reads Y followed by interleaved UV. S keeps the two NHWC arrays.
         if len(self.inputs) == 1:
-            tensors = {self.inputs[0]: np.concatenate((y.ravel(), uv.ravel()))}
+            packed = np.concatenate((y_plane.ravel(), uv_plane.ravel()))
+            tensors = {self.inputs[0]: packed}
         else:
-            tensors = dict(zip(self.inputs, (y, uv)))
+            tensors = dict(zip(self.inputs, (y_plane, uv_plane)))
         return {self.model_name: tensors}
 
     def infer(self, inputs):
         """Submit one synchronous frame.
 
         Args:
-            inputs: Packed or split tensors owned by the caller.
+            inputs: Named uint8 NV12 tensors from preprocess for one 448×448 crop.
 
         Returns:
-            Owned output mapping valid across subsequent runs and close().
+            A nested model/output mapping with an owned 512-value array in
+            float32 or integer format, shaped (1, 512), (1, 512, 1, 1) or
+            (1, 1, 1, 512).
+
+        Raises:
+            RuntimeError: The session is closed or BPU execution fails.
+            KeyError: The SDK omits the bound model or output name.
         """
         if self.session is None:
             raise RuntimeError("Session closed")
         raw = self.session.run(inputs)[self.model_name][self.output]
+
+        # The SDK may reuse its buffer at the next call, so copy it now.
         return {self.model_name: {self.output: np.array(raw, copy=True)}}
 
     def postprocess(self, outputs):
         """Decode the bound output and normalize in double precision.
 
         Args:
-            outputs: Owned model and tensor mapping from infer.
+            outputs: Named raw tensor from infer, with one axis of length 512.
 
         Returns:
             Independent float64 unit vector shaped (1, 512).
 
         Raises:
+            KeyError: The model or tensor name is missing.
             ValueError: Descriptor mismatch, nonfinite or zero norm.
         """
         raw = np.asarray(outputs[self.model_name][self.output])
         if raw.shape != self.shape or raw.dtype != self.dtype:
             raise ValueError("Output disagrees with descriptor")
+
+        # Apply (value - zero_point) * scale before flattening the feature axis.
         if raw.dtype.kind in "iu":
             raw = dequantize_tensor(raw, self.quant, dtype="float64")
         vector = raw.astype(np.float64, copy=False).reshape(1, 512)
+
+        # Normalize in double precision so dot products give cosine similarity.
         norm = np.linalg.norm(vector)
         if not np.isfinite(norm) or norm == 0:
             raise ValueError("Invalid feature norm")
@@ -175,10 +236,15 @@ class Yolo26ReID:
         """Extract a unit vector from a person crop.
 
         Args:
-            image: HWC uint8 BGR input.
+            image: Nonempty uint8 BGR crop (H, W, 3), pixels in [0, 255].
 
         Returns:
-            Owned (1, 512) float64 embedding.
+            Owned float64 (1, 512) embedding with unit L2 norm.
+
+        Raises:
+            ValueError: Invalid crop, output tensor or feature norm.
+            RuntimeError: The session is closed or inference fails.
+            KeyError: The SDK omits the requested output.
         """
         inputs = self.preprocess(image)
         outputs = self.infer(inputs)

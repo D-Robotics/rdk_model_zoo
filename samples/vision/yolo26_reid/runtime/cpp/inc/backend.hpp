@@ -103,7 +103,7 @@ int infer_sync(hbDNNTensor *outputs, hbDNNTensor *inputs, int input_count,
 
 enum class InputProtocol { kUnknown, kPackedNv12, kSplitNv12 };
 
-// Everything the preprocessing side needs to upload one frame.
+/** Width and height in pixels, plus row strides in bytes for split NV12. */
 struct InputPlan {
   InputProtocol protocol = InputProtocol::kUnknown;
   int input_w = 0;
@@ -148,7 +148,7 @@ private:
   bool ready_ = false;
 };
 
-// Declare the model owner before tensor owners so tensors are released first.
+/** Own the packed graph until all associated tensor owners are destroyed. */
 class PackedModelOwner {
 public:
   PackedModelOwner() = default;
@@ -160,6 +160,8 @@ public:
   PackedModelOwner &operator=(const PackedModelOwner &) = delete;
   yolo_packed_handle_t handle = nullptr;
 };
+
+/** Release the cached output allocation when its stream is destroyed. */
 class OutputTensorOwner {
 public:
   OutputTensorOwner() { std::memset(&tensor, 0, sizeof(tensor)); }
