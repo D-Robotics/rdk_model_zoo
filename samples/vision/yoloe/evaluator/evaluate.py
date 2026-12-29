@@ -3,6 +3,7 @@
 """Evaluate YOLOE PF through an explicit board or float ONNX backend and category map."""
 
 import argparse
+from contextlib import closing
 import json
 from pathlib import Path
 import sys
@@ -53,9 +54,9 @@ def main(argv=None):
         )
         from samples.vision.yoloe.evaluator.backends import create_predictor, NAMES
         from samples.vision.yoloe.evaluator.engine import evaluate_dataset, check_output
-        from samples.vision.yoloe.runtime.python.cli import Config
-        from samples.vision.yoloe.runtime.python.cli import resolve_selection
-        from samples.vision.yoloe.runtime.python.cli import validate_config
+        from samples.vision.yoloe.runtime.python.spec import Config
+        from samples.vision.yoloe.runtime.python.spec import resolve_selection
+        from samples.vision.yoloe.runtime.python.spec import validate_config
 
         selection = resolve_selection(args.target, variant=args.variant, model_path=args.model_path,
                                       local_float_sha256=args.model_sha256)
@@ -85,13 +86,14 @@ def main(argv=None):
             cfg,
             args.threads,
         )
-        result = evaluate_dataset(
-            dataset,
-            mapping,
-            predictor,
-            args.output_dir,
-            predictions_only=args.predictions_only, low_memory=args.low_memory,
-        )
+        with closing(predictor):
+            result = evaluate_dataset(
+                dataset,
+                mapping,
+                predictor,
+                args.output_dir,
+                predictions_only=args.predictions_only, low_memory=args.low_memory,
+            )
         print(json.dumps(result, indent=2))
         return 0
     except Exception as error:

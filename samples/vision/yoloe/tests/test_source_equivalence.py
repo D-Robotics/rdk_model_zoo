@@ -91,7 +91,9 @@ class SourceEquivalence(unittest.TestCase):
                 }
                 image = np.zeros((320, 640, 3), np.uint8)
                 result = task.predict(image)
-                expected = legacy.post_process({"m": data}, 640, 320)
+                # The pinned historical source has its own API and takes width and height.
+                reference_postprocess = legacy.post_process
+                expected = reference_postprocess({"m": data}, 640, 320)
                 np.testing.assert_allclose(result.boxes, expected[0], rtol=0, atol=1e-5)
                 np.testing.assert_array_equal(result.scores, expected[1])
                 np.testing.assert_array_equal(result.class_ids, expected[2])
@@ -115,7 +117,7 @@ class SourceEquivalence(unittest.TestCase):
         image = np.random.default_rng(12).integers(0, 256, (37, 59, 3), dtype=np.uint8)
         for resize_type in (0, 1):
             task = YOLOE(selection, Config(resize_type=resize_type), runner=runner)
-            actual = task.pre_process(image).tensors["m"]["input"]
+            actual = task.preprocess(image).tensors["m"]["input"]
             pixels = source.pre_utils.resized_image(image, 640, 640, resize_type)
             y, uv = source.pre_utils.bgr_to_nv12_planes(pixels)
             expected = np.concatenate((y.reshape(-1), uv.reshape(-1)))

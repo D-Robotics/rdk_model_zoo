@@ -271,6 +271,7 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(self.invoke(args)[0], 2)
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0][0], "cmake")
+        self.assertIn("-DRDK_TARGET=s100p", run.call_args.args[0])
         record = json.loads((self.output / "launch-report.json").read_text())
         self.assertEqual(record["status"], "failed")
         self.assertFalse(record["executed"])

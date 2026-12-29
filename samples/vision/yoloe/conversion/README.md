@@ -115,7 +115,7 @@ The same ONNX graph emits ten NHWC tensors for all anchors without proposal filt
 2. Check ONNX and compare all ten ONNX Runtime CPU outputs with PyTorch (rtol/atol 2e-3). `ORT_DISABLE_ALL` disables CPU fusion.
 3. For E26, compare values by exact `(anchor, class)` identity. Added or missing pairs fail. Rounding can change rank, recorded as `order_identical=false` and `reordered_rows`.
 
-Outputs are `yoloe_<variant>_seg_pf.onnx`, `yoloe_<variant>_seg_pf.names` and `export.json`. The JSON records all cases, checkpoint/input/ONNX/vocabulary hashes, dependency versions and maximum absolute errors per output. All cases must pass for `status=float_checked`.
+Outputs are `yoloe_<variant>_seg_pf.onnx`, `yoloe_<variant>_seg_pf.names` and `export.json`. The JSON records all cases, checkpoint/input/ONNX/vocabulary hashes, dependency versions and maximum absolute errors per output. Check that every input passes the numerical comparison before compiling.
 
 A reference float-export comparison with the eight checkpoints (E11s/m/l and E26n/s/m/l/x) on the bundled `office_desk.jpg` observed 2/4/2 reordered Top-K rows for E26 m/l/x respectively, with identical selected `(anchor, class)` sets in this one-image CPU comparison. Use the evaluator for dataset accuracy and compiled BIN/HBM inference measurements.
 
@@ -151,7 +151,7 @@ python3 samples/vision/yoloe/conversion/prepare.py \
   --sample-count 100 --output-dir /work/yoloe11s-s100-config
 ```
 
-Preparation alone reports `status=config_only`. Use opset 11 files from `/work/export11s` and `--target x5` for X5.
+Without `--compile`, the script prepares calibration data and configuration files only. Use opset 11 files from `/work/export11s` and `--target x5` for X5.
 
 Choose a new output directory for every invocation, including compilation. Preparation failures remove partial files. Compiler failures preserve the log and status.
 
@@ -240,7 +240,7 @@ The runtime uses full-range NV12 and restores logits on the CPU using actual str
 | 1 | Compiler failed or output is missing |
 | 2 | Invalid input or missing dependency/compiler |
 
-A successful compile sets `compiled_unverified` and `observed_output_dtype=null`. The `board` and `dataset_accuracy` fields remain unset. Inspect runtime metadata before inference.
+After compilation, inspect the output dtypes in the target board’s runtime metadata. Run the model on that board and use the [evaluator](../evaluator/README.md) to measure dataset accuracy.
 
 For the published X5 E11 artifacts, validate with the `hb_perf` visualization plus the `hrt_model_exec model_info` inspection (run on a matching X5 image after preparing the BIN):
 
@@ -274,7 +274,7 @@ Expected output is `compiler_output/yoloe_<variant>_seg_pf_<march-without-hyphen
 
 Record the local checkpoint SHA-256, exported ONNX SHA-256 and resulting HBM SHA-256 with each conversion. Keep original quantized-output and float-output routes as distinct artifact records.
 
-## S100 reproduction profile (2026-11-03)
+## S100 reproduction profile
 
 Use the S100/nash-e O1 recipe with paths relative to the working directory. `converted.json` includes the digest of the effective YAML with absolute paths.
 
@@ -290,7 +290,7 @@ For recipe reproduction, run each component from the working directory of the OE
 HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml
 ```
 
-## S model profiles (2026-11-03)
+## S model profiles
 
 Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
 
@@ -298,7 +298,7 @@ Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 set
 - `s100p / 26n-native-cal32-cpuptq-20261103-o1 / model`: [26n_native_cal32_cpuptq_20261103_o1_s100p_model.yaml](recipes/26n_native_cal32_cpuptq_20261103_o1_s100p_model.yaml)
 - `s600 / 26n-native-cal32-cpuptq-20261103-o1 / model`: [26n_native_cal32_cpuptq_20261103_o1_s600_model.yaml](recipes/26n_native_cal32_cpuptq_20261103_o1_s600_model.yaml)
 
-### S CPU PTQ profiles (2026-11-04)
+### S CPU PTQ profiles
 
 Compare all CPU source and SDK outputs on three fixed images plus deterministic random input (`atol=1e-4`, `rtol=1e-3`). Keep the checkpoint and inputs fixed. The compiler estimate and first calibration image's NodeInfo describe quantization.
 

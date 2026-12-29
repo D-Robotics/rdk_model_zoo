@@ -12,10 +12,13 @@
 
 ```text
 python/
-├── cli.py  # 发布选择、配置、参数与结果渲染
+├── backend.py  # NV12 绑定、输出校验与 SDK 执行器
+├── cli.py  # 参数、预览与结果渲染
+├── geometry.py  # DFL 图像缩放与检测框坐标还原
+├── spec.py  # 模型选择与配置校验
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 定位 Python 入口并转发参数
-└── yoloe.py  # 模型阶段、张量绑定、Runner 与预测
+└── yoloe.py  # 模型阶段、输出头选择与掩码解码
 ```
 
 <a id="environment"></a>
@@ -62,7 +65,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m --
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | 输入 BGR 图片 |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | 哈希固定的 4585 类词表 |
 | `--no-save` | flag | `false` | 默认保存，指定此参数关闭保存 |
-| `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | 叠加框与掩码的输出图片 |
+| `--img-save-path` | str | `samples/vision/yoloe/outputs/result.jpg` | 叠加框与掩码的输出图片 |
 | `--score-thres` | float | `0.25` | sigmoid 概率阈值（E11/v8 ≥，E26 >） |
 | `--nms-thres` | float | `null` | 11 缺省 0.7；26 禁止设置 |
 | `--resize-type` | int | `1` | 11：0 拉伸/1 letterbox；26 只允许 1 |
@@ -90,7 +93,7 @@ X5 11/v8 先将置信阈值夹紧至 `[1e-6,1-1e-6]`，再转为 logit；S11/26 
 | `masks`（X5 DFL） | `mask_layout="full"`，整图 bool `[N,H,W]` |
 | `masks`（S11 和 E26） | `mask_layout="roi"`，每个整数截断框对应一张二值 `uint8 {0, 1}` ROI，宽或高可为零 |
 
-CLI 默认只保存叠加图 `test_data/result.jpg`，加 `--no-save` 可跳过。检测框和独立掩码可通过 Python 接口获取。
+CLI 默认只保存叠加图 `samples/vision/yoloe/outputs/result.jpg`，加 `--no-save` 可跳过。检测框和独立掩码可通过 Python 接口获取。
 
 JSON 包含 `target`、`variant`、`count`、`class_ids`、`scores`、`mask_layout` 和 `image_saved`（图片路径或 `null`）。
 
@@ -101,7 +104,7 @@ JSON 包含 `target`、`variant`、`count`、`class_ids`、`scores`、`mask_layo
 
 ```python
 # cwd: repository root; on X5 after the explicit model/download.sh step
-from samples.vision.yoloe.runtime.python.cli import resolve_selection, SAMPLE_DIR
+from samples.vision.yoloe.runtime.python.spec import resolve_selection, SAMPLE_DIR
 from samples.vision.yoloe.runtime.python.cli import load_inputs
 from samples.vision.yoloe.runtime.python.yoloe import YOLOE, Config
 selection = resolve_selection("x5", variant="11s")
@@ -111,14 +114,14 @@ result = task.predict(image)
 print(result.boxes.shape, result.mask_layout)
 ```
 
-配置及校验位于 `cli.py`，与原生启动器共用，不引入图片或 SDK 模块。
+配置及校验位于 `spec.py`，与原生启动器共用，不引入图片或 SDK 模块。
 
 `from samples.vision.yoloe.runtime.python.yoloe import Config` 导入方式同样支持。
 
 <a id="stage-io"></a>
 ## 三阶段接口
 
-`YOLOE(selection, Config(), runner=...)` 使用不可变配置。`pre_process`、`forward`、`post_process` 分别调用以下三个阶段。
+`YOLOE(selection, Config(), runner=...)` 使用不可变配置。最后一帧处理完毕后调用 `task.close()`，也可用 `with YOLOE(selection, Config()) as task:` 自动释放执行器。传入自定义执行器时也由模型负责释放。
 
 1. `preprocess` 接受非空 uint8 BGR HWC，返回 `Prepared.tensors` 和本图 `context`。E11/v8 等比缩放时截断尺寸、填充 127，拉伸时用最近邻。E26 对缩放尺寸取整、填充 114。
 2. `infer` 仅调用一次推理执行器。请在下一次调用前使用或复制借用的 `RawOutputs`。
@@ -145,6 +148,7 @@ print(result.boxes.shape, result.mask_layout)
 prepared = task.preprocess(image)
 raw = task.infer(prepared)
 result = task.postprocess(raw, prepared.context)
+task.close()
 ```
 
 库 `Config` 的 `do_morph` 默认 False；CLI 在 S11 运行时传入 `do_morph=True`（可用 `--no-morph` 关闭）。

@@ -71,7 +71,7 @@ bash samples/vision/yoloe/model/download.sh --target s100p --variant 26n
 - X5 和 S100 默认 `11s`，S100P 默认 `26n`。S600 请指定变体。省略变体时，精确的 `--asset-id` 可确定变体。
 - 本地浮点 HBM 需同时指定 `--model-path` 与 `--local-float-sha256`。如有对应发布模型，`source_asset_id` 记录其协议来源。
 
-按[转换指南](../conversion/README_cn.md)检查 ONNX、校准并编译。对标为 `compiled_unverified` 的 `_float` 文件，请检查十路 NHWC float32 输出并在对应板卡上试跑。
+按[转换指南](../conversion/README_cn.md)检查 ONNX、校准并编译。对本地编译的 `_float` 文件，请检查十路 NHWC float32 输出并在对应板卡上试跑。
 
 ## X5 模型文件大小
 
@@ -106,7 +106,7 @@ X5 为 BIN，S 为 HBM。已知值取自活跃发布清单；S11 发布哈希未
 | `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | `2abf9d30dd487f2d5eb53444b7272a71d7be18265a39bd463cfd5b0cd6c14539` | `docs/release/s/models.yaml` |
 
 <a id="converted-x5-11s-2026-11-02"></a>
-## X5 11s（2026-11-02）
+## X5 11s
 
 下载脚本和 Python/C++ 启动器均可指定 `--target x5 --variant 11s-native-20261102`。默认仍为 `11s`。
 
@@ -126,7 +126,7 @@ X5 为 BIN，S 为 HBM。已知值取自活跃发布清单；S11 发布哈希未
 
 OE 报告中十路输出的余弦相似度为 0.798033–0.981209，未注明比较样本数。数据集精度请用[评估器](../evaluator/README_cn.md)测量。
 
-## S100 转换规格（2026-11-03）
+## S100 转换规格
 
 `26n-native-cal32-20261103-o1` · S100 / nash-e · OE 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5) · O1.
 
@@ -143,7 +143,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-
 
 源码、权重、ONNX、实际配置、原生配方与 OE 摘要见 [converted.json](../conversion/converted.json)。
 
-## S 系列模型规格（2026-11-03）
+## S 系列模型规格
 
 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json) 列出各板卡的权重、计算图、配方、校准图片数量与摘要。
 
@@ -161,7 +161,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-
 请换成实际文件路径。先在目标板卡上检查预测结果，再测量 COCO 精度、Runtime 1/2 并发与 C++ 单流和双流吞吐量。
 
 <a id="cpu-ptq"></a>
-## S 系列 CPU PTQ 模型（2026-11-04）
+## S 系列 CPU PTQ 模型
 
 各板卡的 INT16 PTQ 配置、编译器元数据和 OE 报告见 `converted_targets_20261103.json`。下表包括上述三款 26n 模型和 S600 11s 模型。
 

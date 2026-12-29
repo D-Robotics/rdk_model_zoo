@@ -86,7 +86,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-in
 <a id="expected-results"></a>
 ## Expected Results
 
-A successful run exits with code 0, prints detection counts, scores, and PF class IDs as JSON, and writes the overlay to `test_data/result.jpg`. The [Python API](runtime/python/README.md#results) also returns original-image boxes and masks.
+A successful run exits with code 0, prints detection counts, scores, and PF class IDs as JSON, and writes the overlay to `samples/vision/yoloe/outputs/result.jpg`. The [Python API](runtime/python/README.md#results) also returns original-image boxes and masks.
 
 Example outputs from S100 quantized models on `office_desk.jpg`:
 

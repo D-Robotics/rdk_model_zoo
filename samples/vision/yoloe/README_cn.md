@@ -86,7 +86,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-in
 <a id="expected-results"></a>
 ## 预期结果
 
-运行成功后退出码为 0，终端打印含目标数量、置信度与 PF 类别 ID 的 JSON，并在 `test_data/result.jpg` 生成检测框与实例掩码叠加图；[Python 接口](runtime/python/README_cn.md#results)同时返回原图坐标框与掩码数组。
+运行成功后退出码为 0，终端打印含目标数量、置信度与 PF 类别 ID 的 JSON，并在 `samples/vision/yoloe/outputs/result.jpg` 生成检测框与实例掩码叠加图；[Python 接口](runtime/python/README_cn.md#results)同时返回原图坐标框与掩码数组。
 
 以下为 S100 量化模型在 `office_desk.jpg` 上的实测效果图：
 

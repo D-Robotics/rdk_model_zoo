@@ -69,7 +69,7 @@ bash samples/vision/yoloe/model/download.sh --target s100p --variant 26n
 - X5 and S100 default to `11s`, S100P to `26n`. Specify the variant on S600. An exact `--asset-id` selects the variant when omitted.
 - For a local float HBM, provide `--model-path` and `--local-float-sha256`. When available, `source_asset_id` identifies the source protocol.
 
-Follow the [conversion guide](../conversion/README.md) for ONNX checks, calibration and compilation. For `_float` files marked `compiled_unverified`, check all ten NHWC float32 outputs and run the model on the matching board.
+Follow the [conversion guide](../conversion/README.md) for ONNX checks, calibration and compilation. For locally compiled `_float` files, check all ten NHWC float32 outputs and run the model on the matching board.
 
 ## X5 model file sizes
 
@@ -104,7 +104,7 @@ X5 uses BIN and S uses HBM. Known digests come from active manifests. S11 publis
 | `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | `2abf9d30dd487f2d5eb53444b7272a71d7be18265a39bd463cfd5b0cd6c14539` | `docs/release/s/models.yaml` |
 
 <a id="converted-x5-11s-2026-11-02"></a>
-## Converted X5 11s (2026-11-02)
+## Converted X5 11s
 
 Select `--target x5 --variant 11s-native-20261102` in the downloader or Python/C++ launcher. The default is `11s`.
 
@@ -124,7 +124,7 @@ Use linear letterbox with truncated dimensions and padding 127. Apply RGB /255 o
 
 OE reports cosine similarities of 0.798033–0.981209 across ten outputs, with an unspecified sample count. Use the [evaluator](../evaluator/README.md) for dataset accuracy.
 
-## Converted S100 profile (2026-11-03)
+## Converted S100 profile
 
 `26n-native-cal32-20261103-o1` · S100 / nash-e · OE 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5) · O1.
 
@@ -141,7 +141,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-
 
 See [converted.json](../conversion/converted.json) for source, checkpoint, ONNX, effective configuration, native recipe and OE digests.
 
-## S model profiles (2026-11-03)
+## S model profiles
 
 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json) lists the weights, graphs, recipes, calibration counts and digests for each board.
 
@@ -159,7 +159,7 @@ python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-
 Replace the example paths with your own files. Check predictions on the target before measuring COCO accuracy, Runtime concurrency or C++ throughput with 1 and 2 streams.
 
 <a id="cpu-ptq"></a>
-## S CPU PTQ models (2026-11-04)
+## S CPU PTQ models
 
 Use the target-specific INT16 PTQ configuration, compiler metadata and OE report in `converted_targets_20261103.json`. The table includes the three 26n profiles above and the S600 11s model.
 

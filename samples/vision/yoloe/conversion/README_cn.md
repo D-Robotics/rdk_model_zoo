@@ -121,7 +121,7 @@ S 系列 v8/E11 需加 `--opset 17` 重新导出。Linear 词表权重按等价�
 
 输出为 `yoloe_<variant>_seg_pf.onnx`、`yoloe_<variant>_seg_pf.names` 和 `export.json`。
 
-JSON 包含各输入结果、权重/输入/ONNX/词表摘要、依赖版本及逐输出最大绝对误差。全部通过后写入 `status=float_checked`。
+JSON 包含各输入结果、权重/输入/ONNX/词表摘要、依赖版本及逐输出最大绝对误差。确认所有输入的数值对比均通过后再编译。
 
 CPU 单图对照使用 E11s/m/l、E26n/s/m/l/x 八种权重和 `office_desk.jpg`。
 
@@ -159,7 +159,7 @@ python3 samples/vision/yoloe/conversion/prepare.py \
   --sample-count 100 --output-dir /work/yoloe11s-s100-config
 ```
 
-仅准备时返回 `status=config_only`。X5 请使用 `/work/export11s` 下的 opset 11 文件并指定 `--target x5`。
+省略 `--compile` 时，脚本只准备校准数据与配置文件。X5 请使用 `/work/export11s` 下的 opset 11 文件并指定 `--target x5`。
 
 每次执行都需新目录，包括后续编译。准备失败会清理临时文件。编译失败时保留日志和状态。
 
@@ -258,7 +258,7 @@ Python 用 `--local-float-sha256` 传入摘要，C++ 用 `--local-float --model-
 | 1 | 编译失败或缺失产物 |
 | 2 | 输入无效、缺少依赖或编译器 |
 
-成功编译后报告为 `compiled_unverified`，`observed_output_dtype=null`。`board` 和 `dataset_accuracy` 留空。推理前请核验运行时元数据。
+编译完成后，在目标板卡上查看运行时元数据，确认各输出的数据类型。试跑模型后，使用[评估器](../evaluator/README_cn.md)测量数据集精度。
 
 对已发布的 X5 E11 制品，用 `hb_perf` 可视化加 `hrt_model_exec model_info` 检查验证（准备 BIN 后在匹配的 X5 镜像中运行）：
 
@@ -294,7 +294,7 @@ python3 samples/vision/yoloe/runtime/python/main.py \
 
 每次转换保存本地权重、导出 ONNX 和生成 HBM 的 SHA-256。原始量化输出路线与浮点输出路线分别保存制品记录。
 
-## S100 配方复现（2026-11-03）
+## S100 配方复现
 
 S100/nash-e O1 配方使用相对工作目录的路径。`converted.json` 另存实际执行时使用绝对路径的 YAML 摘要。
 
@@ -310,7 +310,7 @@ S100/nash-e O1 配方使用相对工作目录的路径。`converted.json` 另存
 HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml
 ```
 
-## S 系列模型规格（2026-11-03）
+## S 系列模型规格
 
 每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；使用 float32 输出绑定。
 
@@ -320,7 +320,7 @@ HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP
 - `s100p / 26n-native-cal32-cpuptq-20261103-o1 / model`: [26n_native_cal32_cpuptq_20261103_o1_s100p_model.yaml](recipes/26n_native_cal32_cpuptq_20261103_o1_s100p_model.yaml)
 - `s600 / 26n-native-cal32-cpuptq-20261103-o1 / model`: [26n_native_cal32_cpuptq_20261103_o1_s600_model.yaml](recipes/26n_native_cal32_cpuptq_20261103_o1_s600_model.yaml)
 
-### S 系列 CPU PTQ 配方（2026-11-04）
+### S 系列 CPU PTQ 配方
 
 固定权重，用三张固定实图和确定性随机输入对比 CPU 源模型与 SDK 的全部输出（`atol=1e-4`、`rtol=1e-3`）。编译估算及首张校准图的 NodeInfo 用于量化诊断。
 

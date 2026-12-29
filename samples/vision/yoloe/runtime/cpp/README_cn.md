@@ -5,7 +5,7 @@
 <a id="overview"></a>
 ## C++ 推理
 
-用 `run.sh` 运行单图检测和实例分割，或将 `YOLOE` 集成到应用。启动器选择模型、核验板卡与文件并保存日志及掩码。只需目标数量时加 `--no-save`。
+用 `run.sh` 运行单图检测和实例分割，或将 `Detector` 集成到应用。启动器选择模型、核验板卡与文件并保存日志及掩码。只需目标数量时加 `--no-save`。
 
 <a id="directory"></a>
 ## 目录结构
@@ -14,7 +14,14 @@
 cpp/
 ├── tests/  # 主机单元测试
 ├── inc/  # 模型与 CLI 头文件：detect.hpp、cli.hpp
-├── src/  # detect.cpp、cli.cpp、main.cpp
+├── src/
+│   ├── main.cpp  # 单图推理入口
+│   ├── cli.cpp  # 参数、渲染与多流测速
+│   ├── detect.cpp  # 模型阶段与输出解码
+│   ├── backend.cpp  # 板端内存管理与同步推理
+│   ├── backend.hpp  # 私有 SDK 接口
+│   ├── tensor_ops.hpp  # NV12、DFL 与张量步长
+│   └── benchmark.hpp  # 多流同步、统计与报告
 ├── CMakeLists.txt  # 构建配置
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
@@ -43,7 +50,7 @@ cpp/
 <a id="dependencies"></a>
 ## 依赖
 
-准备 C++17 编译器、CMake 3.20+ 和 OpenCV C++ core/imgproc/imgcodecs 开发库。将 `OpenCV_DIR` 指向已安装的 OpenCV CMake 包目录。
+准备 C++17 编译器、CMake 3.16+ 和 OpenCV C++ core/imgproc/imgcodecs 开发库。将 `OpenCV_DIR` 指向已安装的 OpenCV CMake 包目录。
 
 板端推理还需要目标板卡的 DNN SDK；使用 UCP 头文件时同时链接 `libhbucp`。
 
@@ -62,7 +69,7 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target x5 --variant 11s --dry-run
 bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --dry-run
 ```
 
-Dry-run 必须显式指定目标板卡，`executed`、`downloaded`、`runtime_metadata_verified` 始终为 false。S11 整型输出需先完成本地浮点转换。
+使用 `--dry-run` 时请显式指定目标板卡，预览所选文件路径和原生程序参数。S11 整型输出需先完成本地浮点转换。
 
 - 原版 X5 示例使用 `python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s`。
 - 本地 S 模型请按[转换流程](../../conversion/README_cn.md)准备。将下例中的占位符换成 FLOAT32 NHWC 模型路径和对应的 64 位十六进制 SHA-256。
@@ -77,9 +84,11 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n \
 - `--build` 先校验输入，再在目标板卡上以 Release 模式构建 `runtime/cpp/build/<target>/yoloe_demo`。省略时复用现有程序。
 - 单独构建时，用 `--binary /absolute/path/yoloe_demo` 替换 `--build`。以下命令可显式指定 SDK 路径。
 
+手动构建 SDK 库或 CLI 时，按板卡将 `RDK_TARGET` 设为 `x5`、`s100`、`s100p` 或 `s600`。启动器会自动传入所选板卡。
+
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-cli \
-  -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
   -DYOLOE_DNN_INCLUDE_DIR=/path/to/sdk/include \
   -DYOLOE_DNN_LIBRARY=/path/to/sdk/lib/libdnn.so
 cmake --build /tmp/yoloe-board-cli --parallel 2
@@ -146,11 +155,11 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --buil
 | 模块 | 职责 |
 | --- | --- |
 | `launcher.py`、`run.sh` | 发布制品选择、显式构建、进程日志和运行记录 |
-| `src/main.cpp` | CLI 编排：预检 → 输入 → 以 model/config/gate 构造 `YOLOE` → `predict` → 保存结果 |
+| `src/main.cpp` | CLI 编排：预检 → 输入 → 以 model/config/gate 构造 `Detector` → `predict` → 保存结果 |
 | `src/cli.cpp`、`inc/cli.hpp` | 严格参数解析、图片/标签逐字节读取、全新输出目录策略及报告/掩码写入 |
 | `src/detect.cpp`、`inc/detect.hpp` | 单一单元承载完整 YOLOE 模型：几何、NV12 准备、`bind_heads` 角色绑定、E11/E26 解码、掩码还原、板卡/模型/词表预检、`preprocess`/`infer`/`postprocess`/`predict` 阶段及板端 DNN 适配器（以 `YOLOE_HAS_SDK` 编译） |
 
-共享头文件 `inc/yolo.hpp` 提供浮点张量读取工具。
+`src/tensor_ops.hpp` 在解码前检查张量布局和缓冲区容量。
 
 - `nhwc_float_plan` 检查未量化的 batch=1 FLOAT32 NHWC、行和单元步长及缓冲容量。
 - `copy_float_output` 去除物理填充并拒绝非有限值。
@@ -166,7 +175,7 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --buil
 
 选择 E11（64 个框通道）或 E26（4 个）。分配内存前会检查模型家族、词表宽度和十个唯一输出，缺失、重复或多余输出均会报错。
 
-共享 DNN 后端（`inc/backend.hpp` 和 `src/backend.cpp`）提供 `PackedModelOwner`、`Nv12Input`、`TaskOutputs` 及同步推理。
+私有 DNN 后端（`src/backend.hpp` 和 `src/backend.cpp`）提供 `PackedModelOwner`、`Nv12Input`、`BasicTaskOutputs` 及同步推理。
 
 S100/S100P 的 E26 发布版采用对称 SCALE INT32 检测头与 INT8 原型。适配器按物理步长读取并应用标量或逐通道尺度。
 
@@ -203,7 +212,7 @@ E26 多标签模式的内存开销与已选 anchor 数 × 4585 成正比。解�
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期
 
-`YOLOE` 独占 `std::unique_ptr<Runner>`。`YOLOE(SdkModel, Config, SdkPreflight)` 构造板端适配器。测试或自定义后端可注入匹配的执行器。
+`yoloe::YOLOE` 是 `yoloe::Detector` 的别名。`Detector` 独占 `std::unique_ptr<Runner>`。`Detector(SdkModel, Config, SdkPreflight)` 构造板端适配器。测试或自定义后端可注入匹配的执行器。
 
 构造时检查配置与协议，失败会释放后端。具体后端负责核验硬件、模型和 SDK 元数据，按语义顺序返回十个独立的紧凑 FLOAT32 向量。
 
@@ -213,14 +222,14 @@ E26 多标签模式的内存开销与已选 anchor 数 × 4585 成正比。解�
 
 每个线程使用一个模型。即使协议相同，也要用原模型处理各自的输入和原始输出。后续调用不会覆盖已返回的原始输出和掩码。
 
-下面的函数展示嵌入 API 的用法；应用提供匹配的后端：
+下例由应用提供匹配的后端。
 
 ```cpp
 #include "detect.hpp"
 yoloe::Result process_image(yoloe::Config config,
                             std::unique_ptr<yoloe::Runner> backend,
                             const cv::Mat& image) {
-    yoloe::YOLOE task(config, std::move(backend));
+    yoloe::Detector task(config, std::move(backend));
     auto prepared = task.preprocess(image);
     auto raw = task.infer(prepared);
     return task.postprocess(raw);
@@ -256,7 +265,7 @@ yoloe::Result process_sdk_image(const cv::Mat& image, yoloe::SdkModel model,
     yoloe::Config config;
     config.protocol = model.variant.rfind("26", 0) == 0 ? yoloe::Protocol::E26
                                                         : yoloe::Protocol::E11;
-    yoloe::YOLOE task(model, config,
+    yoloe::Detector task(model, config,
                       yoloe::make_preflight(expected_model_sha256, label_path));
     return task.predict(image);
 }
@@ -266,7 +275,7 @@ yoloe::Result process_sdk_image(const cv::Mat& image, yoloe::SdkModel model,
 
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-lib \
-  -DYOLOE_BUILD_SDK=ON
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_SDK=ON
 cmake --build /tmp/yoloe-board-lib --parallel 4
 ```
 
@@ -304,7 +313,7 @@ outputs/yoloe_cpp/    # 默认目录，指定 --output outputs/yoloe_cpp_x5_11s_
 ```
 
 - `launch-report.json` 包含发布引用、模型类型、预期与实际摘要、配置、程序与输出哈希、argv/cwd、UTC 时间和退出码。日志保留 stdout/stderr 的原始字节，包括非 UTF-8 数据。
-- 清单缺少摘要时，`publisher_checksum_verified` 为 false。本地模型的发布 ID 只表示参考架构。
+- 清单未提供校验值时，记录的摘要仅用于标识本地文件。本地模型的发布 ID 只表示参考架构。
 - `result/report.json` 使用 `rdk-model-zoo/yoloe-native-run/v1`，记录板卡、变体、模型/图片/词表摘要、图像尺寸、配置与实例。
 - 每个实例包含从 0 开始的类别 ID、标签、分数、原图 `[x1,y1,x2,y2]` 框、掩码路径及尺寸。
 - PNG 掩码存储 0/255，内存中为 0/1。零面积 ROI 保留空轴，记录 `mask: null`，不写 PNG。`annotated.png` 用于预览，下游处理请读取掩码。
@@ -315,7 +324,7 @@ outputs/yoloe_cpp/    # 默认目录，指定 --output outputs/yoloe_cpp_x5_11s_
 
 在 Linux 板端直接运行原生程序，保持输入及校验参数一致，每次使用新输出目录。双流运行前请查看 [X5 内存限制](../../evaluator/README_cn.md#reference-results)。
 
-1. 加 `--pipeline-streams 1 --runtime-source-sha256 HEX64`，HEX64 为构建源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
+1. 加 `--pipeline-streams 1`，按 `yoloe_demo --help` 中 “Benchmark only” 一行的配套选项传入构建源码清单的 SHA-256 小写值。程序通过 `/proc/self/exe` 计算自身摘要。
 2. 内存充足时改为 2 流。E26 的 COCO 限框测速两次均加 `--score-thres 0.001 --max-det 100`。
 3. 查看 `benchmark.json`。每流独占 SDK 上下文，三轮各预热 20 帧、计时 200 帧。吞吐量按各流共用的实际时间计算。
 

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include "platform_identity.h"
-#include "yolo.hpp"
 #include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
 
@@ -109,7 +109,7 @@ void verify_preflight(const SdkModel &model, const std::string &expected_sha256,
 // provenance.
 SdkPreflight make_preflight(std::string expected_sha256, std::string labels);
 
-class YOLOE;
+class Detector;
 struct StageIdentity {};
 class Prepared {
 public:
@@ -117,7 +117,7 @@ public:
   const Geometry &geometry() const { return geometry_; }
 
 private:
-  friend class YOLOE;
+  friend class Detector;
   Prepared(Nv12Input input, Geometry geometry,
            std::shared_ptr<const StageIdentity> owner)
       : input_(std::move(input)), geometry_(geometry),
@@ -132,7 +132,7 @@ public:
   const Geometry &geometry() const { return geometry_; }
 
 private:
-  friend class YOLOE;
+  friend class Detector;
   RawBatch(Heads outputs, Geometry geometry,
            std::shared_ptr<const StageIdentity> owner)
       : outputs_(std::move(outputs)), geometry_(geometry),
@@ -193,10 +193,21 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs,
            float threshold = 0.25f, int max_det = 300,
            bool single_label = true);
 
+// Compact shape record used for output discovery.
+struct OutputShape {
+  OutputShape() = default;
+  OutputShape(int h_value, int w_value, int c_value)
+      : h(h_value), w(w_value), c(c_value) {}
+
+  int h = 0;
+  int w = 0;
+  int c = 0;
+};
+
 // Semantic order: (class, box, coefficients) at strides 8/16/32, prototype.
 // Physical output order is deliberately not part of the contract. This only
 // binds logical roles. The SDK validates strides, capacity and dtype.
-std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
+std::array<int, 10> bind_heads(const std::vector<OutputShape> &shapes,
                                int box_channels);
 
 /// Drop boxes with no visible area after clipping before restoring masks.
@@ -205,9 +216,7 @@ std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
 Result decode_result(const Heads &heads, const Geometry &geometry,
                      const Config &cfg, bool full_masks = false);
 
-// Board DNN adapter over the ultralytics_yolo shared backend; compiled only
-// in SDK builds (YOLOE_HAS_SDK) and link-time replaced by host fixtures
-// otherwise.
+/// Board DNN runner. The private implementation owns the model and device buffers.
 class SdkRunner final : public Runner {
 public:
   SdkRunner(SdkModel model, SdkPreflight preflight);
@@ -224,21 +233,28 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-// One task owns one backend. No file I/O, rendering, implicit download or
-// hardware fallback. The injected backend must implement the declared protocol.
-class YOLOE {
+/** One serial PF detector per stream. Destruction releases the runner and SDK
+ * buffers. Prepared inputs, raw heads and results own their host storage.
+ * Invalid inputs and cross-model stage data raise std::invalid_argument.
+ * SDK failures raise std::runtime_error.
+ */
+class Detector {
 public:
-  YOLOE(Config config, std::unique_ptr<Runner> runner);
+  Detector(Config config, std::unique_ptr<Runner> runner);
   // Native path: builds the board SDK adapter itself behind the supplied
   // preflight gate; the config protocol must match the selected model.
-  YOLOE(SdkModel model, Config config, SdkPreflight preflight)
-      : YOLOE(config, std::make_unique<SdkRunner>(std::move(model),
+  Detector(SdkModel model, Config config, SdkPreflight preflight)
+      : Detector(config, std::make_unique<SdkRunner>(std::move(model),
                                                   std::move(preflight))) {}
-  YOLOE(const YOLOE &) = delete;
-  YOLOE &operator=(const YOLOE &) = delete;
+  Detector(const Detector &) = delete;
+  Detector &operator=(const Detector &) = delete;
+  /// Resize a nonempty CV_8UC3 BGR image to 640x640 NV12 and retain geometry.
   Prepared preprocess(const cv::Mat &image) const;
+  /// Run one frame and copy ten NHWC heads into owned float32 vectors.
   RawBatch infer(const Prepared &input);
+  /// Restore source-pixel xyxy boxes and binary full-image or ROI masks.
   Result postprocess(const RawBatch &raw) const;
+  /// Predict all instances for one BGR frame, returning an empty vector on no hits.
   Result predict(const cv::Mat &image);
 
 private:
@@ -247,4 +263,6 @@ private:
   std::shared_ptr<const StageIdentity> identity_ =
       std::make_shared<StageIdentity>();
 };
+
+using YOLOE = Detector;
 } // namespace yoloe

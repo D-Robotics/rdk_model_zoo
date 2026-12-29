@@ -7,7 +7,7 @@ masks using the input image's geometry. The CPU evaluator shares decode_result.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 import cv2
 import numpy as np
@@ -15,53 +15,32 @@ import numpy as np
 from utils.py_utils import postprocess as post
 from utils.py_utils.assets import sha256_file, verify_asset_file
 from utils.py_utils.image import bgr_to_nv12_planes
-from utils.py_utils.quantization import dequantize_tensor, validate_scale_quantization
+from utils.py_utils.quantization import validate_scale_quantization
 from utils.py_utils.yoloe26_decode import decode_candidates, restore_masks
 from utils.py_utils.yoloe26_geometry import PFGeometry, letterbox
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.yoloe.runtime.python.backend import (
     BindingError,
-    DFLSegmentationContract,
-    LTRBSegmentationContract,
     ModelBinding,
-    ModelRunner,
-    ModelSelection as RuntimeSelection,
-    OutputBinding,
     RawOutputs,
     RuntimeMetadata,
-    TensorContractError,
+    RuntimeSelection,
+    SegmentationContract,
+    YOLOEOutputBinding,
+    YOLOERunner,
     bind_nv12_inputs,
+    close_runtime,
 )
-from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
-from samples.vision.ultralytics_yolo.runtime.python.detect import (
+from samples.vision.yoloe.runtime.python.geometry import (
     ImageTransform,
-    _semantic_outputs,
     inverse_boxes,
     resize_with_transform,
 )
-from samples.vision.yoloe.runtime.python.cli import (
+from samples.vision.yoloe.runtime.python.spec import (
     Config,
     Selection,
     resolve_selection,
     validate_config,
 )
-
-
-class PF11Contract(DFLSegmentationContract):
-    """YOLOE-11/v8 segmentation heads at strides 8, 16 and 32.
-
-    Attributes:
-        allow_packed_nhwc: Accept an NHWC descriptor for packed X5 NV12.
-        reg_bins: Number of DFL logits per box side (16).
-    """
-
-    allow_packed_nhwc = True
-
-    def __init__(self):
-        """Bind 4585 class logits, 64 DFL channels and 32 mask coefficients per cell.
-
-        The three NHWC grids share one (1, 160, 160, 32) prototype tensor.
-        """
-        super().__init__(classes=4585)
 
 
 def bgr_to_regular_nv12_planes(pixels):
@@ -91,23 +70,6 @@ def bgr_to_regular_nv12_planes(pixels):
             np.ascontiguousarray(np.stack((u, v), axis=-1).astype(np.uint8)[None]))
 
 
-class PF26Contract(LTRBSegmentationContract):
-    """YOLOE-26 direct box regression and mask heads at strides 8, 16 and 32.
-
-    Attributes:
-        box_channels: Four offsets from each cell center in grid units.
-        nms: Disabled because PF26 selects detections by global Top-K.
-    """
-
-    def __init__(self):
-        """Bind 4585 class logits, four LTRB distances and 32 coefficients per cell.
-
-        The three NHWC grids share one (1, 160, 160, 32) prototype tensor.
-        """
-        super().__init__(classes=4585)
-        object.__setattr__(self, "nms", "none")
-
-
 def validate_selection(selection):
     """Reject caller-forged publication facts as well as target/variant drift."""
     current = resolve_selection(
@@ -121,16 +83,22 @@ def validate_selection(selection):
         raise ValueError("Selection differs from the active YOLOE manifest.")
 
 
-def runtime_selection(selection):
+def runtime_selection(selection: Selection) -> RuntimeSelection:
+    """Check catalog identity and bind the PF family to a specific artifact."""
     validate_selection(selection)
-    contract = PF26Contract() if selection.variant.startswith("26") else PF11Contract()
+    # Direct LTRB heads use global Top-K. The 16-bin DFL heads require NMS.
+    direct = selection.variant.startswith("26")
+    contract = SegmentationContract(
+        box_channels=4 if direct else 64,
+        nms="none" if direct else "classwise",
+        allow_packed_nhwc=not direct,
+    )
     return RuntimeSelection(
         str(selection.model_path),
         target=selection.target,
-        task="segment",
+        variant=selection.variant,
         contract=contract,
-        input_shape=(640, 640),
-        family="yoloe",
+        local_float_sha256=selection.local_float_sha256,
         artifact_id=selection.source_asset_id,
     )
 
@@ -152,6 +120,7 @@ def build_runner(selection, *, runtime_loader=None):
     selected = runtime_selection(selection)
     if runtime_loader is None:
         from utils.py_utils.platforms import require_execution_target
+        from utils.py_utils.runtime import RuntimeSession
 
         require_execution_target(selection.target)
         if selection.local_float:
@@ -159,22 +128,26 @@ def build_runner(selection, *, runtime_loader=None):
                 raise ValueError("Local float SHA-256 mismatch.")
         else:
             verify_asset_file(selection.asset, selection.model_path)
-    if runtime_loader is None:
-        from utils.py_utils.runtime import RuntimeSession
         session = RuntimeSession(str(selection.model_path), target=selection.target)
         session.load()
         model = session.runtime
     else:
+        session = None
         model = runtime_loader().HB_HBMRuntime(str(selection.model_path))
-    if len(getattr(model, "model_names", ())) != 1:
-        raise BindingError("YOLOE requires exactly one model.")
-    metadata = RuntimeMetadata.from_runtime(model)
-    binding = bind_yoloe_outputs(selected, metadata, allow_integer=not (
-        selection.published_float or selection.local_float or selection.published_int16),
-        local_x5=(selection.local_float or selection.published_int16) and selection.target == "x5")
-    if selection.published_int16 and np.dtype("int16") not in metadata.output_dtypes.values():
-        raise BindingError("Published mixed X5 model requires INT16 classification heads.")
-    return YOLOERunner(model, binding, metadata)
+    # Binding can fail after SDK allocation. Release the same owner on either path.
+    try:
+        metadata = RuntimeMetadata.from_runtime(model)
+        binding = bind_yoloe_outputs(
+            selected, metadata,
+            allow_integer=not (selection.published_float or selection.local_float or selection.published_int16),
+            local_x5=(selection.local_float or selection.published_int16) and selection.target == "x5",
+        )
+        if selection.published_int16 and np.dtype("int16") not in metadata.output_dtypes.values():
+            raise BindingError("Published mixed X5 model requires INT16 classification heads.")
+        return YOLOERunner(model, binding, metadata, session=session)
+    except Exception:
+        close_runtime(model, session)
+        raise
 
 
 def bind_yoloe_outputs(selection, metadata, *, allow_integer, local_x5=False):
@@ -195,14 +168,9 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer, local_x5=False):
     Raises:
         ValueError: On an invalid shape, dtype, NV12 or SCALE descriptor.
     """
-    adapter = bind_nv12_inputs(
-        resolve_platform(selection.target), metadata.model_name,
-        metadata.input_names, metadata.input_shapes, metadata.input_dtypes,
-        input_shape_override=(640, 640),
-        allow_packed_nhwc=getattr(selection.contract, "allow_packed_nhwc", False),
-    )
+    adapter = bind_nv12_inputs(selection, metadata)
     # The spatial grid identifies the stride and the channel count identifies the head.
-    box_channels = getattr(selection.contract, "box_channels", 64)
+    box_channels = selection.contract.box_channels
     kinds = (("cls", 4585), ("box", box_channels), ("mces", 32))
     expected = {
         f"{kind}_{stride}": (1, 640 // stride, 640 // stride, channels)
@@ -240,102 +208,10 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer, local_x5=False):
         raise BindingError("Expected three INT16 classification heads.")
     output = YOLOEOutputBinding(
         model_name=metadata.model_name, role_to_name=roles,
-        shapes=metadata.output_shapes, dtypes=metadata.output_dtypes,
-        expected_shapes=expected, channels={r: sh[-1] for r, sh in expected.items()},
-        layouts={r: "NHWC" for r in roles}, runtime_order=metadata.output_names,
+        dtypes=metadata.output_dtypes, expected_shapes=expected,
         quants=metadata.output_quantization,
     )
-    return ModelBinding(selection, selection.contract, metadata, adapter, output)
-
-
-@dataclass(frozen=True)
-class YOLOEOutputBinding(OutputBinding):
-    """Validate native SDK arrays, then dequantize at the decode boundary.
-
-    Attributes:
-        quants: Physical-output SCALE descriptors for integer heads; float32
-            heads retain their native values regardless of vestigial metadata.
-    """
-
-    quants: Mapping = field(default_factory=dict)
-
-    def read_raw(self, outputs):
-        """Return borrowed role-keyed native arrays without transforming values.
-
-        Args:
-            outputs: SDK model/output mapping or this binding's RawOutputs.
-
-        Returns:
-            RawOutputs: Arrays retaining their physical NHWC shape and dtype.
-
-        Raises:
-            TensorContractError: On foreign bindings, names, shape/dtype or
-                nonfinite values.
-        """
-        if isinstance(outputs, RawOutputs):
-            if outputs.binding is not self:
-                raise TensorContractError("Raw outputs belong to a different model binding.")
-            values = {self.role_to_name[r]: v for r, v in outputs.items()}
-        else:
-            values = self._unwrap(outputs)
-        if not isinstance(values, Mapping) or set(values) != set(self.names):
-            raise TensorContractError("YOLOE runtime output names differ from its binding.")
-        result = {}
-        for role, name in self.role_to_name.items():
-            value = np.asarray(values[name])
-            if (
-                value.shape != self.expected_shapes[role]
-                or value.dtype != self.dtypes[name]
-                or not np.isfinite(value).all()
-            ):
-                raise TensorContractError(f"YOLOE output {name} differs from bound shape/dtype or is nonfinite.")
-            result[role] = value
-        return RawOutputs(result, self)
-
-    def read(self, outputs):
-        """Convert integer heads using validated SCALE descriptors.
-
-        Args:
-            outputs: SDK outputs or native arrays from this binding's runner.
-
-        Returns:
-            dict: Ten semantic NHWC float32 tensors, with logits unchanged in
-                meaning and integer heads dequantized by scale/zero-point.
-
-        Raises:
-            ValueError: On an invalid native tensor or quantization descriptor.
-        """
-        raw = self.read_raw(outputs)
-        result = {}
-        for role, value in raw.items():
-            if value.dtype == np.float32:
-                result[role] = value
-            else:
-                info = self.quants[self.role_to_name[role]]
-                validate_scale_quantization(info, value.shape)
-                result[role] = np.asarray(dequantize_tensor(value, info), dtype=np.float32)
-        return result
-
-
-class YOLOERunner(ModelRunner):
-    """Validate physical NV12 input before reusing the common raw SDK call."""
-
-    def __call__(self, tensors):
-        if not isinstance(tensors, Mapping) or set(tensors) != {self.model_name}:
-            raise ValueError("Expected exactly the bound model input mapping.")
-        inputs = tensors[self.model_name]
-        if not isinstance(inputs, Mapping) or set(inputs) != set(self.input_names):
-            raise ValueError("NV12 input names differ from the binding.")
-        for name in self.input_names:
-            array = np.asarray(inputs[name])
-            shape = (614400,) if self.input_adapter.packed else self.input_shapes[name]
-            if (
-                array.shape != shape
-                or array.dtype != np.uint8
-                or not array.flags.c_contiguous
-            ):
-                raise ValueError(f"{name} requires contiguous uint8 NV12 {shape}.")
-        return super().__call__(tensors)
+    return ModelBinding(selection, metadata, adapter, output)
 
 
 @dataclass(frozen=True)
@@ -418,17 +294,45 @@ class YOLOE:
         self.selection = selection
         self.cfg = config or Config()
         validate_config(selection, self.cfg)
-        selected = runtime_selection(selection)
         if runner is None:
             runner = build_runner(selection)
-        self.runner = runner
-        self.binding = self.runner.binding
-        if self.binding.selection != selected or self.runner.input_size != (640, 640):
-            raise ValueError("Injected runner does not match the YOLOE selection.")
+        else:
+            selected = runtime_selection(selection)
+            if runner.binding.selection != selected or runner.input_size != selected.input_shape:
+                raise ValueError("Injected runner does not match the YOLOE selection.")
+        self._runner = runner
+        self.binding = runner.binding
         self.contract = self.binding.contract
-        self.local_int16 = ((selection.local_float or selection.published_int16) and selection.target == "x5" and
-                            np.dtype("int16") in self.binding.metadata.output_dtypes.values()
-                            and not selection.variant.startswith("26"))
+        self.local_int16 = (
+            (selection.local_float or selection.published_int16)
+            and selection.target == "x5"
+            and np.dtype("int16") in self.binding.metadata.output_dtypes.values()
+            and not selection.variant.startswith("26")
+        )
+
+    @property
+    def runner(self):
+        """Return the active runner or fail before reusing a closed session."""
+        if self._runner is None:
+            raise RuntimeError("YOLOE is closed.")
+        return self._runner
+
+    def close(self):
+        """Release the owned runner, including an injected runner, at most once."""
+        runner, self._runner = self._runner, None
+        close = getattr(runner, "close", None)
+        if callable(close):
+            close()
+
+    def __enter__(self):
+        """Return this model for serial predictions within a context."""
+        if self._runner is None:
+            raise RuntimeError("YOLOE is closed.")
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        """Release the runner on success or exception."""
+        self.close()
 
     def set_scheduling_params(self, *, priority=None, bpu_cores=None):
         """Forward explicit scheduling options to the board runtime.
@@ -464,6 +368,7 @@ class YOLOE:
             or min(image.shape[:2]) <= 0
         ):
             raise ValueError("Expected a nonempty uint8 HWC BGR image.")
+        runner = self.runner
         # Keep the exact integer resize and padding for the inverse box and mask transforms.
         if self.selection.variant.startswith("26"):
             pixels, context = letterbox(image)
@@ -476,7 +381,7 @@ class YOLOE:
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
         # The bound adapter packs Y followed by interleaved UV on X5 or binds two S inputs.
-        return Prepared(self.runner.prepare_input(y, uv), context)
+        return Prepared(runner.prepare_input(y, uv), context)
 
     def infer(self, prepared):
         """Run one forward pass without decoding the native outputs.
@@ -485,7 +390,7 @@ class YOLOE:
             prepared: Prepared image or its bound uint8 NV12 tensor mapping.
 
         Returns:
-            Borrowed RawOutputs valid until the next runner call. Each NHWC
+            RawOutputs borrowed until the next call or close(). Each NHWC
             grid at stride 8/16/32 has 4585 classes, 64 (PF11) or 4 (PF26)
             box channels and 32 coefficients. The prototype is (1,160,160,32).
             Heads retain the bound float32 or SCALE int8/int16/int32 dtype.
@@ -513,8 +418,14 @@ class YOLOE:
         Raises:
             ValueError: If geometry, head metadata or decoded values are invalid.
         """
+        if self._runner is None:
+            raise RuntimeError("YOLOE is closed.")
         # Apply SCALE once at the decode boundary so the raw SDK arrays retain their dtype.
-        semantic = _semantic_outputs(self.binding, self.contract, outputs, "YOLOE PF")
+        if (isinstance(outputs, Mapping) and not isinstance(outputs, RawOutputs)
+                and set(self.contract.required_roles).issubset(outputs)):
+            semantic = outputs
+        else:
+            semantic = self.binding.read_outputs(outputs)
         return decode_result(semantic, self.contract, self.selection, self.cfg, context)
 
     def predict(self, image):
@@ -534,51 +445,6 @@ class YOLOE:
         """
         prepared = self.preprocess(image)
         return self.postprocess(self.infer(prepared), prepared.context)
-
-    def pre_process(self, image):
-        """Prepare an image through the legacy spelling of :meth:`preprocess`.
-
-        Args:
-            image: Nonempty uint8 BGR array of shape (H, W, 3).
-
-        Returns:
-            Prepared with packed or split uint8 NV12 and per-image geometry.
-
-        Raises:
-            ValueError: If the image shape or dtype is invalid.
-        """
-        return self.preprocess(image)
-
-    def forward(self, prepared):
-        """Call :meth:`infer` through the legacy runner interface.
-
-        Args:
-            prepared: Prepared image or bound uint8 NV12 tensor mapping.
-
-        Returns:
-            Ten borrowed NHWC heads in their native SDK dtypes.
-
-        Raises:
-            ValueError: If input or output tensors violate the binding.
-            RuntimeError: If the SDK call fails.
-        """
-        return self.infer(prepared)
-
-    def post_process(self, outputs, context):
-        """Decode through the legacy spelling of :meth:`postprocess`.
-
-        Args:
-            outputs: Bound raw heads from the matching inference call.
-            context: Geometry from the same input image.
-
-        Returns:
-            Result with source-pixel xyxy boxes, scores, PF IDs and full
-            bool masks or binary uint8 ROIs.
-
-        Raises:
-            ValueError: If the context or tensors fail validation.
-        """
-        return self.postprocess(outputs, context)
 
 
 def decode_result(semantic, contract, selection, cfg, context):
