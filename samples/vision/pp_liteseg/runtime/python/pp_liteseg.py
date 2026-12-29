@@ -23,7 +23,11 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import SingleArrayRunner
 
-from samples.vision.pp_liteseg.runtime.python.cli import ModelSelection
+from samples.vision.pp_liteseg.runtime.python.spec import (
+    BindingError,
+    ModelSelection,
+    resolve_selection,
+)
 
 INPUT_HEIGHT = 512
 INPUT_WIDTH = 1024
@@ -66,8 +70,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         BindingError: The selection does not match the exact manifest asset.
         MetadataMismatchError: Model, tensor, geometry, or dtype contract fails.
     """
-    from samples.vision.pp_liteseg.runtime.python.cli import BindingError, resolve_selection
-
     # Re-resolve caller-created selections: identity and path stay inseparable.
     resolved = resolve_selection(
         selection.target,
@@ -212,9 +214,10 @@ class PPLiteSegSegmenter:
             raise ValueError('Expected a nonempty BGR HWC uint8 image.')
         resized = cv2.resize(image, (INPUT_WIDTH, INPUT_HEIGHT), interpolation=cv2.INTER_LINEAR)
         if self.binding.selection.float_logits:
-            rgb=cv2.cvtColor(resized,cv2.COLOR_BGR2RGB).astype(np.float32)
-            tensor=np.ascontiguousarray(((rgb/255-.5)/.5).transpose(2,0,1)[None])
-            return PreparedInput({self.binding.input_name:tensor},ImageContext(*image.shape[:2]))
+            # S-series profiles take normalized RGB in [-1, 1] rather than packed NV12.
+            rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB).astype(np.float32)
+            tensor = np.ascontiguousarray(((rgb / 255.0 - 0.5) / 0.5).transpose(2, 0, 1)[None])
+            return PreparedInput({self.binding.input_name: tensor}, ImageContext(*image.shape[:2]))
         y, uv = bgr_to_nv12_planes(resized)
         packed = np.concatenate((y.reshape(-1), uv.reshape(-1))).reshape(768, INPUT_WIDTH)
         return PreparedInput(
@@ -255,11 +258,12 @@ class PPLiteSegSegmenter:
             ValueError: Logits, wrong dtype/shape, or out-of-range IDs.
         """
         if self.binding.selection.float_logits:
-            expected=self.binding.metadata.output_shapes[self.binding.output_name]
-            if not isinstance(raw,np.ndarray) or tuple(raw.shape)!=expected or raw.dtype!=np.float32 or not np.isfinite(raw).all():
+            # S-series HBM exposes 19-class float logits, so argmax along the class axis.
+            expected = self.binding.metadata.output_shapes[self.binding.output_name]
+            if not isinstance(raw, np.ndarray) or tuple(raw.shape) != expected or raw.dtype != np.float32 or not np.isfinite(raw).all():
                 raise ValueError('Expected the bound finite float32 19-class logits tensor.')
-            axis=1 if expected[1]==NUM_CLASSES else 3
-            return np.argmax(raw,axis=axis)[0].astype(np.int32)
+            axis = 1 if expected[1] == NUM_CLASSES else 3
+            return np.argmax(raw, axis=axis)[0].astype(np.int32)
         if (
             not isinstance(raw, np.ndarray)
             or raw.shape != (1, INPUT_HEIGHT, INPUT_WIDTH, 1)
@@ -304,18 +308,6 @@ class PPLiteSegSegmenter:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray) -> np.ndarray:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(raw)
 
     def __call__(self, image: np.ndarray) -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

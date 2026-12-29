@@ -73,7 +73,8 @@ python3 samples/vision/pp_liteseg/runtime/python/main.py --target x5 --test-img 
 <a id="results"></a>
 ## 结果
 
-3078×548 图像包含三个 1024×512 面板、分隔条及 36 像素标题栏。labels.npy 保存 512×1024 int32 类别 0..18。JSON/stdout 字段为目标板卡、asset_id、model_path、input_path、publisher_sha256、runtime_version、元数据、class_ids、class_names、mask_shape、output_shape、output、mask_save_path。不返回置信度、原图尺寸掩码、延迟或 mIoU。
+- **可视化输出**：3078×548 图像包含原图、叠加图与分割图三个 1024×512 面板、分隔条及 36 像素标题栏；`labels.npy` 保存 512×1024 `int32` 类别图（0..18）。
+- **JSON 报告字段**：记录 `target`、`asset_id`、`model_path`、`input_path`、`publisher_sha256`、`runtime_version`、`metadata`、`class_ids`、`class_names`、`mask_shape`、`output_shape`、`output` 和 `mask_save_path`（不含置信度、原图尺寸掩码、延迟或 mIoU）。
 
 <a id="integration-example"></a>
 ## 集成示例
@@ -99,7 +100,10 @@ print(mask.shape, mask.dtype)  # (512, 1024), int32
 <a id="stage-io"></a>
 ## 阶段 I/O
 
-preprocess 接收非空 HWC BGR uint8，以 INTER_LINEAR 拉伸到 1024×512，再打包为连续 NV12 uint8 `(768,1024)`；不做 CPU 归一化或 letterbox。返回上下文独立携带原图尺寸，不写入任务可变状态。infer 原样返回 int32 `(1,512,1024,1)`。postprocess 校验类别 0..18 并返回拥有独立内存的 int32 `(512,1024)`；不做 softmax、argmax、反量化或尺寸恢复。模型绑定接受 NV12 逻辑 NCHW/NHWC 或物理 packed 元数据；logits 导出、错误 dtype/尺寸会明确拒绝。`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
+- **`preprocess`**：接收非空 HWC BGR `uint8`，以 `INTER_LINEAR` 拉伸至 1024×512；X5 打包为连续 NV12 `uint8 (768,1024)`，S 系列转为归一化 RGB `float32 (1,3,512,1024)`，并在上下文中记录原图尺寸。
+- **`infer`**：X5 原样返回 `int32 (1,512,1024,1)` 类别图，S 系列返回 19 类 `float32` logits。
+- **`postprocess`**：X5 校验类别 0..18 并返回独立内存的 `int32 (512,1024)`；S 系列沿类别轴执行一次 argmax，不恢复原图尺寸。
+- **元数据校验**：X5 绑定接受 NV12 逻辑 NCHW/NHWC 或物理 packed 元数据，拒绝 logits、错误 dtype 或不匹配尺寸。
 
 <a id="troubleshooting"></a>
 ## 故障排查
@@ -108,7 +112,8 @@ preprocess 接收非空 HWC BGR uint8，以 INTER_LINEAR 拉伸到 1024×512，�
 
 ## S100 / S100P / S600 logits 版本
 
-新增 `stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104` 使用 PaddleSeg 官方训练的 STDC1 Cityscapes 权重。S 系列输入为归一化 RGB float32 NCHW `(1,3,512,1024)`，处理为 RGB/255、均值 .5、标准差 .5。HBM 输出 19 类浮点 logits，Python 运行时执行一次 CPU argmax。须选择对应转换版本或精确资产 ID。现有 X5 NV12 输入、int32 类别图输出的默认行为保持不变。
+- **权重与输入**：`stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104` 基于 PaddleSeg 官方 STDC1 Cityscapes 权重，输入为归一化 RGB `float32` NCHW `(1,3,512,1024)`（`RGB/255`，均值 `0.5`，标准差 `0.5`）。
+- **输出与选择**：HBM 输出 19 类浮点 logits，Python 运行时执行一次 CPU argmax；须显式指定 `--variant` 或精确 `--asset-id`。现有 X5 默认行为保持不变。
 
 ```bash
 python3 samples/vision/pp_liteseg/model/download.py --target s100 --variant stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104

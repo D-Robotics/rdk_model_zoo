@@ -73,9 +73,17 @@ def whitespace_clean(text):
 
 
 class SimpleTokenizer(object):
+    """Byte-level BPE tokenizer matching the upstream OpenAI CLIP vocabulary."""
+
     def __init__(self, bpe_path: str = default_bpe()):
+        """Load the gzipped BPE merge table and initialize lookup maps.
+
+        Args:
+            bpe_path: Path to the gzipped CLIP BPE vocabulary file.
+        """
         self.byte_encoder = bytes_to_unicode()
         self.byte_decoder = {v: k for k, v in self.byte_encoder.items()}
+        # Retain the first 48,894 merges so total vocabulary size stays 49,408.
         merges = gzip.open(bpe_path).read().decode("utf-8").split('\n')
         merges = merges[1:49152-256-2+1]
         merges = [tuple(merge.split()) for merge in merges]
@@ -99,6 +107,7 @@ class SimpleTokenizer(object):
         if not pairs:
             return token+'</w>'
 
+        # Greedily merge the highest-priority symbol pair until no rank matches.
         while True:
             bigram = min(pairs, key = lambda pair: self.bpe_ranks.get(pair, float('inf')))
             if bigram not in self.bpe_ranks:
@@ -149,6 +158,11 @@ class PromptTokenizer:
     """Load the preserved BPE vocabulary once, outside the inference task."""
 
     def __init__(self, bpe_path=None):
+        """Initialize the prompt tokenizer from a local BPE vocabulary file.
+
+        Args:
+            bpe_path: Optional override path to the gzipped BPE table.
+        """
         path = Path(bpe_path) if bpe_path is not None else Path(__file__).with_name('bpe_simple_vocab_16e6.txt.gz')
         self.tokenizer = SimpleTokenizer(str(path))
 
@@ -160,6 +174,7 @@ class PromptTokenizer:
             raise ValueError('texts must be a nonempty list or tuple of strings.')
         start = self.tokenizer.encoder['<|startoftext|>']
         end = self.tokenizer.encoder['<|endoftext|>']
+        # Zero-pad every encoded sequence to CLIP's fixed 77-token context window.
         result = np.zeros((len(texts), 77), dtype=np.int32)
         for row, text in enumerate(texts):
             tokens = [start, *self.tokenizer.encode(text), end]

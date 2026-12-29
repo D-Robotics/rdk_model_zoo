@@ -23,7 +23,11 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import NamedArrayRunner
 
-from samples.vision.lanenet.runtime.python.cli import ModelSelection
+from samples.vision.lanenet.runtime.python.spec import (
+    BindingError,
+    ModelSelection,
+    resolve_selection,
+)
 
 
 def image_to_tensor(image):
@@ -40,6 +44,7 @@ def image_to_tensor(image):
         or min(image.shape[:2]) <= 0
     ):
         raise ValueError("Expected nonempty BGR uint8 HWC image")
+    # Match the upstream LaneNet RGB/ImageNet normalization on the 512x256 grid.
     rgb = cv2.resize(
         cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
         (512, 256),
@@ -97,8 +102,7 @@ def bind_model(
         or semantic is invented for such outputs; the runner preserves
         observed raw IO.
     """
-    from samples.vision.lanenet.runtime.python.cli import BindingError, resolve_selection
-
+    # Re-resolve caller-created selections so identity and local path stay paired.
     expected = resolve_selection(
         selection.target,
         asset_id=selection.asset.reference,
@@ -142,6 +146,7 @@ def bind_model(
             "int64",
         ):
             raise MetadataMismatchError(f"Unsupported raw output dtype: {name}")
+    # Bind the two semantic lane outputs by exact SDK name; preserve any auxiliaries.
     embedding, binary = "instance_seg_logits", "binary_seg_pred"
     if (
         meta.output_shapes[embedding] != (1, 3, 256, 512)
@@ -244,9 +249,7 @@ class LanePredictionDetails:
 class LaneNetSegmenter:
     """Segment lane pixels with a compiled LaneNet model.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations.
+    ``predict`` composes ``preprocess`` -> ``infer`` -> ``postprocess``.
 
     Attributes:
         runner (NamedArrayRunner): Lazy shared multi-output transport.
@@ -257,7 +260,7 @@ class LaneNetSegmenter:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             runner: Optional injected transport (host-test seam); defaults to
                 the shared lazy runner with the published-file hash gate.
 
@@ -367,18 +370,6 @@ class LaneNetSegmenter:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image)
-
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
 
     def __call__(self, image):
         """Delegate to predict with the same input and error contract."""

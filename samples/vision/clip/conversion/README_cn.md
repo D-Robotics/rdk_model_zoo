@@ -84,11 +84,9 @@ python3 samples/vision/clip/conversion/export_pair.py \
   --opset 17 --output /path/to/new-run/export
 ```
 
-严格加载权重，保留图像塔、文本塔和学习到的投影；三个真实图片及 seed-0 输入的
-上游模型、原生 wrapper、两张 ONNX 和余弦匹配均需通过原阈值对照。原生 BPE token
-也与官方实现逐项一致。图像输入为 RGB/NCHW float32 [0,1]，图内仅做一次官方
-mean/std；生成 200 张真实图片的独立 `.npy` 校准张量，随机输入仅用于数值验证。
-文本 ONNX 使用动态 int32 [prompts,77] 输入和 float32 [prompts,512] 输出，在 CPU 运行。
+- 严格加载权重，保留图像塔、文本塔与投影层，并通过上游模型、原生 wrapper、两张 ONNX 与余弦匹配的数值对照。
+- 原生 BPE 分词结果与官方实现逐项一致；文本 ONNX 接收动态 `int32 [prompts,77]` 并输出 `float32 [prompts,512]`，在 CPU 上运行。
+- 图像输入为 RGB/NCHW `float32 [0,1]`（图内仅执行一次官方 mean/std），导出脚本生成 200 张真实图片的独立 `.npy` 校准张量。
 
 S SDK 仅编译图像编码器。登记前逐目标读取完整 HBM ABI、NodeInfo 和原始 OE；
 模型包同时包含 BPU 图像模型、CPU 文本 ONNX、BPE/分词文件、许可、原始串联报告和
