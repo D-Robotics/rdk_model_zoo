@@ -10,7 +10,11 @@ TARGETS = ("x5", "s100", "s100p", "s600")
 
 
 def build_parser():
-    """Build a host-safe parser without SDK imports."""
+    """Build the single-image CLI without loading the board SDK.
+
+    Returns:
+        An ArgumentParser for model paths, thresholds and JSON output.
+    """
     p = argparse.ArgumentParser(description="MediaPipe hand landmarks")
     p.add_argument("--target", choices=("auto", *TARGETS), default="auto")
     p.add_argument("--palm-model", type=Path)
@@ -29,7 +33,19 @@ def build_parser():
 
 
 def select(args):
-    """Resolve a manual pair or finish a host-only command."""
+    """Resolve the target and decide whether inference is required.
+
+    Args:
+        args: Parsed namespace. Resolution updates target in place and
+            clears palm_model when skip_palm is set.
+
+    Returns:
+        True to run inference, False after listing models or printing a preview.
+
+    Raises:
+        ValueError: Invalid board, model suffix, threshold, limit or missing input.
+    """
+    # Listing only describes file types, so it works without a local board.
     if args.list_models:
         for target in TARGETS:
             ext = ".bin" if target == "x5" else ".hbm"
@@ -40,11 +56,13 @@ def select(args):
         0 <= x <= 1 for x in (args.score_thres, args.nms_thres, args.hand_thres)
     ):
         raise ValueError("Invalid thresholds or max-hands")
+    # The pipeline selects full-frame regression from a missing detector path.
     if args.skip_palm:
         args.palm_model = None
     for model in (args.palm_model, args.landmark_model):
         if model and model.suffix != (".bin" if args.target == "x5" else ".hbm"):
             raise ValueError("Model suffix does not match target")
+    # Preview accepts partial paths so the host can check a target alone.
     if args.dry_run:
         print(json.dumps(vars(args), default=str))
         return False
@@ -60,7 +78,17 @@ def select(args):
 
 
 def deliver(args, hands):
-    """Write the same JSON array to stdout and optionally hands.json."""
+    """Print predictions and optionally save them under the output directory.
+
+    Args:
+        args: Parsed namespace with output_dir and no_save.
+        hands: List of hand dictionaries with 21 float XYZ triples per hand.
+
+    Raises:
+        ValueError: A prediction contains a nonfinite number.
+        OSError: The output directory or JSON file cannot be written.
+    """
+    # Serialize once so stdout and the file use identical coordinates.
     data = json.dumps(hands, allow_nan=False)
     print(data)
     if not args.no_save:

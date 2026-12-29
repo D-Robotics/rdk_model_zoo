@@ -5,19 +5,32 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) to locate palms, then estimate 21 landmarks and handedness per crop. Both networks run in the same pipeline.
+This sample estimates 21 points from the wrist to the fingertips of each visible hand. The joint positions can drive gesture recognition, XR/AR interaction and robot teleoperation.
+
+A palm detector locates each hand and estimates its orientation. A second model reads the rotated crop, regresses 21 points and predicts handedness. Each point combines 2D image coordinates with relative depth.
+
+- **Source** — [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), [v1 model bundle](conversion/UPSTREAM_NOTICE.md)
+- **Boards** — RDK X5, S100, S100P and S600
+- **Runtimes** — Python and C++
 
 <a id="directory"></a>
 ## Files
 
-`conversion/` exports and compiles graphs. `model/` maps local pairs. `runtime/` contains Python and C++. `test_data/` describes inputs. `evaluator/` scores predictions. `tests/` checks geometry and SDK behavior.
+```text
+hand_landmark/
+├── model/            # Paired downloads and SHA-256 checksums
+├── runtime/python/   # Python CLI and inference classes
+├── runtime/cpp/      # C++ API, SDK bindings and CMake build
+├── conversion/       # ONNX export, calibration and compilation
+├── test_data/        # Example image and input instructions
+├── evaluator/        # Board benchmarks and paired accuracy evaluation
+└── tests/            # Host tests for geometry, CLI and SDK adapters
+```
 
 <a id="support-matrix"></a>
 ## Supported configurations
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The model pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when changing models.
-
-The Model Zoo Web catalog publishes deployment artifacts, board performance measurements, and conversion reports. Follow the [paired evaluation protocol](evaluator/README.md) in this repository to compare both stages against the matching FP32 ONNX pair on identical images. Recommended verification tolerances allow a drop of up to four percentage points each for detection rate, PCK@0.2, PCK@0.1, and AUC, and an EPE increase of up to 15%. Single-hand XY evaluation does not establish multi-hand or handedness accuracy.
+Download both models for the same board or compile them locally. Paths below are relative to `$O`.
 
 | Target | OE / march | Palm | Landmark | Runtime |
 | --- | --- | --- | --- | --- |
@@ -29,55 +42,30 @@ The Model Zoo Web catalog publishes deployment artifacts, board performance meas
 <a id="prerequisites"></a>
 ## Requirements
 
-Use a matching RDK Ubuntu 22.04 or 24.04 image with Python 3.10+, NumPy, OpenCV 4 and the board-provided `hbm_runtime`. Keep the SDK shipped with the image.
+- Use the RDK Ubuntu 22.04 or 24.04 image and SDK for your board.
+- For Python, use Python 3.10+, NumPy, OpenCV 4 and the board’s `hbm_runtime`. The downloader needs PyYAML.
+- For C++, install CMake ≥ 3.16, a C++17 compiler and OpenCV 4 development files.
 
 <a id="quickstart"></a>
 ## Quick start
 
-Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
+From the repository root on X5, download the model pair and MediaPipe photo, then run inference. The downloader checks all three SHA-256 hashes.
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
-python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-export O
-python3 - <<'END'
-import os, cv2
-from pathlib import Path
-from samples.vision.hand_landmark.runtime.python.pipeline import HandPipeline
-root = Path(os.environ["O"])
-model = HandPipeline(root/"palm_11.onnx", root/"landmark_11.onnx", "onnx")
-try:
-    print(model.predict(cv2.imread(str(root/"hand.jpg"))))
-finally:
-    model.close()
-END
-```
-
-Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
-
-```bash
-O="$HOME/hand_landmark_outputs"
-S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
-test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
-bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-python3 -m json.tool "$O/result/hands.json"
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
+bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" \
+  --output-dir "$O/result"
 ```
 
 <a id="expected-results"></a>
 ## Output and skeleton
 
-Exit 0 prints a JSON array and saves `outputs/hands.json` by default. Each hand contains `hand_flag` (presence), `handedness` (Right probability), `label` (Right at ≥ 0.5, otherwise Left) and `landmarks` (21 XYZ triples). XY are source pixels from the top left, Z is relative depth scaled by ROI size / 224. Smaller Z is closer. Labels follow the MediaPipe mirrored selfie convention. Swap labels for an unmirrored camera if anatomical sides are required. An empty array means no accepted hand. Errors exit nonzero.
+On success the CLI exits with 0 and prints a JSON array. Open `$O/result/hands.json` to inspect each hand’s 21 XYZ triples, presence and handedness. An empty array means no hand passed the thresholds.
 
-The 192×192 letterbox uses a continuous scale and zero padding. SSD uses two anchors per stride-8 cell and six per stride-16 cell. After sigmoid and stable greedy NMS, the wrist-to-middle-MCP vector gives θ = atan2(dx, −dy). Shift the box center half its height along this axis and take 2.6 times its longer side. Sample a 224×224 crop with inverse affine mapping, bilinear interpolation and zero padding. Process at most `--max-hands` proposals in score order before presence filtering.
+Connect the indices below to draw the skeleton on the input photo. See [board latency and throughput](evaluator/README.md#reference-results) for all four targets.
 
 | Region | Connected indices |
 | --- | --- |
@@ -91,13 +79,14 @@ The 192×192 letterbox uses a continuous scale and zero padding. SSD uses two an
 <a id="entry-points"></a>
 ## Guides
 
-[model](model/README.md) · [conversion](conversion/README.md) · [runtime/python](runtime/python/README.md) · [runtime/cpp](runtime/cpp/README.md) · [test_data](test_data/README.md) · [evaluator](evaluator/README.md)
-
-```bash
-python3 -m unittest discover -s samples/vision/hand_landmark/tests -v
-```
+- [Models](model/README.md) — downloads, filenames and checksums
+- [Python](runtime/python/README.md) — CLI, stage interfaces and integration
+- [C++](runtime/cpp/README.md) — build, run and resource lifetime
+- [Conversion](conversion/README.md) — export, calibrate and compile
+- [Inputs](test_data/README.md) — sample photo and custom images
+- [Evaluation](evaluator/README.md) — board performance and paired FP32 comparisons
 
 <a id="license"></a>
 ## License
 
-[Apache-2.0](../../../LICENSE) · [MediaPipe](conversion/UPSTREAM_NOTICE.md)
+The sample code uses the repository [Apache-2.0 license](../../../LICENSE). See the [MediaPipe notices](conversion/UPSTREAM_NOTICE.md) for the model license and redistribution terms.

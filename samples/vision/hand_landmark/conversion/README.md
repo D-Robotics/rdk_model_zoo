@@ -5,12 +5,15 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source models
 
-The [MediaPipe v1 archive](UPSTREAM_NOTICE.md) contains two float16 TFLite models. The exporter checks the archive and member SHA-256 values before conversion.
+`export.py` downloads the [MediaPipe v1 bundle](UPSTREAM_NOTICE.md) as `$O/hand.task`. It verifies SHA-256 for the archive and both float16 TFLite files before exporting the palm detector and landmark regressor.
 
 <a id="directory"></a>
 ## Files
 
-`export.py` creates the FP32 graphs. `prepare.py` writes calibration tensors and matching YAML files. `x5_palm.py` applies and verifies the X5 PReLU slope split. `UPSTREAM_NOTICE.md` records upstream MediaPipe license and archive details.
+- `export.py` exports static FP32 ONNX graphs.
+- `prepare.py` writes calibration tensors and per-target YAML files.
+- `x5_palm.py` splits and checks X5 palm PReLU slopes.
+- `UPSTREAM_NOTICE.md` lists source hashes and license terms.
 
 <a id="toolchain-targets"></a>
 ## OpenExplorer targets
@@ -25,7 +28,7 @@ The [MediaPipe v1 archive](UPSTREAM_NOTICE.md) contains two float16 TFLite model
 <a id="export"></a>
 ## Static ONNX
 
-Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
+Use a Python 3.11 virtual environment on the host. Run from the repository root.
 
 ```bash
 O="$HOME/hand_landmark_outputs"
@@ -34,13 +37,21 @@ python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.
 python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
 ```
 
-The exporter folds dequantization, uses fixed convolution pads and replaces channel Pad with Concat. Outputs exclude world coordinates and detector postprocessing. Both opsets use RGB float32 NCHW in [0,1]. Two seeded inputs per graph must satisfy atol=0.001, rtol=0.0001 against TFLite. See `manifest.json` for per-head errors and digests.
+- Both opsets take float32 RGB NCHW in [0,1]. The exporter folds dequantization, fixes convolution padding and replaces channel Pad with Concat.
+- Detector postprocessing runs on the CPU. The export omits the world-coordinate head.
+- Each graph must match TFLite on two seeded inputs with `atol=0.001` and `rtol=0.0001`. See `manifest.json` for per-head errors and hashes.
 
 ### X5 palm PReLU quantization
 
-Export X5 opset 11 graphs to a separate directory. Mapper 1.24.3 can reverse the sign of negative PReLU coefficients whose magnitude exceeds the largest positive slope. Apply a positive slope of four followed by one quarter of the original coefficient on affected channels. The first slope is one elsewhere. This preserves the floating-point function. The `split-dense` profile also replaces four stride-two depthwise convolutions with equivalent diagonal kernels to reduce INT8 fallback. Select `split` to isolate the slope change. The default `original` keeps the original export behavior.
+Mapper 1.24.3 can flip the sign of negative PReLU coefficients whose magnitude exceeds the largest positive slope. Use a separate directory for the opset 11 export.
 
-Reuse the scene and crop folders described below. Keep the landmark artifact fixed. Mount the new X5 directory in the Mapper environment and run the palm compile command from its x5 subdirectory.
+| `--x5-palm` | Effect |
+| --- | --- |
+| `original` (default) | Keep the original graph. |
+| `split` | Apply slope 4 then one quarter of the original slope on affected channels. Other channels start with slope 1. The floating-point function stays the same. |
+| `split-dense` | Also replace four stride-two depthwise convolutions with equivalent diagonal kernels to reduce INT8 fallback. |
+
+Prepare the [calibration folders](#calibration) first. Keep the landmark graph fixed when comparing the palm variants.
 
 ```bash
 D="$O/x5-palm"
@@ -48,11 +59,13 @@ python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$D" --x5
 python3 -m samples.vision.hand_landmark.conversion.prepare --target x5 --output-dir "$D" --scenes "$O/scenes" --crops "$O/crops" --palm-int16
 ```
 
+Mount `$D` in the Mapper environment and run this command in its `x5/` subdirectory.
+
 ```bash
 hb_mapper makertbin --model-type onnx -c palm.yaml
 ```
 
-After compilation, check per-channel signs from the host repository root. This check complements paired on-board evaluation.
+Back at the host repository root, check the quantized slope signs for each channel.
 
 ```bash
 python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_11.onnx" --quantized "$D/x5/palm/palm_quantized_model.onnx"
@@ -61,22 +74,36 @@ python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_
 <a id="calibration"></a>
 ## Calibration
 
-Prepare two disjoint-from-evaluation image folders under `$O`. Put full scenes in `scenes` and upright square hand crops in `crops`. Use all JPEG/PNG files, at least one per folder. Aim for 100 or more representative images per stage. Select x5, s100, s100p or s600 as T.
+Place full scenes in `$O/scenes` and upright square crops in `$O/crops`. The script uses every JPEG and PNG, with at least one file per folder. Aim for 100 or more representative images per stage and exclude evaluation images.
 
-For the published profiles, export X5 with `--x5-palm split-dense` and prepare with `--palm-int16` only. The X5 landmark graph is unchanged. For S use the original opset 17 export and prepare with `--palm-int16 --landmark-int16`. Both use max calibration. The baseline command below uses toolchain default precision. Different calibration images change the artifact.
+The released pair used 12 augmented views of one scene for Palm and two crops for Landmark. Changing calibration images changes the artifacts.
+
+The following baseline uses the toolchain’s default precision. Set `T` to `x5`, `s100`, `s100p` or `s600`.
 
 ```bash
 T=x5
 python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --target "$T" --scenes "$O/scenes" --crops "$O/crops"
 ```
 
-The max calibrator reads RGB CHW float32. X5 calibrates through the input adapter and needs [0,255]. S calibrates the original graph and needs [0,1]. Both runtime adapters apply 1/255 to camera pixels. Append `--coord-int16` for a separate build to set only `landmarks_conv` output to INT16. The public heads remain float32.
+### Published configurations
 
-Use a separate output directory and append `--palm-calibration kl` to use KL calibration only for the palm detector. Both stages default to max. Keep the landmark artifact fixed for comparison and exclude evaluation images from calibration.
+Both stages use max calibration with RGB CHW float32. Both runtime adapters scale camera pixels by 1/255.
 
-In a separate build directory, use `--palm-int16` to request INT16 outputs for intermediate palm Conv, PRelu and Add nodes. The four SSD projections retain compiler defaults. Inspect compiler logs and node types for INT8 fallbacks. With default max calibration, swap only the palm artifact and retest the complete pipeline and multi-hand cases.
+| Target | Export | Additional `prepare` flags | Calibration range |
+| --- | --- | --- | --- |
+| X5 | Opset 11 with `--x5-palm split-dense`, original Landmark | `--palm-int16` | [0,255] through the input adapter |
+| S series | Original opset 17 | `--palm-int16 --landmark-int16` | [0,1] on the original graph |
 
-Add `--landmark-int16` to also request INT16 intermediate features in the landmark graph. Its three output projections keep their defaults unless `--coord-int16` explicitly selects the coordinate projection. Both feature options require the ONNX Python package and may increase model size and latency.
+### Calibration and precision options
+
+Use a separate output directory per experiment. The public heads remain float32.
+
+- `--palm-calibration kl` switches Palm alone to KL. Keep the landmark artifact fixed.
+- `--palm-int16` requests INT16 for intermediate palm Conv, PRelu and Add outputs. The four SSD projections keep the compiler defaults.
+- `--landmark-int16` requests INT16 for intermediate landmark features. The three output projections retain their defaults.
+- `--coord-int16` targets only the `landmarks_conv` coordinate projection.
+
+Both feature options require the ONNX Python package and can increase model size and latency. Inspect compiler logs and node types for INT8 fallback. With max calibration, swap only Palm and rerun full-pipeline and multi-hand evaluation.
 
 <a id="compile"></a>
 ## Compile
@@ -97,7 +124,7 @@ done
 <a id="validation"></a>
 ## Inspect and run
 
-From the build directory check packed X5 or split S NV12 and two or three float outputs. Then follow the board command in the [Python guide](../runtime/python/README.md).
+In `$O/$T`, check for packed NV12 on X5 or split NV12 on S. Expect two float32 outputs for Palm and three for Landmark.
 
 ```bash
 ext=hbm
@@ -105,14 +132,17 @@ if [ "$T" = x5 ]; then ext=bin; fi
 for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$stage.$ext"; done
 ```
 
+Copy both files to the board and follow the [Python run command](../runtime/python/README.md#usage) with the compiled paths. Check `hands.json` for 21 points per detected hand.
+
 <a id="artifacts"></a>
 ## Outputs
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The model pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when changing models. No public full-dataset accuracy claim is made. See the [paired evaluation protocol](../evaluator/README.md) before considering deployment.
+- X5 compiles `palm_11.onnx` and `landmark_11.onnx` into `.bin` files.
+- S-series boards compile `palm_17.onnx` and `landmark_17.onnx` into `.hbm` files.
 
-X5 uses `palm_11.onnx` and `landmark_11.onnx`. S uses `palm_17.onnx` and `landmark_17.onnx`. Final paths are in the target table.
+The [target table](#toolchain-targets) lists output paths relative to `$O`. Use a fresh output directory for each model pair.
 
 <a id="known-gaps"></a>
 ## Deployment prerequisites
 
-Supply representative calibration data and evaluate both models on the intended board before deployment.
+Use representative calibration data and [compare both stages](../evaluator/README.md) against the matching FP32 models on your target board.
