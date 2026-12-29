@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## C++ inference
 
-The native two-stage runtime for the S100 PP-OCRv6 pair:
+The native two-stage runtime for the S100 / S600 PP-OCRv6 pair:
 DB text detection, region cropping, CRNN+CTC recognition, and a side-by-side
 JPEG rendering (original image with ordered boxes on the left, recognized
 text on the right). The detector supports S16 and F32 outputs; the bundled PP-OCRv6 artifact uses F32. Configure rendering with the FreeType font option.
@@ -35,13 +35,11 @@ cpp/
 | --- | --- |
 | S100 | supported |
 | S600 | supported |
-| S100P | not-supported (no PaddleOCR pair published) |
-| X5 | not-supported (no X5 C++ implementation provided; use the Python runtime) |
 
 <a id="dependencies"></a>
 ## Dependencies
 
-Build on an RDK S image with: CMake and a C++17 compiler; OpenCV development
+Build on an RDK S image with: CMake ≥ 3.16 and a C++17 compiler; OpenCV development
 files; `polyclipping` and FreeType development libraries; the
 Horizon DNN/UCP headers under `/usr/hobot/include` and libraries under
 `/usr/hobot/lib`. On a Debian-based development image the missing headers
@@ -71,10 +69,12 @@ cmake --build samples/vision/paddle_ocr/runtime/cpp/build --parallel
 on the board it may be omitted (`auto` reads the on-board SoC identity).
 Cross compilation must pass an explicit target.
 
+Set `RDK_SDK_INCLUDE_DIRS` and `RDK_SDK_LIBRARY_DIR` to override the SDK header and library paths for cross-compilation.
+
 <a id="run"></a>
 ## Run
 
-From any directory in a full checkout (inputs: S100 artifact pair, the
+From the repository root (inputs: S100 artifact pair, the
 checked-in S100 fixture and dictionary, the S font fixture; output: one
 prediction line per crop plus the rendered JPEG; success: exit 0):
 
@@ -179,15 +179,7 @@ with the X5 C++ API).
 <a id="results-interpretation"></a>
 ## Results interpretation
 
-The executable prints one prediction per retained crop (with its original
-crop index) and writes `img_save_path`: the left panel is the original image
-with ordered minimum-area boxes, the right panel a white canvas with the
-recognized strings. A crop whose recognition failed is reported on stderr
-with its original index and cause, and the visualization pairs the surviving
-texts with the boxes compactly. A missing or
-unreadable font is reported by the visualization utility — pass a known
-TTF/TTC with `--font-path`. Success is exit 0.
-Record the board identity, artifact references, full build/run commands,
-and the printed predictions plus the rendered image for evidence. Run the
-S600 commands on an S600 board for S600 results; the S100 run is not a
-substitute.
+- On success the executable exits with code 0 and prints each text with its original crop index.
+- `--img-save-path` selects the output image, defaulting to `result.jpg`. The left panel shows boxes on the source image. The right panel shows recognized text on white.
+- A failed crop reports its original index and cause on stderr. Recognition continues for the remaining crops.
+- For a missing or unreadable font, pass a readable TTF or TTC file with `--font-path`.

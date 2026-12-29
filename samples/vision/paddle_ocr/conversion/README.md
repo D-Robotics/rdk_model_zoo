@@ -2,62 +2,33 @@ English | [简体中文](README_cn.md)
 
 # PaddleOCR model conversion
 
-## Independently rebuilt English PP-OCRv3 S profiles / 新 S 规格
-
-The 2026-11-04 R02 profiles use the official `en_PP-OCRv3_det_infer.tar` and `en_PP-OCRv3_rec_infer.tar` source inference programs and parameters, pinned by their separate SHA-256 values in `export_v3.py` and `converted_targets_20261104.json`. Preprocessing and dictionary are independently checked against PaddleOCR commit `c833dfc9ff04a4bce5749b808c200688b4f7bd3a`. These are distinct from the historical PP-OCRv6 S100 pair described below.
-
-```bash
-# dev-server only; trained official source inference directory already present.
-paddle2onnx --model_dir /path/to/en_PP-OCRv3_det_infer --model_filename inference.pdmodel --params_filename inference.pdiparams --save_file /path/to/raw-det.onnx --opset_version 11
-python3 -m samples.vision.paddle_ocr.conversion.export_v3 --role det --model-dir /path/to/en_PP-OCRv3_det_infer --raw-onnx /path/to/raw-det.onnx --image /path/to/real1.jpg --image /path/to/real2.jpg --image /path/to/real3.jpg --output /path/to/fresh/det-export
-python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration --role det --images /path/to/real-det-images --output /path/to/fresh/det-calibration --count 100
-# Use rec for the recognizer, its official source directory and real word crops.
-# Each accepted S100/nash-e, S100P/nash-m or S600/nash-p target has its own fresh recipe:
-hb_compile -c /path/to/target-specific-config.yaml
-```
-
-Source Paddle Inference CPU versus all ONNX outputs passed on three real CTW1500 training images/word crops plus deterministic random verification at atol1e-4/rtol1e-3. SDK CPU full-output gates passed independently. Calibration uses100 distinct real CTW1500 train images (seed42) and actual annotated word crops. Both calibration and Native runtime use the same pinned BGR producer: detection fixed linear640x640, `/255` and ImageNet mean/std; recognition aspect resize to height48, maxwidth320, `(pixel/255-.5)/.5`, right zero padding. This recognizer has97 classes (blank plus the exact96-character alphabet, including its two space entries). Do not use the18710-class PP-OCRv6 dictionary.
-
-Cached S SDK3.7.0 CPU image: hb_compile3.5.3/HMCT2.6.5/HBDK4.7.5. Each march has an independent INT16 max-percentile0.9999 PTQ/O1 build, one core, two compiler jobs. Runtime inputs are **single normalized BGR F32 NCHW FEATUREMAP** tensors; do not supply NV12, RGB or unnormalized0..255 to these new profiles. Detector output is full F32`[1,1,640,640]`; recognizer output is full F32`[1,40,97]`. Exact model names, asset pairs, IO, checksums, original NodeInfo/OE and compiler receipts are recorded after acceptance. Full Native detection→DB polygons/crops→recognition→CTC is host checked with the actual source graphs. Board smoke, accuracy, Runtime1/2 and C++1/2 remain `not-run`.
-
-The early R01 RGB/preprocessing-mismatch attempts are retained in Workbench and never uploaded. The portable producer here is a subsequent repository entry; the actual original export/calibration producer identities remain in the run evidence. The following recipes preserve historical source deliveries.
-
-
-Conversion runs on an x86 Linux host inside the matching RDK OpenExplorer
-(OE) environment, never on the board. Two complete, target-separated
-recipe families are provided — choose the one matching the target board:
+Convert models on an x86 Linux host in the RDK OpenExplorer (OE) environment for your board. Select a recipe by board and model version.
 
 | Target | Family | Toolchain / march | Committed recipes | Runtime contract they must reproduce |
 | --- | --- | --- | --- | --- |
 | X5 | PP-OCRv3 English | `hb_mapper`, `bayes-e` (OE X5 v1.2.8) | `x5/ptq_yamls/*.yaml` | packed NV12 detector input; `[1,40,97,1]` recognizer output |
 | S100 | PP-OCRv6 | `hb_compile`, `nash-e` (S OpenExplore) | `s100/*_configs.yaml` | split NV12 detector input; `[1,40,18710]` F32 recognizer output; trailing `Dequantize` on the detector |
-
-Graph files, output names, dictionaries, and input protocols are
-target-specific. Do not combine the X5 detector with the S100 recognizer or
-substitute one dictionary for the other. The S100 YAMLs can also be
-recompiled with `march: nash-m` (S100P) or `nash-p` (S600); the published
-manifest rows cover X5 (PP-OCRv3) and S100 (PP-OCRv6), so S100P/S600
-artifacts must be prepared through this compile route before use.
+| S100 / S100P / S600 | PP-OCRv3 English | `hb_compile`, `nash-e` / `nash-m` / `nash-p` | `recipes/ppocrv3-en-*-r02.yaml` | BGR F32 NCHW input, `[1,40,97]` recognizer output |
 
 <a id="source-model"></a>
 ## Source model
 
-- X5 pair: upstream PaddleOCR PP-OCRv3 English inference models
-  (`en_PP-OCRv3_det_infer`, `en_PP-OCRv3_rec_infer`). This repository
-  ships **no** PP-OCRv3 exporter; obtain the exported files from the exact
-  upstream release and verify their graph inputs before compiling.
-- S100 pair: upstream PaddleOCR PP-OCRv6 inference models, exported with
-  Paddle2ONNX opset 19 by the command under [export](#export).
-- Dictionaries are part of the model contract: the X5 recognizer decodes
-  against the fixed 96-character alphabet; the S100 recognizer against
-  [`test_data/s100/ppocrv6_dict.txt`](../test_data/s100/ppocrv6_dict.txt)
-  (plus blank and trailing space).
+Obtain matching detector and recognizer models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR).
+
+- For X5 PP-OCRv3, use the English `en_PP-OCRv3_det_infer` and `en_PP-OCRv3_rec_infer` ONNX files.
+- For S-series PP-OCRv3, extract `en_PP-OCRv3_det_infer.tar` and `en_PP-OCRv3_rec_infer.tar`. The [export script](export_v3.py) checks separate SHA-256 digests for the model program and parameters.
+- PP-OCRv3 preprocessing and vocabulary follow this [upstream revision](https://github.com/PaddlePaddle/PaddleOCR/tree/c833dfc9ff04a4bce5749b808c200688b4f7bd3a). Its 96 English alphabet entries include two spaces. The blank brings the class count to 97.
+- Export S100 PP-OCRv6 with Paddle2ONNX opset 19. Its [dictionary](../test_data/s100/ppocrv6_dict.txt), blank and trailing space yield 18,710 classes.
 
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 conversion/
+├── export_v3.py
+├── prepare_v3_calibration.py
+├── recipes/
+├── converted_targets_20261104.json
 ├── s100/  # Files for s100
 ├── scripts/  # Files for scripts
 ├── x5/  # Files for x5
@@ -68,8 +39,7 @@ conversion/
 <a id="toolchain-targets"></a>
 ## Toolchain and targets
 
-Use the OE Docker/toolchain matching the target and record the image tag,
-OE version, and host date.
+For S-series PP-OCRv3, use the S SDK 3.7.0 CPU image with `hb_compile` 3.5.3, HMCT 2.6.5 and HBDK 4.7.5.
 
 X5 (OE X5 v1.2.8) — download, load, and start the official image:
 
@@ -81,25 +51,48 @@ docker run -it --rm -v /path/to/rdk_model_zoo:/data openexplorer/ai_toolchain_ub
 
 Or download the offline Docker image from the [D-Robotics Developer Community](https://forum.d-robotics.cc/t/topic/35229).
 
+Set `OE_IMAGE` to the local S-series OE image name.
+
 S (OpenExplore) — start the matching S-series OE container, then work from
 `/workspace`:
 
 ```bash
 sudo docker run -it --rm --network host --shm-size=15g \
   -v "$(pwd)":/workspace --workdir /workspace \
-  <docker-image-name> /bin/bash
+  "$OE_IMAGE" /bin/bash
 ```
 
 OE resource entry point: <https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>.
 OE toolchain online manual: <https://toolchain.d-robotics.cc/>.
 
 `hb_mapper`, `hb_compile`, and `hrt_model_exec` are supplied by those
-environments. The committed S100 recipes use `nash-e`; switch the `march`
+environments. The S100 PP-OCRv6 recipes use `nash-e`; switch the `march`
 field to `nash-m` (S100P) or `nash-p` (S600) to compile for the other
 S-series SoCs — the output prefixes stay unchanged.
 
 <a id="export"></a>
 ## Export
+
+### S-series PP-OCRv3
+
+Run from the repository root with PaddlePaddle, Paddle2ONNX, ONNX, ONNX Runtime, NumPy and OpenCV installed. Substitute the model directory and at least three real images. Choose a new output directory.
+
+The export script compares all Paddle Inference and ONNX outputs on CPU using the supplied images and a deterministic random input, with `atol=1e-4` and `rtol=1e-3`.
+
+```bash
+paddle2onnx --model_dir /path/to/en_PP-OCRv3_det_infer \
+  --model_filename inference.pdmodel --params_filename inference.pdiparams \
+  --save_file /path/to/raw-det.onnx --opset_version 11
+python3 -m samples.vision.paddle_ocr.conversion.export_v3 \
+  --role det --model-dir /path/to/en_PP-OCRv3_det_infer \
+  --raw-onnx /path/to/raw-det.onnx --image /path/to/real1.jpg \
+  --image /path/to/real2.jpg --image /path/to/real3.jpg \
+  --output /path/to/fresh/det-export
+```
+
+For the recognizer, replace `det` with `rec` throughout, use its model directory and supply real word crops. Each output directory contains `model.onnx` and `source-parity.json`.
+
+### S100 PP-OCRv6
 
 S100 PP-OCRv6 ONNX export (upstream PaddlePaddle; network access to clone
 and install happens here, on the host, before any OE step):
@@ -130,13 +123,29 @@ Copy the results to the paths the S100 YAMLs expect (or edit only the
 documented `onnx_model` field): `conversion/onnx/model_detv6.onnx` and
 `conversion/onnx/model_recv6.onnx`.
 
-X5 PP-OCRv3: there is no repository-owned exporter. The recipes expect
-files named `en_PP-OCRv3_det_infer.onnx` and `en_PP-OCRv3_rec_infer.onnx`
-from the exact PP-OCRv3 release; this sample does not present a guessed
-command as a supported X5 export recipe.
+### X5 PP-OCRv3
+
+Place the upstream `en_PP-OCRv3_det_infer.onnx` and `en_PP-OCRv3_rec_infer.onnx` files under `conversion/x5/`.
 
 <a id="calibration"></a>
 ## Calibration
+
+### S-series PP-OCRv3
+
+From the repository root, sample 100 distinct CTW1500 training images for detection and annotated word crops for recognition. The script uses seed 42. Repeat with `--role rec` and separate input and output directories for the recognizer.
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration \
+  --role det --images /path/to/real-det-images \
+  --output /path/to/fresh/det-calibration --count 100
+```
+
+Calibration and inference share [BGR preprocessing](../runtime/python/preprocess_v3.py). Each model takes one normalized F32 NCHW `featuremap` tensor.
+
+- Detection uses bilinear resizing to 640×640, division by 255 and ImageNet mean/std normalization. Output shape is `[1,1,640,640]`.
+- Recognition preserves aspect ratio up to height 48 and width 320, applies `(pixel/255-0.5)/0.5` and pads with zeros on the right. Output shape is `[1,40,97]`.
+
+### X5 PP-OCRv3 and S100 PP-OCRv6
 
 A suitable calibration corpus for the recognizers is the
 [ICDAR2019-LSVT dataset](https://ai.baidu.com/broad/introduction?dataset=lsvt)
@@ -173,17 +182,22 @@ python3 scripts/prepare_calibration.py \
 Detector tensors are resized to 640×640 RGB float32; recognizer tensors to
 320×48 RGB float32 in `[0,1]`, matching the runtime's `no_preprocess`
 input. The X5 output extension is `.rgbchw`, the S100 extension `.npy`.
-Use a separate empty output directory for each stage. Use representative images/crops from the model's
-training domain; this helper does not determine an accuracy or a required
-sample count.
-
-The S recipes keep the source convention of two dedicated calibration
-producers (`get_det_calibration_data.py` / `get_rec_calbration_data.py` in
-the source delivery); the helper above reproduces their tensor formats
-with explicit paths.
+Use separate empty output directories for each stage and choose images and crops representative of your deployment.
 
 <a id="compile"></a>
 ## Compile
+
+### S-series PP-OCRv3
+
+Use a separate working directory for each board and stage. Place the exported `model.onnx`, its `calibration/` directory and matching YAML from [recipes](recipes/) there. In the S100 detector directory, run the following command.
+
+```bash
+hb_compile -c ppocrv3-en-det-s100-r02.yaml
+```
+
+Use the `rec` recipe for recognition and select the `s100`, `s100p` or `s600` filename for the target. Recipes specify INT16 PTQ, `max_percentile: 0.9999`, O1, one core and two compiler jobs. Look for `output/*.hbm`.
+
+### X5 PP-OCRv3 and S100 PP-OCRv6
 
 X5 PP-OCRv3, inside the OE X5 v1.2.8 environment from `conversion/x5`
 after placing the two ONNX files and calibration directories there
@@ -245,18 +259,12 @@ the YAMLs:
 | RDK S100P | `nash-m` | `PP-OCRv6_*-deploy_*` |
 | RDK S600 | `nash-p` | `PP-OCRv6_*-deploy_*` |
 
-Per-platform latency/FPS is obtained with:
-
-```bash
-hrt_model_exec perf --model_file model_output/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm
-hrt_model_exec perf --model_file model_output/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm
-```
+See [reference results](../evaluator/README.md#reference-results) for performance commands.
 
 <a id="validation"></a>
 ## Validation
 
-Inspect each generated artifact before board use (record the complete
-output):
+Inspect each generated model before deploying it.
 
 ```bash
 hrt_model_exec model_info --model_file \
@@ -280,15 +288,11 @@ the bundled fixture.
 | calibration | the calibration directories, their image source, and the helper invocation |
 | checker | `hb_mapper checker` command and log |
 | compile | the YAML used, OE version/image tag, `model_output/` listing |
-| deployment | the four manifest filenames listed under [compile](#compile) |
+| deployment | BIN and HBM outputs listed under [compile](#compile) |
 | validation | `hrt_model_exec model_info` output, board run command, predictions |
 
 <a id="known-gaps"></a>
 ## Additional preparation
 
-- No repository-owned PP-OCRv3 (X5) exporter; obtain the ONNX files from
-  the exact upstream release and record the release identity used.
-- The original calibration corpora are not checked in; the helper prepares
-  tensors but does not fix a corpus or sample count, so regenerated
-  artifacts carry their own identity, distinct from the published ones.
-- `march` values other than the committed ones are unclaimed experiments.
+- Obtain the X5 ONNX files from the upstream release and select the `march` for the target board.
+- Prepare representative images and text crops. See the [S-series PP-OCRv3 model details](converted_targets_20261104.json) for model names, inputs, outputs and digests.

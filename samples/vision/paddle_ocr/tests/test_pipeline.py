@@ -1,18 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-"""2026-10-08 runtime-code boundary tests: the pipeline owns model construction.
+# SPDX-License-Identifier: Apache-2.0
+"""Check that the pipeline owns model construction.
 
 ``OCRPipeline.from_models`` builds both lazy stage runners from a
 resolved pair, so ``main`` visibly constructs the pipeline and calls
@@ -55,13 +43,13 @@ class SimplifiedRuntimeTests(unittest.TestCase):
             detector_runtime=self._fake_runtime(pair.detector),
             recognizer_runtime=self._fake_runtime(pair.recognizer),
         )
-        self.assertFalse(pipeline.detector_runner.loaded)
-        self.assertFalse(pipeline.recognizer_runner.loaded)
+        self.assertFalse(pipeline.detector.runner.loaded)
+        self.assertFalse(pipeline.recognizer.runner.loaded)
         image = np.zeros((64, 320, 3), np.uint8)
         result = pipeline.predict(image)
         self.assertIsInstance(result, OCRResult)
-        self.assertTrue(pipeline.detector_runner.loaded)
-        self.assertFalse(pipeline.recognizer_runner.loaded)
+        self.assertTrue(pipeline.detector.runner.loaded)
+        self.assertFalse(pipeline.recognizer.runner.loaded)
 
     def test_main_never_calls_create_stage_runners_or_load(self):
         source = (

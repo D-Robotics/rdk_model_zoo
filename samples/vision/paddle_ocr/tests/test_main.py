@@ -1,7 +1,10 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """SDK-free entrypoint checks for arbitrary working directories."""
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -68,6 +71,33 @@ class MainTests(unittest.TestCase):
             pair = cli.resolve_pair_from_args(args, for_execution=True)
         self.assertEqual(pair.target, "x5")
         resolve_target.assert_called_once_with("auto")
+
+    def test_download_script_reuses_local_pair_from_another_directory(self):
+        from samples.vision.paddle_ocr.runtime.python.cli import resolve_pair
+
+        script = _MAIN.parents[2] / "model" / "download.sh"
+        pair = resolve_pair("x5")
+        with tempfile.TemporaryDirectory() as directory:
+            # Existing files exercise the shared downloader without network access.
+            paths = [Path(directory) / reference.split(":")[-1] for reference in pair.asset_ids]
+            for path in paths:
+                path.write_bytes(b"local model fixture")
+            result = subprocess.run(
+                [
+                    str(script), "--target", "x5",
+                    "--det-asset-id", pair.detector_asset,
+                    "--rec-asset-id", pair.recognizer_asset,
+                    "--model-dir", directory,
+                ],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            prepared = json.loads(result.stdout)["prepared"]
+            self.assertEqual([item["path"] for item in prepared], list(map(str, paths)))
+            self.assertEqual([item["asset_id"] for item in prepared], list(pair.asset_ids))
 
     def test_prepare_rejects_destination_collision_after_model_dir_rewrite(self):
         from samples.vision.paddle_ocr.runtime.python import cli

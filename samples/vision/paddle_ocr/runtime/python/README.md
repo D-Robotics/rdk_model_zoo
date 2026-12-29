@@ -12,30 +12,27 @@ Detect text regions and recognize their content with a two-stage PaddleOCR pipel
 
 ```text
 python/
-├── backend.py  # Shared stage contracts binding and lazy SDK runners
-├── cli.py  # Published pair selection, arguments, listing/dry-run and delivery
-├── main.py  # Command-line entry: construct the pipeline and call predict
-├── ocr.py  # Two-stage pipeline with CTC decode, geometry and input math
-└── run.sh  # Locate the Python entry and forward arguments
+├── backend.py        # Tensor validation and lazy SDK runners
+├── cli.py            # Arguments, model selection and result output
+├── contracts.py      # Model pairs, tensor specifications and vocabularies
+├── main.py           # Construct OCRPipeline and call predict
+├── ocr.py            # Detection, cropping, recognition and CTC decoding
+├── preprocess_v3.py  # Shared S-series PP-OCRv3 BGR preprocessing
+└── run.sh            # Forward arguments to main.py
 ```
-
-Start with [main.py](main.py): it constructs `OCRPipeline.from_models` and calls `predict`. [ocr.py](ocr.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
 
-- Board image shipping `hbm_runtime` for the target (X5 image for `.bin`,
-  RDK S image for `.hbm`); imported only at execution time.
-- Python 3.10+, NumPy, OpenCV-Python, PyYAML always; `pyclipper` when the
-  detector returns at least one box. `--help`, `--list-models`, and
-  `--dry-run` run on a plain host without any board SDK package.
-- Both model paths prepared in advance (see
-  [model preparation](../../model/README.md#preparation)); inference never
-  downloads.
-- All commands below use cwd = repository root of a full checkout. The
-  package modules use absolute full-checkout imports and do not modify
-  `sys.path`; only `main.py` supports direct script invocation from an
-  arbitrary directory.
+- Use the board image’s `hbm_runtime` package for X5 `.bin` or S-series `.hbm` models.
+- Use Python 3.10 or later. Host previews require PyYAML. Board inference also needs NumPy, OpenCV and pyclipper for contour expansion.
+- Follow [model preparation](../../model/README.md#preparation) to obtain both models. Run commands from the repository root.
+
+Install any missing Python dependencies in the board environment.
+
+```bash
+python3 -m pip install numpy opencv-python PyYAML pyclipper
+```
 
 <a id="usage"></a>
 ## Usage
@@ -48,8 +45,9 @@ python3 samples/vision/paddle_ocr/runtime/python/main.py --list-models --target 
 python3 samples/vision/paddle_ocr/runtime/python/main.py --dry-run --target x5
 ```
 
-Complete X5 inference (cwd: repository root; success: exit 0, JSON on
-stdout):
+After [preparing the default pair](../../model/README.md#preparation) in the sample directory, run `bash samples/vision/paddle_ocr/runtime/python/run.sh` on the board to select the target and fixture automatically.
+
+For X5 models downloaded to `/tmp/rdk-models`, print and save a JSON result with this command.
 
 ```bash
 python3 samples/vision/paddle_ocr/runtime/python/main.py \
@@ -77,14 +75,7 @@ python3 samples/vision/paddle_ocr/runtime/python/main.py \
   --output-format json
 ```
 
-`--prepare` with `--model-dir` is the explicit model-fetch operation (see
-[model preparation](../../model/README.md#preparation)). The entrypoint
-rejects incomplete path pairs, mixed-target references, runtime metadata
-mismatches, non-F32 outputs, and an execution target that cannot be
-identified — it never guesses from a filename. Float32 outputs keep their
-SDK-returned values even when metadata includes a quantization descriptor;
-the runtime does not apply a second dequantization. Integer outputs still
-fail the F32 contract.
+For custom paths, provide both model IDs and both paths. The runtime checks board identity and model metadata. It uses float32 scores directly even when SDK metadata contains quantization descriptors.
 
 <a id="parameters"></a>
 ## Parameters
@@ -94,7 +85,7 @@ fail the F32 contract.
 | `--target` | choice | auto | execution target: `auto`, `x5`, `s100`, `s100p`, `s600`; real execution requires an exact detected target |
 | `--det-asset-id` | string | null | qualified detector reference `group:sample:filename` from `--list-models` |
 | `--rec-asset-id` | string | null | qualified recognizer reference for the same pair |
-| `--det-model-path` | string | null | existing local detector artifact; never downloaded implicitly; defaults to `model/<filename>` lookup when omitted |
+| `--det-model-path` | string | null | local detector model, defaulting to the manifest path under `model/` |
 | `--rec-model-path` | string | null | existing local recognizer artifact; required together with the detector path |
 | `--vocabulary-path` | string | null | optional S100 dictionary replacement; accepted only on the recorded digest |
 | `--test-img` | string | null | BGR input image; when omitted, the fixture of the resolved pair is used |
@@ -107,24 +98,19 @@ fail the F32 contract.
 | `--dry-run` | flag | false | resolve a pair and print its static contract without model loading |
 | `--prepare` | flag | false | explicitly fetch the selected manifest assets into local paths |
 
-`--list-models`, `--dry-run`, and `--prepare` are mutually exclusive modes.
+`--list-models`, `--dry-run` and `--prepare` are mutually exclusive.
 
 <a id="results"></a>
 ## Results
 
-Text output prints each recognized string and its ordered polygon box.
-JSON contains `target`, `image_shape`, `detector_asset`, `recognizer_asset`,
-and aligned `boxes`/`texts` (example in the
-[sample README](../../README.md#expected-results)); `--json-output` writes
-the same object to a file. Boxes and texts keep detector order; returned
-arrays are owned by the result; an empty detector output skips recognition.
-Detection uses score-map decoding; recognition uses CTC decoding. `s100p` and `s600` have no
-PaddleOCR pair and are rejected at pair resolution.
+Text mode prints each recognized string with its quadrilateral. JSON contains `target`, `image_shape`, `detector_asset`, `recognizer_asset` and aligned `boxes` and `texts` in detector order. `--json-output` writes the same object to a file.
+
+Box coordinates use source-image pixels. Empty detections skip recognition and return empty lists. See [sample output](../../README.md#expected-results).
 
 <a id="integration-example"></a>
 ## Integration example
 
-Prepare the S100 pair with the model guide, then run this example from the repository root on S100:
+Prepare the S100 PP-OCRv6 pair with the model guide and run this example from the repository root on S100.
 
 ```python
 import cv2
@@ -132,66 +118,50 @@ import cv2
 from samples.vision.paddle_ocr.runtime.python.cli import resolve_pair
 from samples.vision.paddle_ocr.runtime.python.ocr import OCRPipeline
 
-pair = resolve_pair(
-    "s100",
-    det_asset_id="s:paddle_ocr:s100/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm",
-    rec_asset_id="s:paddle_ocr:s100/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm",
-    det_model_path="samples/vision/paddle_ocr/model/s100/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm",
-    rec_model_path="samples/vision/paddle_ocr/model/s100/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm",
-)
+pair = resolve_pair("s100")
 pipeline = OCRPipeline.from_models(pair, priority=0, bpu_cores=[0])
 image = cv2.imread("samples/vision/paddle_ocr/test_data/s100/gt_2322.jpg")
 result = pipeline.predict(image)
 print(result.texts)
 ```
 
-`resolve_pair` selects the detector and recognizer artifacts and dictionary.
-`OCRPipeline.from_models` creates the detector and recognizer stage runners.
-Each stage loads its model, validates metadata and applies scheduling before its
-first inference. If detection returns no boxes, recognition remains unloaded.
-`OCRPipeline.predict(image)` chains
-detection → crop → recognition and returns the result object (`texts`,
-`boxes`).
+`OCRPipeline.from_models` creates reusable stages. Each stage loads its model, validates metadata and applies scheduling on first use.
 
 <a id="stage-io"></a>
 ## Stage I/O
 
-This sample is the repository's multi-stage reference: each stage has an
-explicit data contract and the pipeline composes them in readable order.
+To inspect intermediate results, replace the last two lines starting at `result =` in the example above.
 
-| Stage | Input | Output | Contract |
-| --- | --- | --- | --- |
-| `tensor_io.prepare_detection` (det pre) | BGR image | packed NV12 `[1,960,640,1]` U8 (X5, linear resize) or split `x_y [1,640,640,1]` + `x_uv [1,320,320,2]` U8 (S100, area resize) | no CLI, no download, no file writes |
-| detector `forward` | the NV12 tensors above | raw F32 score map (e.g. `[1,1,640,640]`) | lazy `HB_HBMRuntime` load; metadata validated against the binding; no decode here |
-| det `post_process` | raw score map, per-call geometry context | thresholded contours → ordered polygon boxes and crops | threshold `0.5`; dilation and minimum-area filtering are target-local; the context carries this call's resize/scale only |
-| `tensor_io.prepare_recognition` (rec pre) | BGR crop | RGB F32 NCHW `[1,3,48,320]` in `[0,1]`, linear resize | same discipline as detection pre |
-| recognizer `forward` | the RGB tensor above | F32 `[1,40,C]` (`C=97` X5, `C=18710` S100) | lazily loads the second stage; physical tensors validated |
-| rec `post_process` | raw `[1,40,C]`, dictionary from the pair | decoded strings, one per crop | CTC best path: blank reset, repeat collapse, dictionary order; no file I/O |
-| `OCRPipeline.predict` | BGR image | result with aligned `boxes`/`texts` | chains exactly the stages above; no second algorithm |
+```python
+detector = pipeline.detector
+recognizer = pipeline.recognizer
+prepared = detector.preprocess(image)
+scores = detector.infer(prepared)
+regions = detector.postprocess(scores, prepared.image)
+for crop in regions.crops:
+    inputs = recognizer.preprocess(crop)
+    outputs = recognizer.infer(inputs)
+    print(recognizer.postprocess(outputs))
+```
 
-Stage-error ownership is part of the contract: a detection-stage failure is
-attributed to the detector (artifact, metadata, target), a recognition-stage
-failure to the recognizer — the pipeline does not blur them. Zero detections
-is a valid outcome that skips recognition. Per-call geometry lives in the
-prepared context, never in instance fields reused across calls, so
-interleaved images of different sizes cannot contaminate each other.
+| Method | Input | Output |
+| --- | --- | --- |
+| `detector.preprocess` | BGR uint8 image | Original image and 640×640 detector tensors in the formats below |
+| `detector.infer` | `DetectionInput` | F32 score map `[1,1,640,640]` |
+| `detector.postprocess` | Score map and corresponding source image | Contours thresholded at `0.5`, source-pixel boxes and rectified crops |
+| `recognizer.preprocess` | One BGR crop | F32 NCHW `[1,3,48,320]` |
+| `recognizer.infer` | Recognition input tensors | `[1,40,97,1]` on X5, `[1,40,97]` for S-series v3, `[1,40,18710]` for v6 |
+| `recognizer.postprocess` | F32 sequence scores | A string decoded by greedy CTC |
+
+- X5 uses packed NV12 `[1,960,640,1]`. S100 v6 uses separate Y `[1,640,640,1]` and UV `[1,320,320,2]` planes. Both recognizers use RGB `[0,1]`.
+- S-series v3 uses normalized BGR. The detector expects F32 `[1,3,640,640]`. Recognition scales crops to height 48, normalizes to `[-1,1]` and pads on the right with zeros.
+
+Both stages also offer `predict` to compose their three steps. The detector borrows the source image until cropping finishes. Keep it unchanged until then. Returned boxes and crops own their storage.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-- **No published pair / mixed references:** run `--list-models`; take both
-  references from one row and the pair's dictionary.
-- **Model file not found:** run `--prepare` or copy an existing artifact,
-  then pass both paths explicitly; the inference path never fetches.
-- **Runtime metadata mismatch:** inspect the artifact with the toolchain's
-  model-info command. X5 requires packed NV12 and 97 classes; S100 requires
-  split NV12 and 18,710 classes.
-- **`pyclipper` missing:** install it in the board Python environment
-  before processing a non-empty detector result; help/list/dry-run do not
-  need it.
-- **No boxes:** verify the image and detector artifact, then try the
-  observed `0.5` threshold; a threshold change is a runtime choice, not a
-  new accuracy result.
-- **Garbled text:** use the dictionary paired with the recognizer. S100's
-  blank/line/space order must remain unchanged; it cannot use the X5
-  alphabet.
+- **Model mismatch**. Check paired IDs with `--list-models` and inspect paths and tensor specifications with `--dry-run`.
+- **Missing model**. Run [download.sh](../../model/download.sh) for the selected pair.
+- **Missing pyclipper**. Run `python3 -m pip install pyclipper` in the board Python environment.
+- **Garbled text**. PP-OCRv3 uses a fixed English alphabet. PP-OCRv6 uses the bundled dictionary. Recognition errors include the crop index.
