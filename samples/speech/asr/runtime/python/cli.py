@@ -1,21 +1,13 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Command-line surface for the ASR sample.
+"""Parse ASR arguments, stream audio and write per-chunk reports.
 
-Everything around selection and delivery lives here: the published S100/S600
-asset identities and resolver, option declarations, the model-free
-listing/dry-run rendering, bounded audio-file streaming, the published
-vocabulary loading and the streaming report records, so ``main.py`` can stay
-a thin, readable entry: parse arguments, construct the chunk model, call
-``predict`` per chunk, show the result. Nothing in this module decodes audio
-or loads a board SDK; the frontend, decoders, tensor binding and task stages
-live in ``asr.py`` (imported lazily where the streaming helpers need them).
+The selection and vocabulary helpers from spec.py are also available here.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,72 +15,20 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from utils.py_utils.assets import Asset, list_assets
+from samples.speech.asr.runtime.python.spec import (
+    SAMPLE_DIR,
+    SHA256,
+    TARGETS,
+    Selection,
+    list_available_assets,
+    load_vocabulary,
+    resolve_selection,
+)
 from utils.py_utils.runtime_meta import metadata_evidence
 
 if TYPE_CHECKING:
-    # Presentation-hint only; importing the model module here would create an
-    # eager cli->asr cycle the streaming helpers deliberately avoid.
     from samples.speech.asr.runtime.python.asr import ChunkPrediction
 
-# ======================================================================
-# Published S100/S600 ASR identity and selection; no SDK import.
-# ======================================================================
-
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-
-
-TARGETS = ("s100", "s600")
-
-
-@dataclass(frozen=True)
-class Selection:
-    target: str
-    asset: Asset
-    model_path: Path
-    explicit_model_path: bool = False
-
-
-def list_available_assets(target="auto"):
-    if target not in ("auto", "s100", "s100p", "s600", "x5"):
-        raise ValueError(f"Unknown target {target!r}")
-    # This archived CLI retains its original unmasked ABI. New public masked
-    # variants have a separate entrypoint and must not inherit this binding.
-    assets = tuple(a for a in list_assets("s", "asr")
-                   if a.filename in {f"{t}/asr.hbm" for t in TARGETS})
-    if {a.reference for a in assets} != {f"s:asr:{t}/asr.hbm" for t in TARGETS}:
-        raise ValueError("Expected exact S100/S600 ASR publications")
-    return tuple(
-        a for a in assets if target == "auto" or a.filename.startswith(target + "/")
-    )
-
-
-def resolve_selection(target="auto", *, asset_id=None, model_path=None):
-    if target == "auto":
-        from utils.py_utils.platforms import detect_target
-
-        target = detect_target()
-    if target not in TARGETS:
-        raise ValueError("ASR is published only for s100 and s600")
-    asset = list_available_assets(target)[0]
-    if asset_id is not None and asset_id != asset.reference:
-        raise ValueError(f"Expected asset-id {asset.reference}")
-    if model_path is not None and asset_id is None:
-        raise ValueError("An external model path requires the exact --asset-id")
-    return Selection(
-        target,
-        asset,
-        (
-            Path(model_path).expanduser()
-            if model_path
-            else SAMPLE_DIR / "model" / asset.filename
-        ),
-        model_path is not None,
-    )
-
-# ======================================================================
-# Bounded audio-file streaming outside ASR task math.
-# ======================================================================
 
 @dataclass(frozen=True)
 class AudioChunk:
@@ -107,6 +47,7 @@ def read_chunks(path, config=None):
 
     with sf.SoundFile(Path(path).expanduser(), "r") as stream:
         rate = int(stream.samplerate)
+        # Bound reads in source frames before converting to the model rate.
         size = source_chunk_size(rate, config)
         if stream.frames <= 0:
             raise ValueError("Audio file contains no frames")
@@ -119,32 +60,6 @@ def read_chunks(path, config=None):
             yield AudioChunk(data, rate, start, index)
             start += len(data)
             index += 1
-
-# ======================================================================
-# The exact published 3503-token mapping, outside inference stages.
-# ======================================================================
-
-SHA256 = "33fea3444869c2cd2433f59da079b04ce91515f946d21fe1b0ff3825398bcec7"
-
-
-def load_vocabulary(path):
-    raw = Path(path).expanduser().read_bytes()
-    if hashlib.sha256(raw).hexdigest() != SHA256:
-        raise ValueError("Vocabulary bytes differ from the published ASR token mapping")
-    mapping = json.loads(raw)
-    if (
-        not isinstance(mapping, dict)
-        or len(mapping) != 3503
-        or any(type(i) is not int for i in mapping.values())
-        or set(mapping.values()) != set(range(3503))
-    ):
-        raise ValueError("Vocabulary IDs must be unique and contiguous from 0 to 3502")
-    tokens = [""] * 3503
-    for token, i in mapping.items():
-        tokens[i] = token
-    from samples.speech.asr.runtime.python.asr import validate_vocabulary
-
-    return validate_vocabulary(tokens)
 
 
 def build_parser():
@@ -172,6 +87,7 @@ def build_parser():
     parser.add_argument("--priority", type=int, default=0)
     parser.add_argument("--bpu-cores", type=int, nargs="+", default=[0])
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/asr"))
+    # Listing and inspection must finish before SDK initialization.
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--list-models", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
@@ -260,6 +176,7 @@ def build_report(selection, config, model, *, decode_mode, audio_sha256,
 def record_chunk(report: dict, chunk: "AudioChunk", prediction: "ChunkPrediction") -> None:
     """Append one chunk's record from that chunk's own prediction details."""
 
+    # Reuse the geometry from predict so reporting never resamples a second time.
     report["chunks"].append(
         {
             "index": chunk.index,
@@ -275,6 +192,7 @@ def record_chunk(report: dict, chunk: "AudioChunk", prediction: "ChunkPrediction
 def complete_report(report: dict, output_dir: Path) -> None:
     """Mark the report completed and write ``result.json``."""
 
+    # Each window is independent, so preserve its text without inserting spaces.
     report.update(
         status="completed", text="".join(c["text"] for c in report["chunks"])
     )
@@ -285,7 +203,9 @@ def complete_report(report: dict, output_dir: Path) -> None:
 
 __all__ = [
     "AudioChunk",
+    "SAMPLE_DIR",
     "SHA256",
+    "TARGETS",
     "Selection",
     "build_parser",
     "build_report",

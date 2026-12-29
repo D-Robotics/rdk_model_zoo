@@ -18,6 +18,31 @@ class LauncherTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(launcher.main(["--target", "s100p", "--dry-run"]), 2)
 
+    def test_build_passes_resolved_target_to_cmake(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = root / "model.hbm"
+            model.write_bytes(b"fixture")
+            args = [
+                "--target", "s600", "--build",
+                "--model-path", str(model), "--asset-id", "s:asr:s600/asr.hbm",
+                "--output-dir", str(root / "output"),
+            ]
+            # Stop at configuration so the host never attempts an SDK build.
+            with (
+                patch.object(launcher, "require_execution_target", return_value="s600"),
+                patch.object(launcher, "run_logged", side_effect=RuntimeError) as run,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(launcher.main(args), 2)
+            command, step, *_ = run.call_args.args
+            self.assertEqual(step, "configure")
+            self.assertIn("-DRDK_TARGET=s600", command)
+            self.assertIn(str(launcher.CPP / "build/s600"), command)
+
     def test_identity_gate_before_build_or_process(self):
         with patch.object(
             launcher,

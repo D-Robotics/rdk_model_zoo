@@ -1,6 +1,6 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 // Production control flow with an API double; never real SDK ABI evidence.
-#include "backend.hpp"
+#include "fake_ucp.hpp"
 #include "asr.hpp"
 #include <cassert>
 #include <cstdlib>
@@ -53,7 +53,7 @@ int hbDNNGetOutputTensorProperties(hbDNNTensorProperties *p, void *, int) {
   *p = out_prop;
   return fail_query;
 }
-int test_allocate(TestMemory *m, int n) {
+int hbUCPMallocCached(hbUCPSysMem *m, int n, int) {
   if (null_alloc)
     return 0;
   if (allocs == fail_alloc && !partial_alloc)
@@ -64,25 +64,27 @@ int test_allocate(TestMemory *m, int n) {
   ++allocs;
   return partial_alloc ? -3 : 0;
 }
-int test_free(TestMemory *m) {
+int hbUCPFree(hbUCPSysMem *m) {
   assert(m->virAddr);
   std::free(m->virAddr);
   m->virAddr = nullptr;
   ++frees;
   return 0;
 }
-int test_flush(TestMemory *, int flag) { return flag == fail_flush ? -4 : 0; }
-int test_create(void **) { throw std::runtime_error("unexpected create"); }
-int test_wait(void *) { return fail_wait; }
-int test_submit(void *, hbUCPSchedParam *s) {
+int hbUCPMemFlush(hbUCPSysMem *, int flag) {
+  return flag == fail_flush ? -4 : 0;
+}
+int hbUCPWaitTaskDone(void *, int) { return fail_wait; }
+int hbUCPSubmitTask(void *, hbUCPSchedParam *s) {
   assert(s->backend == HB_UCP_BPU_CORE_ANY);
   return fail_submit;
 }
-int test_release(void *) {
+int hbUCPReleaseTask(void *) {
   ++tasks_freed;
   return fail_release;
 }
-int test_infer(void **p, hbDNNTensor *output, hbDNNTensor *input) {
+int hbDNNInferV2(void **p, hbDNNTensor *output, hbDNNTensor *input, void *model) {
+  assert(model == reinterpret_cast<void *>(2));
   *p = reinterpret_cast<void *>(3);
   ++tasks;
   auto *bytes = static_cast<unsigned char *>(input->sysMem.virAddr);

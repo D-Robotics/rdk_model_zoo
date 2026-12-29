@@ -13,8 +13,11 @@
 ```text
 python/
 ├── asr.py  # 前端、解码器、张量绑定、Runner 与模型阶段
-├── cli.py  # 发布选择、参数、音频流、词表与报告
+├── cli.py  # 命令行参数、音频流与报告
 ├── main.py  # 命令行入口：构造模型并调用 predict
+├── public.py  # S100 带掩码 XLSR53 入口
+├── public_preprocess.py  # 波形、掩码与有效帧数
+├── spec.py  # 制品选择与词表校验
 └── run.sh  # 定位 Python 入口并转发参数
 ```
 
@@ -59,7 +62,11 @@ python3 samples/speech/asr/runtime/python/main.py --target s600 --decode-mode ct
 
 <a id="results"></a>
 ## 结果
-`result.json` 包含目标、制品身份、本地模型/音频/词表 SHA-256、发布方摘要（若有）、实测张量元数据、前端配置和解码模式。`chunks` 逐块记录索引、原始帧偏移/数量/采样率、有效重采样点数和文本；`text` 直接拼接各块文本，不额外插入分隔符。不输出置信度或时间戳。创建输出目录后的失败会写入 `failed.json`，其中包含已完成块和错误详情；更早的失败会输出错误。若失败报告无法写入，stderr 会同时显示推理错误和报告写入错误。错误返回 2。
+`result.json` 包含目标、制品身份、本地模型/音频/词表 SHA-256、发布方摘要（若有）、实测张量元数据、前端配置和解码模式。
+
+`chunks` 逐块记录索引、原始帧偏移/数量/采样率、有效重采样点数和文本；`text` 直接拼接各块文本，不额外插入分隔符。不输出置信度或时间戳。
+
+创建输出目录后的失败会写入 `failed.json`，其中包含已完成块和错误详情；更早的失败会输出错误。若失败报告无法写入，stderr 会同时显示推理错误和报告写入错误。错误返回 2。
 
 <a id="integration-example"></a>
 ## 集成示例
@@ -83,14 +90,22 @@ print("".join(texts))
 
 <a id="stage-io"></a>
 ## 三阶段接口
-- `preprocess(waveform, sample_rate)` 接收有限浮点 `[frames]` 或 `[frames,channels]` 波形，长度上限为 `ceil(30000 × 原采样率 / 16000)`。先均值混为单声道，使用 SciPy Fourier 重采样，以 `sqrt(var + 1e-5)` 归一化，再补零；返回自有 float32 `[1,30000]` 张量及几何信息。
+- `preprocess(waveform, sample_rate)` 接收有限 float32 `[frames]` 或 `[frames,channels]` 波形，长度上限为 `ceil(30000 × 原采样率 / 16000)`。先均值混为单声道，使用 SciPy Fourier 重采样，以 `sqrt(var + 1e-5)` 归一化，再补零；返回自有 float32 `[1,30000]` 张量及几何信息。
 - `infer({input_name: tensor})` 只调用 runner 一次；runner 验证名称/形状/类型并返回拥有独立内存的原始输出，不做解码或激活。
 - `postprocess(raw)` 校验实测 `[1,T,3503]` 元数据，argmax 解码为字符串。FLOAT32 输出直接使用；整数 SCALE 输出经共享量化模块以 float64 比较精度反量化，argmax 前不同整数的大小关系不会丢失——float32 会把 `2**24` 与 `2**24 + 1` 这类相邻整数舍入成假平局。argmax 无需 softmax。
-- `predict(waveform, sample_rate, *, return_details=False)` 组合单块三阶段，默认返回解码文本。`return_details=True` 时返回 `ChunkPrediction(text, prepared)`：同一文本加上本次调用的 prepared 块（自有张量、有效采样数、源几何信息）。每次调用仅发起一次 runner 请求，模型不保留逐调用状态。CLI 使用此形式记录逐块结果。读文件、载入词表、保存结果都在调用方，不放入 `ASR` 模型类。
+- `predict(waveform, sample_rate, *, return_details=False)` 组合单块三阶段，默认返回解码文本。`return_details=True` 时返回 `ChunkPrediction(text, prepared)`：同一文本加上本次调用的 prepared 块（自有张量、有效采样数、源几何信息）。
 
-既有 `pre_process`、`forward`、`post_process` 名称仍是 `preprocess`、`infer`、`postprocess` 的可导入薄别名——同一实现，两个名称。
+每次调用仅发起一次 runner 请求，模型不保留逐调用状态。CLI 使用此形式记录逐块结果。读文件、载入词表、保存结果都在调用方，不放入 `ASR` 模型类。
 
-Legacy（默认）逐帧 argmax 后按原文拼接 token，保留重复 ID 和 `|`，仅删除 `<pad>`。CTC 先折叠连续相同 ID，再去掉 blank 0：`[5,5,0,5]` 在 CTC 下为 `AA`，legacy 为 `AAA`。只有完全相等的分数才平局并取最小 ID：float32 输出按 float32 比较，整数 SCALE 输出按 float64 比较，不同整数不会因舍入变成假平局。CTC 将 Wav2Vec2 词分隔符 `|` 转为空格并去掉首尾空白；legacy 按原文保留。其他非 blank 词表字符串和特殊 token 保持原样。不跨块保留状态或去重。末块补零后仍解码全部输出帧，因为模型元数据不提供有效帧数。独立窗口可能截断词语，分块流程不会执行带重叠拼接。Python 使用 Fourier 重采样，C++ 运行时使用 sinc 重采样。
+解码模式决定了重复 token 和分隔符的处理方式。
+
+- `legacy`（默认）逐帧取 argmax，仅删除 `<pad>`，保留重复 ID 和 `|`。
+- `ctc` 先合并连续相同的 ID，再删除 blank 0。它将 Wav2Vec2 词分隔符 `|` 转为空格，并去掉首尾空白。
+- 若 ID 5 表示 `A`，则 `[5,5,0,5]` 在 CTC 下得到 `AA`，在 legacy 下得到 `AAA`。其他非 blank 词表字符串和特殊 token 保持原样。
+
+只有分数完全相等时才取最小 ID。float32 输出按 float32 比较，整数 SCALE 输出按 float64 比较，以免舍入造成分数相等。
+
+各块独立解码，跨块不保留状态、去重或重叠拼接，边界可能截断词语。单输入模型的元数据不提供有效帧数，所以末块补零后仍解码全部输出帧。Python 使用 Fourier 重采样，C++ 使用 sinc 重采样。
 
 <a id="troubleshooting"></a>
 ## 排错
