@@ -26,39 +26,40 @@ python/
 <a id="environment"></a>
 ## Environment
 
-Use X5 with its matching `hbm_runtime`, NumPy, OpenCV and PyYAML. Host imports/help/list/dry-run need no board SDK. Host Python dependencies: `samples/vision/hgnetv2/requirements-host.txt`.
+On X5, S100, S100P or S600, use system Python 3 with the board image’s `hbm_runtime`, NumPy, OpenCV and PyYAML. Install Pillow for `timm-` variants.
 
-[Environment requirements](../../README.md#prerequisites). For board inference, use the matching board image with `hbm_runtime`.
+For host checks, install the Python dependencies from the repository root. The help, list and dry-run commands work without the board SDK.
+
+```bash
+python3 -m pip install -r samples/vision/hgnetv2/requirements-host.txt
+```
 
 <a id="usage"></a>
 ## Usage
 
-All commands use repository-root cwd. On a host:
+Run from the repository root. List model IDs and preview a selection without downloading any files.
 
 ```bash
 python3 samples/vision/hgnetv2/runtime/python/main.py --list-models
 python3 samples/vision/hgnetv2/runtime/python/main.py --dry-run --target x5
 ```
 
-Expected: 5 references or default `b0` contract, exit 0. A prepared X5 runs:
+On X5, download the default `b0` model and classify `sandbar.JPEG`.
 
 ```bash
-# cwd: repository root
 bash samples/vision/hgnetv2/model/download.sh x5 b0
-python3 samples/vision/hgnetv2/runtime/python/main.py \
-  --target x5 --variant b0 \
-  --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
-```
-
-`run.sh` forwards all runtime options. Download is a separate action.
-
-After preparing the model, run the default entry on X5:
-
-```bash
-# cwd: repository root
 python3 samples/vision/hgnetv2/runtime/python/main.py
 ```
+
+On S100, select a variant explicitly and save the annotated image. For S100P or S600, change the target in both commands.
+
+```bash
+python3 samples/vision/hgnetv2/model/download.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103
+python3 samples/vision/hgnetv2/runtime/python/main.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 \
+  --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG --img-save-path hgnetv2-result.jpg
+```
+
+`run.sh` forwards the same arguments to `main.py`. A successful run prints the top five predictions by default and exits with code 0.
 
 <a id="parameters"></a>
 ## Parameters
@@ -67,13 +68,13 @@ python3 samples/vision/hgnetv2/runtime/python/main.py
 | --- | --- | --- | --- |
 | `--target` | choice | auto | execution target: `auto`, `x5`, `s100`, `s100p`, `s600`; an execution target must match detected hardware |
 | `--asset-id` | string | null | complete `group:sample:filename` reference from the manifest |
-| `--variant` | choice | null | model variant (`b0` default when omitted; see `--list-models` for published combinations) |
-| `--model-path` | string | null | existing `.bin`; must be paired with `--asset-id`; defaults to the `model/` location for the resolved reference when omitted |
+| `--variant` | choice | null | X5 defaults to `b0`. For S-series boards choose a full name from `--list-models`. |
+| `--model-path` | string | null | Local `.bin` or `.hbm` path. Supply the matching `--asset-id`. Omit to use the standard download path. |
 | `--test-img` | string | samples/vision/hgnetv2/test_data/sandbar.JPEG | BGR input image |
 | `--label-file` | string | datasets/imagenet/imagenet_classes.names | one-label-per-line ImageNet labels |
 | `--top-k` | int | 5 | number of printed results |
 | `--topk` | int | 5 | alias of `--top-k` |
-| `--resize-type` | int | null | `0` direct stretch or `1` letterbox with BGR 127 padding; default follows the model configuration (1) |
+| `--resize-type` | int | null | `0` stretches and `1` scales with padding. Omit to use the preprocessing defined for the variant. |
 | `--priority` | int | 0 | runtime scheduling priority (0-255) |
 | `--bpu-cores` | int list | [0] | runtime BPU core indexes |
 | `--img-save-path` | string | null | optional annotated output image path |
@@ -83,15 +84,14 @@ python3 samples/vision/hgnetv2/runtime/python/main.py
 <a id="results"></a>
 ## Results
 
-Prints Top-K class ID/score/label; `ClassificationResult` carries int64
-IDs, float32 scores and a label tuple. No file is written without
-`--img-save-path`. Score semantics are raw logits plus softmax; equal
-scores use ascending ID order.
+The CLI prints the class ID, label and softmax score for each rank. Ties favor the lower ID. Only `--img-save-path` writes an annotated image.
+
+`ClassificationResult` contains `class_ids` (int64), `scores` (float32) and `labels` (tuple of strings), each with K entries.
 
 <a id="integration-example"></a>
 ## Integration example
 
-cwd: repository root. Prepare the artifact with the downloader before constructing the classifier. Labels are optional and omitted here, so their values are class ID strings.
+Prepare the [X5 model](../../model/README.md#preparation) and run this from the repository root on X5. Without a label list, the API returns class IDs as strings in `labels`.
 
 ```python
 from samples.vision.hgnetv2.runtime.python.classify import HGNetV2Classifier
@@ -104,33 +104,40 @@ model = HGNetV2Classifier(
     input_size=(contract.input_height, contract.input_width),
     class_count=contract.class_count, top_k=5,
     resize_type=contract.resize_type,
+    resize_shorter=contract.resize_shorter,
     resize_interpolation=contract.resize_interpolation,
     score_policy=contract.output_score_policy,
     output_transform=contract.output_transform,
 )
-result = model.predict("samples/vision/hgnetv2/test_data/sandbar.JPEG")
+source = "samples/vision/hgnetv2/test_data/sandbar.JPEG"
+result = model.predict(source)
 print(result.class_ids, result.scores, result.labels)
 ```
 
-`predict` accepts a local image path or BGR `uint8` array; the input array remains unchanged.
+To inspect intermediate tensors, replace the `predict` call above with these three calls.
+
+```python
+prepared = model.preprocess(source)
+outputs = model.infer(prepared)
+result = model.postprocess(outputs)
+```
 
 <a id="stage-io"></a>
-## Stage I/O
+## Stage inputs and outputs
 
 | Stage | Input | Output |
 | --- | --- | --- |
-| preprocess (pre_process) | image path or BGR uint8 H×W×3 | PreparedInput: named flat NV12 uint8 tensor (75264 bytes) and immutable resize context |
-| infer (forward) | PreparedInput | runner raw output mapping, unchanged; no softmax or sorting |
-| postprocess (post_process) | F32 scores squeezing to (1000,) | softmax and stable Top-K ClassificationResult |
-| predict | image path or BGR image | the three stages chained |
+| `preprocess` | Image path or BGR `uint8` array `(H,W,3)` | `PreparedInput` with NV12 tensors and resize parameters |
+| `infer` | `PreparedInput` or its tensor mapping | Raw float32 logits keyed by output name, shape `(1000,)` after squeezing |
+| `postprocess` | Raw output mapping | `ClassificationResult` with the top K softmax scores |
 
-Default preprocessing is linear letterbox with BGR 127 padding. Classification postprocessing does not consume geometry. The runner handles SDK loading, scheduling and metadata checks; file/label loading and drawing stay in the CLI layer (`cli.py`).
+- X5 uses one packed `uint8` tensor of 75,264 bytes. S-series models use Y `(1,224,224,1)` and UV `(1,112,112,2)`.
+- X5 variants without the `timm-` prefix use linear letterbox resizing with BGR 127 padding.
+- For `timm-` variants, omit `--resize-type`. The model selects mode 2 internally. Pillow uses bicubic interpolation to resize the shorter edge to 256 pixels, then crops 224×224 at the rounded center offset.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-Prepare the target-specific artifact with the model downloader. When using `--model-path`, pass its exact qualified reference with `--asset-id`. Select a target listed in the support matrix and check that artifact metadata matches the sample tensor contract before inference.
-
-<!-- converted-batch-20261102 -->
-Converted variants listed in `conversion/converted.json` use resize mode 2: Pillow bicubic shorter-edge 256 and rounded center crop 224. Their board results are not-run; use an exact asset id with any external model path.
-<!-- /converted-batch-20261102 -->
+- If the model is missing, check the path shown by `--dry-run` and [download the matching file](../../model/README.md#preparation).
+- If you set `--model-path`, copy the complete `--asset-id` from `--list-models`.
+- For a board or tensor mismatch, check the target, file format and NV12 layout against the [support matrix](../../README.md#support-matrix).

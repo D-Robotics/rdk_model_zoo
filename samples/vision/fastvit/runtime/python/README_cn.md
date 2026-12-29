@@ -26,37 +26,40 @@ python/
 <a id="environment"></a>
 ## 环境
 
-在目标板卡的 Python 环境中运行，需要与板卡匹配的 `hbm_runtime`、
-NumPy 和 OpenCV-Python；读取 Manifest 需要 PyYAML。`hbm_runtime`
-只存在于板端镜像中，在模型执行时加载；`--help`、`--list-models`、
-`--dry-run` 都不需要它。主机 Python 依赖见 sample
-的 `requirements-host.txt`。
+在 X5、S100、S100P 或 S600 上使用系统 Python 3、板端镜像自带的 `hbm_runtime`、NumPy、OpenCV 和 PyYAML。`timm-` 规格还需安装 Pillow。
+
+在主机的虚拟环境中，从仓库根目录安装依赖。查看帮助、列出模型和预览配置均无需板端 SDK。
+
+```bash
+python3 -m pip install -r samples/vision/fastvit/requirements-host.txt
+```
 
 <a id="usage"></a>
-## 用法
+## 使用方法
 
-cwd：仓库根目录。最小的不依赖 SDK 的调用是列表模式：
-
-```bash
-# 输出：打印两条发布引用，退出码 0，不加载 SDK
-python3 samples/vision/fastvit/runtime/python/main.py --list-models --target auto
-```
-
-在准备好的 X5 板卡上完整运行（缺省变体为 `s12`）：
+在仓库根目录执行。以下命令列出模型标识并预览所选配置，无需下载模型。
 
 ```bash
-# 前置：bash samples/vision/fastvit/model/download.sh x5 s12
-# 输出：退出码 0 并打印 Top-5 列表
-python3 samples/vision/fastvit/runtime/python/main.py \
-  --target x5 \
-  --asset-id x5:fastvit:FastViT_S12_224x224_nv12.bin \
-  --model-path samples/vision/fastvit/model/FastViT_S12_224x224_nv12.bin \
-  --test-img samples/vision/fastvit/test_data/bucket.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+python3 samples/vision/fastvit/runtime/python/main.py --list-models
+python3 samples/vision/fastvit/runtime/python/main.py --dry-run --target x5
 ```
 
-`sa12`/`t12`/`t8` 换用自己的引用与路径。`--dry-run --target x5` 不接触板卡、不加载
-模型、不下载即可解析选择；本目录的 `run.sh` 原样转发参数给 `main.py`。
+在 X5 上下载默认模型 `s12`，对 `bucket.JPEG` 进行分类。
+
+```bash
+bash samples/vision/fastvit/model/download.sh x5 s12
+python3 samples/vision/fastvit/runtime/python/main.py
+```
+
+在 S100 上指定模型规格并保存标注图。使用 S100P 或 S600 时，同时修改两条命令的目标板卡。
+
+```bash
+python3 samples/vision/fastvit/model/download.py --target s100 --variant timm-s12-apple-in1k-s-int16-o1-20261103
+python3 samples/vision/fastvit/runtime/python/main.py --target s100 --variant timm-s12-apple-in1k-s-int16-o1-20261103 \
+  --test-img samples/vision/fastvit/test_data/bucket.JPEG --img-save-path fastvit-result.jpg
+```
+
+`run.sh` 会把参数转交给 `main.py`。运行成功时默认打印前五项预测，退出码为 0。
 
 <a id="parameters"></a>
 ## 参数
@@ -65,13 +68,13 @@ python3 samples/vision/fastvit/runtime/python/main.py \
 | --- | --- | --- | --- |
 | `--target` | choice | auto | 执行目标：`auto`、`x5`、`s100`、`s100p`、`s600`；执行目标必须与检测到的硬件一致 |
 | `--asset-id` | string | null | Manifest 中的完整 `group:sample:filename` 引用 |
-| `--variant` | choice | null | 模型变体（省略时默认 `s12`；发布组合见 `--list-models`） |
-| `--model-path` | string | null | 已存在的 `.bin`；必须与 `--asset-id` 配对；省略时默认取解析引用在 `model/` 下的位置 |
+| `--variant` | choice | null | X5 默认使用 `s12`。S 系列请从 `--list-models` 选择完整规格名。 |
+| `--model-path` | string | null | 本地 `.bin` 或 `.hbm` 路径，须同时指定对应的 `--asset-id`。省略时使用默认下载路径。 |
 | `--test-img` | string | samples/vision/fastvit/test_data/bucket.JPEG | BGR 输入图像 |
 | `--label-file` | string | datasets/imagenet/imagenet_classes.names | 每行一个类别的 ImageNet 标签 |
 | `--top-k` | int | 5 | 打印的结果数量 |
 | `--topk` | int | 5 | `--top-k` 的别名 |
-| `--resize-type` | int | null | `0` 直接拉伸或 `1` letterbox（BGR 127 填充）；默认跟随所绑定的源（1） |
+| `--resize-type` | int | null | `0` 直接拉伸，`1` 等比缩放后填充。省略时按模型规格自动选择预处理方式。 |
 | `--priority` | int | 0 | 运行时调度优先级（0-255） |
 | `--bpu-cores` | int 列表 | [0] | 运行时 BPU 核编号 |
 | `--img-save-path` | string | null | 可选的标注结果图输出路径 |
@@ -83,17 +86,14 @@ python3 samples/vision/fastvit/runtime/python/main.py \
 <a id="results"></a>
 ## 结果
 
-命令打印稳定的 Top-K：类别 ID、分数与标签
-（`ClassificationResult(class_ids, scores, labels)`）；仅当给出
-`--img-save-path` 时才写标注图像。X5 收到打包 NV12 的一维 uint8 数组，长度 `H*W*3/2` 字节（224x224 -> 75,264 字节）。发布制品
-返回原始 logits；任务在 Top-K 前施加稳定 softmax。默认 resize 为
-letterbox（type 1）加线性插值，与模型参考预处理一致。去除大小为 1 的维度后，输出应为 `(1000,)`。发布模型使用 `raw_f32`；整数输出需配置 `dequant` 并提供匹配的量化元数据。
+终端按分数从高到低打印类别 ID、标签和 softmax 分数。同分时 ID 较小的类别排在前面。指定 `--img-save-path` 才会保存标注图。
+
+`ClassificationResult` 包含 `class_ids`（int64）、`scores`（float32）和 `labels`（字符串元组），各有 K 项。
 
 <a id="integration-example"></a>
 ## 集成示例
 
-前提：制品已准备（见 [model/README_cn.md](../../model/README_cn.md)）且
-OpenCV-Python 可导入。示例中每个输入变量都有定义：
+按[模型准备](../../model/README_cn.md#preparation)下载 X5 默认模型，在 X5 的仓库根目录运行。示例未传入类别名列表，`labels` 返回类别 ID 字符串。
 
 ```python
 from samples.vision.fastvit.runtime.python.classify import FastViTClassifier
@@ -110,39 +110,40 @@ model = FastViTClassifier(
     input_size=(contract.input_height, contract.input_width),
     class_count=contract.class_count, top_k=5,
     resize_type=contract.resize_type,
+    resize_shorter=contract.resize_shorter,
     resize_interpolation=contract.resize_interpolation,
     score_policy=contract.output_score_policy,
     output_transform=contract.output_transform,
 )
-result = model.predict("samples/vision/fastvit/test_data/bucket.JPEG")
+source = "samples/vision/fastvit/test_data/bucket.JPEG"
+result = model.predict(source)
 print(result.class_ids, result.scores, result.labels)
 ```
 
-`predict` 接受本地图像路径或 BGR `uint8` NumPy 数组，不会原地修改
-数组。三个阶段也可以显式驱动：`prepared = model.preprocess(source)`、
-`outputs = model.infer(prepared)`、`result = model.postprocess(outputs)`
-——`predict` 恰好串联这些步骤。
+如需查看中间张量，将上面的 `predict` 调用替换为以下三步。
+
+```python
+prepared = model.preprocess(source)
+outputs = model.infer(prepared)
+result = model.postprocess(outputs)
+```
 
 <a id="stage-io"></a>
-## 阶段 I/O
+## 阶段输入输出
 
 | 阶段 | 输入 | 输出 |
 | --- | --- | --- |
-| `preprocess`（`pre_process`） | 图像路径或一张任意尺寸的 BGR `uint8` 数组 | `PreparedInput.tensors`（按契约成形的 NV12 张量）+ `PreparedInput.transform`（每次调用冻结的 resize 上下文） |
-| `infer`（`forward`） | `PreparedInput` | 原始输出 dict（X5 F32 `[1,1000,1,1]`）——与 runner 输出逐位一致，不做解码 |
-| `postprocess`（`post_process`） | 原始输出（无 context：分类不消费几何） | `ClassificationResult(class_ids, scores, labels)`，按声明的分数策略稳定降序 Top-K |
-| `predict` | 图像路径或 BGR `uint8` 数组 | 串联三阶段，返回同一 `ClassificationResult` |
+| `preprocess` | 图像路径或 BGR `uint8` 数组 `(H,W,3)` | `PreparedInput`，包含 NV12 张量和缩放参数 |
+| `infer` | `PreparedInput` 或其张量字典 | 按输出名索引的原始 float32 分数，去除单维度后形状为 `(1000,)` |
+| `postprocess` | 原始输出字典 | 包含前 K 个 softmax 分数的 `ClassificationResult` |
+
+- X5 使用一个 75,264 字节的打包 `uint8` 张量。S 系列分别使用 Y `(1,224,224,1)` 和 UV `(1,112,112,2)`。
+- 不带 `timm-` 前缀的 X5 规格默认用线性插值等比缩放，空白区域各通道填充 127。
+- `timm-` 规格请省略 `--resize-type`，程序自动选择模式 2。Pillow 先用双三次插值将短边缩放到 256 像素，再将中心裁剪的起点四舍五入，裁出 224×224 图像。
 
 <a id="troubleshooting"></a>
 ## 故障排查
 
-| 现象 | 检查 |
-| --- | --- |
-| `Cannot identify this board` | 按支持矩阵选择目标，并在匹配的板卡上运行推理。 |
-| `model_path requires --asset-id` | 从 `--list-models` 复制完整限定引用；不要使用裸文件名。 |
-| 输入形状或 dtype 不匹配 | 核对制品引用与运行时元数据；不得跨平台复用 X5 制品。 |
-| 输出与旧实现不同 | 先固定同一制品、图像、resize 模式、Top-K 并对比原始输出，再考虑分数语义。 |
-
-<!-- converted-batch-20261102 -->
-`conversion/converted.json` 中的新增规格使用模式 2：Pillow bicubic 短边 256、四舍五入居中裁剪 224。板端结果为 not-run；外部模型路径须配合精确 asset id 使用。
-<!-- /converted-batch-20261102 -->
+- 找不到模型时，用 `--dry-run` 查看路径，再[下载对应文件](../../model/README_cn.md#preparation)。
+- 使用 `--model-path` 时，从 `--list-models` 复制完整的 `--asset-id`。
+- 板卡或张量不匹配时，对照[支持矩阵](../../README_cn.md#support-matrix)核对目标、文件格式和 NV12 布局。

@@ -3,23 +3,42 @@
 # HGNetV2 模型制品
 
 <a id="artifacts"></a>
-## 制品
+## 模型清单
 
-此处列出 X5 发布清单中的单阶段分类制品；目标与变体选择见根支持矩阵。
+分类推理只需一个模型文件。按板卡和规格从 [X5 发布清单](../../../../docs/release/x5/models.yaml)或 [S 系列发布清单](../../../../docs/release/s/models.yaml)下载对应文件。
 
-| Variant | Filename | Target | Format | Source |
-| --- | --- | --- | --- | --- |
-| `b0` | `hgnetv2_b0_224x224_nv12.bin` | x5 | bin | download |
-| `b1` | `hgnetv2_b1_224x224_nv12.bin` | x5 | bin | download |
-| `b2` | `hgnetv2_b2_224x224_nv12.bin` | x5 | bin | download |
-| `b3` | `hgnetv2_b3_224x224_nv12.bin` | x5 | bin | download |
-| `b4` | `hgnetv2_b4_224x224_nv12.bin` | x5 | bin | download |
+| `--target` | `--variant` | 相对 `model/` 的路径 |
+| --- | --- | --- |
+| `x5` | `b0` | `hgnetv2_b0_224x224_nv12.bin` |
+| `x5` | `b1` | `hgnetv2_b1_224x224_nv12.bin` |
+| `x5` | `b2` | `hgnetv2_b2_224x224_nv12.bin` |
+| `x5` | `b3` | `hgnetv2_b3_224x224_nv12.bin` |
+| `x5` | `b4` | `hgnetv2_b4_224x224_nv12.bin` |
+| `x5` | `timm-b0-ssld-stage2-ft-in1k` | `hgnetv2_b0_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b1-ssld-stage2-ft-in1k` | `hgnetv2_b1_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b2-ssld-stage2-ft-in1k` | `hgnetv2_b2_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b3-ssld-stage2-ft-in1k` | `hgnetv2_b3_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b4-ssld-stage2-ft-in1k` | `hgnetv2_b4_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` |
+| `s100` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100/hgnetv2_b0_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100/hgnetv2_b1_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100/hgnetv2_b2_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100/hgnetv2_b3_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100/hgnetv2_b4_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100p/hgnetv2_b0_ssld_stage2_ft_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100p/hgnetv2_b1_ssld_stage2_ft_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100p/hgnetv2_b2_ssld_stage2_ft_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100p/hgnetv2_b3_ssld_stage2_ft_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s100p/hgnetv2_b4_ssld_stage2_ft_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s600/hgnetv2_b0_ssld_stage2_ft_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s600/hgnetv2_b1_ssld_stage2_ft_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s600/hgnetv2_b2_ssld_stage2_ft_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s600/hgnetv2_b3_ssld_stage2_ft_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `s600/hgnetv2_b4_ssld_stage2_ft_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
 
 ### X5 文件体积
 
 X5 发布模型表（`rdk_x5 @ e3f9fa3fb5a795b2531bdb84fa60d03768af5956`）
-以 MB 列出下列 BIN 文件的近似体积。下载校验使用
-`docs/release/x5/models.yaml` 中的精确字节数。
+以 MB 列出下列 BIN 文件的近似体积。实际字节数以下载文件为准。
 
 | 变种 | 文件名 | 体积 |
 | --- | --- | --- |
@@ -42,85 +61,63 @@ model/
 ```
 
 <a id="preparation"></a>
-## 准备
+## 准备步骤
 
-cwd：仓库根。Shell 使用位置参数，Python 使用命名选项。两种形式省略变体均选择 `b0`。
+在仓库根目录执行下列命令之一，下载所需模型。X5 的默认规格为 `b0`。
 
 ```bash
 bash samples/vision/hgnetv2/model/download.sh x5 b0
-python3 samples/vision/hgnetv2/model/download.py --target x5 --variant b4
+python3 samples/vision/hgnetv2/model/download.py --target x5 --variant timm-b0-ssld-stage2-ft-in1k
+python3 samples/vision/hgnetv2/model/download.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103
 ```
 
-输出：退出码 0，打印目标文件与观测 SHA-256。下载先写临时文件，不覆盖已有字节；大小或哈希不匹配时显式报错。服务器不可用时可手动传入匹配的发布文件至 `model/`，记录来源及观测哈希，不能用其他变体替代。
+下载器先写临时文件。若服务器提供文件长度、发布方提供 SHA-256，下载器会核对相应信息。已存在的文件会保留，成功时打印目标路径和实测摘要。
+
+板卡离线时可先在主机下载，再按上表的相对路径复制到板端。若校验失败，核对规格并移走不匹配的文件后重试。
 
 <a id="accompanying-files"></a>
 ## 配套文件
 
-CLI 读取 `datasets/imagenet/imagenet_classes.names` 标签与默认 `test_data/sandbar.JPEG` 图片。API 接收内存图像和可选标签；没有标签时返回类别 ID 字符串。无需 tokenizer 或额外模型。
+命令行默认读取 [`sandbar.JPEG`](../test_data/sandbar.JPEG)。[`imagenet_classes.names`](../../../../datasets/imagenet/imagenet_classes.names) 按类别索引排列，每行一个 ImageNet 类别名。
 
 <a id="local-paths"></a>
 ## 本地路径
 
-文件保存为 `samples/vision/hgnetv2/model/<filename>`，默认运行选择该目录的 `hgnetv2_b0_224x224_nv12.bin`。外部 `--model-path` 必须同时指定精确 `--asset-id`，如 `x5:hgnetv2:hgnetv2_b0_224x224_nv12.bin`。
+X5 文件保存在 `samples/vision/hgnetv2/model/`，S 系列文件放在其下的 `s100/`、`s100p/` 或 `s600/` 子目录。可在仓库根目录运行下列命令查看路径，无需板端 SDK。
+
+```bash
+python3 samples/vision/hgnetv2/runtime/python/main.py --target x5 --variant timm-b0-ssld-stage2-ft-in1k --dry-run
+python3 samples/vision/hgnetv2/runtime/python/main.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 --dry-run
+```
+
+指定 `--model-path` 时，同时传入 [`--list-models`](../runtime/python/README_cn.md#usage) 列出的完整 `--asset-id`，例如 `x5:hgnetv2:hgnetv2_b0_224x224_nv12.bin`。
 
 <a id="formats-checksums"></a>
-## 格式与校验
+## 格式与校验值
 
-上述每个文件在 `docs/release/x5/models.yaml` 中均为 `format: bin`、`sha256: null (unknown)`。下载器打印收到字节的摘要，用于本地身份核对。
+X5 的 `.bin` 使用打包 NV12，S 系列的 `.hbm` 分别接收 Y 和 UV 平面。输入尺寸均为 224×224，输出为 1,000 个 float32 分类分数（logits）。
 
-<!-- converted-batch-20261102 -->
-## 已转换新增规格（2026-11-02）
+X5 清单中 `b0`, `b1`, `b2`, `b3`, `b4` 的校验值为 `sha256: null (unknown)`。`timm-` 规格可用下表的发布方摘要核对下载文件。
 
-以下 timm 权重单独转换，已通过严格权重加载、结构重参数化及两组输入的
-PyTorch/ONNX 主机对照、checker 和编译。板端冒烟、精度、Runtime 1/2 并发和
-C++ 1/2 流均为 **not-run**，历史指标和截图不适用于这些产物。原有默认规格保留。
-新规格需要 Pillow，使用 bicubic 短边 256、四舍五入居中裁剪 224；Mapper 融合
-该权重实际的归一化参数。输出为 float32 1,000 类 logits，由原生 Runtime 做 softmax。
-
-| 规格 | 模型文件 | 权重版本 | 板端 |
-|---|---|---|---|
-| `timm-b0-ssld-stage2-ft-in1k` | `hgnetv2_b0_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` | [`9e0a904b210d`](https://huggingface.co/timm/hgnetv2_b0.ssld_stage2_ft_in1k/blob/9e0a904b210d65e4fcd6582f8ca6e0921fac2650/README.md) | not-run |
-| `timm-b1-ssld-stage2-ft-in1k` | `hgnetv2_b1_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` | [`ec7014d7f1d0`](https://huggingface.co/timm/hgnetv2_b1.ssld_stage2_ft_in1k/blob/ec7014d7f1d0dd1ea2bf3012bc51dc95c5919fd2/README.md) | not-run |
-| `timm-b2-ssld-stage2-ft-in1k` | `hgnetv2_b2_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` | [`7a3092bc8711`](https://huggingface.co/timm/hgnetv2_b2.ssld_stage2_ft_in1k/blob/7a3092bc87118c7974bb9000b1eb6d9c560f8f75/README.md) | not-run |
-| `timm-b3-ssld-stage2-ft-in1k` | `hgnetv2_b3_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` | [`1aac877b3ea5`](https://huggingface.co/timm/hgnetv2_b3.ssld_stage2_ft_in1k/blob/1aac877b3ea55ab0f06d57cad9889d1e601bd472/README.md) | not-run |
-| `timm-b4-ssld-stage2-ft-in1k` | `hgnetv2_b4_ssld_stage2_ft_in1k_bayese_224x224_nv12.bin` | [`3c808d9d9d98`](https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k/blob/3c808d9d9d9873ed5e37b00509ba2a4882e816e8/README.md) | not-run |
-
-```bash
-python3 samples/vision/hgnetv2/model/download.py --target x5 --variant timm-b0-ssld-stage2-ft-in1k
-python3 samples/vision/hgnetv2/runtime/python/main.py --target x5 --variant timm-b0-ssld-stage2-ft-in1k --dry-run
-```
-
-精确 URL、SHA-256 和大小登记在 `docs/release/x5/models.yaml`；来源及主机对照
-记录见 `conversion/converted.json`。模型许可逐项保留在公开 release 清单中。
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
-
-| 目标 | Native variant | 组件 | 校准图片 |
-| --- | --- | --- | ---: |
-| s100 | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | model | 200 |
-
-```bash
-python3 samples/vision/hgnetv2/model/download.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103
-python3 samples/vision/hgnetv2/runtime/python/main.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 --asset-id s:hgnetv2:s100/hgnetv2_b0_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --model-path /path/to/hgnetv2_b0_ssld_stage2_ft_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG
-```
-
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+| `--target` | `--variant` | SHA-256 |
+| --- | --- | --- |
+| `x5` | `timm-b0-ssld-stage2-ft-in1k` | `954668728414f5190755572dd843718c5ec292cb22ff134d67b27fbb98e1cf0b` |
+| `x5` | `timm-b1-ssld-stage2-ft-in1k` | `9ab984ea54bbb9d1094791c7bd806c7d658f60d321a32dff5945f1fb1297608a` |
+| `x5` | `timm-b2-ssld-stage2-ft-in1k` | `9d16c0d3686c79bdf9031b1ccdde120e37bfb6df6c82e6c6f82a20bdb0f0e9f0` |
+| `x5` | `timm-b3-ssld-stage2-ft-in1k` | `30ffaf3fdd73a46f17f4050225d4867e3b730f2902c43dd23f2f3e2037698050` |
+| `x5` | `timm-b4-ssld-stage2-ft-in1k` | `c3aef8c8372e6702b29e9c3df4f312bb37d2ab0902c8a59107d06dc1b3675f2c` |
+| `s100` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `75713a1ccf28aa432049c4de2e867b8e8eed2a039beedb116f62e5f758b49e35` |
+| `s100` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `46069db0d7fff2e464b0ed25914f83823e3770c79da7851cee9f858f242a1f53` |
+| `s100` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `142352d3dec60aed263dedb4b92370fe3b97f91a00ad7a6c28dc14c09f6b6624` |
+| `s100` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `9138dcb92f088e1c4e7cbc546c53b4fb40c545cd8380e74ad395053f43f56ef8` |
+| `s100` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `9a656a39364eabdf1f89805388432e29d51a5978da9d697dd33f7f875d135951` |
+| `s100p` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `55de0a6adfdb85cbe286044a182a05411ca4af1de14bb25029426e6abec2120b` |
+| `s100p` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `5a4829cf15d6dc97ae78701c14981985afcae4658e8bf73e86eadae711d097ef` |
+| `s100p` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `232a4d666887b593603eed2aadcb5693cfaa8269514c71b6efe08717f2852d40` |
+| `s100p` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `eb45edc1bce5bdbddbe89a7ad87384a3607acf6f5093ee295746b6fda8221bf6` |
+| `s100p` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `ba0c5c5a9d98bb802ae27586d79586a92e638594c8f1bdc85d06451e4c32444d` |
+| `s600` | `timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `aa472c3a841ab29bd47031b440a2c002aaaadaad90ce157f41ca87b64540fac7` |
+| `s600` | `timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `99ca0abcc0d74740f46cbcd406e8e4dea4ac3ef359c9e2c3e965ef502a701cbb` |
+| `s600` | `timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `f4b6816886232874d339aa77d8f3eb42be08d39d1416154369fc7b79759a4387` |
+| `s600` | `timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `841b442edd64d5b74f048777a332af9f304207c91e63d9b6043397e2ec9497c5` |
+| `s600` | `timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103` | `494860359dbeaeba99bf0f2830a5afa2972ac73c08ad5acc757614e696433ba7` |

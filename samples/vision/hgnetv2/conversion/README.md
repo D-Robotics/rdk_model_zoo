@@ -20,11 +20,28 @@ itself never runs an export.
 | b3 | `hgnetv2_b3.ssld_stage2_ft_in1k` | `hgnetv2_b3_224x224_nv12.bin` |
 | b4 | `hgnetv2_b4.ssld_stage2_ft_in1k` | `hgnetv2_b4_224x224_nv12.bin` |
 
+### Pinned timm checkpoints and recipes
+
+For a `timm-` variant, follow the [timm conversion steps](#timm-conversion). Download `model.safetensors` from the selected revision and verify its SHA-256 against [converted.json](converted.json). The other X5 variants use the base configurations in this directory.
+
+For S-series variants, append `-s-int16-o1-20261103` to the X5 variant name and use the YAML for the target board. See [S-series model records](converted_targets_20261103.json) for ONNX, calibration, compiler and output hashes.
+
+| X5 variant | Checkpoint revision | X5 | S100 | S100P | S600 |
+| --- | --- | --- | --- | --- | --- |
+| `timm-b0-ssld-stage2-ft-in1k` | [9e0a904b210d](https://huggingface.co/timm/hgnetv2_b0.ssld_stage2_ft_in1k/blob/9e0a904b210d65e4fcd6582f8ca6e0921fac2650/README.md) | [YAML](recipes/timm-b0-ssld-stage2-ft-in1k_x5.yaml) | [YAML](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-b1-ssld-stage2-ft-in1k` | [ec7014d7f1d0](https://huggingface.co/timm/hgnetv2_b1.ssld_stage2_ft_in1k/blob/ec7014d7f1d0dd1ea2bf3012bc51dc95c5919fd2/README.md) | [YAML](recipes/timm-b1-ssld-stage2-ft-in1k_x5.yaml) | [YAML](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-b2-ssld-stage2-ft-in1k` | [7a3092bc8711](https://huggingface.co/timm/hgnetv2_b2.ssld_stage2_ft_in1k/blob/7a3092bc87118c7974bb9000b1eb6d9c560f8f75/README.md) | [YAML](recipes/timm-b2-ssld-stage2-ft-in1k_x5.yaml) | [YAML](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-b3-ssld-stage2-ft-in1k` | [1aac877b3ea5](https://huggingface.co/timm/hgnetv2_b3.ssld_stage2_ft_in1k/blob/1aac877b3ea55ab0f06d57cad9889d1e601bd472/README.md) | [YAML](recipes/timm-b3-ssld-stage2-ft-in1k_x5.yaml) | [YAML](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-b4-ssld-stage2-ft-in1k` | [3c808d9d9d98](https://huggingface.co/timm/hgnetv2_b4.ssld_stage2_ft_in1k/blob/3c808d9d9d9873ed5e37b00509ba2a4882e816e8/README.md) | [YAML](recipes/timm-b4-ssld-stage2-ft-in1k_x5.yaml) | [YAML](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml) |
+
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 conversion/
+├── converted.json  # Pinned checkpoints and X5 exports
+├── converted_targets_20261103.json  # S-series build records
+├── recipes/  # Board-specific timm configurations
 ├── onnx_export/  # Files for onnx_export
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
@@ -37,6 +54,8 @@ conversion/
 
 <a id="toolchain-targets"></a>
 ## Toolchain and targets
+
+The following export, calibration and compile examples use the X5 base configurations. For `timm-` models, see [X5 and S-series recipes](#timm-conversion).
 
 Run X5 model conversion on an x86 Linux host (march `bayes-e`). Install the RDK X5 OpenExplorer toolchain **1.2.8**:
 
@@ -135,6 +154,47 @@ export VARIANT=b0
 hb_mapper makertbin --model-type onnx --config hgnetv2_${VARIANT}.yaml
 ```
 
+<a id="timm-conversion"></a>
+### Convert a pinned timm model
+
+Use a new working directory for each model. From the repository root, replace the example paths with your image directory, checkpoint and working directory. The [shared conversion guide](../../../../utils/tools/classification_conversion/README.md) lists the export dependencies and SDK settings.
+
+**Export and X5 compilation.** Prepare 200 images with Pillow bicubic resizing to a 256-pixel short edge and a centered 224×224 crop. X5 uses raw RGB float32 NCHW bytes. The mapper applies the checkpoint normalization once.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --output /path/to/run/calibration_rgb_f32
+python3 utils/tools/classification_conversion/export.py --model hgnetv2_b0.ssld_stage2_ft_in1k \
+  --checkpoint /path/to/pinned/model.safetensors \
+  --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb \
+  --output /path/to/run/model.onnx
+cp samples/vision/hgnetv2/conversion/recipes/timm-b0-ssld-stage2-ft-in1k_x5.yaml /path/to/run/compile.yaml
+# In the X5 OE container
+cd /path/to/run
+hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
+hb_mapper makertbin --model-type onnx --config compile.yaml
+```
+
+The exporter compares the PyTorch and ONNX outputs on a random input and a calibration image. Keep `model.onnx` and `model.export.json` together. X5 writes the `.bin` under `compiled/`.
+
+**S100 / S100P / S600.** Reuse the exported graph and normalization from the same checkpoint. Run the next commands from the repository root. The S SDK reads normalized ONNX inputs as `.npy` files. The NV12 runtime still uses the mean and scale in the recipe.
+
+```bash
+mkdir -p /path/to/s-run/export
+cp /path/to/run/model.onnx /path/to/s-run/export/model.onnx
+cp samples/vision/hgnetv2/conversion/recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml /path/to/s-run/compile.yaml
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --target s100 \
+  --normalization-json /path/to/run/model.export.json \
+  --output /path/to/s-run/calibration/normalized
+```
+
+Use S SDK 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5). For S100P or S600, switch both the YAML and `--target`. Build each target separately using its own PTQ, BC, full NodeInfo and OE reports.
+
+Use the [staged compilation commands](../../../../utils/tools/classification_conversion/README.md) with the working directory mounted at `/work`. Copy `compile.yaml` to `ptq.yaml` and set its `working_dir` to `/work/ptq-output`. Set `working_dir` in `compile.yaml` to `/work/compiled`. Replace `MODEL` with the YAML output prefix.
+
+The S-series recipes use INT16 activations and O1 optimization. Inspect the compiled `.hbm` with `hb_model_info` and check for separate NV12 planes and a float32 output of shape `[1,1000]`.
+
 <a id="validation"></a>
 ## Post-conversion validation
 
@@ -154,51 +214,12 @@ python3 samples/vision/hgnetv2/runtime/python/main.py --target x5 --variant b0
 
 Published artifacts and landing paths: [model preparation](../model/README.md#artifacts).
 
+See the [model file table](../model/README.md#artifacts) for the deployment filename of each `timm-` variant and target.
+
 <a id="known-gaps"></a>
 ## Additional preparation
 
-The export scripts fetch `hgnetv2_b*.ssld_stage2_ft_in1k` at run time. Record the timm version and weight hashes used for a build. Prepare the 20–50 ImageNet-style JPEGs for calibration, then run the per-artifact YAML and compile commands above. Keep each published output name and target paired with its configuration.
-
-<!-- converted-batch-20261102 -->
-## Pinned converted recipes
-
-[Shared export/calibration instructions](../../../../utils/tools/classification_conversion/README.md).
-
-```bash
-python3 utils/tools/classification_conversion/export.py --model hgnetv2_b0.ssld_stage2_ft_in1k --checkpoint /path/to/pinned/model.safetensors --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
-cp samples/vision/hgnetv2/conversion/recipes/timm-b0-ssld-stage2-ft-in1k_x5.yaml /path/to/run/compile.yaml
-# In the X5 OE container, cwd /path/to/run:
-hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
-hb_mapper makertbin --model-type onnx --config compile.yaml
-```
-
-Use the model/tag, pinned checkpoint and matching YAML from `converted.json`; use a fresh attempt directory. The calibration producer uses raw RGB float32 binary tensors. Do not apply normalization twice or inherit historical board metrics.
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
-
-- `s100 / timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_b0_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-b1-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_b1_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-b2-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_b2_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-b3-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_b3_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-b4-ssld-stage2-ft-in1k-s-int16-o1-20261103 / model`: [timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_b4_ssld_stage2_ft_in1k_s_int16_o1_20261103_s600_model.yaml)
-
-S PTQ consumes normalized ONNX-domain `.npy` tensors. NV12 runtime mean/scale remain in the recipe. The shared producer reads checkpoint normalization through `--target` and `--normalization-json`.
-
-[Shared classification workflow](../../../../utils/tools/classification_conversion/README.md).
-
-The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+- The export scripts fetch `hgnetv2_b*.ssld_stage2_ft_in1k` at run time.
+- Record the timm version and weight hashes used for a build.
+- Prepare the 20–50 ImageNet-style JPEGs for calibration, then run the per-artifact YAML and compile commands above.
+- Keep each published output name and target paired with its configuration.

@@ -2,24 +2,33 @@
 
 # FasterNet 模型制品
 
-model 目录不检入任何二进制；制品由规范化下载器按平台发布 Manifest
-显式获取。
-
 <a id="artifacts"></a>
-## 制品
+## 模型清单
 
-| 文件 | Target | 变体 | 阶段 | 来源 |
-| --- | --- | --- | --- | --- |
-| `FasterNet_S_224x224_nv12.bin` | x5 | S | single | download（`x5:fasternet:FasterNet_S_224x224_nv12.bin`） |
-| `FasterNet_T0_224x224_nv12.bin` | x5 | T0 | single | download（`x5:fasternet:FasterNet_T0_224x224_nv12.bin`） |
-| `FasterNet_T1_224x224_nv12.bin` | x5 | T1 | single | download（`x5:fasternet:FasterNet_T1_224x224_nv12.bin`） |
-| `FasterNet_T2_224x224_nv12.bin` | x5 | T2 | single | download（`x5:fasternet:FasterNet_T2_224x224_nv12.bin`） |
+分类推理只需一个模型文件。按板卡和规格从 [X5 发布清单](../../../../docs/release/x5/models.yaml)或 [S 系列发布清单](../../../../docs/release/s/models.yaml)下载对应文件。
 
-每条引用都是 `docs/release/x5/models.yaml` 中的一行；Manifest 是 URL 与
-格式的事实源。X5 消费单个 packed NV12 张量，因此运行时总是把
-`--model-path` 与精确引用配对使用。本模型没有 S 系列制品：S100/S100P/
-S600 的选择是显式的 no-published-asset 错误，也不得在 S 板卡上复用 X5
-文件。
+| `--target` | `--variant` | 相对 `model/` 的路径 |
+| --- | --- | --- |
+| `x5` | `s` | `FasterNet_S_224x224_nv12.bin` |
+| `x5` | `t0` | `FasterNet_T0_224x224_nv12.bin` |
+| `x5` | `t1` | `FasterNet_T1_224x224_nv12.bin` |
+| `x5` | `t2` | `FasterNet_T2_224x224_nv12.bin` |
+| `x5` | `timm-t0-in1k` | `fasternet_t0_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-t1-in1k` | `fasternet_t1_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-t2-in1k` | `fasternet_t2_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-s-in1k` | `fasternet_s_in1k_bayese_224x224_nv12.bin` |
+| `s100` | `timm-s-in1k-s-int16-o1-20261103` | `s100/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-t0-in1k-s-int16-o1-20261103` | `s100/fasternet_t0_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-t1-in1k-s-int16-o1-20261103` | `s100/fasternet_t1_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-t2-in1k-s-int16-o1-20261103` | `s100/fasternet_t2_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-s-in1k-s-int16-o1-20261103` | `s100p/fasternet_s_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-t0-in1k-s-int16-o1-20261103` | `s100p/fasternet_t0_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-t1-in1k-s-int16-o1-20261103` | `s100p/fasternet_t1_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-t2-in1k-s-int16-o1-20261103` | `s100p/fasternet_t2_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-s-in1k-s-int16-o1-20261103` | `s600/fasternet_s_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-t0-in1k-s-int16-o1-20261103` | `s600/fasternet_t0_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-t1-in1k-s-int16-o1-20261103` | `s600/fasternet_t1_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-t2-in1k-s-int16-o1-20261103` | `s600/fasternet_t2_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
 
 <a id="directory"></a>
 ## 目录结构
@@ -34,97 +43,59 @@ model/
 ```
 
 <a id="preparation"></a>
-## 准备
+## 准备步骤
 
-在仓库根目录执行：
+在仓库根目录执行下列命令之一，下载所需模型。X5 的默认规格为 `s`。
 
 ```bash
-# 输入：目标/变体对应的 Manifest 行 — 输出：本目录下的文件
-# 输出：退出码 0，打印实测摘要；不残留半成品文件
 bash samples/vision/fasternet/model/download.sh x5 s
-bash samples/vision/fasternet/model/download.sh x5 t2
+python3 samples/vision/fasternet/model/download.py --target x5 --variant timm-t0-in1k
+python3 samples/vision/fasternet/model/download.py --target s100 --variant timm-s-in1k-s-int16-o1-20261103
 ```
 
-Python 形式等价：
-`python3 samples/vision/fasternet/model/download.py --target x5 --variant t1`.
-下载器经同目录临时文件写入，核对内容长度与 Manifest 记录的发布方
-SHA-256（如有），原子落盘且不覆盖已有文件（校验失败保留文件供排查）。
-这些模型的发布方 SHA-256 未记录；下载器打印下载文件的 SHA-256。请先运行下载命令，再执行推理。
+下载器先写临时文件。若服务器提供文件长度、发布方提供 SHA-256，下载器会核对相应信息。已存在的文件会保留，成功时打印目标路径和实测摘要。
+
+板卡离线时可先在主机下载，再按上表的相对路径复制到板端。若校验失败，核对规格并移走不匹配的文件后重试。
 
 <a id="accompanying-files"></a>
-## 随伴文件
+## 配套文件
 
-分类运行还需要每行一个类别的 ImageNet 标签文件：
-`datasets/imagenet/imagenet_classes.names`。该文件已检入仓库，无需下载。
+命令行默认读取 [`drake.JPEG`](../test_data/drake.JPEG)。[`imagenet_classes.names`](../../../../datasets/imagenet/imagenet_classes.names) 按类别索引排列，每行一个 ImageNet 类别名。
 
 <a id="local-paths"></a>
 ## 本地路径
 
-准备完成后，制品平铺在 sample 的 `model/` 目录下，相对 sample 根；
-[runtime/python/README_cn.md](../runtime/python/README_cn.md) 中的
-`--model-path` 示例指向这些位置。
+X5 文件保存在 `samples/vision/fasternet/model/`，S 系列文件放在其下的 `s100/`、`s100p/` 或 `s600/` 子目录。可在仓库根目录运行下列命令查看路径，无需板端 SDK。
+
+```bash
+python3 samples/vision/fasternet/runtime/python/main.py --target x5 --variant timm-t0-in1k --dry-run
+python3 samples/vision/fasternet/runtime/python/main.py --target s100 --variant timm-s-in1k-s-int16-o1-20261103 --dry-run
+```
+
+指定 `--model-path` 时，同时传入 [`--list-models`](../runtime/python/README_cn.md#usage) 列出的完整 `--asset-id`，例如 `x5:fasternet:FasterNet_S_224x224_nv12.bin`。
 
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
-| 文件 | 格式 | SHA-256 |
+X5 的 `.bin` 使用打包 NV12，S 系列的 `.hbm` 分别接收 Y 和 UV 平面。输入尺寸均为 224×224，输出为 1,000 个 float32 分类分数（logits）。
+
+X5 清单中 `s`, `t0`, `t1`, `t2` 的校验值为 `sha256: null (unknown)`。`timm-` 规格可用下表的发布方摘要核对下载文件。
+
+| `--target` | `--variant` | SHA-256 |
 | --- | --- | --- |
-| `FasterNet_S_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `FasterNet_T0_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `FasterNet_T1_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `FasterNet_T2_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-
-Manifest 中的 SHA-256 为 `null (unknown)`。下载器打印下载文件的 SHA-256，供本地记录。
-
-<!-- converted-batch-20261102 -->
-## 已转换新增规格（2026-11-02）
-
-以下 timm 权重单独转换，已通过严格权重加载、结构重参数化及两组输入的
-PyTorch/ONNX 主机对照、checker 和编译。板端冒烟、精度、Runtime 1/2 并发和
-C++ 1/2 流均为 **not-run**，历史指标和截图不适用于这些产物。原有默认规格保留。
-新规格需要 Pillow，使用 bicubic 短边 256、四舍五入居中裁剪 224；Mapper 融合
-该权重实际的归一化参数。输出为 float32 1,000 类 logits，由原生 Runtime 做 softmax。
-
-| 规格 | 模型文件 | 权重版本 | 板端 |
-|---|---|---|---|
-| `timm-t0-in1k` | `fasternet_t0_in1k_bayese_224x224_nv12.bin` | [`a8c465730c78`](https://huggingface.co/timm/fasternet_t0.in1k/blob/a8c465730c7896ba51d860a6e384fad94e7cfb44/README.md) | not-run |
-| `timm-t1-in1k` | `fasternet_t1_in1k_bayese_224x224_nv12.bin` | [`2c27a878042e`](https://huggingface.co/timm/fasternet_t1.in1k/blob/2c27a878042ecd9de0c2f045fbf8169704f9aae6/README.md) | not-run |
-| `timm-t2-in1k` | `fasternet_t2_in1k_bayese_224x224_nv12.bin` | [`945917af8387`](https://huggingface.co/timm/fasternet_t2.in1k/blob/945917af83878941c27f52a011f4340824fc4f41/README.md) | not-run |
-| `timm-s-in1k` | `fasternet_s_in1k_bayese_224x224_nv12.bin` | [`8c427163d414`](https://huggingface.co/timm/fasternet_s.in1k/blob/8c427163d414879c948337c43795c7fd60aec2c4/README.md) | not-run |
-
-```bash
-python3 samples/vision/fasternet/model/download.py --target x5 --variant timm-t0-in1k
-python3 samples/vision/fasternet/runtime/python/main.py --target x5 --variant timm-t0-in1k --dry-run
-```
-
-精确 URL、SHA-256 和大小登记在 `docs/release/x5/models.yaml`；来源及主机对照
-记录见 `conversion/converted.json`。模型许可逐项保留在公开 release 清单中。
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
-
-| 目标 | Native variant | 组件 | 校准图片 |
-| --- | --- | --- | ---: |
-| s100 | `timm-s-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-s-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-s-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-t0-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-t0-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-t0-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-t1-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-t1-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-t1-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-t2-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-t2-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-t2-in1k-s-int16-o1-20261103` | model | 200 |
-
-```bash
-python3 samples/vision/fasternet/model/download.py --target s100 --variant timm-s-in1k-s-int16-o1-20261103
-python3 samples/vision/fasternet/runtime/python/main.py --target s100 --variant timm-s-in1k-s-int16-o1-20261103 --asset-id s:fasternet:s100/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --model-path /path/to/fasternet_s_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --test-img samples/vision/fasternet/test_data/drake.JPEG
-```
-
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+| `x5` | `timm-t0-in1k` | `6184220a85312ab715e1fb4556f1b53ace7ddce3bfed9beb56a965cfd3fa5fde` |
+| `x5` | `timm-t1-in1k` | `a258b14522e97c4b94d067108b46ce71e154e9c732be0ee2da2a6aa42d2f2757` |
+| `x5` | `timm-t2-in1k` | `8ef79e32621b475814c7d2d781e6e0e24d09c6f381c2b7efade3a577bb097012` |
+| `x5` | `timm-s-in1k` | `d9c176d83bf1a2df7277bbaa7e1202f489041be584137a9b57faa1e27c2fe63e` |
+| `s100` | `timm-s-in1k-s-int16-o1-20261103` | `3088c660ddd44b769afd209b7ba8a1cdebe081e6b70b929a10b25c01439b33b8` |
+| `s100` | `timm-t0-in1k-s-int16-o1-20261103` | `13f473701fadb5b2163766c499d4c55664d6188a704e6fde5af2971c06cd8f34` |
+| `s100` | `timm-t1-in1k-s-int16-o1-20261103` | `9fb2f11f259f7a6effd23ede49e41dc6c7ccd674f95e90a16024010ef1350aa1` |
+| `s100` | `timm-t2-in1k-s-int16-o1-20261103` | `87492dc32abe163eb034f07c7b89af2435558b83df30c7a198e1c12b407604e5` |
+| `s100p` | `timm-s-in1k-s-int16-o1-20261103` | `0aa92e46f250f6332ac68d7fb97fe17576db70631c9d219043677b75a265b3ad` |
+| `s100p` | `timm-t0-in1k-s-int16-o1-20261103` | `5bceb1136dd47b2487f72da34ff0839214e750debe66f5fd19593ad85a91e2ac` |
+| `s100p` | `timm-t1-in1k-s-int16-o1-20261103` | `5e934d517d13b9e540adc08f8a69c75ed7a9f0aaca5f6c0b983877fab124baee` |
+| `s100p` | `timm-t2-in1k-s-int16-o1-20261103` | `9f2287dbec50ee5de4ffe1e6ef74f370e0e64e3276c625eec2cea9b4a40e2410` |
+| `s600` | `timm-s-in1k-s-int16-o1-20261103` | `c198edf52a2a4b64b75d74d804dda07cc02744cb9dfc2427be7cf3a02d0531d0` |
+| `s600` | `timm-t0-in1k-s-int16-o1-20261103` | `0a5edae36c991047aadfc3daf80729a349afa4bad2acd979c82ec628a3e76a63` |
+| `s600` | `timm-t1-in1k-s-int16-o1-20261103` | `d8a4305fd30064afca44566a9948b4eb8ac23c67b5b08154f20a052f71efcfff` |
+| `s600` | `timm-t2-in1k-s-int16-o1-20261103` | `ed1512bb90b8ca2091b61ff77d91e3451f12e2dc182704162bf4500939970db2` |
