@@ -5,7 +5,11 @@
 <a id="dataset"></a>
 ## 数据集
 
-按数据集条款取得 [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view)，解压到 /data/Market-1501-v15.09.15。预期目录：bounding_box_train（12936）、query（3368）、bounding_box_test（排除 pid=-1 后 15913）。原记录归档 MD5 为 65005ab7d12ec1c44de4eeafe813e68a。训练图只作校准，完整评测使用 query + gallery。
+按数据集条款取得 [Market-1501-v15.09.15](https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view)，解压到 /data/Market-1501-v15.09.15。
+
+预期目录包括 bounding_box_train（12936）、query（3368）、bounding_box_test（排除 pid=-1 后 15913）。
+
+归档 MD5 为 65005ab7d12ec1c44de4eeafe813e68a。训练图只作校准，完整评测使用 query + gallery。
 
 <a id="directory"></a>
 ## 目录
@@ -15,12 +19,12 @@ main.py 采集或复算特征；metrics.py 定义检索协议；evidence/ 保存
 <a id="environment"></a>
 ## 环境
 
-X5 采集使用 Python Sample 相同的 Runtime 和预处理。主机 ONNX 采集另需 ONNX Runtime；采集/评分需要 NumPy/Pillow。已有特征可在主机无板端 SDK 时评分，每份特征矩阵约 40 MB，另需数据集空间。Runtime 性能用独立 C++ 程序测量。
+板端采集使用 Python Sample 相同的 Runtime 和预处理。主机 ONNX 采集另需 ONNX Runtime；采集/评分需要 NumPy/Pillow。已有特征可在主机无板端 SDK 时评分，每份特征矩阵约 40 MB，另需数据集空间。使用 hrt_model_exec 测量 Runtime 吞吐量，C++ 程序另测端到端耗时。
 
 <a id="command"></a>
 ## 命令
 
-在仓库根目录执行，输出目录必须是新目录。第一条在 X5 执行，后两条在主机执行。总耗时取决于设备且包含采集/评分，不代表 BPU 延迟。
+在仓库根目录执行，输出目录必须是新目录。第一条在 X5 执行，后两条在主机执行。采集和评分总耗时取决于设备，单独测速请使用下方基准命令。
 
 ```bash
 python3 samples/vision/osnet/evaluator/main.py \
@@ -40,9 +44,11 @@ python3 samples/vision/osnet/evaluator/main.py \
 | --dataset | required | Market1501 root / 数据集根目录 |
 | --output-dir | required | New result directory / 新结果目录 |
 | --capture-dir | null | Re-score saved raw features / 复算特征 |
-| --backend | x5 | x5 or onnx / 执行后端 |
+| --backend | x5 | x5 / s100 / s100p / s600 / onnx / 执行后端 |
 | --model-path | null | Required for capture / 采集必需 |
-| --variant | spatial-rgb-late8 | Registered X5 variant / X5 登记版本 |
+| --variant | spatial-rgb-late8 | Registered variant / 登记版本 |
+| --capture-only | false | Save features for later scoring / 仅采集特征 |
+| --onnx-threads | 4 | ONNX CPU threads / ONNX CPU 线程数 |
 | --raw | false | Score without L2 / 不做 L2 检索 |
 
 <a id="metrics"></a>
@@ -53,10 +59,12 @@ python3 samples/vision/osnet/evaluator/main.py \
 <a id="outputs"></a>
 ## 输出
 
-每个结果目录保存原始 features.npy、有序 manifest.json 和 accuracy.json，字段含 rank1_percent/mAP_percent/valid_queries/distance/provenance。复算会核对清单与数据集顺序。ONNX 和缓存评分记录 board_test=not-run，仅成功的 X5 采集记录 executed。
+`features.npy` 按 `manifest.json` 的顺序保存原始特征。`--capture-only` 写入 `capture.json`。复算时按 `dataset-sha256.json` 核对图像字节。`accuracy.json` 包含 `rank1_percent`、`mAP_percent`、`valid_queries`、`distance` 和 `provenance`。
 
 <a id="reference-results"></a>
 ## 参考结果
+
+### X5 各版本（2026-10-29）
 
 | x1.0 variant | Rank-1 | mAP | C++ E2E P50 / P95 |
 | --- | --- | --- | --- |
@@ -65,33 +73,71 @@ python3 samples/vision/osnet/evaluator/main.py \
 | spatial-rgb-int16 | 94.2102% | 83.5551% | 9.018 / 10.040 ms |
 | spatial-rgb | 93.3195% | 81.7215% | 1.670 / 3.488 ms |
 
-数值来自 2026-10-29 原实验：3368 query + 15913 gallery，L2 归一化平方欧氏距离，无 reranking。C++ 预热 50 次、计时 3000 次，batch=1、单路，BPU 996 MHz、CPU schedutil。E2E 为已解码 64×128 RGB 人体块 → Pillow 等价 NEON 缩放至 128×256 → 同步 Runtime → L2，不含解码、检测和匹配；其他尺寸不能套用这些延迟。
+Market1501 包含 3,368 张查询图和 15,913 张图库图。特征经过 L2 归一化，按平方欧氏距离排序，无重排序。与 FP32 相比，late8 和 INT8 的 mAP 分别下降 0.2053 和 1.8481 个百分点。
 
-[原报告](evidence/2026-10-29-report.zh-CN.md) · [证据范围](evidence/README.md)。
+- X5 使用 libdnn 1.24.5、HBRT 3.15.55.0、BPU 996 MHz，CPU 策略为 `schedutil`。
+- batch=1，单流预热 50 次，计时 3,000 次。
+- E2E 从已解码的 64×128 RGB 裁剪图开始，包含与 Pillow 等价的 NEON 双线性缩放至 128×256、同步推理和 L2 归一化。解码、检测和匹配在计时范围外。
+
+[原报告](evidence/2026-10-29-report.zh-CN.md) · [测量文件](evidence/README.md)
+
+### X5 spatial-rgb-late8（2026-10-30）
+
+同一 BIN 的 Rank-1 为 94.0618%，mAP 为 83.3643%。FP32 ONNX 基线分别为 94.2399% 和 83.5696%。BPU 频率 996 MHz，CPU 使用 `schedutil` 策略和原生工作线程。[X5 测量结果](evidence/2026-10-30-acceptance.json)
+
+| 路径 | 平均延迟 1 / 2 (ms) | 总吞吐量 1 / 2 (FPS) |
+| --- | --- | --- |
+| Runtime | 8.189 / 15.048 | 121.936 / 132.422 |
+| C++ E2E | 8.768 / 15.071 | 114.040 / 132.530 |
+
+### S 系列 INT16（2026-10-30）
+
+| Target | Rank-1 | mAP | Runtime FPS 1 / 2 | C++ E2E ms 1 / 2 | C++ FPS 1 / 2 |
+| --- | --- | --- | --- | --- | --- |
+| S100 | 94.0914% | 83.5073% | 534.01 / 622.06 | 2.263 / 3.202 | 441.87 / 623.81 |
+| S100P | 94.0914% | 83.5073% | 655.52 / 779.28 | 1.832 / 2.560 | 545.71 / 780.36 |
+| S600 | 94.0914% | 83.5121% | 816.89 / 1008.27 | 1.515 / 1.973 | 660.05 / 1012.55 |
+
+S100、S100P 和 S600 分别使用专用的 INT16 激活 HBM，运行于 BPU 核心 0（`core_id=1`），使用 UCP/DNN 3.13.6 和 HBRT 4.7.5。各板均采用全量数据集和相同的 FP32 基线，每项指标允许下降 1 个百分点。
+
+10 月 30 日两张表中的 1 / 2 分别表示 Runtime 提交并发数或 C++ 原生工作线程数。各组预热 20 帧，计时 3 轮，Runtime 每轮共 200 帧，C++ 每流每轮 200 帧。C++ E2E 为平均延迟。板卡保持原有时钟策略。
+
+[S 系列测量结果](evidence/2026-10-30-s-series-acceptance.json) · [测量命令](S_SERIES_cn.md)
+
+### 模型规模
+
+x1.0 推理路径含 2,169,508 个参数，计算量为 0.978875392 GMAC。每个 Conv/Linear MAC 计两次运算时为 1.957750784 GFLOPs。[上游表格](https://kaiyangzhou.github.io/deep-person-reid/MODEL_ZOO.html)使用 256×128 输入，每个 MAC 计一次。
+
+- x1.0 约为 2.2 M 参数、0.98 GFLOPs。
+- 上游 x0.25、x0.5、x0.75 的参数量约为 0.2/0.6/1.3 M，计算量分别约为 0.08/0.27/0.57 GFLOPs。
 
 <a id="boundaries"></a>
 ## 适用范围
 
-完整 CLI 评测要求 Market1501 query/gallery 的完整规模和 512 维特征。32 张图的仿真对照不能代替检索精度。原 C++ 测试为单路，没有双路吞吐结论；重新编译或改变人体块预处理后须重新对照。
+完整评分需要全部查询图和图库图，以及 512 维特征。32 张固定裁剪图用于单独核对预处理和原始特征。模型或缩放方式变更后应重新测量。
 
-### Workbench 本地验收
-
-先用 `evaluator/workbench.py measure --weights WEIGHTS --output MEASUREMENT` 实测推理路径的参数量和 Conv/Linear MAC（每 MAC 计 2 FLOPs，不含分类训练头）。提交已审阅源码，再执行 `freeze --workspace WB --dataset DATASET --model BIN --measurement MEASUREMENT --guide GUIDE --fixture FIXTURE --build-id ID --image-id IMAGE_ID`。IMAGE_ID 必须是完整的 sha256 镜像 ID。冻结文件记录源码、模型、完整图像字节清单、性能输入和精度预算。
-
-ReID 固定 3,368 query + 15,913 有效 gallery，L2 归一化、平方欧氏距离，排除同身份同相机，不重排序。本地技术验收要求 Rank-1 和 mAP 相对同口径 FP32 ONNX 均下降不超过 0.01；发布授权另行确认，不能在看到结果后修改预算。
-
-原生 evaluator 同时支持空间头 ONNX 与 X5 BIN。`--onnx-threads` 默认 4。`--capture-only` 保存完整特征和图像字节清单，不计算精度；之后在主机使用 `--capture-dir` 评分，并对照当前 Market1501 图像字节检查 `dataset-sha256.json`。保留 capture.json 和 accuracy.json，只有完成评分才算精度通过。
+### 板端采集与主机评分
 
 ```bash
 python3 samples/vision/osnet/evaluator/main.py --backend onnx --model-path /absolute/spatial.onnx --dataset /absolute/Market1501 --output-dir /absolute/new/float
 python3 samples/vision/osnet/evaluator/main.py --backend x5 --model-path /absolute/spatial-rgb-late8.bin --dataset /absolute/Market1501 --output-dir /absolute/new/board --capture-only
-python3 samples/vision/osnet/evaluator/main.py --capture-dir /absolute/board --dataset /absolute/Market1501 --output-dir /absolute/new/board-score
+python3 samples/vision/osnet/evaluator/main.py --capture-dir /absolute/new/board --dataset /absolute/Market1501 --output-dir /absolute/new/board-score
 ```
 
-原生 hrt_model_exec 使用已核验的固定输入，1/2 并发，各自独立进程预热 20 帧，再运行 3 轮、每轮总计 200 帧。保存命令和原始日志。`workbench.py aggregate-runtime --logs LOGS --input INPUT_BIN --output PERFORMANCE` 检查真实完成帧数，以总帧数 / 共同墙钟计算吞吐量。C++ 按其指南运行 1/2 流，保留逐帧阶段数据及测试前、中、后的环境记录；不擅自调频。
+### 复现测量
 
-对原 BIN 用 hb_perf 重新生成 OE 分析，记录工具版本，不将新报告冒充遗失的原转换报告。板端证据放入 `runs/benchmark/BUILD/work/board` 后，执行 `stage_local.py --workspace WB --build-id BUILD --float-run-id FLOAT_BUILD --oe-run-id OE_BUILD`。门禁检查全量数据身份、精度预算、模型与输入输出字节、6 轮 Runtime、C++ 阶段相加及墙钟吞吐量，再写入本地候选包。
+确保 Git 工作区干净，在 `samples/vision/osnet/evaluator` 下执行以下 Workbench 命令，替换路径并填写完整的 SHA-256 镜像 ID。冻结配置记录源码、模型、数据集字节、输入，以及 Rank-1 和 mAP 各 0.01 的绝对下降上限。
 
-`oe_report.html` 保留工具生成的独立 BPU 子图 HTML；完整报告目录保存在私有 conversion run。原始逐层量化相似度未恢复，保持缺失。制品、数据和完整报告不进 Git；候选包供新版 Web 本地预览使用，发布审批不会由脚本自动通过。
+```bash
+python3 workbench.py measure --weights WEIGHTS --output MEASUREMENT
+python3 workbench.py freeze --workspace WB --dataset DATASET --model BIN --measurement MEASUREMENT --guide GUIDE --fixture FIXTURE --build-id ID --image-id IMAGE_ID
+```
 
-S 系列流程：[OSNet S100/S100P/S600 Workbench 验收](S_SERIES_cn.md)。
+使用固定输入运行 `hrt_model_exec perf`，并发数分别为 1 和 2。独立进程预热 20 帧，每种设置计时 3 轮，每轮共 200 帧。按 [C++ 测速说明](../runtime/cpp/README_cn.md#run) 测量单流和双流，保存逐帧耗时及测量前、中、后的环境记录。
+
+用 `hb_perf` 为该 BIN 生成 OE 报告。板端结果放在 `runs/benchmark/BUILD/work/board`。以下命令按总帧数和共同墙钟时间计算吞吐量，再打包模型、`release.json`、`SHA256SUMS` 和 `oe_report.html`。
+
+```bash
+python3 workbench.py aggregate-runtime --logs LOGS --input INPUT_BIN --output PERFORMANCE
+python3 stage_local.py --workspace WB --build-id BUILD --float-run-id FLOAT_BUILD --oe-run-id OE_BUILD
+```

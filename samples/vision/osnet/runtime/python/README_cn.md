@@ -15,14 +15,15 @@ main.py 构造模型并调用 predict；cli.py 管理参数、输入和输出；
 <a id="environment"></a>
 ## 环境
 
-使用提供匹配 hbm_runtime、libdnn 1.24.5、HBRT 3.15.55.0 的 X5 镜像，这是制品记录中的环境；原实验未记录系统镜像版本。Python ≥3.10、NumPy、Pillow ≥9.1 为必需依赖，转换另需 PyYAML。回读包、BIN 和固定输入预留约 40 MB。使用已有环境，脚本不安装依赖。 hbm_runtime 仅由匹配板端镜像提供。依赖记录在 ../../requirements-host.txt；如自行准备隔离用户环境，可显式执行：
+- Python ≥3.10、NumPy、Pillow ≥9.1 和板端提供的 `hbm_runtime`。S100 也支持 Pillow 9.0.1。
+- X5 使用 libdnn 1.24.5 和 HBRT 3.15.55.0。
+- S100/S100P 使用 OS 4.0.5-Beta，S600 使用 5.1.0，均搭配 UCP/DNN 3.13.6 和 HBRT 4.7.5。
+
+在仓库根目录安装主机检查所需的 Python 依赖。
 
 ```bash
 python3 -m pip install -r samples/vision/osnet/requirements-host.txt
 ```
-
-
-S 系列板端已验证 UCP/DNN 3.13.6、HBRT 4.7.5；使用板卡自带 hbm_runtime、NumPy 和 Pillow（S100 的 Pillow 9.0.1 亦可运行，主机导出依赖见 requirements-host.txt）。S100/S100P 系统为 4.0.5-Beta，S600 为 5.1.0。
 
 <a id="usage"></a>
 ## 使用
@@ -32,7 +33,7 @@ S 系列板端已验证 UCP/DNN 3.13.6、HBRT 4.7.5；使用板卡自带 hbm_run
 ```bash
 python3 samples/vision/osnet/runtime/python/main.py
 python3 samples/vision/osnet/runtime/python/main.py --target x5 \
-  --variant spatial-rgb-int16 --test-img /absolute/path/person_crop.jpg --output person.npy
+  --variant spatial-rgb-late8 --test-img /absolute/path/person_crop.jpg --output person.npy
 python3 samples/vision/osnet/runtime/python/main.py --dry-run
 ```
 
@@ -78,11 +79,16 @@ print(feature.shape, same_feature.shape)
 <a id="stage-io"></a>
 ## 三阶段输入输出
 
-Input 为 Pillow 图像或 H×W×3 uint8 RGB（OpenCV BGR 须先转换）。preprocess 用 Pillow 双线性缩放到 128×256，减 128 后排列为 int8 CHW 平面字节，再 reshape 为元数据 [1,256,128,3]，返回模型名/输入名嵌套映射。整个人体块的特征不需坐标还原，Context 为空。infer 调用 SDK 并返回嵌套特征映射。postprocess 要求 512 个有限 float32 值，复制为独立数组并可选 L2 归一化。元数据虽是 NHWC，此有符号平面 RGB 合同仅适用于这些编译产物。
+输入为 Pillow 图像或 H×W×3 uint8 RGB 数组。OpenCV BGR 图像须先转为 RGB。`preprocess` 使用 Pillow 双线性插值将整张裁剪图缩放至 128×256，返回按模型名和输入名组织的映射。
+
+- X5 将 RGB 减 128 后按 int8 CHW 平面排列，再按 SDK 要求视为 `[1,256,128,3]`。
+- S 系列使用 float32 NCHW `[1,3,256,128]`。先除以 255，再逐通道减去 `[.485,.456,.406]` 并除以 `[.229,.224,.225]`。
+
+`infer` 返回按模型名和输出名组织的 SDK 映射。`postprocess` 复制 512 个有限 float32 值，可选 L2 归一化。
 
 <a id="troubleshooting"></a>
 ## 故障排查
 
-缺模型/固定输入：执行 model/download.py 并加 --fixtures。摘要不符：选择匹配 --variant 的制品。未知板卡/目标不符：只在实际检测到的对应 X5/S 系列板卡执行。形状或类型不符：检查 RGB 制品及 SDK。库接口允许自定义路径，但要求元数据和实际有符号平面合同一致；CLI 制品身份仍固定。模型阶段不下载、不安装、不打印、不落盘。
-
-S 系列 preprocess 输出 F32 NCHW [1,3,256,128]：RGB 双线性缩放后 /255，再按 mean=[.485,.456,.406]、std=[.229,.224,.225] 归一化。X5 仍使用上述 signed planar 合同。命令见 [S 系列流程](../../evaluator/S_SERIES_cn.md)。
+- 缺少 `images.dat` 时，使用 `--test-img` 或通过 `--fixtures` 导入 [X5 私有包](../../model/README_cn.md#preparation)。
+- 板型或 SHA-256 不符时，核对 `--variant`、板卡及登记模型。`--target auto` 检查板型，版本仍由 `--variant` 指定。
+- 自定义模型请按上述输入布局和输出类型核对后直接调用 `OSNet`。另见 [S 系列示例](../../evaluator/S_SERIES_cn.md)。

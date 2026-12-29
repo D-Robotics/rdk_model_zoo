@@ -5,7 +5,7 @@
 <a id="artifacts"></a>
 ## 模型制品
 
-OSNet x1.0 的四平台已验收模型已上传 Archive，模型、清单和 OE 报告于 2026-11-02 完成服务器回读与匿名 HTTPS 校验。原生下载地址登记在 `docs/release/{x5,s}/models.yaml`，模型仅供研究；本地源码整合和研究用途目录登记已获用户放行，远端推送与站点上线待执行。[上传回执](../evaluator/evidence/2026-11-02-archive-upload.json)。
+Archive 提供以下四款仅供研究的 OSNet x1.0 模型。下载地址和 SHA-256 见 `docs/release/{x5,s}/models.yaml`。
 
 | Target | Variant | File |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ OSNet x1.0 的四平台已验收模型已上传 Archive，模型、清单和 OE 
 | s100p | s100p-f32-int16 | osnet_x1_0_nashm_256x128_f32_int16.hbm |
 | s600 | s600-f32-int16 | osnet_x1_0_nashp_256x128_f32_int16.hbm |
 
-X5 其他历史规格的身份保留在 artifacts.json；失败的 INT8 实验不作为推荐发布模型。
+`spatial-rgb-int16.bin` 和 `spatial-rgb.bin` 需使用 X5 私有包，并通过 `--variant` 指定对应版本。
 
 <a id="directory"></a>
 ## 目录
@@ -31,16 +31,16 @@ python3 samples/vision/osnet/model/download.py --target x5 --download
 python3 samples/vision/osnet/model/download.py --target s600 --download
 ```
 
-已有交付包也可离线导入。`--candidate-dir` 接受 accepted-delivery 根目录或其中单个平台目录；`--target` 选择推荐版本，`--variant` 可显式选择同一板卡的版本。
+已有交付包也可离线导入。`--candidate-dir` 接受 osnet-bundle 根目录或其中单个平台目录；`--target` 选择推荐版本，`--variant` 可显式选择同一板卡的版本。
 
 ```bash
 python3 samples/vision/osnet/model/download.py --target x5 \
-  --candidate-dir /absolute/path/accepted-delivery
+  --candidate-dir /absolute/path/osnet-bundle
 ```
 
 ```bash
 python3 samples/vision/osnet/model/download.py --target s600 \
-  --candidate-dir /absolute/path/accepted-delivery/s600
+  --candidate-dir /absolute/path/osnet-bundle/s600
 ```
 
 `--download --target TARGET` 从原生清单获取模型并校验固定 SHA-256。X5 公网文件名与本地 `spatial-rgb-late8.bin` 不同，模型字节相同。原 X5 私有 ZIP/TAR 导入仍可用：
@@ -65,4 +65,4 @@ python3 samples/vision/osnet/model/download.py --bundle /absolute/path/x5-readba
 
 候选包的 platform、SHA-256 和模型实际字节须与 artifacts.json 一致；交付文件名可以与已登记的本地缓存名不同；已有不同内容的目标文件不覆盖。正式下载沿用公共 assets 工具的相同保护。
 
-完整身份、失败实验及许可范围见 [artifacts.json](artifacts.json) 和[许可核验](../third_party/LICENSE_REVIEW.md)。
+完整文件名、SHA-256 及许可范围见 [artifacts.json](artifacts.json) 和[许可核验](../third_party/LICENSE_REVIEW.md)。
