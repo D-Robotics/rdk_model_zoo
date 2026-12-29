@@ -8,14 +8,20 @@
 使用 [MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose) 的 hand5 M、AIC/COCO S 和 COCO-WholeBody M。[weights.json](weights.json) 锁定官方下载链接和完整 SHA-256。许可见 [NOTICE](../NOTICE)。
 
 <a id="directory"></a>
-## 目录
+## 目录结构
 
-`export.py` 导出静态图，`compile.py` 写入校准张量和 YAML 并调用 OE，`weights.json` 登记权重。
+- `weights.json` 记录权重地址和 SHA-256。
+- `export.py` 导出静态 ONNX 图并与 PyTorch 对比。
+- `compile.py` 准备校准张量、写入 YAML 并调用 OE。
 
 <a id="toolchain-targets"></a>
-## 工具链
+## 工具链与目标
 
-使用 x86 Linux、Python 3.10。分开使用导出环境、X5 OE 1.2.8-py310（`hb_mapper` 1.24.3）与 S OE 3.7.0（`hb_compile`、HBDK 4.7.5）。每个环境均从仓库根执行，挂载相同的仓库外 `D` 目录并设置变量。
+在 x86 Linux 上使用 Python 3.10，为导出和编译分别准备环境。各环境挂载同一仓库外目录 `D`，从仓库根目录执行下面的环境设置命令。
+
+- **导出**　独立 Python 环境，按下一节安装依赖
+- **X5**　OE 1.2.8-py310，`hb_mapper` 1.24.3
+- **S 系列**　OE 3.7.0，`hb_compile` 和 HBDK 4.7.5
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -37,16 +43,18 @@ export PYTHONPATH="$PWD"
 | wholebody-133 | wholebody_133 | 256 × 192 | 1×133×384 | 1×133×512 |
 
 <a id="export"></a>
-## 静态导出
+## 导出静态 ONNX
 
-在独立环境安装依赖并按目标导出。离线权重用 `--weights FILE`。切换 `--variant` 时更换输出目录。导出脚本严格加载参数，校验 ONNX 图，对三组固定输入逐头比较 PyTorch 与 ORT（`atol=1e-4`、`rtol=1e-3`）。保留同目录的 `manifest.json` 和 `model.onnx`。
+安装导出依赖。离线时通过 `--weights FILE` 指定对应权重。每组板卡和 `--variant` 使用独立的输出目录。
 
 ```bash
 python3 -m pip install torch==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu
 python3 -m pip install numpy==1.23.5 onnx==1.15.0 onnxruntime==1.19.0 opencv-python==4.6.0.66 mmengine==0.10.7 mmcv==2.1.0 mmdet==3.3.0 xtcocotools==1.14.3 mmpose==1.3.2 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
 ```
 
-X5 的手部和全身模型将 7×7×768 卷积按输入通道分成两路 7×7×384，求和且只加一次偏置。每路均满足 32767 上限，数值基准仍为拆分前的 PyTorch 双头输出。编译器可能在 CPU 上做末尾形状变换。
+脚本严格加载权重并检查 ONNX 图。对三组固定输入，逐个比较两路输出与 PyTorch 的结果（`atol=1e-4`、`rtol=1e-3`）。保留同目录的 `manifest.json` 和 `model.onnx`。
+
+X5 手部和全身模型将 7×7×768 卷积按输入通道拆成两路 7×7×384，以满足 32767 上限。两路结果相加时只加一次偏置，仍用拆分前的 PyTorch 输出做对照。编译器可能将末尾的形状变换放在 CPU 上。
 
 ### X5
 
@@ -63,9 +71,14 @@ done
 ```
 
 <a id="calibration"></a>
-## 校准
+## 校准数据
 
-使用单层 JPG/PNG 目录，每图一只手或一人，紧贴目标裁剪。建议先选 100–500 张代表性训练图，排除评测数据。`compile.py` 读取全部图片并将整框扩大 1.25 倍，生成 float32 RGB CHW。X5 mapper 在转 NV12 前使用 0–255，S 使用 (RGB − [123.675,116.28,103.53]) / [58.395,57.12,57.375]。仅验证流程时可从仓库示例生成九张裁剪图。
+从训练集中选择 100–500 张有代表性的图片，排除评测图像。每张 JPG 或 PNG 紧贴单人或单手裁剪，放入同一层目录。`compile.py` 将每个框扩展 1.25 倍，按 CHW 顺序写入 float32 RGB 数据。
+
+- **X5**　mapper 在转 NV12 前读取 0–255 的 RGB 值。
+- **S 系列**　使用 `(RGB − [123.675,116.28,103.53]) / [58.395,57.12,57.375]`。
+
+首次编译 INT8 模型时，可用仓库样图生成九张裁剪图。评测精度前请换成有代表性的训练集裁剪图。
 
 ```bash
 mkdir -p "$D/people"
@@ -83,11 +96,23 @@ END
 <a id="compile"></a>
 ## 在 OE 中编译
 
-使用新输出目录。INT8 max 校准分位数 X5 为 0.9999，S 为 1.0，O1、单核、双编译任务。配对精度下降时另选新目录添加 `--tail-int16`。只为 GAU 与 cls_x/cls_y 的 MatMul 第一输入申请 INT16，分别使用 X5 `node_info.InputType0` 和 S `quant_config.node_config.input0`。核对编译日志中实际精度后重新评测。
+每次编译使用新目录，比较精度时保持校准图不变。默认 INT8 采用 max 校准（X5 分位数 0.9999，S 系列 1.0）、单核、双编译任务和 O1。S 系列可用 `--optimize-level O0` 缩短编译时间。
 
-精度优先时可在独立目录中试用 `--activation-int16`，与 `--tail-int16` 互斥。S 系列通过 `quant_config.model_config.all_node_type` 请求 INT16 激活。X5 对图像入口之后、权重为常量的 Conv 和 MatMul 请求 INT16 第一输入，动态 GAU 矩阵乘保留编译器默认精度。X5 wholebody-133 用 0.99999 分位数抑制 GAU 异常峰值，其他配置用 1.0 做 max 校准。权重和输入输出格式不变。S 系列可用 `--optimize-level O0` 缩短编译时间，默认 O1。请分别测量两种配置的耗时。检查编译日志中的实际层精度并在目标板上测量延迟。
+### 精度选项
 
-校准时选择有代表性的单人或单手裁剪图，按原图与评测集隔离。比较精度开关时固定裁剪图。请同时核对实际 NV12 输入下的 SimCC 输出和配对 AP，仅靠编译器余弦相似度无法判定精度。
+以下两个开关互斥，权重和输入输出格式保持不变。
+
+- **`--tail-int16`** 仅将 GAU 和 cls_x/cls_y 的 MatMul 输入 0 设为 INT16。
+  - X5 用 `node_info.InputType0`。
+  - S 系列用 `quant_config.node_config.input0`。
+- **X5 的 `--activation-int16`** 为图像入口之后、权重为常量的 Conv 和 MatMul 第一输入申请 INT16。动态 GAU 矩阵乘保留编译器默认精度。
+- **S 系列的 `--activation-int16`** 通过 `quant_config.model_config.all_node_type` 申请 INT16 激活。
+
+启用 `--activation-int16` 时，X5 wholebody-133 用 0.99999 分位数抑制 GAU 异常峰值，其余配置用 1.0 做 max 校准。
+
+在编译日志中核对各层实际精度。分别测量每个模型的板端延迟，对比 NV12 输入下的 SimCC 输出和配对 AP。
+
+### X5 使用 INT16 激活
 
 ```bash
 python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build-a16" --activation-int16
@@ -109,14 +134,19 @@ done
 ```
 
 <a id="validation"></a>
-## 检查产物
+## 检查编译产物
 
-在对应 OE 环境分别查看模型信息。对照矩阵核验 march、`image` 或 `image_y/image_uv`、`simcc_x` 和 `simcc_y`。X5 尾部可能多一维 1。Argmax 在 CPU 完成。复制 BIN 到 X5 后运行，检查 17 组三元组。
+在对应的 OE 环境中分别运行 `model_info`。
+
+- 按板卡表核对 march 和输入名（`image` 或 `image_y/image_uv`）。
+- 按变体表核对 `simcc_x` 和 `simcc_y`。X5 末尾可能多一维 1。CPU 负责计算 argmax。
 
 ```bash
 hrt_model_exec model_info --model_file "$D/build/compiled/rtmpose_body_17_x5.bin"
 hrt_model_exec model_info --model_file "$D/s100-build/compiled/rtmpose_body_17_s100.hbm"
 ```
+
+将 BIN 复制到 X5 的相同路径，核对 SHA-256 与编译时一致。从仓库根目录运行，检查终端输出的 17 组 `[x, y, score]` 和 `$D/results/pose.png`。
 
 ```bash
 export D="$HOME/rtmpose-work"

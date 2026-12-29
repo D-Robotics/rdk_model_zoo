@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from utils.py_utils.platforms import resolve_target
 
+# Each profile gives crop width, crop height and the number of SimCC rows.
 PROFILES = {
     "hand-21": (256, 256, 21),
     "body-17": (192, 256, 17),
@@ -17,13 +18,32 @@ MARCH = {"x5": "bayes-e", "s100": "nash-e", "s100p": "nash-m", "s600": "nash-p"}
 
 
 def check_path(path, target):
-    """Reject artifacts belonging to another SDK."""
+    """Check the compiled model extension before opening a session.
+
+    Args:
+        path: Local model path.
+        target: Resolved board ID.
+
+    Raises:
+        ValueError: The suffix is not .bin for X5 or .hbm for S-series.
+    """
     if Path(path).suffix != (".bin" if target == "x5" else ".hbm"):
         raise ValueError(f"Wrong model suffix for {target}")
 
 
 def box(values):
-    """Validate a finite source-space xyxy rectangle."""
+    """Validate one continuous rectangle without clipping it to the frame.
+
+    Args:
+        values: Four source pixel coordinates in a list or tuple.
+
+    Returns:
+        Float (x1, y1, x2, y2) with positive width and height.
+
+    Raises:
+        ValueError: Coordinates are malformed, exceed 1e8 in magnitude or
+            describe an empty region.
+    """
     if (
         not isinstance(values, (list, tuple))
         or len(values) != 4
@@ -40,7 +60,19 @@ def box(values):
 
 
 def boxes(value):
-    """Accept CSV, inline JSON or a JSON file, retaining input order."""
+    """Read regions for sequential prediction.
+
+    Args:
+        value: One CSV rectangle, a JSON array of boxes, a .json path or None.
+
+    Returns:
+        Ordered xyxy tuples in source pixels, or [None] for one full frame.
+
+    Raises:
+        OSError: The JSON file cannot be read.
+        ValueError: The input contains invalid coordinates or an empty list.
+    """
+    # A missing box still schedules one prediction using the entire frame.
     if value is None:
         return [None]
     if value.endswith(".json"):
@@ -55,7 +87,11 @@ def boxes(value):
 
 
 def build_parser():
-    """Build a parser without loading the SDK."""
+    """Build the RTMPose parser without importing the board SDK.
+
+    Returns:
+        An ArgumentParser shared by host previews and board inference.
+    """
     p = argparse.ArgumentParser(
         description="RTMPose top-down SimCC", allow_abbrev=False
     )
@@ -72,8 +108,22 @@ def build_parser():
 
 
 def parse_args(argv=None):
-    """Validate previews and require explicit local files for inference."""
+    """Resolve the target, validate drawing options and expand the box list.
+
+    Args:
+        argv: Arguments without the program name, or None for sys.argv[1:].
+
+    Returns:
+        An argparse namespace with ordered boxes, or None after printing
+        the model list or dry-run configuration.
+
+    Raises:
+        SystemExit: Help was requested or argparse rejected the command.
+        OSError: The box file cannot be read.
+        ValueError: The target, suffix, threshold, boxes or paths are invalid.
+    """
     args = build_parser().parse_args(argv)
+    # Listing profiles works on a host where automatic board detection would fail.
     if args.list_models:
         for t, m in MARCH.items():
             print(t, m, *PROFILES)
@@ -83,6 +133,7 @@ def parse_args(argv=None):
         check_path(args.model_path, args.target)
     if not 0 <= args.score_thres <= 1:
         raise ValueError("Expected threshold in [0,1]")
+    # Parse even file-based boxes during preview so bad regions fail before inference.
     args.boxes = boxes(args.bbox)
     if args.dry_run:
         print(args.target, args.variant, PROFILES[args.variant], args.model_path)
@@ -93,7 +144,19 @@ def parse_args(argv=None):
 
 
 def deliver(args, image, results):
-    """Print ordered keypoints and optionally render visible points."""
+    """Print all keypoints as JSON and optionally save a marked image.
+
+    Args:
+        args: Parsed output directory, drawing threshold and no-save flag.
+        image: Uint8 BGR (height, width, 3) array marked in place when saving.
+        results: One float32 (K, 3) array per box, in input order. Rows hold
+            source pixel x, y and the minimum peak logit.
+
+    Raises:
+        ValueError: A nonfinite coordinate or score cannot be encoded as JSON.
+        OSError: The output directory or pose.png cannot be written.
+    """
+    # Serialize every score before applying the drawing threshold to the overlay.
     print(json.dumps([r.tolist() for r in results], allow_nan=False))
     if args.no_save:
         return

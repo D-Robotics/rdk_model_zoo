@@ -5,17 +5,23 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source models
 
-[MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose) hand5 M, AIC/COCO S and COCO-WholeBody M. [weights.json](weights.json) pins each official URL and full SHA-256. See [NOTICE](../NOTICE).
+Use [MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose) checkpoints for hand5 M, AIC/COCO S and COCO-WholeBody M. [weights.json](weights.json) pins each official URL and full SHA-256. See [NOTICE](../NOTICE).
 
 <a id="directory"></a>
 ## Directory
 
-`export.py` builds static graphs. `compile.py` writes calibration tensors and YAML and invokes OE. `weights.json` is the checkpoint registry.
+- `weights.json` lists checkpoint URLs and SHA-256 digests.
+- `export.py` exports a static ONNX graph and checks it against PyTorch.
+- `compile.py` prepares calibration tensors, writes YAML and runs OE.
 
 <a id="toolchain-targets"></a>
-## Toolchains
+## Toolchains and targets
 
-Use x86 Linux, Python 3.10 and separate environments for export, X5 OE 1.2.8-py310 (`hb_mapper` 1.24.3) and S OE 3.7.0 (`hb_compile`, HBDK 4.7.5). Run from the repository root and share the external `D` directory between environments.
+On x86 Linux with Python 3.10, use a separate environment for each step. Mount the same external workspace `D` and run the setup block from the repository root in each environment.
+
+- **Export** — A fresh Python environment with the packages below
+- **X5** — OE 1.2.8-py310 with `hb_mapper` 1.24.3
+- **S series** — OE 3.7.0 with `hb_compile` and HBDK 4.7.5
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -37,16 +43,18 @@ export PYTHONPATH="$PWD"
 | wholebody-133 | wholebody_133 | 256 × 192 | 1×133×384 | 1×133×512 |
 
 <a id="export"></a>
-## Static ONNX
+## Export static ONNX
 
-In a fresh environment install dependencies, then run the desired export. Use `--weights FILE` for an offline checkpoint. Change `--variant` and use separate output directories per graph. The exporter checks a strict state dict, ONNX graph and both named logits on three deterministic inputs against PyTorch (`atol=1e-4`, `rtol=1e-3`). Keep `manifest.json` alongside `model.onnx`.
+Install the export dependencies. For offline use, pass the pinned checkpoint with `--weights FILE`. Use a separate output directory for each target and `--variant`.
 
 ```bash
 python3 -m pip install torch==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu
 python3 -m pip install numpy==1.23.5 onnx==1.15.0 onnxruntime==1.19.0 opencv-python==4.6.0.66 mmengine==0.10.7 mmcv==2.1.0 mmdet==3.3.0 xtcocotools==1.14.3 mmpose==1.3.2 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
 ```
 
-For X5 hand and whole-body graphs the exporter partitions the 7×7×768 projection into two 7×7×384 convolutions along the input channels. Their sum includes the bias once. Each kernel fits the 32767 limit. The reference is the original unsplit PyTorch output. The compiler may place final reshapes on CPU.
+The exporter loads the state dict strictly, checks ONNX and compares both named heads with PyTorch on three fixed inputs (`atol=1e-4`, `rtol=1e-3`). Keep `manifest.json` alongside `model.onnx`.
+
+On X5, the hand and whole-body models split a 7×7×768 projection into two 7×7×384 convolutions along the input channels to fit the 32767 limit. The sum includes the bias once. The reference uses the original PyTorch projection, and the compiler may run the final reshapes on CPU.
 
 ### X5
 
@@ -63,9 +71,14 @@ done
 ```
 
 <a id="calibration"></a>
-## Calibration
+## Calibration crops
 
-Use a flat folder of tight JPG/PNG crops, one hand or person per file. Start with 100–500 representative training crops, excluding evaluation images. `compile.py` reads all files, expands each full crop by 1.25 and writes float32 RGB CHW. X5 mapper consumes 0–255 before NV12 conversion. S consumes (RGB − [123.675,116.28,103.53]) / [58.395,57.12,57.375]. For a smoke build only, generate nine crops from the bundled image.
+Start with 100–500 representative training crops from outside the evaluation set. Put tightly cropped JPG or PNG files in one directory, one hand or person per file. `compile.py` expands each crop by 1.25 and writes float32 RGB channels in CHW order.
+
+- **X5** — The mapper takes RGB values in 0–255 before NV12 conversion.
+- **S series** — Use `(RGB − [123.675,116.28,103.53]) / [58.395,57.12,57.375]`.
+
+For a trial INT8 build, generate nine crops from the bundled image. Replace them with representative training crops before measuring accuracy.
 
 ```bash
 mkdir -p "$D/people"
@@ -81,13 +94,23 @@ END
 ```
 
 <a id="compile"></a>
-## Build in OE
+## Compile in OE
 
-Use a fresh output directory. INT8 max calibration uses percentile 0.9999 on X5 and 1.0 on S, O1, one core, two jobs. If paired accuracy drops, repeat with `--tail-int16` in a new directory. Only GAU and cls_x/cls_y MatMul first inputs are requested as INT16 via X5 `node_info.InputType0` or S `quant_config.node_config.input0`. Check actual precision in compiler logs and compare again.
+Use a fresh output directory for each build and keep calibration crops fixed. The default INT8 recipe uses max calibration (X5 percentile 0.9999, S 1.0), one core, two jobs and O1. For a shorter S-series build, try `--optimize-level O0`.
 
-For an accuracy comparison, use `--activation-int16` in a separate build. This option and `--tail-int16` are mutually exclusive. S targets request INT16 activations through `quant_config.model_config.all_node_type`. X5 requests INT16 input 0 on constant-weight Conv and MatMul layers after the image input. Dynamic GAU products stay at compiler defaults. Max calibration uses 0.99999 for X5 wholebody-133 to limit GAU outliers and 1.0 otherwise. Use `--optimize-level O0` for a shorter S build or keep the O1 default. Benchmark each build separately. Weights and I/O keep their existing formats. Inspect the compiled layer types and measure latency on the target.
+### Precision options
 
-Use representative single-person or single-hand crops from images disjoint from evaluation. Keep crops fixed across builds to isolate precision changes. Check the SimCC logits on actual NV12 inputs as well as paired AP. The compiler's cosine report alone cannot establish accuracy.
+Choose at most one option. Both keep the existing weights and I/O formats.
+
+- **`--tail-int16`** requests INT16 only for input 0 of GAU and cls_x/cls_y MatMul nodes.
+  - X5 uses `node_info.InputType0`.
+  - S-series boards use `quant_config.node_config.input0`.
+- **`--activation-int16` on X5** requests INT16 for input 0 of constant-weight Conv and MatMul layers after the image input. Dynamic GAU products keep compiler defaults.
+- **`--activation-int16` on S** requests INT16 activations via `quant_config.model_config.all_node_type`.
+
+With `--activation-int16`, max calibration uses percentile 0.99999 for X5 wholebody-133 to limit GAU outliers and 1.0 otherwise. Check actual layer precision in compiler logs. For each build, measure board latency and compare SimCC logits on NV12 input and paired AP.
+
+### X5 with INT16 activations
 
 ```bash
 python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build-a16" --activation-int16
@@ -109,14 +132,19 @@ done
 ```
 
 <a id="validation"></a>
-## Validate
+## Validate the graph
 
-Run each info command in its own OE environment. Verify march, `image` or `image_y/image_uv`, `simcc_x` and `simcc_y` against the matrix. X5 may add a trailing singleton. Argmax stays on CPU. Copy the BIN to X5, run and check 17 triples.
+Run each `model_info` command in its matching OE environment.
+
+- Check the march and inputs (`image` or `image_y/image_uv`) against the target table.
+- Check `simcc_x` and `simcc_y` against the variant table. X5 may append a singleton axis. Argmax runs on the CPU.
 
 ```bash
 hrt_model_exec model_info --model_file "$D/build/compiled/rtmpose_body_17_x5.bin"
 hrt_model_exec model_info --model_file "$D/s100-build/compiled/rtmpose_body_17_s100.hbm"
 ```
+
+Copy the BIN to the same path on X5 and compare SHA-256 with the build above. Run from the repository root and check for 17 `[x, y, score]` triples and `$D/results/pose.png`.
 
 ```bash
 export D="$HOME/rtmpose-work"

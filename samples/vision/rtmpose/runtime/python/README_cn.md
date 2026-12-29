@@ -5,29 +5,45 @@
 <a id="overview"></a>
 ## 概述
 
-每次调用 `RTMPose.predict` 处理一个手部、人体或全身框。
+`RTMPose.predict` 每次处理一个手部、人体或全身框。命令行按输入顺序逐框推理，复用同一模型。
 
 <a id="directory"></a>
-## 目录
+## 目录结构
 
-`main.py` 管理会话，`cli.py` 解析框并绘制，`pose.py` 实现各阶段，`run.sh` 转发参数。
+- `run.sh` 将参数传给 `main.py`，由后者加载和关闭模型。
+- `cli.py` 解析目标框、打印 JSON 并绘制关键点。
+- `pose.py` 实现三阶段推理和 `predict` 接口。
 
 <a id="environment"></a>
 ## 环境
 
-使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S UCP/DNN 3.13.6 的兼容 RDK OS 镜像。缺少基础包时用 `python3 -m pip install numpy opencv-python`。SDK 仅板端使用，列举和预览仅依赖标准库。
+- **板端**　使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S 系列 UCP/DNN 3.13.6 的 RDK OS 镜像。
+- **依赖**　缺少基础包时运行 `python3 -m pip install numpy opencv-python`。
+- **主机**　列出模型和预览参数仅需标准库。实际推理需使用板端 SDK。
 
 <a id="usage"></a>
-## 使用
+## 运行
 
-在仓库根按[模型说明](../../model/README_cn.md)准备模型：X5 需本地编译并复制到下列路径，S 系列可通过 `model/download.py` 下载预编译 `.hbm` 并将示例中的 `x5` 替换为实际目标板及对应路径。无参数会报缺少文件。仅传必填参数时自动识别板卡并使用整图。
+在仓库根目录运行，推理时必填 `--model-path` 和 `--image`。默认自动识别板卡，以整张图片为一个目标框。
+
+- **X5**　[编译 BIN](../../conversion/README_cn.md) 并复制到下方路径。
+- **S 系列**　[下载 HBM](../../model/README_cn.md) 并替换板卡和模型路径，例如 `s100` 和 `$D/models/rtmpose_body_17_s100.hbm`。
+
+### 检查两个目标框（不推理）
+
+```bash
+bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
+```
+
+### 整图推理并打印结果
 
 ```bash
 export D="$HOME/rtmpose-work"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/python/run.sh --image datasets/coco/assets/bus.jpg --model-path "$MODEL" --no-save
-bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
 ```
+
+### 绘制单人关键点
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -54,7 +70,11 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 <a id="results"></a>
 ## 结果
 
-退出码 0 表示成功，按框顺序打印 JSON，每框一个 `K × 3` 数组。三列分别为原图未裁剪的 x、y 像素和两轴峰值的较小值。分数可能为负或超过 1。阈值只影响 `pose.png` 中的黄色标记。绘制时取最近整数，半整数取偶数。错误返回非零。
+推理成功时退出码为 0，终端按输入框顺序打印 JSON，每框一个 `K × 3` 数组。出错时返回非零退出码。
+
+- **`x`、`y`** 为原图像素坐标，保留超出图像边界的值。
+- **`score`** 为两轴原始峰值中的较小值，可能为负或大于 1。
+- **`pose.png`** 用黄色标出达到 `--score-thres` 的点。绘制时取最近整数，半整数取偶数。阈值不影响 JSON 输出。
 
 <a id="integration-example"></a>
 ## 集成示例
@@ -82,7 +102,10 @@ finally:
 <a id="stage-io"></a>
 ## 阶段输入输出
 
-每个 uint8 HWC BGR 区域绕中心扩展 1.25 倍，保持模型宽高比，双线性采样、越界补黑。`preprocess` 返回独立 NV12 数据与逆仿射信息。X5 按 Y 后接 UV 打包，S 分为 Y [1,H,W,1] 和 UV [1,H/2,W/2,2]。`infer` 按名称核验双头，按 SCALE 反量化有符号 16/32 位整数，返回独立 float32 logits。X5 允许尾部额外单维。`postprocess` 取首个最大值索引，除以 2 后用 float64 逆变换，最终转 float32，不做 softmax。
+1. **`preprocess`** 按模型宽高比调整目标框，绕中心扩展 1.25 倍。对 uint8 HWC BGR 图像做双线性采样，越界补黑，返回 NV12 数据和逆仿射参数。
+   - **NV12 布局**　X5 将 Y 和 UV 顺序打包。S 系列分别输入 Y `(1,H,W,1)` 和 UV `(1,H/2,W/2,2)`。
+2. **`infer`** 按名称读取两路输出，对 int16/int32 数据做 SCALE 反量化。X5 输出末尾可能多一维 1。返回独立的 float32 数组 `(1,K,2W)` 和 `(1,K,2H)`。
+3. **`postprocess`** 取各轴首个最大值的索引并除以 2。用 float64 将坐标映射回原图，返回 float32 三元组，分数不做 softmax。
 
 | Target | march | opset | NV12 | File |
 | --- | --- | --- | --- | --- |
@@ -100,4 +123,6 @@ finally:
 <a id="troubleshooting"></a>
 ## 故障排查
 
-文件缺失时检查 `--model-path`。平台或形状错误时核对板卡身份、配置档及后缀。主机预览需显式目标。每个目标应单独提供紧框。
+- **模型缺失**　检查 `--model-path` 指向的本地 BIN 或 HBM。
+- **平台或形状不匹配**　核对板卡、后缀和 `--variant`。主机预览时显式指定 `--target`。
+- **关键点偏移**　按原图像素坐标为每个目标单独提供紧贴边界的框。

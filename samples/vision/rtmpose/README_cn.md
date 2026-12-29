@@ -1,119 +1,98 @@
 [English](README.md) | 简体中文
 
-# RTMPose 精细姿态与手部关键点
+# RTMPose（自顶向下二维姿态估计）
 
 <a id="overview"></a>
-## 概述
+## 算法与来源
 
-本样例基于 [MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose)，对手或人体区域分别预测横纵坐标的 SimCC 分布。每个目标提供一个框。
+**自顶向下二维姿态估计（Top-Down 2D Pose Estimation）** 通常接在目标检测器之后，对单个人体或手部裁剪区域回归关键点坐标与置信度，广泛应用于动作识别、健身指导、手势交互与人机协作等端侧视觉场景。
+
+RTMPose 采用轻量化 CSPNeXt 主干提取框内特征，并通过 **SimCC（Simple Coordinate Classification）** 将关键点定位转化为水平与垂直方向的一维分类，省去高分辨率二维热力图解码开销，在保持高精度的同时更适合边缘 BPU 实时部署。
+
+- **三种任务变体**：人体 17 点 `body-17`（默认）、手部 21 点 `hand-21`、全身 133 点 `wholebody-133`。
+- **支持平台与语言**：覆盖 RDK X5 / S100 / S100P / S600 全系列，提供 Python 与 C++ 双语言推理。
+- **官方来源**：[OpenMMLab MMPose v1.3.2](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose)
 
 <a id="directory"></a>
-## 目录
+## 目录结构
 
-`conversion/` 导出编译，`model/` 提供下载和本地编译说明，`runtime/{python,cpp}/` 执行单图推理，`test_data/` 提供示例框，`evaluator/` 配对评测，`tests/` 离线回归，`NOTICE` 记录 OpenMMLab 上游许可声明。
+```text
+rtmpose/
+├── model/           # 板端模型清单与下载脚本
+├── runtime/
+│   ├── python/      # Python 命令行入口与 RTMPose 类
+│   └── cpp/         # C++ 接口、CMake 构建与启动脚本
+├── conversion/      # 权重获取、ONNX 导出与 OE 量化编译
+├── evaluator/       # 精度评测、板端测速与基准表
+├── test_data/       # 样图与示例人体框坐标
+├── tests/           # 主机回归测试与板端测速源码
+└── NOTICE           # OpenMMLab 版权声明
+```
 
 <a id="support-matrix"></a>
-## 平台与配置档
+## 支持矩阵
 
-Python 和 C++ 实现下列全部组合。X5 需本地编译。S100、S100P 和 S600 各有三个[可下载模型](model/README_cn.md)。查看[配对 AP](evaluator/README_cn.md#reference-results)和[性能数据](tests/README_cn.md#performance)。
+四款板卡均通过 Python 与 C++ 支持以下三种变体。S 系列可直接[下载 HBM](model/README_cn.md)，X5 需按指南[本地编译 BIN](conversion/README_cn.md)。
 
-| Target | march | opset | NV12 | File |
+| 板卡 | march | opset | NV12 输入 | 模型文件 |
 | --- | --- | --- | --- | --- |
-| x5 | bayes-e | 11 | packed | `rtmpose_<id>_x5.bin` |
-| s100 | nash-e | 17 | Y + UV | `rtmpose_<id>_s100.hbm` |
-| s100p | nash-m | 17 | Y + UV | `rtmpose_<id>_s100p.hbm` |
-| s600 | nash-p | 17 | Y + UV | `rtmpose_<id>_s600.hbm` |
+| `x5` | bayes-e | 11 | packed | `rtmpose_<id>_x5.bin` |
+| `s100` | nash-e | 17 | Y + UV | `rtmpose_<id>_s100.hbm` |
+| `s100p` | nash-m | 17 | Y + UV | `rtmpose_<id>_s100p.hbm` |
+| `s600` | nash-p | 17 | Y + UV | `rtmpose_<id>_s600.hbm` |
 
-| Variant | id | H × W | simcc_x | simcc_y |
+| `--variant` | id | 输入 H × W | `simcc_x` | `simcc_y` |
 | --- | --- | --- | --- | --- |
-| hand-21 | hand_21 | 256 × 256 | 1×21×512 | 1×21×512 |
-| body-17 | body_17 | 256 × 192 | 1×17×384 | 1×17×512 |
-| wholebody-133 | wholebody_133 | 256 × 192 | 1×133×384 | 1×133×512 |
+| `hand-21` | `hand_21` | 256 × 256 | 1×21×512 | 1×21×512 |
+| `body-17` | `body_17` | 256 × 192 | 1×17×384 | 1×17×512 |
+| `wholebody-133` | `wholebody_133` | 256 × 192 | 1×133×384 | 1×133×512 |
 
 <a id="prerequisites"></a>
 ## 环境前提
 
-使用 Python 3.10、NumPy 1.23、OpenCV 4.6 和系统自带的 `hbm_runtime`。选择配有 X5 DNN 1.24.5 或 S UCP/DNN 3.13.6 的兼容 RDK OS 镜像。 X5 使用 OE 1.2.8，S 系列使用 3.7.0。依赖、中间模型及校准数据需预留数 GB 磁盘，内存需求随校准数量增加。
+- **板卡与系统**：配备 X5 DNN 1.24.5 或 S 系列 UCP/DNN 3.13.6 的 RDK OS 镜像。
+- **Python 依赖**：Python 3.10、NumPy 1.23、OpenCV 4.6、板端 `hbm_runtime` 与 PyYAML（`python3 -m pip install PyYAML`）。
+- **C++ 依赖**：CMake 3.16+、C++17、OpenCV 4.6 与对应板卡 DNN/UCP SDK。
+- **本地编译**：X5 OE 1.2.8 或 S 系列 OE 3.7.0（为工具链、模型和校准图片预留数 GB 磁盘空间）。
 
 <a id="quickstart"></a>
 ## 快速体验
 
-### S100 / S100P / S600
-
-在 S 系列板端的仓库根执行。将 `TARGET` 设为 `s100`、`s100p` 或 `s600`，下载与推理使用同一板型和变体。
+在 RDK S100 的仓库根目录下载 `body-17`，并对样图公交车左侧人物进行姿态推理（S100P/S600 将 `TARGET` 改为 `s100p` 或 `s600`）：
 
 ```bash
-export D="$HOME/rtmpose-work"
-export TARGET=s100
-python3 -m pip install PyYAML
-bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 --output-dir "$D/models"
-export MODEL="$D/models/rtmpose_body_17_${TARGET}.hbm"
+export D="$HOME/rtmpose-work" TARGET=s100
+
+# 1. 下载模型并校验 SHA-256
+bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 \
+  --output-dir "$D/models"
+
+# 2. 运行 Python 姿态估计
+bash samples/vision/rtmpose/runtime/python/run.sh --target "$TARGET" --variant body-17 \
+  --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 \
+  --model-path "$D/models/rtmpose_body_17_${TARGET}.hbm" --output-dir "$D/results"
 ```
 
-```bash
-bash samples/vision/rtmpose/runtime/python/run.sh --target "$TARGET" --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
-```
-
-### X5
-
-所有命令从仓库根执行。在 x86 Linux 主机的独立 Python 3.10 环境中导出。`D` 指向仓库外目录。
-
-```bash
-export D="$HOME/rtmpose-work"
-mkdir -p "$D"
-export PYTHONPATH="$PWD"
-```
-
-```bash
-python3 -m pip install torch==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu
-python3 -m pip install numpy==1.23.5 onnx==1.15.0 onnxruntime==1.19.0 opencv-python==4.6.0.66 mmengine==0.10.7 mmcv==2.1.0 mmdet==3.3.0 xtcocotools==1.14.3 mmpose==1.3.2 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
-```
-
-```bash
-python3 -m samples.vision.rtmpose.conversion.export --target x5 --variant body-17 --output-dir "$D/export"
-```
-
-以下九张人物裁剪图仅供默认 INT8 流程验证。复测精度请参考[评测配置](evaluator/README_cn.md)，使用代表性裁剪图和 `--activation-int16`。部署时使用独立且有代表性的目标图像。
-
-```bash
-mkdir -p "$D/people"
-python3 - "$D/people" <<'END'
-import cv2, sys
-from pathlib import Path
-im = cv2.imread('datasets/coco/assets/bus.jpg')
-for i,(x,y,r,b) in enumerate([(48,390,245,905),(221,400,345,860),(667,375,809,878)]):
-    for j in range(3):
-        crop = im[y-j*10:b+j*10,x-j*6:r+j*6]
-        assert cv2.imwrite(str(Path(sys.argv[1])/f'{i}-{j}.png'), crop)
-END
-```
-
-在 X5 OE 1.2.8 中挂载仓库和同一工作目录，按挂载位置重新设置环境变量，在 OE 原生 Python 环境编译。
-
-```bash
-python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build"
-sha256sum "$D/build/compiled/rtmpose_body_17_x5.bin"
-```
-
-将编译结果复制到 X5 的 `D` 下相同相对路径，核对 SHA-256 后运行。
-
-```bash
-export D="$HOME/rtmpose-work"
-export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
-bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
-```
+X5 用户请先按[转换指南](conversion/README_cn.md#toolchain-targets)导出、校准并编译 `.bin`，再使用相同样图与检测框运行。
 
 <a id="expected-results"></a>
-## 结果确认
+## 预期结果
 
-退出码 0 时按输入框顺序打印 `1 × 17 × 3` JSON 数组（每个框包含 17 个 `[x,y,score]`），并生成 `$D/results/pose.png`。检查公交车左侧的人体标记。
+运行成功后退出码为 0，终端输出 `1 × 17 × 3` 的 JSON 数组（每个关键点为原图像素坐标与置信度 `[x, y, score]`），并在 `$D/results/pose.png` 保存关键点叠加可视化图。
+
+各板卡与三种变体的[精度指标与板端吞吐量](evaluator/README_cn.md#reference-results)见评测说明。
 
 <a id="entry-points"></a>
-## 入口
+## 入口索引
 
-[权重与编译](conversion/README_cn.md) · [制品](model/README_cn.md) · [Python](runtime/python/README_cn.md) · [C++](runtime/cpp/README_cn.md) · [评估](evaluator/README_cn.md) · [示例](test_data/README_cn.md) · [测试](tests/README_cn.md)
+- [模型准备](model/README_cn.md) —— S 系列 HBM 下载与 SHA-256 校验。
+- [Python 推理](runtime/python/README_cn.md) —— 命令行参数与 `RTMPose` 三阶段 API 示例。
+- [C++ 推理](runtime/cpp/README_cn.md) —— CMake 构建、运行参数与 C++ 接口。
+- [模型转换](conversion/README_cn.md) —— 上游权重获取、ONNX 导出、校准与 OE 编译。
+- [评测](evaluator/README_cn.md) —— 数据集精度评测、板端测速与完整参考结果表。
+- [示例输入](test_data/README_cn.md) 与 [主机测试](tests/README_cn.md) —— 测试框坐标与离线回归检查。
 
 <a id="license"></a>
-## 许可
+## 许可说明
 
-代码使用仓库 [Apache-2.0](../../../LICENSE)，上游声明见 [NOTICE](NOTICE)。再分发前需单独核对权重与训练数据条款。
+示例代码遵循仓库 [Apache-2.0 许可](../../../LICENSE)，上游声明见 [NOTICE](NOTICE)。再分发前请单独核对权重与训练数据条款。

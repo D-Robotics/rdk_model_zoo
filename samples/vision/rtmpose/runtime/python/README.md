@@ -5,29 +5,45 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-Estimate one hand, person or whole body per call to `RTMPose.predict`.
+`RTMPose.predict` estimates one hand, body or whole-body pose per call. The CLI reuses the model for every box in the image.
 
 <a id="directory"></a>
 ## Directory
 
-`main.py` owns the session lifetime, `cli.py` parses boxes and renders points, `pose.py` implements stages. `run.sh` forwards arguments.
+- `run.sh` forwards options to `main.py`, which opens and closes the model.
+- `cli.py` parses boxes, prints JSON and draws the overlay.
+- `pose.py` implements the three inference stages and `predict`.
 
 <a id="environment"></a>
 ## Environment
 
-Python 3.10, NumPy 1.23, OpenCV 4.6 and image-provided `hbm_runtime`. Use X5 DNN 1.24.5 or S UCP/DNN 3.13.6 with a compatible RDK OS image. Install missing packages with `python3 -m pip install numpy opencv-python`. SDK access is board-only. Listing and previews use the standard library.
+- **Board** — Use Python 3.10, NumPy 1.23, OpenCV 4.6 and the RDK OS `hbm_runtime`. Choose an image with X5 DNN 1.24.5 or S UCP/DNN 3.13.6.
+- **Packages** — Install missing dependencies with `python3 -m pip install numpy opencv-python`.
+- **Host** — Listing and previews use the standard library. Inference requires the board SDK.
 
 <a id="usage"></a>
-## Usage
+## Run
 
-From the repository root, prepare the X5 body graph with the [model guide](../../model/README.md) (compiled locally) and copy it to the path below, or download prebuilt S-series `.hbm` models with `model/download.py`. There is no zero-argument model selection. With required files only, defaults use auto detection and the full image.
+Run from the repository root with `--model-path` and `--image`. By default the CLI detects the board and treats the whole frame as one region.
+
+- **X5** — [Compile the BIN](../../conversion/README.md) and copy it to the path below.
+- **S series** — [Download the HBM](../../model/README.md) and substitute the board ID and model path, for example `s100` and `$D/models/rtmpose_body_17_s100.hbm`.
+
+### Check two boxes without inference
+
+```bash
+bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
+```
+
+### Print a full-frame prediction
 
 ```bash
 export D="$HOME/rtmpose-work"
 export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
 bash samples/vision/rtmpose/runtime/python/run.sh --image datasets/coco/assets/bus.jpg --model-path "$MODEL" --no-save
-bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --dry-run --bbox '[[48,390,245,905],[221,400,345,860]]'
 ```
+
+### Draw keypoints for one person
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -45,7 +61,7 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 | `--model-path` | path | `null` | Required compiled file |
 | `--image` | path | `null` | Required source image |
 | `--bbox` | str | `null` | Full frame, xyxy CSV, nested JSON array or .json path |
-| `--score-thres` | float | `0.3` | Draw peaks ≥ threshold in [0,1] |
+| `--score-thres` | float | `0.3` | Draw scores ≥ threshold. Set the threshold in [0,1]. |
 | `--output-dir` | path | `outputs` | Destination for pose.png |
 | `--no-save` | flag | `false` | Print only |
 | `--list-models` | flag | `false` | List supported target/variant profiles |
@@ -54,7 +70,11 @@ bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 
 <a id="results"></a>
 ## Results
 
-Exit 0 prints JSON in box order, one `K × 3` array per ROI. The columns are unclipped source pixels x, y and the smaller of the two raw maxima. Scores can be negative or above one. The threshold only controls the yellow points in `pose.png`. Rendering rounds to nearest integer with ties to even. Errors exit nonzero.
+A successful run exits with code 0 and prints one `K × 3` JSON array per box, in input order. Errors return a nonzero exit code.
+
+- **`x`, `y`** are source pixel coordinates, with no clipping at the image boundary.
+- **`score`** is the smaller of the two raw SimCC peaks. It can be negative or exceed 1.
+- **`pose.png`** shows yellow points at or above `--score-thres`. Drawing rounds to the nearest integer, with ties to even. The threshold leaves JSON unchanged.
 
 <a id="integration-example"></a>
 ## Integration
@@ -82,7 +102,10 @@ finally:
 <a id="stage-io"></a>
 ## Stage I/O
 
-Each uint8 HWC BGR region expands by 1.25 about its center, preserving the target ratio with bilinear sampling and black padding. `preprocess` returns owned NV12 bytes and inverse affine geometry. X5 packs Y then UV. S uses Y [1,H,W,1] and UV [1,H/2,W/2,2]. `infer` validates named heads, applies SCALE to signed 16/32-bit data and returns owned float32 logits. X5 may append a singleton dimension. `postprocess` takes the first argmax, divides by two and applies the inverse in float64 before casting to float32. No softmax.
+1. **`preprocess`** fits the box to the model aspect ratio and expands it by 1.25 about its center. It samples uint8 HWC BGR with bilinear interpolation and black borders, returning NV12 and the inverse affine transform.
+   - **NV12 layout** — X5 packs Y followed by UV. S-series graphs take separate Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)` tensors.
+2. **`infer`** reads `simcc_x` and `simcc_y` by name and applies SCALE to int16/int32 outputs. The returned float32 arrays drop any X5 trailing singleton and have shapes `(1,K,2W)` and `(1,K,2H)`.
+3. **`postprocess`** takes the first maximum on each axis and divides its index by 2. It maps crop coordinates back to source pixels in float64 and returns float32 triples without softmax.
 
 | Target | march | opset | NV12 | File |
 | --- | --- | --- | --- | --- |
@@ -100,4 +123,6 @@ Each uint8 HWC BGR region expands by 1.25 about its center, preserving the targe
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-For a missing file check `--model-path`. For target or shape errors verify board identity, variant and suffix. A host preview requires a concrete target. Use a tight ROI for each subject.
+- **Missing model** — Check `--model-path` and use a local BIN or HBM.
+- **Target or shape mismatch** — Check the board ID, file extension and `--variant`. On a host, specify the target for `--dry-run`.
+- **Misplaced points** — Supply one tight box per subject in source pixel coordinates.

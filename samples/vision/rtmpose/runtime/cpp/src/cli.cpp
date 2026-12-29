@@ -13,11 +13,13 @@ namespace pose {
 static double number(const std::string &s) {
   size_t pos = 0;
   double v = std::stod(s, &pos);
+  // Reject trailing characters that std::stod would silently leave unparsed.
   if (pos != s.size() || !std::isfinite(v))
     throw std::invalid_argument("Invalid number");
   return v;
 }
 static void parse_boxes(Options &o, std::string value) {
+  // Wrap a single CSV box as one row so all formats share the JSON checks.
   if (std::filesystem::path(value).extension() == ".json") {
     std::ifstream file(value);
     if (!file)
@@ -32,6 +34,7 @@ static void parse_boxes(Options &o, std::string value) {
   auto rows = json["boxes"];
   if (!rows.isSeq() || !rows.size())
     throw std::invalid_argument("Expected bbox list");
+  // Retain input order so each JSON result maps back to its detector box.
   for (auto row : rows) {
     if (!row.isSeq() || row.size() != 4)
       throw std::invalid_argument("Expected xyxy");
@@ -90,10 +93,12 @@ Options parse(int argc, char **argv) {
   if (o.target != "auto" && o.target != BOARD)
     throw std::invalid_argument("Unknown or incompatible target");
   profile(BOARD, o.variant);
+  // List the compiled board profiles without probing local hardware.
   if (o.list) {
     std::cout << BOARD << " hand-21 body-17 wholebody-133\n";
     return o;
   }
+  // One empty optional requests the full image from preprocess.
   if (o.boxes.empty())
     o.boxes.push_back({});
   if (o.target == "auto")
@@ -111,6 +116,7 @@ Options parse(int argc, char **argv) {
   else {
     if (o.image.empty() || o.model.empty())
       throw std::invalid_argument("Provide --image and --model-path");
+    // Keep the model digest on stderr so stdout remains a JSON document.
     auto digest = rdk::sha256_file(o.model);
     if (digest.empty())
       throw std::runtime_error("Cannot read model");
@@ -120,6 +126,7 @@ Options parse(int argc, char **argv) {
 }
 void deliver(const Options &o, cv::Mat image,
              const std::vector<Result> &results) {
+  // Nine significant digits preserve float32 values across a JSON round trip.
   std::cout << std::setprecision(9) << "[";
   bool first = true;
   for (const auto &r : results) {
@@ -132,6 +139,7 @@ void deliver(const Options &o, cv::Mat image,
       if (i)
         std::cout << ",";
       std::cout << "[" << p[0] << "," << p[1] << "," << p[2] << "]";
+      // Apply the score threshold only to drawing, after emitting the full row.
       if (o.save && double(p[2]) >= o.threshold)
         cv::circle(image, {cvRound(p[0]), cvRound(p[1])}, 3, {0, 220, 255}, -1);
     }
