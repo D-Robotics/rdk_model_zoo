@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from utils.py_utils.assets import sha256_file
-from samples.vision.lite_avatar.runtime.python.cli import LOCAL_DIGESTS
+from samples.vision.lite_avatar.runtime.python.spec import LOCAL_DIGESTS
 
 #: Sample rate the audio encoder expects, in Hz.
 SAMPLE_RATE = 16000
@@ -171,6 +171,15 @@ class AvatarFrontend:
     """Waveform -> LFR-CMVN fbank features for the LiteAvatar audio encoder."""
 
     def __init__(self, cmvn_path):
+        """Load the pinned normalization coefficients for 560-D LFR features.
+
+        Args:
+            cmvn_path: Local path to the LiteAvatar am.mvn file.
+
+        Raises:
+            ValueError: The file is missing or its digest or dimensions differ.
+        """
+
         path = Path(cmvn_path).expanduser()
         if (
             not path.is_file()

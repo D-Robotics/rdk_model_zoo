@@ -7,14 +7,14 @@
 <a id="overview"></a>
 ## 概述
 
-面向 S100、S100P 与 S600 的离线音频驱动数字人渲染:一个 Python
-运行时将四个已发布的 HBM 产物(音频编码器、audio2mouth、人脸编码器、
-人脸解码器)串联为整段 `predict`,并把帧交付给视频编码器。视频 I/O
-全部走 VPU:预处理背景由硬件 H.264 `Decoder` 解码,每个输出帧由工作
-进程中的硬件 H.264 `Encoder` 编码,中间的缩放、色彩转换与合成由
-NumPy/Pillow/SciPy 完成。FFmpeg 以 `-c:v copy` 把基本流封装为 MP4
-并混入 AAC 音频;随后 `ffprobe` 校验交付文件确实同时持有两条轨道,
-运行才会报告成功。
+在 S100、S100P 和 S600 上，Python 运行时通过一次 `predict` 调用处理整段语音。
+四个 HBM 模型分别负责音频编码、audio2mouth、人脸编码和人脸解码。
+
+- VPU 的 H.264 `Decoder` 解码预处理后的背景视频。
+- NumPy、Pillow 和 SciPy 负责缩放、色彩转换与画面合成。
+- 工作进程调用 VPU 的 H.264 `Encoder` 编码输出帧。
+- FFmpeg 使用 `-c:v copy` 将视频流和 AAC 音频封装为 MP4。
+  `ffprobe` 确认文件包含两条轨道后，运行时才报告成功。
 
 | 目标平台 | 语言 | 背景解码 | 视频编码 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,8 @@ runtime/python/
 ├── README.md         # 英文说明
 ├── README_cn.md      # 中文说明
 ├── main.py           # 入口:解析 -> 选择 -> 构造 -> predict -> 交付
-├── cli.py            # 选项、已发布选择、硬件写视频器、交付
+├── cli.py            # 选项、硬件视频编码与输出
+├── spec.py           # 各平台模型清单、摘要和选择逻辑
 ├── avatar.py         # 阶段、流水线、渲染器、张量契约
 ├── frontend.py       # 固定的 Paraformer 音频前端(fbank、LFR、CMVN)
 ├── media_worker.py   # VPU 解码辅助 + 硬件 H.264 编码工作进程

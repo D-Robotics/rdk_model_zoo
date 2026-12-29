@@ -7,17 +7,15 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-Offline audio-driven talking-avatar rendering for S100, S100P and S600:
-one Python runtime chains the four published HBM artifacts (audio encoder,
-audio2mouth, face encoder, face decoder) into a whole-clip `predict` and
-delivers the frames to the video encoder. Video I/O runs on the VPU: the
-prepared background is decoded by the hardware H.264 `Decoder`, every
-output frame is encoded by the hardware H.264 `Encoder` in a worker
-process, and NumPy/Pillow/SciPy do the resize, color conversion and
-compositing between the two. FFmpeg muxes the encoded elementary stream
-into MP4 with the video copied (`-c:v copy`) and the input audio as AAC;
-`ffprobe` then checks that the delivered file holds both tracks before
-the run reports success.
+On S100, S100P and S600, one Python `predict` call processes a whole clip
+using four HBM models (audio encoder, audio2mouth, face encoder and face
+decoder).
+
+- The VPU H.264 `Decoder` reads the prepared background.
+- NumPy, Pillow and SciPy handle resizing, color conversion and compositing.
+- A worker process sends each rendered frame to the VPU H.264 `Encoder`.
+- FFmpeg copies the video stream (`-c:v copy`) and muxes it with AAC audio
+  in an MP4 file. The run reports success once `ffprobe` confirms both tracks.
 
 | Target | Language | Background decode | Video encode | Status |
 | --- | --- | --- | --- | --- |
@@ -40,7 +38,8 @@ runtime/python/
 ├── README.md         # English instructions
 ├── README_cn.md      # Chinese instructions
 ├── main.py           # Entry: parse -> select -> construct -> predict -> deliver
-├── cli.py            # Options, published selection, hardware writer, delivery
+├── cli.py            # Options, hardware writer and delivery
+├── spec.py           # Per-target model identities, digests and selection
 ├── avatar.py         # Stages, pipeline, renderer, tensor contracts
 ├── frontend.py       # Pinned Paraformer audio frontend (fbank, LFR, CMVN)
 ├── media_worker.py   # VPU decode helpers + hardware H.264 encoder worker

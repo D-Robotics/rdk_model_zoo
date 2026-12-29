@@ -11,25 +11,28 @@
 
 ## 概述
 
-本示例面向 S100、S100P 与 S600 提供一个 Python 运行时。`LiteAvatarPipeline` 类把四个已
-发布 HBM 产物串成每个阶段清晰可读的 `preprocess → infer → postprocess`
-流程与一次整段音频的 `predict`：音频前端提取 Paraformer 特征（Kaldi
-fbank、7/6 低帧率堆叠、CMVN），音频编码器输出 50 路堆叠隐层状态，
-audio2mouth 把滑动的 30 帧窗口映射为嘴部参数（交叉淡化与
-Butterworth 平滑），人脸解码器以参考帧特征金字塔为条件逐帧渲染。
-每帧按羽化掩膜合成到背景循环帧上，交给板端 VPU 的 H.264 编码器；
-FFmpeg 把输入音频以 AAC 混入 MP4，`ffprobe` 校验交付文件确实同时
-持有两条轨道。完整 CLI 与 API 参考见
-[运行时文档](runtime/python/README_cn.md)。
+Python 运行时的 `LiteAvatarPipeline.predict` 一次处理整段语音。
+四个 HBM 模型各自执行 `preprocess → infer → postprocess`。
+
+- 音频前端通过 Kaldi fbank、7/6 低帧率堆叠和 CMVN 提取 Paraformer 特征。
+  音频编码器输出 50 路隐层状态。
+- audio2mouth 以 30 帧为窗口预测嘴部参数。运行时对重叠片段做交叉淡化，
+  再用 Butterworth 滤波器平滑参数。
+- 人脸编码器为参考帧生成特征金字塔。解码器根据这些特征和嘴部参数逐帧
+  生成嘴部图像，渲染器用羽化掩膜将其合成到循环播放的背景上。
+- 板端 VPU 将画面编码为 H.264。FFmpeg 将视频和 AAC 音频封装为 MP4，
+  `ffprobe` 检查文件是否包含音视频两条轨道。
+
+CLI 和 Python API 见[运行时文档](runtime/python/README_cn.md)。
 
 ### 算法背景
 
-LiteAvatar（HumanAIGC）用语音特征驱动轻量人脸生成网络：paraformer 编码器
-的中间隐层状态携带发音信息，小型 audio2mouth 网络将其解码为每个视频帧
-32 维嘴部参数；解码网络（InstanceNorm 风格模块与 x2 上采样）合成当前
-姿态下的嘴部区域并融合进背景视频。按目标发布的四个产物全节点按配置 INT16 量化
-（编译器仍会给个别算子分配其他精度）；解码器的归一化路径经其 21 节点
-`run_on_cpu` 列表保持 FP32（见[转换文档](conversion/README_cn.md)）。
+- LiteAvatar（HumanAIGC）利用 Paraformer 隐层状态中的发音信息，
+  由 audio2mouth 为每帧生成 32 个嘴部参数。解码器通过 InstanceNorm
+  模块和 2 倍上采样生成符合当前姿态的嘴部图像。
+- 四个模型的量化配置都将全部节点设为 INT16，编译器会为少数算子选择
+  其他精度。解码器通过 `run_on_cpu` 列表让 21 个归一化节点保留 FP32，
+  详见[转换文档](conversion/README_cn.md)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -39,7 +42,7 @@ lite_avatar/
 ├── conversion/  # 导出、变换、量化校准与编译配置
 ├── evaluator/   # 帧级输出质量对比
 ├── model/       # 已发布产物的身份、准备与校验
-├── runtime/     # Python 推理（main.py、cli.py、avatar.py、frontend.py、media_worker.py）
+├── runtime/     # Python 推理（main.py、cli.py、spec.py、avatar.py、frontend.py、media_worker.py）
 ├── test_data/   # 捆绑的示例音频；数字人数据准备
 ├── tests/       # 宿主机测试（SDK 替身，无需上板）
 ├── README.md    # 英文说明
@@ -50,17 +53,12 @@ lite_avatar/
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-本示例提供 S100、S100P、S600 的 Python 运行入口。每个目标需要 `encoder`、
-`audio2mouth`、`net_encode`、`net_decode` 四个匹配的模型文件，放在
-`model/<target>/`。模型通过本地包或自行编译准备，见
-[模型准备](model/README_cn.md)。下表列出各目标的能力，`—` 表示不适用。
+Python 运行时支持 S100、S100P 和 S600，不支持 X5。各平台均使用 VPU
+进行 H.264 背景解码和视频编码。详见[各平台配置](evaluator/README_cn.md#runtime-configurations)。
 
-| 目标 | 所需模型 | 语言 | 背景解码 | 视频编码器 |
-| --- | --- | --- | --- | --- |
-| s100 | encoder + audio2mouth + net_encode + net_decode（`*_s100.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
-| s100p | encoder + audio2mouth + net_encode + net_decode（`*_s100p.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
-| s600 | encoder + audio2mouth + net_encode + net_decode（`*_s600.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
-| x5 | — | — | — | — |
+请从本地模型包获取或自行编译与目标平台匹配的 `encoder`、`audio2mouth`、
+`net_encode` 和 `net_decode`，按[模型准备](model/README_cn.md)中的说明放入
+`model/<target>/`。
 
 <a id="prerequisites"></a>
 ## 环境要求
@@ -133,19 +131,8 @@ bash samples/vision/lite_avatar/runtime/python/run.sh --target s100 \
 与参考渲染对比衡量；自行编译产物集的产物级校验见
 [转换文档](conversion/README_cn.md#validation)。
 
-### 性能
-
-捆绑 166 帧语音以普通入口实测（torch 2.3.1，所有目标硬件编码）：
-
-| 目标 | 渲染速率（166 帧窗口） | 端到端耗时 |
-| --- | --- | --- |
-| s100p | 18.7 fps | 24.7 秒 |
-| s600 | 20.5 fps | 28.3 秒 |
-| s100 | 15.3 fps | 28.6 秒 |
-
-渲染速率窗口覆盖全部 166 帧渲染加硬件编码器排空与 MP4 封装；此前的
-背景硬件解码、音频前端与渲染器初始化等一次性阶段不在窗口内。端到端
-耗时为完整 CLI 运行，含初始化。
+各平台在 166 帧示例上的渲染速率、端到端耗时和计时范围见
+[性能测试结果](evaluator/README_cn.md#performance)。
 
 <a id="entry-points"></a>
 ## 入口
@@ -159,14 +146,13 @@ bash samples/vision/lite_avatar/runtime/python/run.sh --target s100 \
 <a id="license"></a>
 ## 许可
 
-样例代码遵循仓库顶层 LICENSE（Apache-2.0）。上游项目为
-[lite-avatar](https://github.com/HumanAIGC/lite-avatar)（MIT，固定于
-`5b7ec850945e03d56fb290b05fb68440c359fa86`），其完整许可证文本以
-[LICENSE-LiteAvatar](LICENSE-LiteAvatar) 随本样例分发。转换脚本调用 FunASR
-前端处理 CMVN（`am.mvn`），该前端为 MIT，见
-[conversion/LICENSE-FunASR](conversion/LICENSE-FunASR)；示例音频
-`test_data/asr_example.wav` 随 ModelScope paraformer 包分发（Apache-2.0，
-见 [test_data/README.md](test_data/README.md)）。模型权重从上游 ModelScope
-仓库 [HumanAIGC-Engineering/LiteAvatarGallery](https://modelscope.cn/models/HumanAIGC-Engineering/LiteAvatarGallery)
-下载；其模型卡未声明权重许可证，因此权重始终作为用户自备的转换输入
-（见[转换文档](conversion/README_cn.md)）。
+- 样例代码按仓库顶层 LICENSE 中的 Apache-2.0 许可分发。
+- 上游 [lite-avatar](https://github.com/HumanAIGC/lite-avatar) 固定在
+  `5b7ec850945e03d56fb290b05fb68440c359fa86`，MIT 许可全文见
+  [LICENSE-LiteAvatar](LICENSE-LiteAvatar)。
+- 转换脚本使用随上游代码提供的 FunASR 前端处理 CMVN（`am.mvn`），
+  MIT 许可见 [conversion/LICENSE-FunASR](conversion/LICENSE-FunASR)。
+- 示例音频 `test_data/asr_example.wav` 随 ModelScope Paraformer 包按
+  Apache-2.0 许可分发，见 [test_data/README.md](test_data/README.md)。
+- ModelScope 上的 [HumanAIGC-Engineering/LiteAvatarGallery](https://modelscope.cn/models/HumanAIGC-Engineering/LiteAvatarGallery)
+  模型卡未声明权重许可。请按[转换文档](conversion/README_cn.md)自行下载并准备权重。

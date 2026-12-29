@@ -3,7 +3,7 @@
 """LiteAvatar entry.
 
 Parse arguments, build ``LiteAvatarPipeline``, call ``predict`` once for the clip, and write the video.
-``cli.py`` holds options, model selection, and ``deliver_frames``.
+``cli.py`` handles options and delivery, and ``spec.py`` resolves model assets.
 ``avatar.py`` runs the four stages.
 ``--list-models`` and ``--dry-run`` do not load the board SDK.
 """
