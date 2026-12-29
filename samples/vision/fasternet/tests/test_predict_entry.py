@@ -4,8 +4,7 @@ These tests pin the user-facing contract of ``FasterNetClassifier``: the three-s
 flow stays public and consistent with ``predict`` on every published
 protocol, image paths and BGR arrays are both accepted, input arrays are
 never modified in place, per-call geometry never leaks between images of
-different sizes, the established ``pre_process``/``forward``/``post_process``
-spellings delegate to the same implementations, and mismatched labels or
+different sizes, deprecated legacy stage aliases are not exposed, and mismatched labels or
 score shapes fail with concrete errors.  All runners are injected host
 fixtures; no board SDK is loaded and no board inference is claimed.
 """
@@ -135,43 +134,26 @@ class ClassifierFlowTests(unittest.TestCase):
                 self.assertEqual(via_predict.labels, via_explicit.labels)
                 self.assertEqual(int(via_predict.class_ids[0]), peak % _class_count(target))
 
-    def test_legacy_stage_names_delegate_to_the_same_flow(self):
+    def test_canonical_stage_names_only(self):
         calls: list = []
         target = _TARGETS[0]
         scores = _shaped_scores(resolve_selection(target), 3)
-        model = _classifier(target, [scores, scores], calls)
-        image = np.full((30, 40, 3), 90, dtype=np.uint8)
+        model = _classifier(target, [scores], calls)
+        for deprecated in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(model, deprecated))
 
-        via_predict = model.predict(image)
-        prepared = model.pre_process(image)
-        outputs = model.forward(prepared)
-        via_legacy = model.post_process(outputs)
-
-        self.assertEqual(
-            via_predict.class_ids.tolist(), via_legacy.class_ids.tolist())
-        np.testing.assert_array_equal(via_predict.scores, via_legacy.scores)
-        self.assertEqual(via_predict.labels, via_legacy.labels)
-
-    def test_forward_delegates_to_infer_for_prepared_and_raw_tensors(self):
+    def test_infer_accepts_prepared_and_raw_tensors(self):
         calls: list = []
         target = _TARGETS[0]
         scores = _shaped_scores(resolve_selection(target), 1)
         model = _classifier(target, [scores] * 2, calls)
         prepared = model.preprocess(np.full((30, 40, 3), 90, dtype=np.uint8))
-        sentinel = object()
 
-        with mock.patch.object(model, "infer",
-                               return_value=sentinel) as patched_infer:
-            via_prepared = model.forward(prepared)
-            via_raw = model.forward(prepared.tensors)
+        via_prepared = model.infer(prepared)
+        via_raw = model.infer(prepared.tensors)
 
-        # forward must delegate to the same infer implementation for both
-        # legal input forms; it never runs the runner itself.
-        forwarded = [call.args[0] for call in patched_infer.call_args_list]
-        self.assertIs(via_prepared, sentinel)
-        self.assertIs(via_raw, sentinel)
-        self.assertEqual(forwarded, [prepared, prepared.tensors])
-        self.assertEqual(len(calls), 0)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(set(via_prepared), set(via_raw))
 
     def test_predict_calls_the_runner_once_per_image(self):
         calls: list = []
