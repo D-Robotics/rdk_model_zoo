@@ -1,13 +1,9 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""YOLOE CLI surface: published selection, options, inspection modes and result display.
+"""Select YOLOE artifacts, preview configurations and render predictions.
 
-``main.py`` stays a thin entry that constructs the model and calls ``predict``;
-everything around selection and presentation lives here: the published YOLOE
-asset matrix and resolver, the parser, the model-free listing/dry-run modes,
-the result report and the annotated-image rendering.  Nothing in this module
-runs segmentation or loads a board SDK; the task stages and tensor binding
-live in ``yoloe.py``.
+Listing and dry-run use local metadata. Image decoding and drawing import
+OpenCV only when the caller requests them.
 """
 
 from dataclasses import asdict, dataclass
@@ -97,6 +93,7 @@ def list_models(target=None):
                 if target in (None, "auto", "x5"):
                     rows.append(("x5", mixed[1] + "-int16", asset))
                 continue
+            # Check dated builds before matching the original release filename pattern.
             converted = (CONVERTED_X5 if group == "x5" else CONVERTED_S).get(asset.filename)
             if converted is not None:
                 variant, digest = converted
@@ -135,6 +132,7 @@ def resolve_selection(
     concrete = resolve_target(target)
     explicit_variant = variant
     rows = list_models(concrete)
+    # An exact asset ID can select a nondefault variant without an explicit variant.
     if asset_id is not None:
         rows = tuple(row for row in rows if row[2].reference == asset_id)
     else:
@@ -332,6 +330,7 @@ def validate_config(selection, cfg):
         raise ValueError(
             "max_det must be an integer in 1..8400; single_label must be boolean."
         )
+    # PF26 ranks direct boxes by score, so NMS and S11 mask opening do not apply.
     if selection.variant.startswith("26"):
         if cfg.nms_thres is not None or cfg.resize_type != 1 or cfg.do_morph:
             raise ValueError(
@@ -354,6 +353,7 @@ def load_inputs(image_path, label_path):
     image = cv2.imread(str(Path(image_path).expanduser()), cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError(f"Cannot read image: {image_path}")
+    # Channel indices depend on the exact label order, even when the count is unchanged.
     raw = Path(label_path).expanduser().read_bytes()
     if hashlib.sha256(raw).hexdigest() != LABELS_SHA256:
         raise ValueError(
@@ -381,6 +381,7 @@ def draw_result(image, result, labels, *, contours=True):
             [(37 * cls + 50) % 256, (67 * cls + 80) % 256, (97 * cls + 110) % 256],
             dtype=np.uint8,
         )
+        # Draw ROI contours in crop coordinates and full masks in source-image coordinates.
         view = canvas if result.mask_layout == "full" else canvas[y1:y2, x1:x2]
         selected = np.asarray(mask, dtype=bool)
         if selected.shape != view.shape[:2]:

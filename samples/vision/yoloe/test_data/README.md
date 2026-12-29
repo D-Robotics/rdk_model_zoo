@@ -2,7 +2,7 @@ English | [简体中文](README_cn.md)
 
 # YOLOE test data
 
-The same PF vocabulary applies to v8s/m/l, 11s/m/l and 26n/s/m/l/x. Use `--no-save` to skip result files during normal inference.
+The v8s/m/l, 11s/m/l and 26n/s/m/l/x models share one PF vocabulary. Use the desk image to check the overlay before trying your own scene.
 
 <a id="files"></a>
 ## Files
@@ -21,9 +21,17 @@ Evaluation needs a labeled dataset; use representative scene images for calibrat
 <a id="source-license"></a>
 ## Image sources and licensing
 
-The two inputs come from this repository’s YOLOE sample. The S100 result figures use `office_desk.jpg`. The sample lists no separate photographer credits or redistribution license for the inputs. Verify image rights before redistribution.
+Both inputs come from this YOLOE sample. The S100 examples use `office_desk.jpg`.
+
+The inputs have no separate photographer credits or redistribution terms here. Verify image rights before redistribution.
 
 <a id="run"></a>
 ## Run the sample
 
-Follow the [Python guide](../runtime/python/README.md) or [C++ guide](../runtime/cpp/README.md) to select a model and run the example.
+After [model preparation](../model/README.md), run the X5 example from the repository root.
+
+```bash
+bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant 11s
+```
+
+Use `--test-img` to change the image or `--no-save` to skip file output. See the [Python](../runtime/python/README.md) and [C++](../runtime/cpp/README.md) guides for other boards.

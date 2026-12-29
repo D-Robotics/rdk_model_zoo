@@ -1,13 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""YOLOE CLI entry: construct the model, run one ``predict``, show the result.
-
-Option declarations, published selection, the model-free listing/dry-run
-modes and the result report live in ``cli.py``.  This entry stays focused on the execution path:
-resolve the selection, build the config, construct ``YOLOE`` (it loads the
-selected artifact itself) and call ``predict`` once; rendering the
-annotated image is a separate visualization step.
-"""
+"""Select a YOLOE model, predict once and report the detected instances."""
 
 from pathlib import Path
 import sys
@@ -31,6 +24,7 @@ def main(argv=None):
     """Run one PF prediction or a model-free inspection command."""
     args = build_parser().parse_args(argv)
     try:
+        # Listing reads all matching manifest entries without resolving a local board.
         if args.list_models:
             return run_list_models(args.target)
         if args.dry_run and args.target == "auto":
@@ -44,6 +38,7 @@ def main(argv=None):
         )
         from samples.vision.yoloe.runtime.python.cli import Config, validate_config
 
+        # Only S-series DFL models enable the CLI mask opening by default.
         config = Config(
             args.score_thres,
             args.nms_thres,
@@ -56,6 +51,7 @@ def main(argv=None):
         )
         validate_config(selection, config)
         validate_scheduling(args)
+        # Validate the same options for previews before importing the inference backend.
         if args.dry_run:
             return run_dry_run(selection, config)
         from samples.vision.yoloe.runtime.python.yoloe import YOLOE
@@ -64,6 +60,7 @@ def main(argv=None):
         model = YOLOE(selection, config)
         model.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
         result = model.predict(image)
+        # Skipping visualization still leaves the JSON prediction summary available.
         if not args.no_save:
             save_result(
                 args.img_save_path, image, result, labels, contours=not args.no_contour

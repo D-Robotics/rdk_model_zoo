@@ -1,21 +1,9 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""YOLOE prompt-free segmentation task: prepare, one raw call, variant decode.
+"""Prompt-free YOLOE detection and instance segmentation for RDK boards.
 
-:class:`YOLOE` owns the real per-call flow in this one file:
-:meth:`preprocess` turns one BGR image into the bound NV12 tensors plus
-this image's geometry context, :meth:`infer` executes exactly one runner
-call, and :meth:`postprocess` decodes the semantic outputs for the selected
-variant — YOLOE-26 (direct candidates plus ROI masks), X5 YOLOE-11 (source
-DFL/NMS with full-image masks) and S YOLOE-11 (ROI segmentation with
-optional morphology).  The shared decode entry :func:`decode_result` is what
-the offline float evaluator reuses.  This file also carries the variant
-``Config`` (shared with the native launcher), the PF11/PF26 contracts, the
-selection→runtime-contract resolver and the YOLOE runner that reuses the
-Ultralytics backend with exact YOLOE assets and native output contracts.
-Published-asset selection/listing and rendering live in ``cli.py``; the
-letterbox geometry, segmentation decode and semantic-output plumbing come
-from the Ultralytics ``detect``/``segment`` modules.
+Prepare packed or split NV12, run one SDK forward pass, then restore boxes and
+masks using the input image's geometry. The CPU evaluator shares decode_result.
 """
 
 from collections.abc import Mapping
@@ -59,24 +47,40 @@ from samples.vision.yoloe.runtime.python.cli import (
 
 
 class PF11Contract(DFLSegmentationContract):
-    """Keep both RGB-shaped X5 descriptor layouts explicitly accepted by its source."""
+    """YOLOE-11/v8 segmentation heads at strides 8, 16 and 32.
+
+    Attributes:
+        allow_packed_nhwc: Accept an NHWC descriptor for packed X5 NV12.
+        reg_bins: Number of DFL logits per box side (16).
+    """
 
     allow_packed_nhwc = True
 
     def __init__(self):
+        """Bind 4585 class logits, 64 DFL channels and 32 mask coefficients per cell.
+
+        The three NHWC grids share one (1, 160, 160, 32) prototype tensor.
+        """
         super().__init__(classes=4585)
 
 
 def bgr_to_regular_nv12_planes(pixels):
-    """Match X5 1.2.8 RGB2NV12Transformer's raw-float32 calibration path.
+    """Convert BGR to full-range NV12 as in the X5 1.2.8 calibration transform.
 
-    Full-range coefficients, top-left UV sampling and uint8 truncation are
-    used for converted 11s, X5 v8 and X5 E26. Legacy assets retain OpenCV I420.
+    Args:
+        pixels: Even-sized uint8 BGR image of shape (H, W, 3).
+
+    Returns:
+        Contiguous uint8 Y (1, H, W, 1) and UV (1, H/2, W/2, 2) planes.
+
+    Raises:
+        ValueError: If the input is empty, odd-sized or not uint8 HWC BGR.
     """
     if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8
             or pixels.ndim != 3 or pixels.shape[2] != 3
             or min(pixels.shape[:2]) <= 0 or any(v % 2 for v in pixels.shape[:2])):
         raise ValueError("Expected even-sized uint8 HWC BGR pixels.")
+    # Sample chroma at the top-left pixel of each 2x2 block before uint8 truncation.
     b, g, r = (pixels[..., i].astype(np.float32) for i in range(3))
     y = np.float32(.299) * r + np.float32(.587) * g + np.float32(.114) * b
     u = (-np.float32(.169) * r - np.float32(.331) * g
@@ -88,9 +92,18 @@ def bgr_to_regular_nv12_planes(pixels):
 
 
 class PF26Contract(LTRBSegmentationContract):
-    """Direct offsets with deterministic Top-K; no NMS policy is implied."""
+    """YOLOE-26 direct box regression and mask heads at strides 8, 16 and 32.
+
+    Attributes:
+        box_channels: Four offsets from each cell center in grid units.
+        nms: Disabled because PF26 selects detections by global Top-K.
+    """
 
     def __init__(self):
+        """Bind 4585 class logits, four LTRB distances and 32 coefficients per cell.
+
+        The three NHWC grids share one (1, 160, 160, 32) prototype tensor.
+        """
         super().__init__(classes=4585)
         object.__setattr__(self, "nms", "none")
 
@@ -120,6 +133,7 @@ def runtime_selection(selection):
         family="yoloe",
         artifact_id=selection.source_asset_id,
     )
+
 
 def build_runner(selection, *, runtime_loader=None):
     """Load the selected artifact and bind its native input/output descriptors.
@@ -187,6 +201,7 @@ def bind_yoloe_outputs(selection, metadata, *, allow_integer, local_x5=False):
         input_shape_override=(640, 640),
         allow_packed_nhwc=getattr(selection.contract, "allow_packed_nhwc", False),
     )
+    # The spatial grid identifies the stride and the channel count identifies the head.
     box_channels = getattr(selection.contract, "box_channels", 64)
     kinds = (("cls", 4585), ("box", box_channels), ("mces", 32))
     expected = {
@@ -322,9 +337,15 @@ class YOLOERunner(ModelRunner):
                 raise ValueError(f"{name} requires contiguous uint8 NV12 {shape}.")
         return super().__call__(tensors)
 
+
 @dataclass(frozen=True)
 class Prepared:
-    """Owned NV12 tensors plus this image's immutable geometry context."""
+    """Physical input and geometry for one prediction.
+
+    Attributes:
+        tensors: Model and input names mapped to owned uint8 NV12 arrays.
+        context: ImageTransform for DFL models or PFGeometry for PF26.
+    """
 
     tensors: Any
     context: Any
@@ -332,12 +353,15 @@ class Prepared:
 
 @dataclass(frozen=True)
 class Result:
-    """Owned detection arrays plus the declared mask layout.
+    """Owned instances in the source image coordinate system.
 
-    boxes: float32 (N,4) in original-image pixels. scores: float32 (N,).
-    class_ids: int64 (N,). masks: bool (N,H,W) for ``full`` layout or the
-    per-detection ROI objects for ``roi`` layout; ``mask_layout`` names
-    which. Arrays are owned by the result.
+    Attributes:
+        boxes: Float32 (N, 4) clipped xyxy pixel coordinates.
+        scores: Float32 (N,) sigmoid probabilities.
+        class_ids: Int64 (N,) indices into the fixed PF vocabulary.
+        masks: Bool (N, H, W) on X5 DFL, otherwise N uint8 binary crops
+            with bounds truncated to integer pixels. A crop axis can be empty.
+        mask_layout: "full" for X5 DFL or "roi" for S DFL and PF26.
     """
 
     boxes: np.ndarray
@@ -370,9 +394,27 @@ def validate_context(context, selection, cfg):
 
 
 class YOLOE:
-    """Prompt-free segmentation with no file IO or last-image state."""
+    """Reusable detector and segmenter for one board model.
+
+    Attributes:
+        selection: Resolved board, variant and model path.
+        cfg: Immutable resize, scoring and mask options.
+        runner: Bound NV12 runtime shared by successive predictions.
+    """
 
     def __init__(self, selection, config=None, *, runner=None):
+        """Load a 640x640 PF model or reuse a compatible runner.
+
+        Args:
+            selection: Published artifact or local model with a trusted digest.
+            config: Optional Config with family-specific decoding settings.
+            runner: Optional runner bound to the same selection and input size.
+
+        Raises:
+            ValueError: If configuration, identity or tensor bindings disagree.
+            OSError: If the model file cannot be read.
+            RuntimeError: If the board runtime cannot load the model.
+        """
         self.selection = selection
         self.cfg = config or Config()
         validate_config(selection, self.cfg)
@@ -389,15 +431,30 @@ class YOLOE:
                             and not selection.variant.startswith("26"))
 
     def set_scheduling_params(self, *, priority=None, bpu_cores=None):
-        """Apply explicit scheduling values to the loaded board runtime."""
+        """Forward explicit scheduling options to the board runtime.
+
+        Args:
+            priority: Optional scheduling priority in 0..255.
+            bpu_cores: Optional sequence of BPU core IDs.
+
+        Raises:
+            RuntimeError: If the backend lacks scheduling support.
+        """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
 
     def preprocess(self, image):
-        """BGR uint8 HWC -> NV12 tensors plus immutable per-image context.
+        """Resize one image and encode the model's physical NV12 inputs.
 
-        YOLOE-26 uses the fixed round/114 letterbox; YOLOE-11 uses the
-        configured stretch/letterbox transform. Raises ValueError for an
-        image that is not a nonempty uint8 HWC BGR array.
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Prepared with this image's resize and padding context plus uint8
+            tensors. X5 uses (614400,) packed bytes. S boards use separate
+            Y (1, 640, 640, 1) and UV (1, 320, 320, 2) planes.
+
+        Raises:
+            ValueError: If the image or encoded planes have invalid shape or dtype.
         """
         if (
             not isinstance(image, np.ndarray)
@@ -407,25 +464,35 @@ class YOLOE:
             or min(image.shape[:2]) <= 0
         ):
             raise ValueError("Expected a nonempty uint8 HWC BGR image.")
+        # Keep the exact integer resize and padding for the inverse box and mask transforms.
         if self.selection.variant.startswith("26"):
             pixels, context = letterbox(image)
         else:
             pixels, context = resize_with_transform(image, (640, 640), self.cfg.resize_type)
+        # Match the calibration color range, including full-range X5 mixed-precision models.
         convert = (bgr_to_regular_nv12_planes
                    if (self.local_int16 or self.selection.variant == "11s-native-20261102" or
                        (self.selection.packed_nv12 and self.selection.variant.startswith(("26", "v8"))))
                    else bgr_to_nv12_planes)
         y, uv = convert(pixels)
+        # The bound adapter packs Y followed by interleaved UV on X5 or binds two S inputs.
         return Prepared(self.runner.prepare_input(y, uv), context)
 
     def infer(self, prepared):
-        """Run the model once.
+        """Run one forward pass without decoding the native outputs.
 
         Args:
-            prepared: Preprocessing result or native input tensors.
+            prepared: Prepared image or its bound uint8 NV12 tensor mapping.
 
         Returns:
-            Borrowed output arrays valid until the next runner call.
+            Borrowed RawOutputs valid until the next runner call. Each NHWC
+            grid at stride 8/16/32 has 4585 classes, 64 (PF11) or 4 (PF26)
+            box channels and 32 coefficients. The prototype is (1,160,160,32).
+            Heads retain the bound float32 or SCALE int8/int16/int32 dtype.
+
+        Raises:
+            ValueError: If input names, layout or output tensors are invalid.
+            RuntimeError: If the SDK call fails.
         """
         return self.runner(
             prepared.tensors if isinstance(prepared, Prepared) else prepared
@@ -439,8 +506,14 @@ class YOLOE:
             context: Geometry captured while preprocessing that image.
 
         Returns:
-            An owned Result with aligned boxes, scores, class IDs and masks.
+            Result with float32 (N, 4) xyxy pixel boxes, float32 (N,) scores
+            and int64 (N,) PF IDs. X5 DFL returns bool (N, H, W) masks.
+            S DFL and PF26 return uint8 0/1 masks cropped to integer boxes.
+
+        Raises:
+            ValueError: If geometry, head metadata or decoded values are invalid.
         """
+        # Apply SCALE once at the decode boundary so the raw SDK arrays retain their dtype.
         semantic = _semantic_outputs(self.binding, self.contract, outputs, "YOLOE PF")
         return decode_result(semantic, self.contract, self.selection, self.cfg, context)
 
@@ -448,29 +521,63 @@ class YOLOE:
         """Run all stages with image-specific geometry.
 
         Args:
-            image: Nonempty HWC uint8 BGR image.
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
 
         Returns:
-            An owned Result in the input image coordinate system.
+            Owned Result with source-pixel float32 xyxy boxes (N, 4),
+            float32 probabilities (N,), int64 PF IDs (N,) and either bool
+            (N, H, W) full masks on X5 DFL or N binary uint8 ROI masks.
+
+        Raises:
+            ValueError: If image validation or output decoding fails.
+            RuntimeError: If board inference fails.
         """
         prepared = self.preprocess(image)
         return self.postprocess(self.infer(prepared), prepared.context)
 
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
     def pre_process(self, image):
-        """Compatibility alias for :meth:`preprocess`."""
+        """Prepare an image through the legacy spelling of :meth:`preprocess`.
+
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Prepared with packed or split uint8 NV12 and per-image geometry.
+
+        Raises:
+            ValueError: If the image shape or dtype is invalid.
+        """
         return self.preprocess(image)
 
     def forward(self, prepared):
-        """Compatibility alias for :meth:`infer`."""
+        """Call :meth:`infer` through the legacy runner interface.
+
+        Args:
+            prepared: Prepared image or bound uint8 NV12 tensor mapping.
+
+        Returns:
+            Ten borrowed NHWC heads in their native SDK dtypes.
+
+        Raises:
+            ValueError: If input or output tensors violate the binding.
+            RuntimeError: If the SDK call fails.
+        """
         return self.infer(prepared)
 
     def post_process(self, outputs, context):
-        """Compatibility alias for :meth:`postprocess`."""
+        """Decode through the legacy spelling of :meth:`postprocess`.
+
+        Args:
+            outputs: Bound raw heads from the matching inference call.
+            context: Geometry from the same input image.
+
+        Returns:
+            Result with source-pixel xyxy boxes, scores, PF IDs and full
+            bool masks or binary uint8 ROIs.
+
+        Raises:
+            ValueError: If the context or tensors fail validation.
+        """
         return self.postprocess(outputs, context)
 
 
@@ -497,10 +604,12 @@ def decode_result(semantic, contract, selection, cfg, context):
     validate_context(context, selection, cfg)
     semantic = validate_semantic(semantic, contract)
     if selection.variant.startswith("26"):
+        # PF26 ranks anchors globally and uses four direct LTRB distances without NMS.
         ordered = [semantic[role] for role in contract.required_roles]
         boxes, scores, ids, coefficients = decode_candidates(
             ordered, cfg.score_thres, cfg.max_det, cfg.single_label
         )
+        # Mask restoration drops padding-only boxes. Keep classes and scores in the same order.
         boxes, masks, keep = restore_masks(
             boxes, coefficients, semantic["protos"][0], context, return_indices=True
         )
@@ -522,6 +631,7 @@ def _nms_dfl(boxes, scores, ids, threshold):
     x1, y1, x2, y2 = boxes.T
     areas = (x2 - x1) * (y2 - y1)
     keep = []
+    # A stable score sort preserves anchor order on ties within each class.
     for label in np.unique(ids):
         indices = np.flatnonzero(ids == label)
         order = indices[np.argsort(-scores[indices], kind="stable")]
@@ -538,6 +648,7 @@ def _nms_dfl(boxes, scores, ids, threshold):
 
 def _visible_dfl(boxes, scores, ids, threshold, transform, max_det):
     """Apply the E11/v8 cap after class-wise NMS, then discard padding-only boxes."""
+    # Cap survivors across classes before discarding boxes that fall entirely in padding.
     keep = _nms_dfl(boxes, scores, ids, threshold)
     if len(keep) > max_det:
         keep = keep[np.argsort(-scores[keep], kind="stable")[:max_det]]
@@ -553,7 +664,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres, *, max_det=300
         outputs: Semantic role mapping with float32 cls/box/mces/protos heads.
         contract: Bound YOLOE-11 contract supplying the box channel count.
         context: ImageTransform of this call; supplies padding and sizes.
-        score_thres: Score gate applied to objectness*class scores.
+        score_thres: Minimum sigmoid probability of the highest-scoring class.
         nms_thres: Classwise NMS IoU threshold.
         max_det: Maximum candidates after NMS and before padding removal.
 
@@ -563,6 +674,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres, *, max_det=300
     """
     boxes, scores, ids, coefficients = [], [], [], []
     threshold = -np.log(1.0 / np.clip(score_thres, 1e-6, 1.0 - 1e-6) - 1.0)
+    # Each PF11 side is the expectation of 16 bins, then scaled by the grid stride.
     weights = np.arange(16, dtype=np.float32)[None, None, :]
     for stride in (8, 16, 32):
         conf, cls, selected = post.filter_classification(
@@ -583,6 +695,7 @@ def decode_x5(outputs, contract, context, score_thres, nms_thres, *, max_det=300
     boxes, scores, ids, coefficients = [
         x[keep] for x in (boxes, scores, ids, coefficients)
     ]
+    # Project each retained 32-vector onto the shared prototype grid before sigmoid.
     proto = outputs["protos"][0].transpose(2, 0, 1)
     probabilities = post.sigmoid(
         (coefficients @ proto.reshape(32, -1)).reshape(-1, 160, 160)
@@ -630,6 +743,7 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
     """
     height, width = transform.model_size
     threshold = -np.log(1.0 / float(score_thres) - 1.0)
+    # Use the same selected anchor indices for DFL bins and mask coefficients.
     weights = np.arange(contract.reg_bins, dtype=np.float32)[None, None, :]
     boxes, scores, ids, coefficients = [], [], [], []
     for stride in contract.strides:
@@ -654,6 +768,7 @@ def decode_s11(outputs, contract, transform, score_thres, nms_thres, *, do_morph
     keep, xyxy = _visible_dfl(boxes, scores, ids, nms_thres, transform, max_det)
     proto = outputs["protos"][0]
     left, top, right, bottom = transform.padding
+    # Clip in model space so letterbox padding never contributes to the S11 prototype crop.
     crops = boxes[keep].copy()
     crops[:, ::2] = crops[:, ::2].clip(left, width - right)
     crops[:, 1::2] = crops[:, 1::2].clip(top, height - bottom)

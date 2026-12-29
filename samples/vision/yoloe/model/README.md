@@ -2,12 +2,12 @@ English | [简体中文](README_cn.md)
 
 # YOLOE model artifacts
 
-Use `--local-graph` to prepare local float-output conversions for v8s/m/l, 11s/m/l and 26n/s/m/l/x PF. Pass the compiled model with `--model-path` and a trusted `--local-float-sha256`. The downloader handles catalog assets only.
+Download catalog models with `download.sh`. For local v8s/m/l, 11s/m/l and 26n/s/m/l/x PF models, use [conversion](../conversion/README.md) with `--local-graph`.
 
 <a id="artifacts"></a>
 ## Artifacts
 
-These are the 16 original published artifacts. The Python runtime supports the published S mixed float/SCALE output models directly. Optional local float models can be prepared via [conversion](../conversion/README.md). S100 11m and 11l have no recorded benchmark in this repository.
+Choose one of the 16 original releases by target and variant. Python reads the mixed float and SCALE outputs of the S models directly.
 
 | Asset ID | Target | Variant | Output route |
 | --- | --- | --- | --- |
@@ -17,25 +17,16 @@ These are the 16 original published artifacts. The Python runtime supports the p
 | `s:yoloe11_seg:yoloe_11s_seg_pf_nashe_640x640_nv12.hbm` | s100 | 11s | native SCALE outputs (Python) |
 | `s:yoloe11_seg:yoloe_11m_seg_pf_nashe_640x640_nv12.hbm` | s100 | 11m | native SCALE outputs (Python) |
 | `s:yoloe11_seg:yoloe_11l_seg_pf_nashe_640x640_nv12.hbm` | s100 | 11l | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26n | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-e/yoloe_26s_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26s | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-e/yoloe_26m_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26m | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-e/yoloe_26l_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26l | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-e/yoloe_26x_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26x | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-m/yoloe_26n_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26n | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-m/yoloe_26s_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26s | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-m/yoloe_26m_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26m | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-m/yoloe_26l_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26l | native SCALE outputs (Python) |
-| `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26x | native SCALE outputs (Python) |
-
-<a id="converted-x5-11s-2026-11-02"></a>
-## Converted X5 11s (2026-11-02)
-
-The independent variant `11s-native-20261102` selects `x5:yoloe:yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin` (12,841,075 bytes; SHA-256 `352e8b8e4b445a8223c2a76a7fdad5594b3317a6ea04e47cd70bdc2066fdc7df`). It preserves all ten NHWC FLOAT32 heads and the fixed 4585-class vocabulary. OE X5 1.2.8 completed with 200 real COCO calibration images; the host export passed the original gates on three real images and seed-0 random input. Input is full-range packed NV12 matching the SDK calibration transformer (float32 coefficients, uint8 truncation, top-left chroma sampling); the BIN graph descriptor is INT8 NHWC `[1,640,640,3]`, while the source ONNX input is FLOAT32 NCHW `[1,3,640,640]`. Preprocessing keeps native linear letterbox, truncated dimensions, padding 127 and RGB /255 once.
-
-Select it explicitly with `--target x5 --variant 11s-native-20261102` in the downloader or Python/C++ launcher. The original `11s` default and historical measurements remain unchanged. This artifact's model license is AGPL-3.0; [public source and weight identities](../conversion/UPSTREAM_NOTICE.md) retain the original license text.
-
-The complete OE report contains all ten output cosine diagnostics (0.798033–0.981209); the comparison sample count is unknown. These values describe quantization diagnostics, not dataset accuracy. Dataset accuracy, board validation and board performance have not been measured for this artifact.
+| `s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26n | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-e/yoloe_26s_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26s | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-e/yoloe_26m_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26m | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-e/yoloe_26l_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26l | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-e/yoloe_26x_seg_pf_nashe_640x640_nv12.hbm` | s100 | 26x | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-m/yoloe_26n_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26n | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-m/yoloe_26s_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26s | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-m/yoloe_26m_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26m | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-m/yoloe_26l_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26l | native SCALE outputs (Python / C++) |
+| `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | s100p | 26x | native SCALE outputs (Python / C++) |
 
 <a id="directory"></a>
 ## Directory structure
@@ -44,10 +35,10 @@ The complete OE report contains all ten output cosine diagnostics (0.798033–0.
 model/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── converted_assets.json
+├── converted_assets.json  # Filenames and hashes for converted models
 ├── download.py  # Prepare model files
 ├── download.sh  # Model preparation command
-└── vocabulary.py  # Python script
+└── vocabulary.py  # Ordered label checksum
 ```
 
 <a id="preparation"></a>
@@ -68,20 +59,19 @@ bash samples/vision/yoloe/model/download.sh --target s100p --variant 26n
 <a id="accompanying-files"></a>
 ## Accompanying Files
 
-Required vocabulary: [classes.names](../test_data/classes.names), 4585 ordered entries aligned with model class IDs; the CLI rejects a changed digest. [office_desk.jpg](../test_data/office_desk.jpg) is replaceable. Editing the vocabulary does not teach the model new classes.
+- Keep [classes.names](../test_data/classes.names) in its original order. The CLI checks the digest of all 4585 labels against the model vocabulary.
+- Replace [office_desk.jpg](../test_data/office_desk.jpg) with your own input image.
 
 <a id="local-paths"></a>
 ## Local Paths
 
-Defaults are `model/<target>/<manifest filename>`; S26 keeps the `nash-e/` or `nash-m/` subdirectory. `--output-dir` appends the manifest filename directly. Runtime `--model-path=null` derives this path. Defaults: X5/S100 11s, S100P 26n; an exact asset ID selects its variant when variant is omitted.
+- When you omit the model path (default `--model-path=null`), the runtime uses `model/<target>/<manifest filename>`. S26 keeps `nash-e/` or `nash-m/`. The downloader appends the manifest filename to `--output-dir` when supplied.
+- X5 and S100 default to `11s`, S100P to `26n`. Specify the variant on S600. An exact `--asset-id` selects the variant when omitted.
+- For a local float HBM, provide `--model-path` and `--local-float-sha256`. When available, `source_asset_id` identifies the source protocol.
 
-A separately converted float HBM requires both `--model-path` and `--local-float-sha256`: the digest identifies the exact local bytes for selection, and `source_asset_id` records the protocol provenance of the conversion. Loading then verifies the target and all ten NHWC float32 output roles, and target compatibility is confirmed by those checks together with a board run.
-
-Use the [conversion preparation guide](../conversion/README.md) for ONNX checks, target-specific calibration and optional compilation. Generated `_float` names express intent; `compiled_unverified` is not a verified runtime artifact.
-
+Follow the [conversion guide](../conversion/README.md) for ONNX checks, calibration and compilation. For `_float` files marked `compiled_unverified`, check all ten NHWC float32 outputs and run the model on the matching board.
 
 ## X5 model file sizes
-
 
 | Model | Download | Size (MB) |
 | --- | --- | ---: |
@@ -113,11 +103,32 @@ X5 uses BIN and S uses HBM. Known digests come from active manifests. S11 publis
 | `s:yoloe26_seg:nash-m/yoloe_26l_seg_pf_nashm_640x640_nv12.hbm` | `314df1d0d60c839f9ff4248ab0d4ff2adc3cc8e514a8e9cf9acca62527696738` | `docs/release/s/models.yaml` |
 | `s:yoloe26_seg:nash-m/yoloe_26x_seg_pf_nashm_640x640_nv12.hbm` | `2abf9d30dd487f2d5eb53444b7272a71d7be18265a39bd463cfd5b0cd6c14539` | `docs/release/s/models.yaml` |
 
+<a id="converted-x5-11s-2026-11-02"></a>
+## Converted X5 11s (2026-11-02)
+
+Select `--target x5 --variant 11s-native-20261102` in the downloader or Python/C++ launcher. The default is `11s`.
+
+| Property | Value |
+| --- | --- |
+| Asset ID | `x5:yoloe:yoloe_11s_seg_pf_bayese_640x640_nv12_float_20261102.bin` |
+| Size | 12,841,075 bytes |
+| SHA-256 | `352e8b8e4b445a8223c2a76a7fdad5594b3317a6ea04e47cd70bdc2066fdc7df` |
+| License | [AGPL-3.0 and weight sources](../conversion/UPSTREAM_NOTICE.md) |
+| Calibration | OE X5 1.2.8, 200 COCO images |
+| Export comparison | Three real images and seed-0 random input |
+| ONNX input | FLOAT32 NCHW `[1,3,640,640]` |
+| BIN descriptor | INT8 NHWC `[1,640,640,3]` |
+| Outputs | Ten NHWC FLOAT32 heads, 4585 ordered classes |
+
+Use linear letterbox with truncated dimensions and padding 127. Apply RGB /255 once. The SDK transform uses packed full-range NV12 with float32 coefficients, top-left chroma sampling and uint8 truncation.
+
+OE reports cosine similarities of 0.798033–0.981209 across ten outputs, with an unspecified sample count. Use the [evaluator](../evaluator/README.md) for dataset accuracy.
+
 ## Converted S100 profile (2026-11-03)
 
 `26n-native-cal32-20261103-o1` · S100 / nash-e · OE 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5) · O1.
 
-Select this independent build explicitly. Historical defaults and measurements are retained. Actual HBM outputs are float32.
+This float32 HBM uses 32 independent COCO training images for calibration. The following commands identify the historical build. Observe the [YOLOE-26 conversion restriction](../conversion/README.md#source-model) before deployment.
 
 | Role | Exact asset ID | SHA-256 | Bytes |
 | --- | --- | --- | ---: |
@@ -128,13 +139,11 @@ bash samples/vision/yoloe/model/download.sh --target s100 --variant 26n-native-c
 python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-native-cal32-20261103-o1 --test-img /path/to/image.jpg
 ```
 
-Calibration uses 32 independent COCO training photographs. Board smoke, accuracy, Runtime 1/2 and C++ 1/2 are `not-run`. Source, checkpoint, ONNX, effective configuration, native recipe and complete OE identities are recorded in [converted.json](../conversion/converted.json).
+See [converted.json](../conversion/converted.json) for source, checkpoint, ONNX, effective configuration, native recipe and OE digests.
 
-<!-- converted-all-20261103 -->
+## S model profiles (2026-11-03)
 
-## Converted S profiles (2026-11-03)
-
-These independent profiles passed conversion, complete OE collection and actual HBM metadata binding. Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
+[converted_targets_20261103.json](../conversion/converted_targets_20261103.json) lists the weights, graphs, recipes, calibration counts and digests for each board.
 
 | Target | Native variant | Components | Calibration photographs |
 | --- | --- | --- | ---: |
@@ -147,21 +156,12 @@ python3 samples/vision/yoloe/model/download.py --target s100 --asset-id s:yoloe2
 python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n-native-cal32-cpuptq-20261103-o1 --asset-id s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm --model-path /path/to/yoloe_26n_seg_pf_nashe_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm --test-img samples/vision/yoloe/test_data/office_desk.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Replace the example paths with your own files. Check predictions on the target before measuring COCO accuracy, Runtime concurrency or C++ throughput with 1 and 2 streams.
 
-| Target | Exact asset ID | SHA-256 | Bytes |
-| --- | --- | --- | ---: |
-| s100 | `s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `6582c867d89472f3b5c6aed29944fb15768fcc07adb376965dd831c617a0ed30` | 167799968 |
-| s100p | `s:yoloe26_seg:nash-m/yoloe_26n_seg_pf_nashm_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `9358de5bc440818e81cd51fbdf669e68b65dbc32060b95fabc7304e5238ad0f2` | 174226456 |
-| s600 | `s:yoloe26_seg:nash-p/yoloe_26n_seg_pf_nashp_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `bd831c5607a7091c19d63ba4e8ffa0db41d9b818f3a65139550fb19010253efd` | 12553336 |
+<a id="cpu-ptq"></a>
+## S CPU PTQ models (2026-11-04)
 
-<!-- BEGIN CPU S CONVERSIONS 20261104 -->
-
-## Additional CPU PTQ S profiles (2026-11-04)
-
-These exact trained-checkpoint exports passed the source host gate and the full-output CPU source/CPU SDK gate (three frozen images plus deterministic random input, atol=1e-4, rtol=1e-3). Each target has its own INT16 PTQ, compiler metadata, OE report and checksum in `converted_targets_20261103.json`. Compiler estimates describe conversion; board accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain not run.
-
-Models and intermediate outputs stay on dev-server. The Mac holds code and metadata only; Archive uploads stream from server files without a local model copy.
+Use the target-specific INT16 PTQ configuration, compiler metadata and OE report in `converted_targets_20261103.json`. The table includes the three 26n profiles above and the S600 11s model.
 
 | Target | Native variant | Manifest filename | SHA-256 | Bytes |
 |---|---|---|---|---:|
@@ -170,14 +170,9 @@ Models and intermediate outputs stay on dev-server. The Mac holds code and metad
 | s600 | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-p/yoloe_26n_seg_pf_nashp_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `bd831c5607a7091c19d63ba4e8ffa0db41d9b818f3a65139550fb19010253efd` | 12553336 |
 | s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
 
-<!-- END CPU S CONVERSIONS 20261104 -->
+## Mixed-precision X5 downloads
 
-### Mixed-precision X5 downloads
-
-Run from the repository root. Select `11s-int16`, `11m-int16`, `11l-int16`,
-`v8s-int16`, `v8m-int16` or `v8l-int16`. Defaults are unchanged. Three classification
-outputs use INT16 and seven other outputs use FP32. The 11l dual-stream test left
-only 40 KiB in the 320 MiB dedicated heap. Check available memory before adding cameras.
+Run from the repository root. Choose `11s-int16`, `11m-int16`, `11l-int16`, `v8s-int16`, `v8m-int16` or `v8l-int16` for three INT16 classification heads and seven FP32 outputs.
 
 ```bash
 python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16

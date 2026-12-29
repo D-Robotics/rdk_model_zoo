@@ -21,12 +21,14 @@ int benchmark(const yoloe::CliOptions &cli, const cv::Mat &image,
   meta.timing_scope = "in_memory_bgr_to_instances";
   meta.online_cpu_threads = cv::getNumberOfCPUs();
   meta.opencv_threads = cv::getNumThreads();
+  // Each stream needs its own SDK buffers. Only the decoded input image is shared.
   std::vector<yolo::BenchmarkPipeline> streams;
   for (int i = 0; i < cli.streams; ++i) {
     auto model = std::make_shared<yoloe::YOLOE>(cli.model, cli.config, gate);
     streams.emplace_back([&image, model](yolo::StageTiming *time, size_t *count,
                                          std::string *error) {
       try {
+        // Time the in-memory stages separately, excluding file reads and rendering.
         const auto start = Clock::now();
         const auto input = model->preprocess(image);
         const auto prepared = Clock::now();
@@ -62,12 +64,15 @@ int main(int argc, char **argv) {
       std::cout << yoloe::cli_help();
       return 0;
     }
+    // Check the board and file digests before decoding inputs or creating output.
     auto gate = yoloe::make_preflight(options.model_sha256, options.label_path);
-    gate(options.model); // identity and bytes before image/output or SDK work
+    gate(options.model);
     auto inputs = yoloe::load_cli_inputs(options);
     if (options.save_result) yoloe::create_output_directory(options.output);
+    // Benchmark pipelines own one model per stream, so avoid allocating a demo model first.
     if (options.streams)
       return benchmark(options, inputs.image, gate);
+    // Normal inference needs one prediction, with optional rendering outside the model.
     yoloe::YOLOE task(options.model, options.config, gate);
     auto result = task.predict(inputs.image);
     if (!options.save_result) {

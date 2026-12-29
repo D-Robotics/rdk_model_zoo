@@ -2,7 +2,7 @@
 
 # YOLOE 测试数据
 
-v8s/m/l、11s/m/l、26n/s/m/l/x 共用同一份 PF 词表。普通推理加 `--no-save` 可跳过结果文件。
+v8s/m/l、11s/m/l 和 26n/s/m/l/x 共用一份 PF 词表。可先用桌面样图查看分割效果，再换成自己的场景。
 
 <a id="files"></a>
 ## 文件说明
@@ -21,9 +21,19 @@ v8s/m/l、11s/m/l、26n/s/m/l/x 共用同一份 PF 词表。普通推理加 `--n
 <a id="source-license"></a>
 ## 图片来源与许可
 
-两张输入图来自本仓库 YOLOE 示例，结果图由 S100 在 `office_desk.jpg` 上生成。仓库未单列原始图片的作者及再分发许可。对外使用前请确认图片授权。
+两张输入图来自本仓库的 YOLOE 示例。S100 结果图使用 `office_desk.jpg`。
+
+样图未单列摄影者和再分发许可，对外使用前请确认图片授权。
 
 <a id="run"></a>
 ## 运行入口
 
-按 [Python 指南](../runtime/python/README_cn.md) 或 [C++ 指南](../runtime/cpp/README_cn.md) 选择模型并运行示例。
+按[模型说明](../model/README_cn.md)准备好模型后，在 X5 仓库根目录运行示例。
+
+```bash
+bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant 11s
+```
+
+用 `--test-img` 更换输入，或加 `--no-save` 跳过文件写入。
+
+其他板卡的运行方法见 [Python 指南](../runtime/python/README_cn.md)和 [C++ 指南](../runtime/cpp/README_cn.md)。
