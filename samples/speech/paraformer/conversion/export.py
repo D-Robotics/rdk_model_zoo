@@ -11,10 +11,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from utils.py_utils.assets import sha256_file
-from samples.speech.paraformer.runtime.python.cli import (
+from samples.speech.paraformer.runtime.python.cli import write_json
+from samples.speech.paraformer.runtime.python.spec import (
     LOCAL_DIGESTS,
     VOCABULARY_DIGEST,
-    write_json,
 )
 from samples.speech.paraformer.runtime.python.pipeline import INPUTS, OUTPUTS
 

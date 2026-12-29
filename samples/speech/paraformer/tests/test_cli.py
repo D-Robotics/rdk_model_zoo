@@ -61,7 +61,7 @@ class CliTests(unittest.TestCase):
                 def __init__(self, *args, **kwargs):
                     pass
 
-                def pre_process(self, samples, rate):
+                def preprocess(self, samples, rate):
                     return SimpleNamespace(
                         tensor=np.zeros((1, 400, 560), np.float32),
                         valid_frames=400,
@@ -136,7 +136,7 @@ class CliTests(unittest.TestCase):
 
     def test_full_cli_uses_real_shared_pipeline_with_explicit_sdk_doubles(self):
         from samples.speech.paraformer.tests.test_binding import metadata
-        from samples.speech.paraformer.runtime.python.cli import resolve_selections
+        from samples.speech.paraformer.runtime.python.spec import resolve_selections
         from samples.speech.paraformer.runtime.python import pipeline
 
         original_loader = pipeline.ParaformerPipeline.from_models
@@ -185,7 +185,7 @@ class CliTests(unittest.TestCase):
             def __init__(self, *args, **kwargs):
                 pass
 
-            def pre_process(self, audio, rate):
+            def preprocess(self, audio, rate):
                 return SimpleNamespace(
                     tensor=np.full((1, 400, 560), 0.125, np.float32),
                     valid_frames=2,

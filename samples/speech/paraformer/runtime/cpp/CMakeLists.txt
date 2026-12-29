@@ -2,7 +2,15 @@ cmake_minimum_required(VERSION 3.18)
 project(paraformer_native LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-get_filename_component(PARAFORMER_YOLO_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../vision/ultralytics_yolo/runtime/cpp" ABSOLUTE)
+
+set(RDK_TARGET "s100" CACHE STRING "Paraformer deployment target (s100)")
+set_property(CACHE RDK_TARGET PROPERTY STRINGS s100)
+string(STRIP "${RDK_TARGET}" RDK_TARGET)
+string(TOLOWER "${RDK_TARGET}" RDK_TARGET)
+if(NOT RDK_TARGET STREQUAL "s100")
+  message(FATAL_ERROR "Paraformer requires RDK_TARGET=s100, got '${RDK_TARGET}'")
+endif()
+
 get_filename_component(PARAFORMER_SHARED_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../utils/c_utils" ABSOLUTE)
 option(PARAFORMER_BUILD_TESTS "Build host numerical contract tests" OFF)
 option(PARAFORMER_SANITIZERS "Enable address/undefined sanitizers" OFF)
@@ -40,21 +48,18 @@ if(PARAFORMER_BUILD_SDK)
   find_path(PARAFORMER_UCP_SYS_INCLUDE hb_ucp_sys.h PATHS /usr/include/hobot /usr/hobot/include REQUIRED)
   find_library(PARAFORMER_DNN_LIBRARY dnn PATHS /usr/hobot/lib REQUIRED)
   find_library(PARAFORMER_UCP_LIBRARY hbucp PATHS /usr/hobot/lib REQUIRED)
-  target_sources(paraformer_pipeline PRIVATE "${PARAFORMER_YOLO_CPP}/src/backend.cpp")
-  target_include_directories(paraformer_pipeline PRIVATE "${PARAFORMER_YOLO_CPP}" "${PARAFORMER_YOLO_CPP}/inc" ${PARAFORMER_DNN_INCLUDE} ${PARAFORMER_UCP_INCLUDE} ${PARAFORMER_UCP_SYS_INCLUDE})
+  target_include_directories(paraformer_pipeline PRIVATE ${PARAFORMER_DNN_INCLUDE} ${PARAFORMER_UCP_INCLUDE} ${PARAFORMER_UCP_SYS_INCLUDE})
   target_link_libraries(paraformer_pipeline PRIVATE ${PARAFORMER_DNN_LIBRARY} ${PARAFORMER_UCP_LIBRARY})
   # Explicit compile-time selection only: visible vendor headers alone must
   # never enable SDK bindings in SDK-free builds.
-  target_compile_definitions(paraformer_pipeline PRIVATE PARAFORMER_ENABLE_UCP=1)
+  target_compile_definitions(paraformer_pipeline PRIVATE PARAFORMER_ENABLE_UCP=1 RDK_DNN_STACK_UCP=1)
 endif()
 if(PARAFORMER_BUILD_TESTS)
-  # The fake-SDK suite compiles the model library itself with the declaration-
-  # only fakes deliberately selected, exactly as the board build selects the
-  # real UCP stack.
-  add_executable(test_sdk tests/test_sdk.cc src/pipeline.cpp src/cif.cpp "${PARAFORMER_SHARED_CPP}/platform_identity.cc" "${PARAFORMER_YOLO_CPP}/src/backend.cpp")
-  target_include_directories(test_sdk BEFORE PRIVATE "${PARAFORMER_YOLO_CPP}/test/fake_dnn_io/ucp")
-  target_include_directories(test_sdk PRIVATE inc "${PARAFORMER_SHARED_CPP}" "${PARAFORMER_YOLO_CPP}" "${PARAFORMER_YOLO_CPP}/inc")
-  target_compile_definitions(test_sdk PRIVATE TEST_TENSOR_AWARE_INFER=1 PARAFORMER_ENABLE_UCP=1)
+  # Build the production adapter against local UCP declarations only.
+  add_executable(test_sdk tests/test_sdk.cc src/pipeline.cpp src/cif.cpp
+                 "${PARAFORMER_SHARED_CPP}/platform_identity.cc")
+  target_include_directories(test_sdk PRIVATE tests/fake_sdk inc "${PARAFORMER_SHARED_CPP}")
+  target_compile_definitions(test_sdk PRIVATE PARAFORMER_ENABLE_UCP=1 RDK_DNN_STACK_UCP=1)
   target_compile_options(test_sdk PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffp-contract=off)
   add_test(NAME paraformer_sdk_fixture COMMAND test_sdk)
 endif()

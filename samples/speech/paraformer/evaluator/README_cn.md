@@ -105,8 +105,11 @@ python samples/speech/paraformer/evaluator/main.py \
 每条清单必须包含唯一且不带路径的 `utt_id`、字符串 `text`（允许空参考文本），以及
 1–400 范围内的整数 `feat_length`。预处理清单提供 `feature_file`，可以是相对清单
 目录的路径或绝对路径；可选 `feature_sha256` 和一致的 `original_frames`、`truncated`。
+
 历史条目没有 `feature_file` 时，读取清单旁的 `feats/<utt_id>.npy`。
-未知注释字段按原文保留。每个选中特征必须是有限的 float32 `[1,400,560]` 单个 NPY
+未知注释字段按原文保留。
+
+每个选中特征必须是有限的 float32 `[1,400,560]` 单个 NPY
 数组；缺文件、非有限数值、错误类型、摘要不符、NPZ 或尾随数据都会明确失败。
 
 先校验整个清单，再选择前缀；只打开选中条目的特征文件，并对实际读入字节计算摘要。
@@ -118,7 +121,9 @@ python samples/speech/paraformer/evaluator/main.py \
 
 CER 为 Unicode 字符编辑距离之和除以参考字符总数，`cer` 字段存比例而非百分比。
 同时保留替换、删除、插入次数及逐条错误。不进行空白、大小写或标点归一化；全部
-参考文本为空时 CER 为 null，但插入次数仍有意义。解码删除 `<...>` 特殊 token 和
+参考文本为空时 CER 为 null，但插入次数仍有意义。
+
+解码删除 `<...>` 特殊 token 和
 `@@` 标记，直接拼接，不进行 CTC 重复折叠。CIF 零 token 时输出空文本并跳过 decoder。
 阶段耗时不含前端、模型加载及文件 I/O，不是 BPU 耗时或端到端延迟。
 
@@ -146,6 +151,7 @@ HMCT 仿真使用对应 ONNX 阶段：
 
 同一记录中的 S100 各阶段延迟（ms/条）：Encoder 33.63/33.15、Predictor
 1.44/1.00、CPU CIF 3.41/0.38、Decoder 7.12/6.29（Python/C++ UCP）。
+
 Python HBM pipeline 为 45.61 ms/条、RTF ~0.008，不含 WAV 前处理。
 C++ pipeline 为 40.81 ms；300 条 wall-clock 13.4 s（RTF ~0.007），
 单次模型加载约 1.85 s。
@@ -157,7 +163,7 @@ C++ pipeline 为 40.81 ms；300 条 wall-clock 13.4 s（RTF ~0.007），
 
 各表按发布时的模型、板卡和测量条件列出，不同配置的数据分别保留。
 
-### S100 Python and C++ pipeline latency
+### S100 Python 和 C++ 推理流程延迟
 
 | 阶段 | Python | **C++ UCP** | 加速 |
 |---|---|---|---|
@@ -192,7 +198,11 @@ hrt_model_exec perf --model_file samples/speech/paraformer/model/s100/paraformer
 | Predictor INT16 | **0.67 ms** | 0.35 ms | 1462 |
 | Decoder INT16 | **6.12 ms** | 5.77 ms | 162.8 |
 
-以下汇总对应 AISHELL dev 的 300 条音频、40 位说话人。Python 和 C++ UCP 常驻运行时均复用三个已加载的模型，延迟包含 Encoder、Predictor、CPU CIF 和 Decoder，不含 WAV 前处理。Python wall-clock 为 14.0 秒（46.7 ms/utt，含 NumPy I/O），C++ wall-clock 为 13.4 秒（44.7 ms/utt），一次模型加载约 1.85 秒。`~41 ms` 为三个 BPU perf 延迟的近似总和，不包含 CPU CIF；`~289 MB` 为 HBM 文件的近似总大小，不是进程峰值内存。
+以下汇总对应 AISHELL dev 的 300 条音频、40 位说话人。Python 和 C++ UCP 常驻运行时均复用三个已加载的模型，延迟包含 Encoder、Predictor、CPU CIF 和 Decoder，不含 WAV 前处理。
+
+Python wall-clock 为 14.0 秒（46.7 ms/utt，含 NumPy I/O），C++ wall-clock 为 13.4 秒（44.7 ms/utt），一次模型加载约 1.85 秒。
+
+`~41 ms` 为三个 BPU perf 延迟的近似总和，不包含 CPU CIF；`~289 MB` 为 HBM 文件的近似总大小，不是进程峰值内存。
 
 | 模块 | 量化 | hbm 大小 | 板端 perf 单帧 | Python 常驻 | C++ UCP 常驻 |
 |---|---|---|---|---|---|

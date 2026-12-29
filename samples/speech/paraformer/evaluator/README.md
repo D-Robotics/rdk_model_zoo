@@ -117,8 +117,11 @@ Each manifest entry requires a unique filename-stem `utt_id`, a string `text`
 (empty references are allowed), and integer `feat_length` in 1–400. Prepared entries
 include `feature_file` relative to the manifest directory or absolute, optional
 `feature_sha256`, and optional consistent `original_frames`/`truncated` metadata.
+
 Legacy entries without `feature_file` resolve to `feats/<utt_id>.npy` next to the
-manifest. Unknown annotations are retained in results. Every selected feature must
+manifest. Unknown annotations are retained in results.
+
+Every selected feature must
 be one finite float32 NPY array `[1,400,560]`; missing files, non-finite values,
 incorrect types, hash mismatches, NPZ and trailing bytes fail explicitly.
 
@@ -133,11 +136,11 @@ alias and optional decoder `token_num` output. No positional fallback or implici
 CER is total Unicode character edit distance divided by total reference characters;
 `cer` is a ratio, not a percentage. Substitution/deletion/insertion counts and per-item
 errors are retained. No whitespace, case or punctuation normalization occurs. If every
-reference is empty, CER is null, while insertion counts remain meaningful. Decoding
-removes `<...>` tokens and `@@` markers, concatenates tokens and does not perform CTC
+reference is empty, CER is null, while insertion counts remain meaningful.
+
+Decoding removes `<...>` tokens and `@@` markers, concatenates tokens and does not perform CTC
 repeat collapse. Zero CIF tokens produce empty text and skip decoder execution.
-Stage timings exclude frontend, model loading and file I/O; they are neither BPU nor
-end-to-end latency.
+Stage timings exclude frontend, model loading and file I/O. Use them to compare host execution stages.
 
 <a id="outputs"></a>
 ## Output records

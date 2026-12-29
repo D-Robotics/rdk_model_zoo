@@ -13,7 +13,8 @@ Transcribe Mandarin audio on S100 through the audio frontend, encoder, predictor
 ```text
 python/
 ├── cif.py  # Continuous integrate-and-fire algorithm
-├── cli.py  # Published selection, arguments, manifest/audio records and evidence
+├── cli.py  # Arguments, audio inputs and result files
+├── spec.py  # S100 model profiles and file digests
 ├── frontend.py  # Audio feature preparation
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── pipeline.py  # Stage classes, tensor binding, runners, decoding and composition
@@ -55,7 +56,7 @@ from samples.speech.paraformer.runtime.python.frontend import ParaformerFrontend
 sample = Path("samples/speech/paraformer")
 waveform, sample_rate = sf.read(sample / "test_data/audio/BAC009S0724W0121.wav", dtype="float32")
 frontend = ParaformerFrontend(sample / "model/am.mvn")
-prepared = frontend.pre_process(waveform, sample_rate)
+prepared = frontend.preprocess(waveform, sample_rate)
 print(prepared.tensor.shape, prepared.valid_frames, prepared.original_frames, prepared.truncated)
 PYCODE
 ```
@@ -81,12 +82,11 @@ python samples/speech/paraformer/runtime/python/main.py --target s100 --dry-run
 python samples/speech/paraformer/runtime/python/main.py --preprocess-only --output-dir outputs/paraformer-prepared
 ```
 
-Preparation succeeds with exit code 0, `result.json` status `completed`, two NPY
-feature files and a separate `prepared-manifest.json`; expected valid lengths are
-71 and 78. It does not rewrite `test_data/manifest.json`. The first two commands
-need only the core host dependencies and never load Torch/FunASR/SDK. An explicit
-unsupported target is rejected even in preview/preparation; dry-run with `auto`
-requires `--target s100`. For one input and a different output directory:
+The two preview commands use core host dependencies. With `--target auto`, listing, dry-run and preprocessing select S100. Inference detects the local board.
+
+Successful preparation exits with code 0 and writes `result.json` with status `completed`, two NPY files and a separate `prepared-manifest.json` with valid lengths 71 and 78. The source `test_data/manifest.json` stays unchanged.
+
+To prepare one input in a different output directory, run
 
 ```bash
 # cwd: repository root
@@ -119,7 +119,7 @@ unless explicitly described as relative to the working directory.
 | `--target` | `auto` | auto / x5 / s100 / s100p / s600; only S100 has assets |
 | `--variant` | `null` | Exact converted three-stage profile; omitted uses the historical package |
 | `--list-models` | `false` | List the three model records without execution |
-| `--dry-run` | `false` | Validate selection without loading files/SDK; use explicit target |
+| `--dry-run` | `false` | Validate selection without loading files/SDK; auto selects s100 |
 | `--preprocess-only` | `false` | Run real CPU frontend only; auto declares S100 without board detection |
 | `--manifest` | `null` | JSON list; mutually exclusive with audio-file; effective fallback: `test_data/manifest.json` |
 | `--audio-file` | `null` | One WAV; ID is its filename stem |
@@ -173,9 +173,7 @@ Zero-token output explicitly records decoder bypass with decoder timing null.
 
 Input audio, manifest, CMVN, vocabulary and model bytes are rechecked before
 successful completion. Existing output directories are rejected; interrupted runs
-can contain partial feature files and must not be treated as complete. Use a fresh
-output path rather than overwriting evidence. Read `result.json`, not stdout, as
-machine-readable output; FunASR may print dependency notices on stdout.
+can contain partial feature files and must not be treated as complete. Choose a new output directory. Read machine-readable output from `result.json` because FunASR may print dependency notices on stdout.
 
 <a id="integration-example"></a>
 ### Runnable synthetic pipeline example
@@ -237,24 +235,15 @@ manifest records no publisher hash for it.
 
 ## Publication selection and runtime binding
 
-`cli.py` reads the active S publication manifest.
-`resolve_selections("s100")` returns encoder, predictor and decoder in that order;
-`auto` uses the shared local-board detector. X5, S100P and S600 are rejected because
-there is no corresponding published model set. Selection does not load the SDK,
-connect to a board, download a file or claim that the files already exist.
+`spec.py` reads the S-series manifest. `resolve_selections("s100")` returns the encoder, predictor and decoder in that order. With `auto`, this API detects the local board. Model selection runs independently of the SDK and local model files.
 
-From repository root, this host-safe example prints the three qualified asset IDs
-and an explicit rejection for S100P:
+Run the following example from the repository root to print the three asset IDs.
 
 ```bash
 python - <<'PYCODE'
-from samples.speech.paraformer.runtime.python.cli import resolve_selections
+from samples.speech.paraformer.runtime.python.spec import resolve_selections
 for selection in resolve_selections("s100"):
     print(selection.stage, selection.asset.reference)
-try:
-    resolve_selections("s100p")
-except ValueError as error:
-    print(error)
 PYCODE
 ```
 
@@ -303,7 +292,7 @@ prepared frontend features from the frontend below. The complete CLI is document
 ```python
 import json
 from pathlib import Path
-from samples.speech.paraformer.runtime.python.cli import resolve_selections
+from samples.speech.paraformer.runtime.python.spec import resolve_selections
 from samples.speech.paraformer.runtime.python.pipeline import ParaformerPipeline
 
 # Board-only integration: the model package must already be prepared.
@@ -314,7 +303,7 @@ model = ParaformerPipeline.from_models(resolve_selections("s100"), vocabulary)
 model.set_scheduling_params(priority=7, bpu_cores=[0])
 sample = Path("samples/speech/paraformer")
 waveform, rate = sf.read(sample / "test_data/audio/BAC009S0724W0121.wav", dtype="float32")
-prepared = ParaformerFrontend(sample / "model/am.mvn").pre_process(waveform, rate)
+prepared = ParaformerFrontend(sample / "model/am.mvn").preprocess(waveform, rate)
 result = model.predict(prepared.tensor, prepared.valid_frames)
 print(result.text, prepared.truncated)
 ```
@@ -345,7 +334,7 @@ short input can still fail the upstream feature algorithm; such errors propagate
 No VAD, punctuation restoration, timestamps, streaming or hotword bias is added.
 
 `ParaformerFrontend(cmvn_path, random_seed=191009)` verifies the fixed CMVN before
-loading dependencies. `pre_process(waveform, sample_rate)` returns `PreparedFeatures`:
+loading dependencies. `preprocess(waveform, sample_rate)` returns `PreparedFeatures`:
 
 | Field | Meaning |
 | --- | --- |
@@ -383,17 +372,11 @@ substring fallback in the pipeline. Use this interface to compose the three mode
 | CPU CIF | predictor arrays + valid frame count | float32 acoustic `[1,100,512]`, int32 count `[1]` |
 | Decoder | context, acoustic, count, zero float32 bias `[1,1,512]` | float32 logits `[1,100,8404]` |
 
-`pipeline.py` exposes `pipeline.encoder_stage`, `predictor_stage` and
-`decoder_stage`, each with the `preprocess`, `infer`, `postprocess`
-spellings; the established `pre_process`, `forward`, `post_process` names remain
-as aliases of the same single implementation. Preprocessing
-returns `PreparedInput.tensors` with owned physical arrays. Decoder preparation
-also snapshots the integer token count in `PreparedInput.context`; pass that same
-context to decoder postprocessing. No per-call context is stored on a stage.
-Encoder postprocessing returns owned context, predictor postprocessing returns
-owned `(weights, hidden)`, and decoder postprocessing returns `Decoded(text,
-token_ids, token_count)`. Full shape/type/error contracts live in the method
-docstrings. The explicit example above runs the same stages as `predict`.
+Each of `pipeline.encoder_stage`, `pipeline.predictor_stage` and `pipeline.decoder_stage` exposes `preprocess`, `infer` and `postprocess`. These are the same calls used by `predict`.
+
+- `preprocess` returns owned arrays in `PreparedInput.tensors`. Decoder preparation also saves the integer token count in `PreparedInput.context`. Pass that same context to decoder postprocessing.
+- Encoder postprocessing returns an owned context array. The predictor returns owned `(weights, hidden)` arrays.
+- Decoder postprocessing returns `Decoded(text, token_ids, token_count)`. See the method docstrings for shape, type and error details.
 
 `infer` performs exactly one injected model call and validates/copies raw values;
 it does not apply activation, CIF or decoding. Encoder/predictor postprocessing
@@ -401,15 +384,9 @@ never executes the next model. The pipeline runs CPU CIF between predictor and d
 mutable arrays; the count context is a separate integer.
 Call the stages serially, or use a runner that supports concurrent calls.
 
-Stage failures raise `StageError` (a `ValueError`) with `.stage`, `.operation` and
-the original exception as `__cause__`; CIF errors use stage `cif`/operation
-`integrate`. Operation labels use (`pre_process`,
-`forward`, `post_process`) whichever spelling is called, and appear in CLI failure messages. The CLI failure message retains this attribution. Invalid
-pipeline feature length is rejected before model execution. Timed model calls
-(the `infer` implementations) cover
-raw validation/copy overhead and adapter execution — the timing scope is the
-model-call segment; frontend time is reported as `frontend_ms`, and pre/post,
-model loading and file I/O sit outside the model-call timings.
+The pipeline checks the feature length before execution. A stage failure raises `StageError` (a `ValueError`) with `.stage`, `.operation` and the original exception in `__cause__`. CLI errors identify the stage and method, or `cif` and `integrate` for the CPU bridge.
+
+The `infer` timings include tensor validation, copies and adapter execution. They exclude preprocessing, postprocessing, model loading and file I/O. The report records frontend work separately as `frontend_ms`.
 
 `predict(features, feature_length)` requires finite float32 prepared features and
 an integer valid length 1–400. Shape/dtype/finiteness are checked at every consumed

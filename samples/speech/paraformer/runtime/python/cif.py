@@ -12,15 +12,20 @@ MAX_LABEL_LEN = 100
 
 
 def cif_numpy(alphas, concat5, *, real_T):
-    """Return float32 [1,100,512] embeddings and int32 [1] token count.
+    """Integrate predictor weights, emitting at most one embedding per frame.
 
-    Inputs must be finite float32 [1,401] weights and [1,401,512] hidden
-    states. Weights must be nonnegative. Supply real_T in [0,400] to mask
-    padding at inference, or explicitly None for source-compatible unmasked
-    calibration. More than 100 emitted embeddings are truncated. Inputs
-    are never modified; outputs own their memory. No-fire input returns
-    zeros. This implements the source's one-fire-per-frame algorithm, not
-    arbitrary multi-fire integration for weights exceeding one.
+    Args:
+        alphas: Nonnegative float32 weights [1,401].
+        concat5: Float32 hidden states [1,401,512] in batch/time/channel order.
+        real_T: Valid frames in [0,400], or None for unmasked calibration.
+
+    Returns:
+        Owned float32 [1,100,512] acoustic embeddings and int32 [1] token
+        count, capped at 100. Both are zero when no threshold is crossed.
+
+    Raises:
+        TypeError: Arrays are not float32 or the frame count is not integral.
+        ValueError: Shape, finiteness, weight sign or frame range is invalid.
     """
     for name, value, shape in (
         ("alphas", alphas, (1, 401)),
@@ -43,6 +48,7 @@ def cif_numpy(alphas, concat5, *, real_T):
             )
         if not 0 <= real_T <= 400:
             raise ValueError("real_T must be between 0 and 400")
+    # Mask padding without modifying the caller's predictor outputs.
     alphas = alphas.copy()
     if real_T is not None and real_T < alphas.shape[1]:
         alphas[:, real_T:] = 0.0
@@ -50,6 +56,7 @@ def cif_numpy(alphas, concat5, *, real_T):
     B, T = alphas.shape
     H = concat5.shape[-1]
 
+    # Match the source rounding before detecting integer weight crossings.
     prefix_sum = np.cumsum(alphas.astype(np.float64), axis=1).astype(np.float32)
     prefix_sum_floor = np.floor(prefix_sum)
     disl_ps_floor = np.floor(np.roll(prefix_sum, 1, axis=1))
@@ -78,6 +85,7 @@ def cif_numpy(alphas, concat5, *, real_T):
     shift_batch_idxs[0] = 0
     shift_frames[shift_batch_idxs] = 0
 
+    # Carry each crossing frame's fractional contribution into the next token.
     remains = fires - np.floor(fires)
     remain_frames = remains[fire_idxs][:, None] * concat5[fire_idxs]
     shift_remain_frames = np.roll(remain_frames, 1, axis=0)
@@ -85,6 +93,7 @@ def cif_numpy(alphas, concat5, *, real_T):
 
     frames = frames - shift_frames + shift_remain_frames - remain_frames
 
+    # The decoder consumes a fixed number of slots even for short utterances.
     frame_fires = np.zeros((B, MAX_LABEL_LEN, H), dtype=np.float32)
     indices = np.arange(MAX_LABEL_LEN)[None, :]
     batch_len_clamped = np.clip(batch_len, None, MAX_LABEL_LEN)

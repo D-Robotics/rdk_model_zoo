@@ -40,11 +40,9 @@ conversion/
 <a id="toolchain-targets"></a>
 ## 导出环境与快速开始
 
-使用独立的 Python 3.12 环境。推荐依赖版本组合为 Torch/torchaudio 2.6.0、
-FunASR 1.3.14、NumPy 1.26.4、ONNX 1.17.0、ONNX Runtime 1.20.1、
-protobuf 4.23.0、ModelScope 1.40.1。导出仅用 CPU，不需要板端 SDK、
-ONNX Simplifier 或 OE。架构和前处理配套文件固定；本地 `model.pt` 必须严格
-匹配全部参数，缺失参数不会由随机初始权重代替。
+使用独立的 Python 3.12 环境。推荐使用 Torch/torchaudio 2.6.0、FunASR 1.3.14、NumPy 1.26.4、ONNX 1.17.0、ONNX Runtime 1.20.1、protobuf 4.23.0 和 ModelScope 1.40.1。
+
+导出仅使用 CPU，无需板端 SDK、ONNX Simplifier 或 OE。请使用配套的架构和前处理文件，本地 `model.pt` 必须严格匹配全部参数。
 
 从仓库根目录执行：
 
@@ -120,7 +118,10 @@ python samples/speech/paraformer/conversion/export.py \
 <a id="fixed-graph-contract"></a>
 ## 固定输入尺寸与 ONNX 图处理
 
-Encoder 的 speech 输入为 float32 `[1,400,560]`：16 kHz 音频经 fbank 和 LFR（`m=7,n=6`）处理，**400 个 LFR 帧约对应 24 秒音频**。前端将较短输入补零，将较长输入截断到固定宽度；长录音需要调用方先分段。float32 `bias_embed` 为 `[1,1,512]`，全零表示不用热词。CPU CIF 将 decoder token 序列限制为 `max_label_len=100`；源 CPU 实现约需 1–2 ms，下文常驻运行表采用各自的测量范围。
+Encoder 的 speech 输入为 float32 `[1,400,560]`。16 kHz 音频经过 fbank 和 LFR（`m=7,n=6`）处理后，**400 个 LFR 帧约对应 24 秒音频**。前端对短输入补零，对长输入截断，请提前分段。
+
+- float32 `bias_embed` 形状为 `[1,1,512]`，全零表示不用热词。
+- CPU CIF 将 decoder 序列限制为 `max_label_len=100`。源 CPU 实现约需 1–2 ms，常驻运行的计时范围见[评测说明](../evaluator/README_cn.md#reference-results)。
 
 [源模型图与编译配方](https://github.com/D-Robotics/rdk_model_zoo/blob/d2d2a4e0a898697bdfe5f68a9740a8c7d7cad57d/platforms/s/samples/speech/paraformer/conversion/README_cn.md) 的处理步骤如下：
 
@@ -130,7 +131,11 @@ Encoder 的 speech 输入为 float32 `[1,400,560]`：16 kHz 音频经 fbank 和 
 4. 在 batch=1 条件下将 `/predictor/Gather_output_0` 折为 Constant(1)，消除动态 Tile repeats，再将负 axis 归一化为正 axis。最终 `decoder_only_final.onnx` 为 **1137 个节点**，通过 HBDK4 导出。这些节点数描述的是该源图，不是每次源权重导出的固定要求。
 5. CIF 放在 CPU，decoder 使用 `pre_acoustic_embeds` 作为 graph input。HBDK4 4.7.5 编译路径中，将 CIF 的 `remains.unsqueeze(-1)` 改为 `remains.reshape(-1,1)`。
 
-本目录使用上面的 `export.py` 命令，直接从 Torch 导出各阶段并做数值验证。自定义 ONNX 图可调用 [graph_ops.py](graph_ops.py) 的 `gather_indices_int32`、`topological_sort`、`fold_constant_ranges` 和 `normalize_axes`，接口见下文。`fold_constant_ranges` 只折叠可证明为常量的结果；一次运行探针不足以确定数据相关的 Range。源配方中的 `extract_decoder_predictor.py`、`convert_gather_int64_to_int32.py`、`topsort.py`、`fold_range_ops.py`、`shape_freeze.py` 分别表示上述处理阶段，本目录不提供这些独立脚本。
+使用上面的 `export.py` 命令从 Torch 导出各阶段并校验数值。自定义 ONNX 图可调用 [graph_ops.py](graph_ops.py) 中的 `gather_indices_int32`、`topological_sort`、`fold_constant_ranges` 和 `normalize_axes`。
+
+`fold_constant_ranges` 只折叠可证明为常量的结果。单次运行无法判断依赖输入数据的 Range 是否恒定。
+
+源配方中对应的独立脚本为 `extract_decoder_predictor.py`、`convert_gather_int64_to_int32.py`、`topsort.py`、`fold_range_ops.py` 和 `shape_freeze.py`。本目录使用上述 Python 接口完成相应步骤。
 
 | 编译问题 | 报错 | 图处理 |
 | --- | --- | --- |
@@ -147,13 +152,10 @@ Encoder 的 speech 输入为 float32 `[1,400,560]`：16 kHz 音频经 fbank 和 
 导出后，生成新的独立工作目录。下面以两条自带 WAV 演示操作流程；
 实际量化应提供代表性校准集。
 
-校准数据必须来自真实音频分布。源发布的两条量化失败记录可作对照：
-用 `np.random.randn` 随机数据校准时，INT16 pipeline CER = 100%
-（decoder 全部 argmax 到 `</s>`，FP16 输出全 NaN），根因是随机分布与
-encoder 实际输出范围（约 [-0.4, 0.3]）错位；encoder padding 未按
-`alphas[:, real_T:] = 0` 屏蔽时，FP32 pipeline CER 从 ~5% 升至 44.4%
-（前 N 字正确、其后为垃圾字符），根因是 padding 区产生虚假 CIF fire。
-两处的修复都已内建：校准取自 50 条真实音频，运行时 CIF 按有效帧屏蔽：
+校准请选用有代表性的真实音频，推理时按有效帧数屏蔽填充区。源配方使用 50 条真实语音，原始转换报告说明了这两步对识别结果的影响。
+
+- `np.random.randn` 的 N(0,1) 分布与 encoder 实际输出范围（约 [-0.4, 0.3]）不匹配。使用随机数据校准时，INT16 的 CER 达到 100%，decoder 在所有位置均选中 `</s>`，FP16 输出全为 NaN。
+- 省略 `alphas[:, real_T:] = 0` 时，填充区会额外触发 CIF，在正确前缀后产生多余字符。FP32 的 CER 从约 5% 升至 44.4%。
 
 ```bash
 python samples/speech/paraformer/conversion/prepare.py \
@@ -282,7 +284,9 @@ Python 接口手册见 [S Python API 指南](https://developer.d-robotics.cc/rdk
 
 数值来源：[S100 INT16 转换与性能报告](https://github.com/D-Robotics/rdk_model_zoo/blob/d2d2a4e0a898697bdfe5f68a9740a8c7d7cad57d/platforms/s/samples/speech/paraformer/conversion/README_cn.md)。下列模型尺寸、编译器静态估算与板端测量对应同一配方，计时范围分别说明。
 
-配置为 S100 `nash-e`、全节点 INT16、max 校准、`O2`、latency 模式、`core_num: 1`、`jobs: 32`，公共配置使用 `cache_mode: disable`。校准使用 50 条真实音频的 fbank+LFR 特征；Predictor 使用 Encoder 的 FP32 输出，Decoder 使用完整 FP32 pipeline 生成的四路真实输入。静态延迟和 FPS 为编译估算，DDR 与内存大小沿用报告的统计口径。
+配置为 S100 `nash-e`、全节点 INT16、max 校准、`O2`、latency 模式、`core_num: 1`、`jobs: 32`，公共配置使用 `cache_mode: disable`。
+
+校准使用 50 条真实音频的 fbank+LFR 特征。Predictor 使用 Encoder 的 FP32 输出，Decoder 使用完整 FP32 流程生成的四路输入。静态延迟和 FPS 为编译估算，DDR 与内存大小沿用报告的统计口径。
 
 #### Encoder
 
@@ -324,9 +328,7 @@ Python 接口手册见 [S Python API 指南](https://developer.d-robotics.cc/rdk
 | predictor | `predictor/predictor_int16.hbm` | `predictor/predictor_int16_ptq_model.onnx` |
 | decoder | `decoder/decoder_int16.hbm` | `decoder/decoder_int16_ptq_model.onnx` |
 
-即使三个非空 HBM 都生成且退出码为零，编译报告仍记 **`compiled_unverified`**，
-直到[验证](#validation)中的板端/SDK 检查通过。不会自动发布、改名成官方资产
-或拷入运行时模型目录。没有 PTQ ONNX 时在报告中明确记录缺失。
+确认编译退出码均为零，三个 HBM 文件均非空，再按[验证](#validation)说明使用匹配的 SDK 在板端检查。生成文件按上表名称保存在编译目录中。报告会记录各阶段是否生成可选的 PTQ ONNX。
 
 ## 固定部署语义
 
@@ -352,7 +354,7 @@ ONNX Reshape，供编译器处理。
 
 所有函数接收内存中的 ONNX `ModelProto`，在副本上处理并返回新模型，
 不读写文件、不下载内容、不调用 OE。失败时抛出异常，不修改调用者的模型。
-当前支持普通的平面张量图，显式拒绝嵌套控制流；常量求值器不支持稀疏初始化器
+请使用不含嵌套控制流的平面张量图；常量求值器不支持稀疏初始化器
 和自定义 domain 算子。
 
 | 函数 | 行为及拒绝条件 |
@@ -408,23 +410,26 @@ print("Gather-only rewrite validated; input model preserved")
 <a id="known-gaps"></a>
 ## 补充准备
 
-- HMCT/OE 编译在 OE 工具链环境中按[编译](#compile)执行；生成的 HBM 在
-  [验证](#validation)中的板端/SDK 检查通过前保持 `compiled_unverified` 状态。
+- 在 OE 工具链环境中完成[编译](#compile)，然后在 S100 上[验证](#validation)三个 HBM。
 - 数值导出检查使用真实 encoder 生成的 context（零/随机特征及两条真实音频特征）。
   任意随机隐藏向量会产生明显更大的 Torch/ONNX Runtime 差异，不满足导出容差；
   检查定义在真实特征 context 上。
 - 两条语音的校准准备只是流程示例；实际量化应提供代表性的 16 kHz WAV 集合。
 
-## Explicit O1 conversion-only profile
+## S100 O1 转换配方
 
-The new S100 profile uses the same complete trained8404-class contextual Paraformer source, fixed encoder/predictor/decoder graphs and50 real Mandarin MInDS14 training WAVs. Export gates compare all stage outputs against the exact source PyTorch model; connected host inference checks real frontend→three ONNX stages→masked CPU CIF→greedy text against the complete source pipeline on three real utterances and seed42 random features. These are host reference checks, not CER. MInDS14 calibration is telephone/e-banking speech and does not establish general ASR accuracy.
+S100 O1 配方使用已训练的 8,404 类上下文 Paraformer 模型及固定的编码器、预测器和解码器计算图。校准数据来自 MInDS14 训练集的 50 条普通话 WAV 录音，内容以电话银行业务为主。
 
-Use a new workspace to select backend O1 explicitly; the historical default remains O2. The recorded choice, all effective YAMLs, graph and calibration files are checked again before compilation.
+先将各阶段导出结果与原始 PyTorch 模型逐项对比。再使用三条真实语音和随机种子为 42 的特征，在主机上对比完整流程，包括音频前端、三个 ONNX 阶段、按有效帧屏蔽的 CPU CIF 和贪心解码。CER 需另用有标注的语音评测。
+
+新建工作目录并传入 `--optimize-level O1` 覆盖默认的 O2。编译前，工具会检查所选优化级别、生效的 YAML 配置、计算图和校准文件。
 
 ```bash
 python3 -m samples.speech.paraformer.conversion.prepare --export-dir /path/to/checked-export --wav-dir /path/to/50-real-wavs --output-dir /path/to/new/o1-workspace --sample-count 50 --threads 2 --jobs 4 --optimize-level O1
-# Exact cached S SDK3.7.0 CPU container, 4 CPU budget / 28GiB limit:
+# S SDK 3.7.0 CPU 容器，4 个 CPU，内存上限 28 GiB
 python3 -m samples.speech.paraformer.conversion.compile --workspace /path/to/new/o1-workspace --output-dir /path/to/new/o1-build
 ```
 
-The long-running original O2 attempt is preserved as superseded, not a failed model. The O1 attempt performs fresh PTQ and does not reuse its BC. Actual tools are hb_compile3.5.3/HMCT2.6.5/HBDK4.7.5, INT16, one BPU core, four compiler jobs. All three accepted HBM interfaces, source/config/recipe hashes, full original NodeInfo/OE, tokens/CMVN/config and connected source evidence must be present before publication. A single encoder HBM is not the ASR package. Board smoke, CER, Runtime1/2 and C++1/2 remain `not-run`.
+O1 在独立工作目录中重新执行训练后量化（PTQ），与 O2 的字节码分开保存。配方使用 hb_compile 3.5.3、HMCT 2.6.5、HBDK 4.7.5、INT16、单个 BPU 核心和四个编译任务。
+
+请一并检查三个 HBM 的接口，并随模型包保留源文件、配置及配方的哈希值、原始 NodeInfo 和 OE 报告、词表、CMVN、模型配置及完整流程对比结果。
