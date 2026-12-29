@@ -42,7 +42,6 @@ FIXTURES = SAMPLE / "tests" / "fixtures"
 CPP = SAMPLE / "tests" / "cpp"
 RUNTIME_INC = SAMPLE / "runtime" / "cpp" / "inc"
 RUNTIME_SRC = SAMPLE / "runtime" / "cpp" / "src"
-BYTETRACK = ROOT / "samples" / "vision" / "bytetrack" / "runtime" / "cpp"
 
 
 def _write(path: Path, array: np.ndarray) -> None:
@@ -224,14 +223,14 @@ def compile_harness(build_dir: Path) -> Path:
     sources = [
         str(CPP / "host_checks.cpp"),
         str(RUNTIME_SRC / "detect.cpp"),
-        str(BYTETRACK / "src" / "tracking.cpp"),
-        str(BYTETRACK / "src" / "lapjv.cpp"),
-        str(BYTETRACK / "src" / "parallel.cpp"),
+        str(RUNTIME_SRC / "tracking.cpp"),
+        str(RUNTIME_SRC / "lapjv.cpp"),
+        str(RUNTIME_SRC / "parallel.cpp"),
     ]
     cmd = [
         compiler, "-std=c++17", "-O2", "-ffp-contract=off", "-pthread",
         "-Wall", "-Wextra", "-Wno-unused-parameter",
-        f"-I{RUNTIME_INC}", f"-I{BYTETRACK / 'inc'}",
+        f"-I{RUNTIME_INC}",
         *sources, "-o", str(binary),
     ]
     subprocess.run(cmd, check=True,

@@ -21,5 +21,5 @@ Install the target's pair under `model/<target>/` (see the [model guide](../mode
 ```bash
 python3 samples/vision/fasterrcnn/runtime/python/main.py --target x5
 ```
-The default output is `test_data/result.jpg` in this Sample. For person video tracking, use `samples/vision/bytetrack/test_data/track_test.mp4` with `--video`.
+The default output is `test_data/result.jpg` in this Sample. For person video tracking, use [`people.mp4`](../evaluator/README.md#dataset) with `--video`.
 

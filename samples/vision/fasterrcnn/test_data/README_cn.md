@@ -21,5 +21,5 @@ bus.jpg  # 检测输入
 ```bash
 python3 samples/vision/fasterrcnn/runtime/python/main.py --target x5
 ```
-默认输出为本 Sample 的 `test_data/result.jpg`。行人视频可使用 `samples/vision/bytetrack/test_data/track_test.mp4`，通过 `--video` 指定。
+默认输出为本 Sample 的 `test_data/result.jpg`。行人视频可使用 [`people.mp4`](../evaluator/README_cn.md#dataset)，通过 `--video` 指定。
 

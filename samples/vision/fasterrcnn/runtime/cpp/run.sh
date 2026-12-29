@@ -34,7 +34,7 @@ if [[ "${1:-}" == "--" ]]; then
 fi
 
 BUILD_DIR="$SCRIPT_DIR/build/$TARGET"
-cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR" -DFRCNN_TARGET="$TARGET" \
+cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR" -DRDK_TARGET="$TARGET" \
   -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build "$BUILD_DIR" --target fasterrcnn -j >/dev/null
 

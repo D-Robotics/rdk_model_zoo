@@ -13,7 +13,7 @@
 //
 // Host builds (no board SDK) keep the model-free paths: help, --list-models
 // and --dry-run. Image and video inference require a board target build
-// (FRCNN_TARGET x5/s100/s100p/s600), exactly like the Python runtime
+// (RDK_TARGET x5/s100/s100p/s600), exactly like the Python runtime
 // requires the board SDK.
 
 #include <cstdint>

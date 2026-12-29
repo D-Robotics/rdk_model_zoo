@@ -63,7 +63,7 @@ const char* next_arg(int& i, int argc, char** argv, const std::string& name) {
   return argv[++i];
 }
 
-/// Numeric option parsing (mirrors the bytetrack CLI's rules): one finite
+/// Numeric option parsing: one finite
 /// number fully consumed; integers must be whole; NaN/Inf are rejected
 /// before any cast. Semantic range checks live where the meaning lives.
 template <typename T>
@@ -296,7 +296,7 @@ CliOptions parse_cli(int argc, char** argv) {
 #if !defined(FRCNN_BOARD)
   if (opt.track || !opt.video_path.empty())
     bad("image and video inference require a board target build "
-        "(FRCNN_TARGET x5, s100, s100p or s600); this host build supports "
+        "(RDK_TARGET x5, s100, s100p or s600); this host build supports "
         "--list-models and --dry-run only");
 #endif
   return opt;
@@ -760,7 +760,7 @@ std::string video_report_json(const std::string& asset_id, const HashReport& has
   out += ", \"resets\": " + std::to_string(s.resets) + ", \"records_path\": ";
   json_string_or_null(out, s.records_path);
   out += ", \"result_path\": ";
-  json_string(out, s.result_path);
+  json_string_or_null(out, s.result_path);
   out += "}";
   return out;
 }

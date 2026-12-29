@@ -1,3 +1,5 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """Single-platform converted pairs retain their exact download/runtime identity."""
 import contextlib
 import io
