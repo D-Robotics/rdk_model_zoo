@@ -112,6 +112,7 @@ Nv12Input to_nv12(const cv::Mat &pixels) {
   input.y.resize(640 * 640);
   input.uv.resize(320 * 640);
   const auto *y = i420.ptr<uint8_t>();
+  // Interleave the two quarter-size I420 chroma planes into NV12 UV pairs.
   yolo::i420_to_split_nv12(y, y + 640 * 640, y + 640 * 640 + 320 * 320, 640,
                            640, input.y.data(), 640, input.uv.data(), 640);
   return input;
@@ -196,6 +197,7 @@ restore_e26_masks(const std::vector<RawDetection> &candidates,
     for (float value : candidate.coefficients)
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite mask coefficient");
+    // Project the 32 prototype channels to one logit per pixel before resizing.
     for (int y = 0; y < 160; ++y)
       for (int x = 0; x < 160; ++x) {
         float sum = 0;
@@ -345,6 +347,7 @@ float candidate_iou(const RawDetection &a, const RawDetection &b) {
 
 std::vector<RawDetection> nms_e11(const std::vector<RawDetection> &candidates,
                                   float threshold) {
+  // Group by class before suppression so overlapping objects can have different labels.
   std::map<int, std::vector<size_t>> classes;
   for (size_t i = 0; i < candidates.size(); ++i)
     classes[candidates[i].label].push_back(i);
@@ -434,6 +437,7 @@ decode_e11(const std::array<std::vector<float>, 10> &outputs,
       RawDetection detection;
       detection.label = label;
       detection.score = yolo::sigmoid(cls[label]);
+      // PF11 stores four 16-bin distributions. Their expectations are in grid units.
       float distances[4];
       const float *bins = outputs[3 * scale + 1].data() +
                           static_cast<size_t>(anchor) * 64;
@@ -526,6 +530,7 @@ std::vector<RawDetection> decode(const std::vector<Tensor> &tensors,
       return a.anchor < b.anchor;
     return a.label < b.label;
   };
+  // PF26 ranks all scales together. Expand labels only for the top anchors.
   const size_t anchor_count = std::min<size_t>(max_det, anchors.size());
   std::partial_sort(anchors.begin(), anchors.begin() + anchor_count,
                     anchors.end(), order);
@@ -567,6 +572,7 @@ std::vector<RawDetection> decode(const std::vector<Tensor> &tensors,
     const float y = candidate.anchor / grid + 0.5f;
     const auto &box = tensors[3 * candidate.scale + 1];
     RawDetection detection;
+    // Direct LTRB offsets start at the cell center. Apply stride once to get canvas pixels.
     detection.box = {(x - box.at(candidate.anchor, 0)) * stride,
                      (y - box.at(candidate.anchor, 1)) * stride,
                      (x + box.at(candidate.anchor, 2)) * stride,
@@ -921,6 +927,7 @@ Protocol SdkRunner::protocol() const { return impl_->family; }
 bool SdkRunner::full_masks() const { return impl_->full_masks; }
 bool SdkRunner::full_range_nv12() const { return impl_->full_range; }
 Heads SdkRunner::infer(const Nv12Input &input) {
+  // Upload packed X5 or split S planes and clean input caches before BPU access.
   if (!impl_->input.upload_planes(impl_->plan, input.y.data(), input.y.size(),
                                   input.uv.data(), input.uv.size()))
     throw std::invalid_argument(
@@ -928,6 +935,7 @@ Heads SdkRunner::infer(const Nv12Input &input) {
   checked(yolo::infer_sync(impl_->output.tensors(), impl_->input.tensors(),
                            impl_->input.input_count(), impl_->model),
           "Inference");
+  // Read valid cells using physical strides, then reorder heads for the decoder.
   auto physical = impl_->output.read_with(copy_head);
   Heads result;
   for (size_t i = 0; i < result.size(); ++i)

@@ -57,6 +57,7 @@ CliOptions parse_cli(int argc, char **argv) {
       "--test-img",  "--label-file",  "--output",     "--score-thres",
       "--nms-thres", "--resize-type", "--max-det",
       "--pipeline-streams", "--runtime-source-sha256"};
+  // Track every key so repeated switches cannot silently override the launcher.
   std::map<std::string, std::string> args;
   for (int i = 1; i < argc; ++i) {
     std::string key = argv[i];
@@ -93,6 +94,7 @@ CliOptions parse_cli(int argc, char **argv) {
   std::transform(options.model_sha256.begin(), options.model_sha256.end(),
                  options.model_sha256.begin(),
                  [](unsigned char c) { return std::tolower(c); });
+  // The 26 family uses direct boxes. Only S-series DFL masks need opening by default.
   options.config.protocol =
       options.model.variant.rfind("26", 0) == 0 ? Protocol::E26 : Protocol::E11;
   options.config.do_morph = options.config.protocol == Protocol::E11 &&
@@ -108,6 +110,7 @@ CliOptions parse_cli(int argc, char **argv) {
     options.config.resize_type = integer(args["--resize-type"]);
   if (args.count("--max-det"))
     options.config.max_det = integer(args["--max-det"]);
+  // Bind stream timings to the source digest used to build this binary.
   if (args.count("--pipeline-streams") || args.count("--runtime-source-sha256")) {
     const auto streams = args["--pipeline-streams"];
     options.source_sha256 = args["--runtime-source-sha256"];
@@ -200,6 +203,7 @@ void validate_result(const Instance &item, const cv::Mat &image,
 }
 } // namespace
 CliInputs load_cli_inputs(const CliOptions &options) {
+  // Hash the same encoded bytes that will be decoded into pixels and ordered labels.
   auto encoded = bytes(options.image_path), labels = bytes(options.label_path);
   CliInputs result;
   result.image_sha256 = rdk::sha256_hex(encoded.data(), encoded.size());
@@ -235,6 +239,7 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
       !fs::is_directory(output) || !fs::is_empty(output))
     throw std::invalid_argument(
         "Expected valid inputs and an empty new output directory");
+  // Check every mask against its image or ROI bounds before creating any PNGs.
   const bool full = options.model.target == "x5" &&
                     options.config.protocol == Protocol::E11;
   for (const auto &item : result)
@@ -291,6 +296,7 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
       std::ostringstream name;
       name << "masks/" << std::setw(6) << std::setfill('0') << i << ".png";
       mask_name = name.str();
+      // Scale the binary mask for PNG display while keeping 0/1 values for blending.
       write_image(output / mask_name, item.mask * 255);
       auto view = full ? canvas : canvas(cv::Rect(x, y, item.mask.cols, item.mask.rows));
       cv::Mat mixed;
