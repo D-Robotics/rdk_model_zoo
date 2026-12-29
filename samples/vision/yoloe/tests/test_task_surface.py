@@ -63,10 +63,12 @@ raise SystemExit(main(sys.argv[1:]))
             self.assertFalse((runtime / name).exists(), f"{name} must be folded into yoloe.py")
 
     def test_config_module_stays_shared_with_the_native_launcher(self):
-        # The C++ launcher imports Config/validate_config from config.py; the
-        # merge must not move that shared surface.
-        self.assertTrue((SAMPLE / "runtime/python/yoloe.py").exists())
-        from samples.vision.yoloe.runtime.python.cli import Config, validate_config  # noqa: F401
+        from samples.vision.yoloe.runtime.cpp import launcher
+        from samples.vision.yoloe.runtime.python import spec, yoloe
+
+        self.assertIs(launcher.Config, spec.Config)
+        self.assertIs(yoloe.Config, spec.Config)
+        self.assertIs(launcher.validate_config, spec.validate_config)
 
     def test_main_does_not_assemble_the_sdk_runner_itself(self):
         import ast

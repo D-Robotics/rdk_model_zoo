@@ -14,7 +14,6 @@ v8s/m/l、11s/m/l 和 26n/s/m/l/x 共用一份 PF 词表。可先用桌面样图
 | `classes.names` | 4585 个类别，按模型类别 ID 顺序排列 |
 | `source_s11_result_figure.jpg` | S100 量化 YOLOE-11s PF 模型在 `office_desk.jpg` 上的示例结果图 |
 | `source_s26_result_figure.jpg` | S100 量化 YOLOE-26n PF 模型在 `office_desk.jpg` 上的示例结果图 |
-| `result.jpg` | 示例运行时写入的输出 |
 
 评估需使用带标注的数据集；标定请使用代表性场景图片。
 
@@ -34,6 +33,6 @@ v8s/m/l、11s/m/l 和 26n/s/m/l/x 共用一份 PF 词表。可先用桌面样图
 bash samples/vision/yoloe/runtime/python/run.sh --target x5 --variant 11s
 ```
 
-用 `--test-img` 更换输入，或加 `--no-save` 跳过文件写入。
+默认叠加图位于 `samples/vision/yoloe/outputs/result.jpg`。用 `--test-img` 更换输入，或加 `--no-save` 跳过文件写入。
 
 其他板卡的运行方法见 [Python 指南](../runtime/python/README_cn.md)和 [C++ 指南](../runtime/cpp/README_cn.md)。

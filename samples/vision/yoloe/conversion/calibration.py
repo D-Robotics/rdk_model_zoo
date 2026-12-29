@@ -9,10 +9,10 @@ import cv2
 import numpy as np
 from utils.py_utils.assets import sha256_file
 from utils.py_utils.yoloe26_geometry import letterbox
-from samples.vision.ultralytics_yolo.runtime.python.detect import (
+from samples.vision.yoloe.runtime.python.geometry import (
     resize_with_transform,
 )
-from samples.vision.yoloe.runtime.python.cli import resolve_selection
+from samples.vision.yoloe.runtime.python.spec import resolve_selection
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## C++ inference
 
-Use `run.sh` for single-image detection and segmentation or embed `YOLOE` in an application. The launcher selects the model, checks the board and files, and saves logs and masks. Use `--no-save` for a count only.
+Use `run.sh` for single-image detection and segmentation or embed `Detector` in an application. The launcher selects the model, checks the board and files, and saves logs and masks. Use `--no-save` for a count only.
 
 <a id="directory"></a>
 ## Directory structure
@@ -14,7 +14,14 @@ Use `run.sh` for single-image detection and segmentation or embed `YOLOE` in an 
 cpp/
 ├── tests/  # Host unit tests
 ├── inc/  # Model and CLI headers: detect.hpp, cli.hpp
-├── src/  # detect.cpp, cli.cpp, main.cpp
+├── src/
+│   ├── main.cpp  # Single-image prediction entry
+│   ├── cli.cpp  # Arguments, rendering and stream timing
+│   ├── detect.cpp  # Model stages and decoding
+│   ├── backend.cpp  # Device memory and synchronous inference
+│   ├── backend.hpp  # Private SDK interface
+│   ├── tensor_ops.hpp  # NV12, DFL and tensor strides
+│   └── benchmark.hpp  # Stream synchronization, statistics and reporting
 ├── CMakeLists.txt  # Build configuration
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
@@ -41,7 +48,7 @@ For the [X5 build with ten FLOAT32 heads](../../model/README.md#converted-x5-11s
 <a id="dependencies"></a>
 ## Dependencies
 
-Install a C++17 compiler, CMake 3.20+ and OpenCV C++ core/imgproc/imgcodecs development libraries. Set `OpenCV_DIR` to the installed OpenCV CMake package if discovery fails. Board inference also requires the matching DNN SDK and, for UCP headers, `libhbucp`.
+Install a C++17 compiler, CMake 3.16+ and OpenCV C++ core/imgproc/imgcodecs development libraries. Set `OpenCV_DIR` to the installed OpenCV CMake package if discovery fails. Board inference also requires the matching DNN SDK and, for UCP headers, `libhbucp`.
 
 <a id="build"></a>
 ## Select, build and run
@@ -58,7 +65,7 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target x5 --variant 11s --dry-run
 bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --dry-run
 ```
 
-A dry-run requires an explicit target. Its `executed`, `downloaded` and `runtime_metadata_verified` fields stay false. S11 integer outputs require a local float conversion.
+A dry-run requires an explicit target. The preview shows the selected paths and native arguments. S11 integer outputs require a local float conversion.
 
 - For the original X5 example, run `python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s`.
 - For a local S model, follow the [conversion workflow](../../conversion/README.md). Substitute the actual FLOAT32 NHWC HBM path and its 64-digit hexadecimal SHA-256 below.
@@ -73,9 +80,11 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n \
 - `--build` checks inputs and builds `runtime/cpp/build/<target>/yoloe_demo` in Release mode on the matching board. Omit it to reuse the executable.
 - For a separate build, replace `--build` with `--binary /absolute/path/yoloe_demo`. Use these commands to specify SDK paths.
 
+For manual SDK or CLI builds, set `RDK_TARGET` to `x5`, `s100`, `s100p` or `s600` to match your board. The launcher passes the selected target automatically.
+
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-cli \
-  -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
   -DYOLOE_DNN_INCLUDE_DIR=/path/to/sdk/include \
   -DYOLOE_DNN_LIBRARY=/path/to/sdk/lib/libdnn.so
 cmake --build /tmp/yoloe-board-cli --parallel 2
@@ -138,11 +147,11 @@ The launcher supplies the native arguments. Use separate `--key value` tokens an
 | Module | Responsibility |
 | --- | --- |
 | `launcher.py`, `run.sh` | Publication selection, explicit build, process logs and run records |
-| `src/main.cpp` | CLI orchestration: preflight gate → inputs → `YOLOE` built from model/config/gate → `predict` → saved results |
+| `src/main.cpp` | CLI orchestration: preflight gate → inputs → `Detector` built from model/config/gate → `predict` → saved results |
 | `src/cli.cpp`, `inc/cli.hpp` | Strict option parsing, image/label byte-exact loading, fresh-output policy and report/mask writing |
 | `src/detect.cpp`, `inc/detect.hpp` | The whole YOLOE model in one unit: geometry, NV12 preparation, `bind_heads` role binding, E11/E26 decodes, mask restoration, board/model/vocabulary preflight, the `preprocess`/`infer`/`postprocess`/`predict` stages and the board DNN adapter (compiled with `YOLOE_HAS_SDK`) |
 
-The shared `inc/yolo.hpp` helpers check storage before decoding.
+The private helpers in `src/tensor_ops.hpp` check storage before decoding.
 
 - `nhwc_float_plan` checks unquantized batch-one FLOAT32 NHWC, row and cell strides, and buffer capacity.
 - `copy_float_output` removes padding and rejects nonfinite values.
@@ -158,7 +167,7 @@ The shared `inc/yolo.hpp` helpers check storage before decoding.
 
 Choose E11 (64 box channels) or E26 (4). The adapter checks the family, vocabulary width and complete set of unique roles before allocation.
 
-The shared DNN backend (`inc/backend.hpp` and `src/backend.cpp`) provides `PackedModelOwner`, `Nv12Input`, `TaskOutputs` and synchronous execution. S100/S100P catalog E26 uses symmetric SCALE INT32 heads and INT8 prototypes with checked physical strides and scalar or per-channel scales.
+The private DNN backend (`src/backend.hpp` and `src/backend.cpp`) provides `PackedModelOwner`, `Nv12Input`, `BasicTaskOutputs` and synchronous execution. S100/S100P catalog E26 uses symmetric SCALE INT32 heads and INT8 prototypes with checked physical strides and scalar or per-channel scales.
 
 ## Candidate decoding
 
@@ -193,7 +202,7 @@ Masks own their `CV_8UC1` pixels (`uint8 {0, 1}`). An ROI can have zero width or
 <a id="interface-lifecycle"></a>
 ## Interface and lifetime
 
-`YOLOE` owns a `std::unique_ptr<Runner>`. `YOLOE(SdkModel, Config, SdkPreflight)` creates the board adapter. Inject a matching runner for a custom backend or test.
+`yoloe::YOLOE` is an alias for `yoloe::Detector`. `Detector` owns a `std::unique_ptr<Runner>`. `Detector(SdkModel, Config, SdkPreflight)` creates the board adapter. Inject a matching runner for a custom backend or test.
 
 Construction checks the configuration and protocol and releases the backend on failure. Each backend verifies hardware, model and SDK metadata, then returns ten independent compact FLOAT32 vectors in semantic order.
 
@@ -203,14 +212,14 @@ Construction checks the configuration and protocol and releases the backend on f
 
 Use one model per thread. Keep prepared and raw batches with their originating model, even if another model uses the same protocol. Raw outputs and masks stay valid across predictions.
 
-The following function shows the embedding API; the application supplies the matching backend:
+The application supplies the matching backend in this example.
 
 ```cpp
 #include "detect.hpp"
 yoloe::Result process_image(yoloe::Config config,
                             std::unique_ptr<yoloe::Runner> backend,
                             const cv::Mat& image) {
-    yoloe::YOLOE task(config, std::move(backend));
+    yoloe::Detector task(config, std::move(backend));
     auto prepared = task.preprocess(image);
     auto raw = task.infer(prepared);
     return task.postprocess(raw);
@@ -244,7 +253,7 @@ yoloe::Result process_sdk_image(const cv::Mat& image, yoloe::SdkModel model,
     yoloe::Config config;
     config.protocol = model.variant.rfind("26", 0) == 0 ? yoloe::Protocol::E26
                                                         : yoloe::Protocol::E11;
-    yoloe::YOLOE task(model, config,
+    yoloe::Detector task(model, config,
                       yoloe::make_preflight(expected_model_sha256, label_path));
     return task.predict(image);
 }
@@ -254,7 +263,7 @@ To build the SDK library on a matching board SDK installation:
 
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-lib \
-  -DYOLOE_BUILD_SDK=ON
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_SDK=ON
 cmake --build /tmp/yoloe-board-lib --parallel 4
 ```
 
@@ -292,7 +301,7 @@ outputs/yoloe_cpp/    # Default, override with --output outputs/yoloe_cpp_x5_11s
 ```
 
 - `launch-report.json` records the publication, model kind, expected/observed digests, effective options, binary and output hashes, argv/cwd, UTC times and exit codes. Logs preserve raw stdout/stderr bytes, including non-UTF-8 data.
-- If the manifest lacks a digest, `publisher_checksum_verified` stays false. For local models the publication ID identifies only the architecture.
+- When the manifest omits a checksum, the recorded digest identifies the local file only. For local models the publication ID identifies only the architecture.
 - `result/report.json` uses schema `rdk-model-zoo/yoloe-native-run/v1`. It records target, variant, model/image/vocabulary hashes, image shape, options and instances.
 - Each instance has a zero-based class ID, fixed label, score, original-image `[x1,y1,x2,y2]` box and mask path and shape.
 - PNG masks store 0/255, in-memory masks 0/1. A zero-area ROI keeps its empty axes with `mask: null` and no PNG. Use `annotated.png` for display and the masks for downstream processing.
@@ -303,7 +312,7 @@ On failure, read the logs or the terminal if directory creation failed. Retry wi
 
 Run the Linux binary with the same verified inputs and a fresh output directory. Check [X5 memory limits](../../evaluator/README.md#reference-results) before using two streams.
 
-1. Add `--pipeline-streams 1 --runtime-source-sha256 HEX64`. Use the lowercase SHA-256 of the build source manifest. The binary hashes itself via `/proc/self/exe`.
+1. Add `--pipeline-streams 1` and supply the lowercase SHA-256 of the build source manifest using the companion option shown under “Benchmark only” in `yoloe_demo --help`. The binary hashes itself via `/proc/self/exe`.
 2. Repeat with 2 streams where memory permits. For capped E26 COCO timing, set `--score-thres 0.001 --max-det 100` in both runs.
 3. Read `benchmark.json`. Each stream owns an SDK context and runs three rounds of 20 warmups and 200 timed frames. Throughput uses shared wall time.
 

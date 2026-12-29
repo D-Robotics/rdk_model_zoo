@@ -1,14 +1,4 @@
-"""The readable stage surface (preprocess/infer/postprocess) on the YOLOE task.
-
-These tests pin the accepted readable-runtime contract for ``YOLOE``: the new
-stage names carry the real implementation, the established
-``pre_process``/``forward``/``post_process`` names delegate to them (no second
-implementation), ``predict`` equals the explicit three-step chain carrying this
-image's context, one ``predict`` is exactly one runner call, and consecutive
-different-size images keep their own geometry. All execution uses the injected
-host fixture from ``test_runtime.fake_runtime``; no board SDK is loaded and no
-board inference is claimed.
-"""
+"""Verify the YOLOE stage chain, per-image context and runner lifetime."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -54,17 +44,39 @@ class YoloEReadableStageTests(unittest.TestCase):
                 self.assertEqual(staged.mask_layout, predicted.mask_layout)
                 self.assertGreater(len(predicted.boxes), 0)
 
-    def test_legacy_stage_names_delegate_to_the_new_methods(self):
-        task, _ = _task("x5", "11s")
-        image = np.zeros((320, 640, 3), np.uint8)
-        with mock.patch.object(task, "preprocess", wraps=task.preprocess) as pre, \
-                mock.patch.object(task, "infer", wraps=task.infer) as infer, \
-                mock.patch.object(task, "postprocess", wraps=task.postprocess) as post:
-            prepared = task.pre_process(image)
-            task.post_process(task.forward(prepared), prepared.context)
-        pre.assert_called_once()
-        infer.assert_called_once()
-        post.assert_called_once()
+    def test_context_closes_runner_once_even_on_error(self):
+        task, runtime = _task("x5", "11s")
+        runtime.close = mock.Mock()
+        with self.assertRaisesRegex(ValueError, "nonempty"):
+            with task as model:
+                model.predict(np.empty((0, 0, 3), np.uint8))
+        task.close()
+        runtime.close.assert_called_once_with()
+        with self.assertRaisesRegex(RuntimeError, "closed"):
+            task.predict(np.zeros((32, 32, 3), np.uint8))
+
+    def test_session_is_the_sole_owner_when_it_provides_close(self):
+        selection = resolve_selection("x5")
+        runtime, _ = fake_runtime(selection)
+        runtime.close = mock.Mock()
+        session = SimpleNamespace(load=mock.Mock(), runtime=runtime, close=mock.Mock())
+        with mock.patch("utils.py_utils.platforms.require_execution_target"), \
+                mock.patch("samples.vision.yoloe.runtime.python.yoloe.verify_asset_file"), \
+                mock.patch("utils.py_utils.runtime.RuntimeSession", return_value=session):
+            with YOLOE(selection) as model:
+                runner = model.runner
+        session.close.assert_called_once_with()
+        runtime.close.assert_not_called()
+        self.assertIsNone(runner.session)
+        self.assertIsNone(runner.model)
+
+    def test_invalid_metadata_closes_unbound_runtime(self):
+        selection = resolve_selection("x5")
+        runtime = SimpleNamespace(model_names=[], close=mock.Mock())
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            build_runner(selection, runtime_loader=lambda: SimpleNamespace(
+                HB_HBMRuntime=lambda path: runtime))
+        runtime.close.assert_called_once_with()
 
     def test_predict_executes_the_runner_exactly_once(self):
         for target, variant in _TASKS:

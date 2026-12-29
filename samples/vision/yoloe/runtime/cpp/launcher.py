@@ -18,8 +18,8 @@ if str(ROOT) not in sys.path:
 from utils.py_utils.assets import sha256_file, verify_asset_file
 from utils.py_utils.platforms import require_execution_target
 from samples.vision.yoloe.model.vocabulary import LABELS_SHA256
-from samples.vision.yoloe.runtime.python.cli import Config, validate_config
-from samples.vision.yoloe.runtime.python.cli import (
+from samples.vision.yoloe.runtime.python.spec import Config, validate_config
+from samples.vision.yoloe.runtime.python.spec import (
     SAMPLE_DIR,
     list_models,
     resolve_selection,
@@ -81,6 +81,7 @@ def build_parser():
 
 
 def native_command(args, selection, binary, result_dir, digest):
+    # Resolve paths before launching the binary from the repository root.
     command = [
         str(binary),
         "--target",
@@ -119,6 +120,7 @@ def native_command(args, selection, binary, result_dir, digest):
 def write_record(output, record):
     if output is None:
         return
+    # Replace atomically so readers always see a complete launch record.
     temporary = output / "launch-report.json.tmp"
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(output / "launch-report.json")
@@ -147,6 +149,7 @@ def run_logged(command, name, output, record):
             finished_utc=datetime.now(timezone.utc).isoformat(),
         )
         raise
+    # Preserve raw SDK output even when device logs contain non-UTF-8 bytes.
     stdout = (
         result.stdout.encode("utf-8")
         if isinstance(result.stdout, str)
@@ -177,6 +180,7 @@ def verify_result(result_dir, record):
     report = json.loads(path.read_text())
     if not isinstance(report, dict):
         raise ValueError("Native report must be a JSON object")
+    # A successful exit alone cannot identify the model or input used.
     expected = {
         "schema": "rdk-model-zoo/yoloe-native-run/v1",
         "execution_backend": "native-sdk",
@@ -208,6 +212,7 @@ def verify_result(result_dir, record):
             raise ValueError("Invalid native instance record")
         if item.get("mask") is not None:
             names.append(item["mask"])
+    # Only hash artifacts that remain inside the new result directory.
     hashes = {}
     for name in names:
         if (
@@ -270,6 +275,7 @@ def main(argv=None):
             not args.multi_label,
         )
         validate_config(selection, config)
+        # Separate CMake caches keep each board paired with its own DNN stack.
         build_dir = CPP / "build" / selection.target
         binary = (
             args.binary.expanduser().resolve()
@@ -320,6 +326,7 @@ def main(argv=None):
             raise ValueError(
                 "Published S YOLOE outputs are quantized; prepare and identify a local floating-output model first"
             )
+        # Host previews stop above this point, before board access or builds.
         record["detected_target"] = require_execution_target(selection.target)
         if selection.local_float:
             digest = sha256_file(selection.model_path)
@@ -378,6 +385,7 @@ def main(argv=None):
                         "-B",
                         str(build_dir),
                         "-DCMAKE_BUILD_TYPE=Release",
+                        f"-DRDK_TARGET={selection.target}",
                         "-DYOLOE_BUILD_CLI=ON",
                         "-DYOLOE_BUILD_TESTS=OFF",
                         "-DYOLOE_SANITIZERS=OFF",

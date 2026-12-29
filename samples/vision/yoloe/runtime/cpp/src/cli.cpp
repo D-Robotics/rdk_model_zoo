@@ -6,6 +6,7 @@
 // annotated report/mask writer.
 
 #include "cli.hpp"
+#include "benchmark.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -336,5 +337,50 @@ void save_cli_outputs(const CliOptions &options, const CliInputs &inputs,
   if (!file)
     throw std::runtime_error("Cannot write result report");
   fs::rename(temporary, output / "report.json");
+}
+
+int run_benchmark_mode(const CliOptions &cli, const cv::Mat &image,
+                       const SdkPreflight &gate) {
+  using Clock = std::chrono::steady_clock;
+  using Ms = std::chrono::duration<double, std::milli>;
+  if (cli.streams != 1 && cli.streams != 2)
+    throw std::invalid_argument("Expected one or two benchmark streams");
+  cv::setNumThreads(cv::getNumberOfCPUs());
+  auto options = benchmark::configure_benchmark(cli, rdk::sha256_file("/proc/self/exe"));
+  options.online_cpu_threads = cv::getNumberOfCPUs();
+  options.opencv_threads = cv::getNumThreads();
+  // Each stream needs its own SDK buffers. Only the decoded input image is shared.
+  std::vector<benchmark::BenchmarkPipeline> streams;
+  for (int i = 0; i < cli.streams; ++i) {
+    auto model = std::make_shared<Detector>(cli.model, cli.config, gate);
+    streams.emplace_back([&image, model](benchmark::StageTiming *time, size_t *count,
+                                         std::string *error) {
+      try {
+        // Time the in-memory stages separately, excluding file reads and rendering.
+        const auto start = Clock::now();
+        const auto input = model->preprocess(image);
+        const auto prepared = Clock::now();
+        const auto raw = model->infer(input);
+        const auto inferred = Clock::now();
+        const auto result = model->postprocess(raw);
+        const auto end = Clock::now();
+        *count = result.size();
+        time->preprocess_ms = Ms(prepared - start).count();
+        time->runtime_ms = Ms(inferred - prepared).count();
+        time->postprocess_ms = Ms(end - inferred).count();
+        time->end_to_end_ms = Ms(end - start).count();
+        return true;
+      } catch (const std::exception &e) {
+        *error = e.what();
+        return false;
+      }
+    });
+  }
+  size_t count = 0;
+  std::string error;
+  benchmark::StageTiming first{};
+  if (!streams.front()(&first, &count, &error))
+    throw std::runtime_error(error);
+  return benchmark::run_benchmark(streams, options, count) ? 0 : 1;
 }
 } // namespace yoloe

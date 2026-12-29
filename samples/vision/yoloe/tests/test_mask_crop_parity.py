@@ -8,7 +8,7 @@ from unittest import mock
 import numpy as np
 
 from samples.vision.yoloe.runtime.python import yoloe as yoloe_runtime
-from samples.vision.ultralytics_yolo.runtime.python.detect import ImageTransform
+from samples.vision.yoloe.runtime.python.geometry import ImageTransform
 
 
 def _padding_transform():

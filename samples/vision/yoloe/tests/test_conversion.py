@@ -14,7 +14,7 @@ import cv2
 from samples.vision.yoloe.conversion.prepare import prepare_conversion
 from samples.vision.yoloe.conversion.calibration import calibration_tensor
 from utils.py_utils.yoloe26_geometry import prepare_rgb
-from samples.vision.ultralytics_yolo.runtime.python.detect import (
+from samples.vision.yoloe.runtime.python.geometry import (
     resize_with_transform,
 )
 

@@ -123,17 +123,17 @@ class RuntimeTests(unittest.TestCase):
     def test_converted_x5_exact_identity_and_full_float_binding(self):
         from dataclasses import replace
         from utils.py_utils.assets import Asset
-        from samples.vision.yoloe.runtime.python import cli
+        from samples.vision.yoloe.runtime.python import spec
 
-        name, (variant, digest) = next(iter(cli.CONVERTED_X5.items()))
+        name, (variant, digest) = next(iter(spec.CONVERTED_X5.items()))
         asset = Asset("x5", "yoloe", name, "bin", None, digest)
-        original = cli.list_assets
+        original = spec.list_assets
 
         def assets(group, sample):
             rows = tuple(a for a in original(group, sample) if a.filename != name)
             return rows + (asset,) if (group, sample) == ("x5", "yoloe") else rows
 
-        with patch.object(cli, "list_assets", side_effect=assets):
+        with patch.object(spec, "list_assets", side_effect=assets):
             selected = resolve_selection("x5", variant=variant)
             self.assertEqual(resolve_selection("x5").variant, "11s")
             self.assertEqual(resolve_selection("x5", asset_id=asset.reference), selected)
@@ -278,7 +278,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_dfl_ties_and_exact_iou_boundary(self):
         from samples.vision.yoloe.runtime.python.yoloe import _visible_dfl
-        from samples.vision.ultralytics_yolo.runtime.python.detect import resize_with_transform
+        from samples.vision.yoloe.runtime.python.geometry import resize_with_transform
 
         _, transform = resize_with_transform(np.zeros((640, 640, 3), np.uint8), (640, 640), 1)
         boxes = np.array([[0, 0, 3, 2], [0, 0, 3, 2], [1, 0, 4, 2]], np.float32)
@@ -287,7 +287,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_dfl_limit_after_nms(self):
         from samples.vision.yoloe.runtime.python.yoloe import _visible_dfl
-        from samples.vision.ultralytics_yolo.runtime.python.detect import resize_with_transform
+        from samples.vision.yoloe.runtime.python.geometry import resize_with_transform
 
         _, transform = resize_with_transform(np.zeros((640, 640, 3), np.uint8), (640, 640), 1)
         boxes = np.tile([1, 2, 3, 4], (301, 1)).astype(np.float32)
@@ -352,6 +352,7 @@ class RuntimeTests(unittest.TestCase):
         ):
             self.assertEqual(main.main(["--target", "x5"]), 0)
             save.assert_called_once()
+            self.assertEqual(Path(save.call_args.args[0]), ROOT / "samples/vision/yoloe/outputs/result.jpg")
             save.reset_mock()
             self.assertEqual(main.main(["--target", "x5", "--no-save"]), 0)
         save.assert_not_called()
@@ -366,10 +367,10 @@ class RuntimeTests(unittest.TestCase):
             )
             task = YOLOE(s, runner=runner)
             image = np.zeros((320, 640, 3), np.uint8)
-            prepared = task.pre_process(image)
-            raw = task.forward(prepared)
+            prepared = task.preprocess(image)
+            raw = task.infer(prepared)
             self.assertEqual(runtime.calls, 1)
-            actual = task.post_process(raw, prepared.context)
+            actual = task.postprocess(raw, prepared.context)
             result = task.predict(image)
             for name in ("boxes", "scores", "class_ids"):
                 np.testing.assert_array_equal(
@@ -383,7 +384,7 @@ class RuntimeTests(unittest.TestCase):
             for a, b in zip(result.masks, snapshots):
                 np.testing.assert_array_equal(a, b)
             with self.assertRaises(ValueError):
-                task.pre_process(image.astype(np.float32))
+                task.preprocess(image.astype(np.float32))
 
     def test_protocol_specific_option_validation(self):
         s = resolve_selection("s100", variant="26n")
@@ -437,14 +438,14 @@ class BoundaryTests(unittest.TestCase):
             s, runtime_loader=lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime)
         )
         task = YOLOE(s, runner=runner)
-        context = task.pre_process(np.zeros((320, 640, 3), np.uint8)).context
+        context = task.preprocess(np.zeros((320, 640, 3), np.uint8)).context
         for bad in (
             dict(data, unexpected=np.zeros(1)),
             dict(data, protos=data["protos"].astype(np.int32)),
             dict(data, box_8=data["box_8"][:, :, :1]),
         ):
             with self.assertRaises(ValueError):
-                task.post_process(bad, context)
+                task.postprocess(bad, context)
 
     def test_cli_s11_morph_default_preserves_source(self):
         from samples.vision.yoloe.runtime.python.main import main
@@ -518,17 +519,17 @@ class TransportTests(unittest.TestCase):
                 runtime_loader=lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime),
             )
             task = YOLOE(s, runner=runner)
-            a = task.pre_process(np.zeros((320, 640, 3), np.uint8))
-            b = task.pre_process(np.zeros((640, 320, 3), np.uint8))
+            a = task.preprocess(np.zeros((320, 640, 3), np.uint8))
+            b = task.preprocess(np.zeros((640, 320, 3), np.uint8))
             self.assertEqual(a.context.original_size, (320, 640))
             self.assertEqual(b.context.original_size, (640, 320))
-            raw = task.forward(a)
+            raw = task.infer(a)
             for name in data:
                 self.assertIs(raw[name], data[name])
             calls = runtime.calls
             for bad in ({}, {"m": {}}, {"m": {"wrong": np.zeros(1, np.uint8)}}):
                 with self.assertRaises(ValueError):
-                    task.forward(bad)
+                    task.infer(bad)
             self.assertEqual(runtime.calls, calls)
 
 
@@ -542,9 +543,9 @@ class SourceInputMetadataTests(unittest.TestCase):
             runtime_loader=lambda: SimpleNamespace(HB_HBMRuntime=lambda p: runtime),
         )
         task = YOLOE(selection, runner=runner)
-        prepared = task.pre_process(np.zeros((320, 640, 3), np.uint8))
+        prepared = task.preprocess(np.zeros((320, 640, 3), np.uint8))
         self.assertEqual(prepared.tensors["m"]["input"].shape, (614400,))
-        task.forward(prepared)
+        task.infer(prepared)
         self.assertEqual(runtime.calls, 1)
 
 

@@ -8,10 +8,10 @@ import re
 import numpy as np
 from utils.py_utils.assets import sha256_file
 from utils.py_utils.yoloe26_geometry import letterbox
-from samples.vision.ultralytics_yolo.runtime.python.detect import resize_with_transform
+from samples.vision.yoloe.runtime.python.geometry import resize_with_transform
 from samples.vision.yoloe.conversion.contract import inspect_graph
-from samples.vision.yoloe.runtime.python.cli import resolve_selection
-from samples.vision.yoloe.runtime.python.cli import validate_config
+from samples.vision.yoloe.runtime.python.spec import resolve_selection
+from samples.vision.yoloe.runtime.python.spec import validate_config
 from samples.vision.yoloe.runtime.python.yoloe import decode_result, runtime_selection
 from samples.vision.yoloe.runtime.python.yoloe import YOLOE
 
@@ -84,7 +84,11 @@ class OnnxPredictor:
             "board": "not-run",
         }
 
-    def pre_process(self, image):
+    def close(self):
+        """Release the ONNX session and its CPU thread pool."""
+        self.session = None
+
+    def preprocess(self, image):
         if (
             not isinstance(image, np.ndarray)
             or image.dtype != np.uint8
@@ -106,17 +110,17 @@ class OnnxPredictor:
         )
         return RGBPrepared(tensor, context)
 
-    def forward(self, prepared):
+    def infer(self, prepared):
         names = list(self.roles.values())
         outputs = self.session.run(names, {"images": prepared.tensor})
         return dict(zip(self.roles, outputs, strict=True))
 
-    def post_process(self, raw, context):
+    def postprocess(self, raw, context):
         return decode_result(raw, self.contract, self.selection, self.cfg, context)
 
     def predict(self, image):
-        prepared = self.pre_process(image)
-        return evaluation_result(self.post_process(self.forward(prepared), prepared.context), self.selection)
+        prepared = self.preprocess(image)
+        return evaluation_result(self.postprocess(self.infer(prepared), prepared.context), self.selection)
 
 
 class BoardPredictor:
@@ -133,6 +137,10 @@ class BoardPredictor:
             "input": "NV12 through installed board SDK",
             "config": asdict(cfg),
         }
+
+    def close(self):
+        """Release the board runtime after the dataset run."""
+        self.task.close()
 
     def predict(self, image):
         return evaluation_result(self.task.predict(image), self.selection)

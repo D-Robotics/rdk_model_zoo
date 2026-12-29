@@ -57,9 +57,9 @@ def main(argv=None):
         from samples.vision.yoloe.runtime.python.yoloe import YOLOE
 
         image, labels = load_inputs(args.test_img, args.label_file)
-        model = YOLOE(selection, config)
-        model.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
-        result = model.predict(image)
+        with YOLOE(selection, config) as model:
+            model.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
+            result = model.predict(image)
         # Skipping visualization still leaves the JSON prediction summary available.
         if not args.no_save:
             save_result(

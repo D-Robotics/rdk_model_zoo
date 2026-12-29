@@ -3,11 +3,10 @@
 // YOLOE open-vocabulary segmentation model: letterbox geometry, NV12
 // preparation, the E11/E26 float head decodes, prototype mask restoration,
 // board/artifact preflight and the YOLOE task stages. The board DNN adapter
-// (SdkRunner) is compiled only in SDK builds (YOLOE_HAS_SDK) on top of the
-// ultralytics_yolo shared backend (backend.hpp/backend.cpp); host builds get
-// the SDK-free core plus link-time runner fixtures.
+// (SdkRunner) uses the private backend only when YOLOE_HAS_SDK is enabled.
 
 #include "detect.hpp"
+#include "tensor_ops.hpp"
 
 #include <algorithm>
 #include <array>
@@ -113,7 +112,7 @@ Nv12Input to_nv12(const cv::Mat &pixels) {
   input.uv.resize(320 * 640);
   const auto *y = i420.ptr<uint8_t>();
   // Interleave the two quarter-size I420 chroma planes into NV12 UV pairs.
-  yolo::i420_to_split_nv12(y, y + 640 * 640, y + 640 * 640 + 320 * 320, 640,
+  detail::i420_to_split_nv12(y, y + 640 * 640, y + 640 * 640 + 320 * 320, 640,
                            640, input.y.data(), 640, input.uv.data(), 640);
   return input;
 }
@@ -267,7 +266,7 @@ restore_e11_masks(const std::vector<RawDetection> &candidates,
             logit += candidate.coefficients[c] * pixel[c];
           if (!std::isfinite(logit))
             throw std::invalid_argument("Mask combination overflow");
-          probability.at<float>(y, x) = yolo::sigmoid(logit);
+          probability.at<float>(y, x) = detail::sigmoid(logit);
         }
       }
       cv::Mat padded, restored, mask;
@@ -424,7 +423,7 @@ decode_e11(const std::array<std::vector<float>, 10> &outputs,
       if (!std::isfinite(value))
         throw std::invalid_argument("Nonfinite YOLOE11 output");
   }
-  float threshold = yolo::raw_logit_threshold(score_threshold);
+  float threshold = detail::raw_logit_threshold(score_threshold);
   std::vector<RawDetection> candidates;
   for (int scale = 0; scale < 3; ++scale) {
     int grid = 80 >> scale, stride = 8 << scale;
@@ -436,7 +435,7 @@ decode_e11(const std::array<std::vector<float>, 10> &outputs,
         continue;
       RawDetection detection;
       detection.label = label;
-      detection.score = yolo::sigmoid(cls[label]);
+      detection.score = detail::sigmoid(cls[label]);
       // PF11 stores four 16-bin distributions. Their expectations are in grid units.
       float distances[4];
       const float *bins = outputs[3 * scale + 1].data() +
@@ -444,9 +443,9 @@ decode_e11(const std::array<std::vector<float>, 10> &outputs,
       if (x5_dfl)
         decode_x5_distances(bins, distances);
       else
-        yolo::decode_box_dfl(bins, distances);
+        detail::decode_box_dfl(bins, distances);
       float x = anchor % grid + 0.5f, y = anchor / grid + 0.5f;
-      yolo::box_from_distances(x, y, distances, static_cast<float>(stride),
+      detail::box_from_distances(x, y, distances, static_cast<float>(stride),
                                &detection.box[0], &detection.box[1],
                                &detection.box[2], &detection.box[3]);
       for (float value : detection.box)
@@ -612,7 +611,7 @@ decode_e26(const std::array<std::vector<float>, 10> &outputs, float threshold,
   return detail::decode(tensors, threshold, max_det, single_label);
 }
 
-std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
+std::array<int, 10> bind_heads(const std::vector<OutputShape> &shapes,
                                int box_channels) {
   if (shapes.size() != 10 || (box_channels != 4 && box_channels != 64))
     throw std::invalid_argument(
@@ -623,10 +622,10 @@ std::array<int, 10> bind_heads(const std::vector<yolo::OutputShape> &shapes,
     for (int role = 0; role < 3; ++role) {
       int channels = role == 0 ? 4585 : (role == 1 ? box_channels : 32);
       roles[scale * 3 + role] =
-          yolo::find_output_by_shape(shapes, grid, grid, channels);
+          detail::find_output_by_shape(shapes, grid, grid, channels);
     }
   }
-  roles[9] = yolo::find_output_by_shape(shapes, 160, 160, 32);
+  roles[9] = detail::find_output_by_shape(shapes, 160, 160, 32);
   for (int index : roles)
     if (index < 0)
       throw std::invalid_argument(
@@ -706,30 +705,30 @@ SdkPreflight make_preflight(std::string expected_sha256, std::string labels) {
   };
 }
 
-YOLOE::YOLOE(Config config, std::unique_ptr<Runner> runner)
+Detector::Detector(Config config, std::unique_ptr<Runner> runner)
     : config_(config), runner_(std::move(runner)) {
   validate_config(config_);
   if (!runner_ || runner_->protocol() != config_.protocol)
     throw std::invalid_argument(
         "Provide a backend matching the YOLOE protocol");
 }
-Prepared YOLOE::preprocess(const cv::Mat &image) const {
+Prepared Detector::preprocess(const cv::Mat &image) const {
   auto prepared = prepare_bgr(image, config_.protocol, config_.resize_type);
   return Prepared(runner_->full_range_nv12() ? to_regular_nv12(prepared.pixels)
                                             : to_nv12(prepared.pixels),
                   prepared.geometry, identity_);
 }
-RawBatch YOLOE::infer(const Prepared &input) {
+RawBatch Detector::infer(const Prepared &input) {
   if (input.owner_ != identity_)
     throw std::invalid_argument("Prepared input belongs to another task");
   return RawBatch(runner_->infer(input.input_), input.geometry_, identity_);
 }
-Result YOLOE::postprocess(const RawBatch &raw) const {
+Result Detector::postprocess(const RawBatch &raw) const {
   if (raw.owner_ != identity_)
     throw std::invalid_argument("Raw outputs belong to another task");
   return decode_result(raw.outputs_, raw.geometry_, config_, runner_->full_masks());
 }
-Result YOLOE::predict(const cv::Mat &image) {
+Result Detector::predict(const cv::Mat &image) {
   return postprocess(infer(preprocess(image)));
 }
 
@@ -742,6 +741,10 @@ void checked(int rc, const char *action) {
                              " failed: " + std::to_string(rc));
 }
 Protocol model_protocol(const SdkModel &model) {
+#ifdef YOLOE_BOARD_TARGET
+  if (model.target != YOLOE_BOARD_TARGET)
+    throw std::invalid_argument("Model target differs from the configured RDK_TARGET");
+#endif
   const bool e11 = model.variant.rfind("11", 0) == 0 || model.variant.rfind("v8", 0) == 0;
   if (!supported_native_model(model))
     throw std::invalid_argument("Unsupported YOLOE target/variant pair");
@@ -760,8 +763,8 @@ Protocol model_protocol(const SdkModel &model) {
 
 namespace {
 struct HeadPlan {
-  yolo::OutputShape shape;
-  yolo::FloatOutputPlan floating{};
+  OutputShape shape;
+  detail::FloatOutputPlan floating{};
   size_t row = 0, cell = 0, required = 0;
   std::vector<float> scales;
 };
@@ -790,9 +793,9 @@ HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
     plan.cell = p.stride[2];
     plan.row = p.stride[1];
     const size_t bytes = p.alignedByteSize;
-    const size_t line = yolo::checked_span(plan.cell, dim[2] - 1,
+    const size_t line = detail::checked_span(plan.cell, dim[2] - 1,
                                            width * dim[3], bytes);
-    plan.required = yolo::checked_span(plan.row, dim[1] - 1, line, bytes);
+    plan.required = detail::checked_span(plan.row, dim[1] - 1, line, bytes);
     if (plan.row < line || size_t(p.stride[0]) < plan.required)
       throw std::invalid_argument("Overlapping YOLOE strides");
     const auto &q = p.scale;
@@ -813,7 +816,7 @@ HeadPlan plan_head(const hbDNNTensorProperties &p, bool allow_scale) {
     return plan;
   }
 
-  plan.floating = yolo::bind_float_nhwc(p);
+  plan.floating = detail::bind_float_nhwc(p);
   plan.shape = plan.floating.shape;
   return plan;
 }
@@ -841,7 +844,7 @@ std::vector<float> unpack(const void *data, const HeadPlan &plan) {
 
 std::vector<float> copy_head(const void *data, size_t bytes, const HeadPlan &plan) {
   if (plan.scales.empty())
-    return yolo::copy_float_output(data, bytes, plan.floating);
+    return detail::copy_float_output(data, bytes, plan.floating);
   if (!data || bytes < plan.required)
     throw std::invalid_argument("Missing or short YOLOE output");
 #ifndef YOLO_DNN_STACK_UCP
@@ -857,11 +860,11 @@ struct SdkRunner::Impl {
   Protocol family;
   bool full_masks = false;
   bool full_range = false;
-  yolo::PackedModelOwner packed;
+  detail::PackedModelOwner packed;
   hbDNNHandle_t model = nullptr;
-  yolo::InputPlan plan;
-  yolo::Nv12Input input;
-  yolo::BasicTaskOutputs<HeadPlan> output;
+  detail::InputPlan plan;
+  detail::Nv12Input input;
+  detail::BasicTaskOutputs<HeadPlan> output;
   std::array<int, 10> roles{};
 };
 SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
@@ -894,9 +897,9 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
   if (!impl_->model)
     throw std::runtime_error("SDK returned a null model handle");
   std::string error;
-  impl_->plan = yolo::probe_input_protocol(impl_->model, &error);
-  const auto expected = spec.target == "x5" ? yolo::InputProtocol::kPackedNv12
-                                            : yolo::InputProtocol::kSplitNv12;
+  impl_->plan = detail::probe_input_protocol(impl_->model, &error);
+  const auto expected = spec.target == "x5" ? detail::InputProtocol::kPackedNv12
+                                            : detail::InputProtocol::kSplitNv12;
   if (impl_->plan.protocol != expected || impl_->plan.input_h != 640 ||
       impl_->plan.input_w != 640)
     throw std::invalid_argument("Expected target-specific 640x640 NV12: " +
@@ -907,7 +910,7 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
   const bool allow_scale = local_x5 || (!spec.local_float && impl_->family == Protocol::E26 &&
                            (spec.target == "s100" || spec.target == "s100p"));
   impl_->output.bind_with(
-      impl_->model, 10, [&](const std::vector<yolo::OutputShape> &shapes) {
+      impl_->model, 10, [&](const std::vector<OutputShape> &shapes) {
         impl_->roles =
             bind_heads(shapes, impl_->family == Protocol::E11 ? 64 : 4);
       }, [&](const hbDNNTensorProperties &p) {
@@ -932,7 +935,7 @@ Heads SdkRunner::infer(const Nv12Input &input) {
                                   input.uv.data(), input.uv.size()))
     throw std::invalid_argument(
         "Invalid NV12 input or failed input cache clean");
-  checked(yolo::infer_sync(impl_->output.tensors(), impl_->input.tensors(),
+  checked(detail::infer_sync(impl_->output.tensors(), impl_->input.tensors(),
                            impl_->input.input_count(), impl_->model),
           "Inference");
   // Read valid cells using physical strides, then reorder heads for the decoder.

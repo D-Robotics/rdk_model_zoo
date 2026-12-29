@@ -12,10 +12,13 @@ Run YOLOE-v8/11/26 prompt-free detection and instance segmentation. `YOLOE` init
 
 ```text
 python/
-├── cli.py  # Published selection, configuration, arguments and result rendering
+├── backend.py  # NV12 binding, native head validation and SDK runner
+├── cli.py  # Arguments, previews and result rendering
+├── geometry.py  # DFL image resizing and inverse box mapping
+├── spec.py  # Model selection and configuration validation
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── run.sh  # Locate the Python entry and forward arguments
-└── yoloe.py  # Model stages, tensor binding, runner and prediction
+└── yoloe.py  # Model stages, head selection and mask decoding
 ```
 
 <a id="environment"></a>
@@ -60,7 +63,7 @@ Success is rc=0 with JSON detection count/classes/scores/result path; errors ret
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | Input image decoded as BGR |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | Hash-pinned ordered 4585-class vocabulary |
 | `--no-save` | flag | `false` | Saving is enabled by default. This flag disables it. |
-| `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | Output image with boxes and masks |
+| `--img-save-path` | str | `samples/vision/yoloe/outputs/result.jpg` | Output image with boxes and masks |
 | `--score-thres` | float | `0.25` | Sigmoid confidence threshold (E11/v8 ≥, E26 >) |
 | `--nms-thres` | float | `null` | 11 default 0.7; forbidden for 26 |
 | `--resize-type` | int | `1` | 11: 0 stretch/1 letterbox; 26 requires 1 |
@@ -88,7 +91,7 @@ X5 11/v8 clamps confidence to `[1e-6,1-1e-6]` before logit conversion; S11/26 us
 | `masks` (X5 DFL) | `mask_layout="full"`, bool `[N,H,W]` |
 | `masks` (S11 and E26) | `mask_layout="roi"`, one binary `uint8 {0, 1}` ROI per integer-truncated box, possibly zero width or height |
 
-The CLI writes one overlay to `test_data/result.jpg`. Use `--no-save` to skip it. Access boxes and individual masks via the Python API.
+The CLI writes one overlay to `samples/vision/yoloe/outputs/result.jpg`. Use `--no-save` to skip it. Access boxes and individual masks via the Python API.
 
 The JSON summary includes `target`, `variant`, `count`, `class_ids`, `scores`, `mask_layout` and `image_saved` (overlay path or `null`).
 
@@ -99,7 +102,7 @@ Prerequisites: a Python 3.10+ environment and the 11s model explicitly prepared 
 
 ```python
 # cwd: repository root; on X5 after the explicit model/download.sh step
-from samples.vision.yoloe.runtime.python.cli import resolve_selection, SAMPLE_DIR
+from samples.vision.yoloe.runtime.python.spec import resolve_selection, SAMPLE_DIR
 from samples.vision.yoloe.runtime.python.cli import load_inputs
 from samples.vision.yoloe.runtime.python.yoloe import YOLOE, Config
 selection = resolve_selection("x5", variant="11s")
@@ -109,12 +112,12 @@ result = task.predict(image)
 print(result.boxes.shape, result.mask_layout)
 ```
 
-Configuration and validation live in `cli.py`, shared with the native launcher without importing image or SDK modules. `from samples.vision.yoloe.runtime.python.yoloe import Config` is also supported.
+Configuration and validation live in `spec.py`, shared with the native launcher without importing image or SDK modules. `from samples.vision.yoloe.runtime.python.yoloe import Config` is also supported.
 
 <a id="stage-io"></a>
 ## Three-Stage I/O
 
-`YOLOE(selection, Config(), runner=...)` uses a frozen configuration. The aliases `pre_process`, `forward` and `post_process` delegate to the stages below.
+`YOLOE(selection, Config(), runner=...)` uses a frozen configuration. Call `task.close()` after the final frame, or use `with YOLOE(selection, Config()) as task:` to release the runner automatically. The model also owns a runner supplied by the caller.
 
 1. `preprocess` accepts nonempty uint8 BGR HWC and returns `Prepared.tensors` plus per-image `context`. E11/v8 truncates letterbox dimensions and pads with 127, or stretches with nearest-neighbor. E26 rounds dimensions and pads with 114.
 2. `infer` calls the runner once. Consume borrowed `RawOutputs` before the next call or copy them.
@@ -141,11 +144,12 @@ To inspect intermediates, replace the `predict` call above with these steps.
 prepared = task.preprocess(image)
 raw = task.infer(prepared)
 result = task.postprocess(raw, prepared.context)
+task.close()
 ```
 
 The library `Config` defaults `do_morph=False`; the CLI passes `do_morph=True` for S11 runs (use `--no-morph` to disable). `YOLOE.set_scheduling_params` forwards scheduling options to `runner.set_scheduling_params`.
 
-X5 DFL accepts RGB-shaped metadata layouts `[1,3,640,640]` and `[1,640,640,3]`; either still transports 614400 packed NV12 bytes. The shared binder enables NHWC RGB metadata only for the explicit YOLOE-11 contract.
+X5 DFL accepts RGB-shaped metadata layouts `[1,3,640,640]` and `[1,640,640,3]`; either still transports 614400 packed NV12 bytes. The NHWC RGB descriptor applies to DFL models only.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

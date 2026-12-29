@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from utils.py_utils import postprocess as post
-from samples.vision.ultralytics_yolo.runtime.python.backend import RuntimeMetadata
+from samples.vision.yoloe.runtime.python.backend import RuntimeMetadata
 from samples.vision.yoloe.runtime.python.cli import resolve_selection
 from samples.vision.yoloe.runtime.python.yoloe import runtime_selection
 from samples.vision.yoloe.runtime.python.yoloe import bind_yoloe_outputs, YOLOERunner
