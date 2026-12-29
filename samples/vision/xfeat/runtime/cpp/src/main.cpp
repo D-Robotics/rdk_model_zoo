@@ -3,8 +3,10 @@
 #include "cli.hpp"
 #include <iostream>
 #include <opencv2/imgcodecs.hpp>
+
 int main(int argc, char **argv) try {
   auto options = xfeat::parse(argc, argv);
+  // Help, listing and dry runs exit before image decoding or SDK allocation.
   if (options.preview || options.list)
     return 0;
   auto read = [](const std::string &path) {
@@ -18,6 +20,7 @@ int main(int argc, char **argv) try {
   xfeat::XFeat model(options.model, options.target, options.limit);
   auto features = model.predict(a);
   xfeat::Matches matches;
+  // Owned first-frame features remain valid while the second pass reuses the graph.
   if (!options.image1.empty()) {
     b = read(options.image1);
     matches = xfeat::match(features, model.predict(b), options.cosine,

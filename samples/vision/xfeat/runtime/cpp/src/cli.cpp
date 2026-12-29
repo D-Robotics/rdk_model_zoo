@@ -11,14 +11,18 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <sstream>
+
 namespace xfeat {
+
 static double number(const std::string &s) {
   size_t pos = 0;
   double v = std::stod(s, &pos);
+  // Reject partial conversions and nonfinite values before checking ranges.
   if (pos != s.size() || !std::isfinite(v))
     throw std::invalid_argument("Invalid number");
   return v;
 }
+
 Options parse(int argc, char **argv) {
   Options o;
   for (int i = 1; i < argc; i++) {
@@ -37,6 +41,7 @@ Options parse(int argc, char **argv) {
       o.preview = true;
       return o;
     } else {
+      // Every remaining option consumes the next token, including negative cosines.
       if (++i >= argc)
         throw std::invalid_argument("Missing value for " + key);
       std::string v = argv[i];
@@ -65,11 +70,13 @@ Options parse(int argc, char **argv) {
   }
   if (o.target != "auto" && o.target != BOARD)
     throw std::invalid_argument("Unknown or incompatible target");
+  // List the compiled target without probing the host or loading a graph.
   if (o.list) {
     std::cout << BOARD << " 640x480 "
               << (std::string(BOARD) == "x5" ? ".bin" : ".hbm") << "\n";
     return o;
   }
+  // An auto-detected board must match the target selected at build time.
   if (o.target == "auto")
     o.target = rdk::identify_target(rdk::read_native_identity());
   if (o.target != BOARD)
@@ -81,12 +88,14 @@ Options parse(int argc, char **argv) {
   if (o.threshold <= 0 || o.cosine < -1 || o.cosine > 1 || o.limit < 1 ||
       o.limit > 307200)
     throw std::invalid_argument("Invalid matching parameters");
+  // A preview checks the options before requiring files for inference.
   if (o.preview)
     std::cout << BOARD << " 640x480 " << o.model << '\n';
   else if (o.model.empty() || o.image0.empty())
     throw std::invalid_argument("Provide --model-path and --image0");
   return o;
 }
+
 template <class F> static void array(std::ostream &s, size_t size, F write) {
   s << '[';
   for (size_t i = 0; i < size; ++i) {
@@ -96,9 +105,11 @@ template <class F> static void array(std::ostream &s, size_t size, F write) {
   }
   s << ']';
 }
+
 void deliver(const Options &o, const Result &r, const Matches &m,
              const cv::Mat &a, const cv::Mat &b) {
   std::ostringstream s;
+  // Keep enough digits to round-trip double-precision cosines and homographies.
   s << std::setprecision(17) << "{\"model_sha256\":\""
     << rdk::sha256_file(o.model) << "\"";
   auto points = [&](const auto &p) {
@@ -109,6 +120,7 @@ void deliver(const Options &o, const Result &r, const Matches &m,
     array(s, v.size(), [&](size_t i) { s << v[i]; });
   };
   size_t n = m.indices.size();
+  // A second image selects the pair schema even when no matches survive.
   if (b.empty()) {
     s << ",\"keypoints\":";
     points(r.keypoints);
@@ -141,6 +153,7 @@ void deliver(const Options &o, const Result &r, const Matches &m,
   }
   s << "}\n";
   std::cout << s.str();
+  // Print the same JSON in both modes, but skip all filesystem writes for --no-save.
   if (!o.save)
     return;
   std::filesystem::path dir(o.output);
@@ -150,10 +163,12 @@ void deliver(const Options &o, const Result &r, const Matches &m,
   f << s.str();
   f.close();
   if (!b.empty()) {
+    // Keep both images at native resolution and pad the shorter one below with black.
     cv::Mat canvas =
         cv::Mat::zeros(std::max(a.rows, b.rows), a.cols + b.cols, CV_8UC3);
     a.copyTo(canvas(cv::Rect(0, 0, a.cols, a.rows)));
     b.copyTo(canvas(cv::Rect(a.cols, 0, b.cols, b.rows)));
+    // Shift only the right endpoint from image coordinates to canvas coordinates.
     for (size_t i = 0; i < n; i++)
       cv::line(canvas, m.points0[i], m.points1[i] + cv::Point2f(a.cols, 0),
                m.inliers[i] ? cv::Scalar(0, 220, 0) : cv::Scalar(0, 0, 220));

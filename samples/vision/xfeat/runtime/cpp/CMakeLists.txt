@@ -11,7 +11,12 @@ option(XFEAT_FAKE_SDK "Host tests only" OFF)
 if(NOT RDK_TARGET MATCHES "^(x5|s100|s100p|s600)$")
   message(FATAL_ERROR "Set -DRDK_TARGET=x5|s100|s100p|s600")
 endif()
-find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs calib3d)
+# OpenCV 5 moved findHomography from calib3d to geometry.
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs
+             OPTIONAL_COMPONENTS calib3d geometry)
+if(NOT OpenCV_calib3d_FOUND AND NOT OpenCV_geometry_FOUND)
+  message(FATAL_ERROR "XFeat requires OpenCV calib3d or geometry for findHomography")
+endif()
 set(utils ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../utils/c_utils)
 set(tests ${CMAKE_CURRENT_SOURCE_DIR}/../../tests)
 add_compile_options(-Wall -Wextra -Werror -ffp-contract=off)

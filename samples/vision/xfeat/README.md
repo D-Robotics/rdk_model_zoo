@@ -5,17 +5,34 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) extracts sparse 64-dimensional descriptors for SLAM and VO. Match two overlapping views with mutual nearest neighbors and estimate a planar homography using RANSAC. [CVPR 2024 paper](https://arxiv.org/abs/2404.19174).
+XFeat finds points that correspond to the same part of a scene in two overlapping images. Robots use these correspondences for visual SLAM, visual odometry and localization. They also help align images for stitching.
+
+For real-time feature extraction on edge devices, XFeat uses a lightweight CNN to detect sparse keypoints and compute a 64-D descriptor for each one. Mutual nearest-neighbor (MNN) matching keeps pairs that select each other, then RANSAC estimates a planar homography.
+
+- **Boards** — RDK X5, S100, S100P and S600
+- **APIs** — Python and C++ for single-image extraction and two-image matching
+- **Source** — VeRLab’s [official XFeat repository](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 paper](https://arxiv.org/abs/2404.19174)
 
 <a id="directory"></a>
 ## Directory
 
-Use `runtime/` on the board, `conversion/` on the host and `evaluator/` across both. `tests/` uses SDK doubles. `model/` downloads or documents artifacts, `test_data/` describes example inputs, and `UPSTREAM_NOTICE.md` records upstream licensing.
+```text
+xfeat/
+├── model/               # Model downloads and SHA-256 checks
+├── runtime/
+│   ├── python/          # Python inference and matching on the board
+│   └── cpp/             # C++ sources, build and launcher
+├── conversion/          # Host export, calibration and compilation
+├── evaluator/           # Board capture, host scoring and benchmarks
+├── test_data/           # Example image sources and usage
+├── tests/               # Host tests with SDK doubles
+└── UPSTREAM_NOTICE.md   # Upstream license
+```
 
 <a id="support-matrix"></a>
 ## Support matrix
 
-Verified model downloads are available for all four boards. 640×480 CNN.
+All four models take 640×480 NV12 images. The downloader checks each file against its published SHA-256.
 
 | Target | march | opset | NV12 | Python / C++ |
 | --- | --- | --- | --- | --- |
@@ -27,7 +44,10 @@ Verified model downloads are available for all four boards. 640×480 CNN.
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10+, NumPy 1.23+, OpenCV 4.6+, and PyYAML (required by `model/download.sh`). Reserve several GB on the host for OE, intermediates and 3.69 MB per calibration image. MNN time grows quadratically with the point limit. X5 OE 1.2.8 / S OE 3.7.0.
+- **Board** — Use RDK OS with the board-only `hbm_runtime` and X5 DNN 1.24.5 or S series DNN/UCP 3.13.6.
+- **Python** — Use Python 3.10+, NumPy 1.23+ and OpenCV 4.6+. The `model/download.sh` script also requires PyYAML.
+- **C++** — Use C++17, CMake ≥3.16 and the OpenCV 4.6 development package.
+- **Optional compilation** — Use X5 OE 1.2.8 or S OE 3.7.0 on the host. Reserve several GB for the toolchain and intermediates plus 3.69 MB per calibration image.
 
 <a id="quickstart"></a>
 ## S100 quick start
@@ -44,16 +64,14 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 <a id="expected-results"></a>
 ## Results
 
-Exit 0 prints JSON with the model SHA-256. Single input writes `features.json` with original pixel `keypoints`, reliability-weighted `scores` and 64-D `descriptors`. A pair writes `matches.json` with `indices`, `cosines`, `points0`, `points1`, `match_count`, `inliers`, `inlier_count` and a 3×3 `homography` from image0 to image1. Fewer than four correspondences or fit failure gives null. In `matches.png`, green marks inliers and red marks rejected matches. Check the match and inlier counts in `$D/pair/matches.json`.
+On success the command exits with code 0 and prints JSON including the model SHA-256. Open these files in `$D/pair/`.
 
-Single-image feature extraction. Runtime uses `hrt_model_exec perf` with 1000 frames per condition. C++ runs from in-memory BGR to sparse points and descriptors with all online CPU threads, 20 warmups and 500 timed frames per stream. Two-stream throughput uses shared wall time. Both exclude pair matching.
+- `matches.png` shows the images side by side. Green lines mark RANSAC inliers and red lines mark outliers.
+- In `matches.json`, compare `match_count` with `inlier_count`. Estimating the homography from the first image to the second requires at least four matches. If the fit fails, `homography` is `null`.
 
-| Target | Runtime FPS ×1 | Runtime FPS ×2 | C++ FPS ×1 | C++ FPS ×2 |
-|---|---:|---:|---:|---:|
-| x5 | 124.82 | 160.24 | 12.05 | 23.16 |
-| s100 | 747.33 | 956.97 | 51.07 | 94.17 |
-| s100p | 988.53 | 1313.06 | 66.74 | 123.69 |
-| s600 | 793.35 | 1332.68 | 66.18 | 124.95 |
+Omit `--image1` to write original-image keypoints, scores and 64-D descriptors to `features.json`.
+
+See the [reference results](evaluator/README.md#reference-results) for single-image throughput and HPatches matching accuracy on each board.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -62,7 +80,7 @@ Single-image feature extraction. Runtime uses `hrt_model_exec perf` with 1000 fr
 - [conversion](conversion/README.md) — Export and compilation
 - [runtime/python](runtime/python/README.md) — Python API
 - [runtime/cpp](runtime/cpp/README.md) — Native API
-- [evaluator](evaluator/README.md) — HPatches metrics
+- [evaluator](evaluator/README.md) — HPatches metrics and throughput
 - [tests](tests/README.md) — Host checks
 - [test_data](test_data/README.md) — Example images
 

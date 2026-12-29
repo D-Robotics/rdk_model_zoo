@@ -3,19 +3,36 @@
 # XFeat 稀疏特征与匹配
 
 <a id="overview"></a>
-## 概述
+## 算法与来源
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) 为 SLAM 与视觉里程计提取稀疏的 64 维描述子。对重叠视图进行互最近邻匹配，用 RANSAC 估计平面单应矩阵。[CVPR 2024 论文](https://arxiv.org/abs/2404.19174)。
+XFeat 在两张有重叠区域的图像中找出同一场景点。机器人可用这些对应点做视觉 SLAM、视觉里程计和定位，也可用它们对齐图像并完成拼接。
+
+为在边缘设备上实时提取局部特征，XFeat 用轻量卷积网络检测稀疏关键点，为每个点生成 64 维描述子。互最近邻（MNN）匹配只保留两边都选中对方的点对，随后用 RANSAC 估计平面单应矩阵。
+
+- **支持板卡**　RDK X5、S100、S100P、S600
+- **推理接口**　Python 和 C++ 均支持单图提取和双图匹配
+- **算法来源**　VeRLab [XFeat 官方仓库](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 论文](https://arxiv.org/abs/2404.19174)
 
 <a id="directory"></a>
 ## 目录
 
-板端运行 `runtime/`，主机执行 `conversion/`，两端通过 `evaluator/` 配对评测。`tests/` 使用 SDK 替身，`model/` 提供制品下载与校验，`test_data/` 说明示例输入，`UPSTREAM_NOTICE.md` 记录上游许可。
+```text
+xfeat/
+├── model/               # 模型下载与 SHA-256 校验
+├── runtime/
+│   ├── python/          # Python 板端推理与匹配
+│   └── cpp/             # C++ 源码、构建与运行入口
+├── conversion/          # 主机导出、校准与编译
+├── evaluator/           # 板端采集、主机评测与性能数据
+├── test_data/           # 示例图像来源与用法
+├── tests/               # 使用 SDK 替身的主机测试
+└── UPSTREAM_NOTICE.md   # 上游许可
+```
 
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-四个平台的模型均可从 OSS 下载并校验 SHA-256（640×480 CNN）。
+四款模型均接收 640×480 的 NV12 图像。下载脚本从 OSS 获取模型并校验 SHA-256。
 
 | Target | march | opset | NV12 | Python / C++ |
 | --- | --- | --- | --- | --- |
@@ -27,7 +44,10 @@
 <a id="prerequisites"></a>
 ## 环境前提
 
-使用带板端专用 `hbm_runtime` 的兼容 RDK OS 镜像，X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。使用 Python 3.10+、NumPy 1.23+、OpenCV 4.6+ 与 PyYAML（`model/download.sh` 依赖）。主机为 OE 与中间产物预留数 GB 空间，每张校准图需约 3.69 MB。MNN 时间开销随点数上限呈平方增长（X5 OE 1.2.8 / S OE 3.7.0）。
+- **板端**　使用带 `hbm_runtime` 的 RDK OS 镜像。X5 配套 DNN 1.24.5，S 系列配套 DNN/UCP 3.13.6。
+- **Python**　使用 Python 3.10+、NumPy 1.23+ 和 OpenCV 4.6+。下载脚本 `model/download.sh` 还需 PyYAML。
+- **C++**　使用 C++17、CMake ≥3.16 和 OpenCV 4.6 开发包。
+- **自行编译**　主机使用 X5 OE 1.2.8 或 S OE 3.7.0。为工具链和中间文件预留数 GB 空间，每张校准图另需约 3.69 MB。
 
 <a id="quickstart"></a>
 ## S100 快速体验
@@ -44,16 +64,14 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 <a id="expected-results"></a>
 ## 预期结果
 
-退出码 0 时打印含模型 SHA-256 的 JSON。单图写入 `features.json`，包括原图像素坐标 `keypoints`、可靠性加权 `scores` 和 64 维 `descriptors`。双图写入 `matches.json`，包括 `indices`、`cosines`、`points0`、`points1`、`match_count`、`inliers`、`inlier_count` 和从 image0 到 image1 的 3×3 `homography`。不足四对匹配或拟合失败时矩阵为 null。`matches.png` 中绿色为内点，红色为外点。可在 `$D/pair/matches.json` 中核对匹配和内点数。
+命令成功后退出码为 0，终端打印含模型 SHA-256 的 JSON。在 `$D/pair/` 中查看以下文件。
 
-实测单图稀疏特征提取。Runtime 由 `hrt_model_exec perf` 测量，每种并发度 1000 帧。C++ 从内存 BGR 到关键点和描述子，每路预热 20 帧、计时 500 帧，使用全部在线 CPU 线程。两路按共同墙钟时间计算总吞吐。均不含双图匹配。
+- `matches.png` 将两图并排显示，绿色连线表示 RANSAC 内点，红色连线表示外点。
+- `matches.json` 中的 `match_count` 是匹配对数，`inlier_count` 是内点数。至少需要 4 对匹配才能估计从第一张图到第二张图的单应矩阵，拟合失败时 `homography` 为 `null`。
 
-| Target | Runtime FPS ×1 | Runtime FPS ×2 | C++ FPS ×1 | C++ FPS ×2 |
-|---|---:|---:|---:|---:|
-| x5 | 124.82 | 160.24 | 12.05 | 23.16 |
-| s100 | 747.33 | 956.97 | 51.07 | 94.17 |
-| s100p | 988.53 | 1313.06 | 66.74 | 123.69 |
-| s600 | 793.35 | 1332.68 | 66.18 | 124.95 |
+省略 `--image1` 可提取单图特征，`features.json` 中包含原图关键点坐标、得分和 64 维描述子。
+
+各板卡的单图提取吞吐量和 HPatches 匹配精度见[评测参考结果](evaluator/README_cn.md#reference-results)。
 
 <a id="entry-points"></a>
 ## 入口索引
@@ -62,7 +80,7 @@ bash samples/vision/xfeat/runtime/python/run.sh --target s100 --model-path "$MOD
 - [conversion](conversion/README_cn.md) — 导出与编译
 - [runtime/python](runtime/python/README_cn.md) — Python 接口
 - [runtime/cpp](runtime/cpp/README_cn.md) — 原生接口
-- [evaluator](evaluator/README_cn.md) — HPatches 指标
+- [evaluator](evaluator/README_cn.md) — HPatches 指标与吞吐量
 - [tests](tests/README_cn.md) — 主机检查
 - [test_data](test_data/README_cn.md) — 示例图像
 

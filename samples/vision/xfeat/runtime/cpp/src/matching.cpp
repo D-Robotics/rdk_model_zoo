@@ -4,17 +4,21 @@
 #include <dnn/hb_dnn.h>
 #include <dnn/hb_sys.h>
 #include <stdexcept>
+
 namespace xfeat {
+
 using Pack = hbPackedDNNHandle_t;
 static auto memory(hbDNNTensor &t) { return &t.sysMem[0]; }
 static int allocate(hbDNNTensor &t, int bytes) {
   return hbSysAllocCachedMem(memory(t), bytes);
 }
+
 static void release(hbDNNTensor &t) { hbSysFreeMem(memory(t)); }
 static int flush(hbDNNTensor &t, bool input) {
   return hbSysFlushMem(memory(t), input ? HB_SYS_MEM_CACHE_CLEAN
                                         : HB_SYS_MEM_CACHE_INVALIDATE);
 }
+
 struct Task {
   hbDNNTaskHandle_t task{};
   Task() = default;
@@ -27,8 +31,10 @@ struct Task {
   void run(hbDNNHandle_t model, hbDNNTensor *in, hbDNNTensor *out) {
     hbDNNInferCtrlParam ctrl;
     HB_DNN_INITIALIZE_INFER_CTRL_PARAM(&ctrl);
+    // X5 submits immediately. Wait before the caller reads any output tensor.
     if (hbDNNInfer(&task, &out, in, model, &ctrl) || hbDNNWaitTaskDone(task, 0))
       throw std::runtime_error("HB-DNN inference failed");
+    // Disarm the destructor before release so an error cannot trigger a second release.
     auto completed = task;
     task = nullptr;
     if (hbDNNReleaseTask(completed))
@@ -40,17 +46,21 @@ struct Task {
 #include <hobot/dnn/hb_dnn.h>
 #include <hobot/hb_ucp.h>
 #include <stdexcept>
+
 namespace xfeat {
+
 using Pack = hbDNNPackedHandle_t;
 static auto memory(hbDNNTensor &t) { return &t.sysMem; }
 static int allocate(hbDNNTensor &t, int bytes) {
   return hbUCPMallocCached(memory(t), bytes, 0);
 }
+
 static void release(hbDNNTensor &t) { hbUCPFree(memory(t)); }
 static int flush(hbDNNTensor &t, bool input) {
   return hbUCPMemFlush(memory(t), input ? HB_SYS_MEM_CACHE_CLEAN
                                         : HB_SYS_MEM_CACHE_INVALIDATE);
 }
+
 struct Task {
   hbUCPTaskHandle_t task{};
   Task() = default;
@@ -63,10 +73,12 @@ struct Task {
   void run(hbDNNHandle_t model, hbDNNTensor *in, hbDNNTensor *out) {
     hbUCPSchedParam schedule;
     HB_UCP_INITIALIZE_SCHED_PARAM(&schedule);
+    // UCP separates task creation from submission and can schedule on any BPU core.
     schedule.backend = HB_UCP_BPU_CORE_ANY;
     if (hbDNNInferV2(&task, out, in, model) ||
         hbUCPSubmitTask(task, &schedule) || hbUCPWaitTaskDone(task, 0))
       throw std::runtime_error("UCP inference failed");
+    // Disarm the destructor before release so an error cannot trigger a second release.
     auto completed = task;
     task = nullptr;
     if (hbUCPReleaseTask(completed))
@@ -90,11 +102,14 @@ struct Task {
 #include <opencv2/calib3d.hpp>
 #include <opencv2/imgproc.hpp>
 #include <set>
+
 namespace xfeat {
+
 static void require(bool ok, const char *msg) {
   if (!ok)
     throw std::runtime_error(msg);
 }
+
 using Shape = std::vector<int>;
 struct Layout {
   int role = 0, channels = 1, h = 0, w = 0, bytes = 0;
@@ -102,6 +117,7 @@ struct Layout {
   bool packed = false;
   std::array<float, 65> scale{}, zero{};
 };
+
 static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
                               int item, bool split, long long &row,
                               long long &plane) {
@@ -109,6 +125,7 @@ static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
   long long span = item;
   row = plane = 0;
 
+  // Walk outward from one element so each stride covers the entire inner span.
   for (int i = rank - 1; i >= 0; --i) {
     require(dims[i] > 0, "Invalid tensor dimension");
     long long step = p.stride[i];
@@ -120,6 +137,7 @@ static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
     if (!step)
       step = span;
 #else
+    // Keep U and V interleaved and round dynamic row and batch strides to 32 bytes.
     if (split && step == -1) {
       step = i == rank - 1 || (split && i == 2) ? span : (span + 31) / 32 * 32;
       require(step <= INT_MAX, "Dynamic stride overflow");
@@ -140,6 +158,7 @@ static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
   }
   return span;
 }
+
 static Layout bind(hbDNNTensor &t, bool input, int role, bool split) {
   auto &p = t.properties;
   int w = input ? 640 : 80, h = input ? 480 : 60;
@@ -176,6 +195,8 @@ static Layout bind(hbDNNTensor &t, bool input, int role, bool split) {
                 dims == Shape{1, 1, h * 3 / 2, w} ||
                 dims == Shape{h * 3 / 2, w},
             "Wrong packed geometry");
+    // Packed NV12 holds 480 luma rows followed by 240 chroma rows.
+    // Only byte-shaped metadata describes the physical pitch directly.
     l.row = w;
     if (dims == Shape{1, h * 3 / 2, w, 1} ||
         dims == Shape{1, 1, h * 3 / 2, w} || rank == 2) {
@@ -210,6 +231,7 @@ static Layout bind(hbDNNTensor &t, bool input, int role, bool split) {
   require(dims == expected, "Tensor shape mismatch");
   require(input ? u8 : (fp || i8 || i16 || type == HB_DNN_TENSOR_TYPE_S32),
           "Invalid tensor dtype");
+  // Expand per-tensor or per-channel values once for the output conversion loop.
   if (p.quantiType == SCALE) {
     int n = p.scale.scaleLen, z = p.scale.zeroPointLen;
     require(!input && !fp && p.scale.scaleData &&
@@ -240,6 +262,7 @@ static Layout bind(hbDNNTensor &t, bool input, int role, bool split) {
   l.bytes = capacity;
   return l;
 }
+
 struct XFeat::Impl {
   Pack pack{};
   hbDNNHandle_t model{};
@@ -283,6 +306,7 @@ struct XFeat::Impl {
             !(input ? hbDNNGetInputTensorProperties(&t.properties, model, i)
                     : hbDNNGetOutputTensorProperties(&t.properties, model, i)),
             "Metadata query failed");
+        // Bind by name so a different SDK tensor order preserves Y/UV and head roles.
         int role = -1;
         std::string key(name);
         if (!input)
@@ -306,6 +330,7 @@ struct XFeat::Impl {
     }
   }
 };
+
 XFeat::XFeat(const std::string &path, const std::string &target, int maxKpts)
     : impl(std::make_unique<Impl>()), limit(maxKpts) {
   require(limit > 0 && limit <= 307200, "Invalid max-kpts");
@@ -317,10 +342,12 @@ XFeat::XFeat(const std::string &path, const std::string &target, int maxKpts)
           "Invalid model suffix");
   impl->open(path.c_str());
 }
+
 XFeat::~XFeat() = default;
 static cv::Mat nv12(const cv::Mat &image) {
   cv::Mat planar;
   cv::cvtColor(image, planar, cv::COLOR_BGR2YUV_I420);
+  // I420 stores U and V separately. Interleave them after Y for NV12.
   int area = image.rows * image.cols;
   std::vector<unsigned char> uv(area / 2);
   for (int i = 0; i < area / 4; i++) {
@@ -330,14 +357,17 @@ static cv::Mat nv12(const cv::Mat &image) {
   std::memcpy(planar.data + area, uv.data(), uv.size());
   return planar;
 }
+
 Prepared XFeat::preprocess(const cv::Mat &image) const {
   require(!image.empty() && image.type() == CV_8UC3, "Expected uint8 BGR");
   cv::Mat resized, gray(480, 640, CV_64F);
+  // Resize directly to the full frame. The inverse map needs two scales and no padding.
   cv::resize(image, resized, {640, 480}, 0, 0, cv::INTER_LINEAR_EXACT);
   for (int i = 0; i < 640 * 480; ++i) {
     auto v = resized.at<cv::Vec3b>(i);
     gray.at<double>(i) = (v[0] + v[1] + v[2]) / 3.;
   }
+  // Standardize the channel mean per image and encode 32 levels per standard deviation.
   cv::Scalar mean, sd;
   cv::meanStdDev(gray, mean, sd);
   double scale = 32 / std::sqrt(sd[0] * sd[0] + 1e-5);
@@ -348,9 +378,11 @@ Prepared XFeat::preprocess(const cv::Mat &image) const {
   auto packed = nv12(resized);
   if (std::string(BOARD) == "x5")
     return {{packed}, image.size()};
+  // Split UCP inputs at the first chroma row and give each plane independent storage.
   return {{packed.rowRange(0, 480).clone(), packed.rowRange(480, 720).clone()},
           image.size()};
 }
+
 Heads XFeat::infer(const Prepared &prepared) {
   auto &m = *impl;
   require(prepared.planes.size() == m.in.size(), "Wrong plane count");
@@ -358,6 +390,7 @@ Heads XFeat::infer(const Prepared &prepared) {
     auto &t = m.in[i];
     auto &l = m.inputs[i];
     auto *dst = static_cast<unsigned char *>(memory(t)->virAddr);
+    // Zero SDK alignment padding before copying each valid row at its physical pitch.
     std::memset(dst, 0, l.bytes);
     auto &image = prepared.planes[l.role];
     require(image.type() == CV_8UC1 && image.cols == l.w &&
@@ -365,6 +398,7 @@ Heads XFeat::infer(const Prepared &prepared) {
             "Invalid plane");
     for (int y = 0; y < image.rows; y++)
       std::memcpy(dst + y * l.row, image.ptr(y), l.w);
+    // Clean the CPU cache so the BPU sees every uploaded row.
     require(!flush(t, true), "Upload failed");
   }
   Task task;
@@ -373,8 +407,10 @@ Heads XFeat::infer(const Prepared &prepared) {
   for (size_t i = 0; i < m.out.size(); i++) {
     auto &t = m.out[i];
     auto &l = m.outputs[i];
+    // Invalidate stale cache lines before reading the completed BPU outputs.
     require(!flush(t, false), "Download failed");
     auto &a = heads[l.role];
+    // Flatten channel and row into an owned matrix, skipping SDK padding.
     a.create(l.channels * l.h, l.w, CV_32F);
     for (int c = 0; c < l.channels; c++)
       for (int y = 0; y < l.h; ++y) {
@@ -390,6 +426,7 @@ Heads XFeat::infer(const Prepared &prepared) {
                     : type == HB_DNN_TENSOR_TYPE_S16
                         ? float(reinterpret_cast<int16_t *>(src)[x])
                         : float(reinterpret_cast<int32_t *>(src)[x]);
+          // Float heads use zero offset and unit scale. Integer heads use the bound channel values.
           dst[x] = (v - l.zero[c]) * l.scale[c];
         }
       }
@@ -398,16 +435,19 @@ Heads XFeat::infer(const Prepared &prepared) {
 }
 
 static double sample(const cv::Mat &grid, int c, int x, int y) {
+  // Map pixel centers to the stride-8 grid and replicate its border by clamping.
   double u = std::clamp((x + .5) / 8 - .5, 0., 79.),
          v = std::clamp((y + .5) / 8 - .5, 0., 59.);
   int i = int(u), j = int(v), r = std::min(i + 1, 79), b = std::min(j + 1, 59);
   double dx = u - i, dy = v - j;
+  // Interpolate along x on each neighboring row, then blend those samples along y.
   auto row = [&](int yy) {
     auto ptr = grid.ptr<float>(60 * c + yy);
     return ptr[i] * (1 - dx) + ptr[r] * dx;
   };
   return row(j) * (1 - dy) + row(b) * dy;
 }
+
 Result XFeat::postprocess(const Heads &raw, cv::Size context) const {
   require(context.width > 0 && context.height > 0, "Invalid source size");
   for (int k = 0; k < 3; k++) {
@@ -419,6 +459,8 @@ Result XFeat::postprocess(const Heads &raw, cv::Size context) const {
                 m.cols == 80 && cv::checkRange(m),
             "Invalid feature map");
   }
+  // Normalize all 65 logits per cell, including background. Only the 64
+  // foreground probabilities occupy pixels in the corresponding 8×8 patch.
   cv::Mat heat(480, 640, CV_64F), peak;
   for (int y = 0; y < 60; y++)
     for (int x = 0; x < 80; x++) {
@@ -430,6 +472,7 @@ Result XFeat::postprocess(const Heads &raw, cv::Size context) const {
       for (int k = 0; k < 64; k++)
         heat.at<double>(8 * y + k / 8, 8 * x + k % 8) = p[k] / total;
     }
+  // The default 3×3 dilation gives the local maximum for non-maximum suppression.
   cv::dilate(heat, peak, cv::Mat());
   struct Candidate {
     int x, y;
@@ -439,23 +482,28 @@ Result XFeat::postprocess(const Heads &raw, cv::Size context) const {
   for (int y = 0; y < 480; y++)
     for (int x = 0; x < 640; x++) {
       double v = heat.at<double>(y, x);
+      // Threshold the peak probability before weighting it by bilinear reliability.
       if (v >= .05 && v == peak.at<double>(y, x))
         points.push_back({x, y, float(v * sample(raw[2], 0, x, y))});
     }
+  // Stable sorting preserves ascending y, then x, for equal scores.
   std::stable_sort(points.begin(), points.end(),
                    [](auto a, auto b) { return a.score > b.score; });
   Result result;
   for (auto [x, y, score] : points) {
     if (int(result.scores.size()) == limit)
       break;
+    // Restore source pixels for output but sample descriptors at model coordinates.
     result.keypoints.emplace_back(float(double(x) * context.width / 640),
                                   float(double(y) * context.height / 480));
     result.scores.push_back(score);
+    // Interpolate all 64 channels before L2 normalization so the vector matches the peak.
     double norm = 0, d[64];
     for (int c = 0; c < 64; c++) {
       d[c] = sample(raw[0], c, x, y);
       norm += d[c] * d[c];
     }
+    // The norm floor keeps a zero vector finite and leaves it zero for the matcher.
     norm = std::max(std::sqrt(norm), 1e-12);
     auto &desc = result.descriptors.emplace_back();
     for (int c = 0; c < 64; c++)
@@ -463,11 +511,13 @@ Result XFeat::postprocess(const Heads &raw, cv::Size context) const {
   }
   return result;
 }
+
 Result XFeat::predict(const cv::Mat &bgr) {
   auto prepared = preprocess(bgr);
   auto raw = infer(prepared);
   return postprocess(raw, prepared.context);
 }
+
 namespace {
 // One lane evaluates a complete descriptor pair in channel order. The
 // product of two finite float32 values is exactly representable in float64.
@@ -479,6 +529,7 @@ Block similarities(const Result &a, int first, const Panel &panel) {
   Block dots{};
   const int count = std::min(Rows, int(a.descriptors.size()) - first);
 #if defined(__aarch64__) && defined(__ARM_NEON)
+  // Vectorize across descriptor pairs so each dot product keeps scalar channel order.
   float64x2_t sums[Rows][Cols / 2]{};
   for (int k = 0; k < Channels; ++k) {
     float64x2_t rhs[Cols / 2];
@@ -510,6 +561,7 @@ Matches match(const Result &a, const Result &b, double minCos,
               minCos >= -1 && minCos <= 1 && std::isfinite(threshold) &&
               threshold > 0,
           "Invalid matching inputs");
+  // A zero descriptor has no cosine direction and cannot claim a nearest neighbor.
   auto valid = [](const auto &d) {
     return std::any_of(d.begin(), d.end(), [](float v) { return v != 0; });
   };
@@ -523,6 +575,7 @@ Matches match(const Result &a, const Result &b, double minCos,
   // Traverse both dimensions in ascending order so ties retain the first index.
   for (int j = 0; j < m; j += Cols) {
     const int width = std::min(Cols, m - j);
+    // Group up to eight target descriptors by channel for reuse across reference rows.
     Panel panel{};
     for (int c = 0; c < width; ++c)
       for (int k = 0; k < Channels; ++k)
@@ -535,6 +588,7 @@ Matches match(const Result &a, const Result &b, double minCos,
         for (int c = 0; c < width; ++c) {
           if (!useB[j + c])
             continue;
+          // Update row and column maxima together without storing a full similarity matrix.
           double value = dots[r][c];
           if (value > left[i + r]) {
             left[i + r] = value;
@@ -551,6 +605,7 @@ Matches match(const Result &a, const Result &b, double minCos,
   Matches out;
   for (int i = 0; i < n; i++) {
     int j = li[i];
+    // Accept only reciprocal choices that meet the inclusive cosine cutoff.
     if (j < 0 || ri[j] != i || left[i] < minCos)
       continue;
     out.indices.emplace_back(i, j);
@@ -558,11 +613,13 @@ Matches match(const Result &a, const Result &b, double minCos,
     out.points0.push_back(a.keypoints[i]);
     out.points1.push_back(b.keypoints[j]);
   }
+  // A planar homography needs at least four pairs in original pixel coordinates.
   if (out.indices.size() >= 4)
     out.homography = cv::findHomography(out.points0, out.points1, cv::RANSAC,
                                         threshold, out.inliers);
   if (out.homography.empty() || !cv::checkRange(out.homography) ||
       std::count(out.inliers.begin(), out.inliers.end(), 1) < 4) {
+    // Preserve the matches on fit failure and mark every correspondence as an outlier.
     out.homography.release();
     out.inliers.assign(out.indices.size(), 0);
   }

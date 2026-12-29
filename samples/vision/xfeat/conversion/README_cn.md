@@ -5,7 +5,8 @@
 <a id="source-model"></a>
 ## 源模型
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) • PyTorch `weights/xfeat.pt` • [SHA-256](../UPSTREAM_NOTICE.md)
+- [VeRLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a)
+- PyTorch `weights/xfeat.pt` · [SHA-256](../UPSTREAM_NOTICE.md)
 
 <a id="directory"></a>
 ## 目录
@@ -39,7 +40,9 @@ for op in 11 17; do
 done
 ```
 
-导出器校验源文件和权重哈希。固定随机种子生成图像，使用字节编码前精确的灰度实例标准化结果，与原版 PyTorch 逐输出对照。`manifest.json` 保存最大误差、atol 和 rtol。固定步长 8 的独热卷积替代 unfold。
+导出器校验源文件和权重哈希，用步长为 8 的固定独热卷积替代 `unfold`。
+
+导出器用固定随机种子生成图像，在字节编码前对灰度图做精确的实例标准化，并逐个对比导出模型与原版 PyTorch 的输出。`manifest.json` 保存最大误差、atol 和 rtol。
 
 <a id="calibration"></a>
 ## 校准
@@ -51,9 +54,16 @@ mkdir -p "$D/cal"
 cp datasets/coco/assets/{bus,kite}.jpg datasets/imagenet/asset/zebra_cls.jpg "$D/cal/"
 ```
 
-下方编译命令扫描单层目录的 JPEG、PNG 或 PPM。使用 max 校准，X5 保存编码后的 RGB CHW，S 系列保存模拟 BT.601 视频范围 NV12 往返后的标准化 RGB。CPU 标准化后按 clip(floor(128.5 + 32z), 0, 255) 编码，图前端减 128 再乘 1/32。
+编译脚本在单层目录内查找 JPEG、PNG 或 PPM 图像。CPU 对图像做标准化，按 `clip(floor(128.5 + 32z), 0, 255)` 编码。模型输入端减 128 再乘 1/32。
 
-可选的 `calibration.py` 从独立训练图目录生成曝光变化样本。按文件名排序，每四张选一张，交替应用 1.8 和 0.65 的 gamma 校正，原图也全部保留。以下示例使用 COCO128 训练图，生成 160 张校准图。遵守上游图像许可，校准集与 HPatches 评测集保持独立。
+max 校准使用的数据取决于板卡。
+
+- **X5**　使用编码后的 RGB CHW 数据。
+- **S 系列**　模拟 BT.601 视频范围的 NV12 往返转换，再对 RGB 数据做标准化。
+
+`calibration.py` 保留所有原图，按文件名排序后每四张选一张，交替应用 1.8 和 0.65 的 gamma 校正。以下示例从 COCO128 训练集生成 160 张校准图。
+
+请遵守原图许可，校准图与 HPatches 评测图保持独立。
 
 ```bash
 curl -fL https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip -o "$D/coco128.zip"
@@ -74,9 +84,12 @@ if [ "$TARGET" = x5 ]; then OP=11; fi
 python3 -m samples.vision.xfeat.conversion.compile --export-dir "$D/export$OP" --images "$D/cal" --target "$TARGET" --output-dir "$D/$TARGET"
 ```
 
-若配对匹配指标下降，更换输出目录并添加 `--feats-int16`。仅覆盖输出 feats 的末层卷积输入激活精度，权重保留编译器默认值。可靠性分支也使用 feats，需复测全部指标。
+若匹配精度下降，换用新目录并添加 `--feats-int16`。此选项只改变输出 `feats` 的末层卷积的输入激活精度，权重沿用编译器默认设置。可靠性分支也使用 `feats`，请复测全部指标。
 
-若关键点、可靠性和描述子分支均有量化损失，可试用以下混合精度配置。`--sensitive-int16` 仅指定 block3、block_fusion、keypoint_head 和 heatmap_head 的卷积输入激活，与 `--feats-int16` 互斥。`--max-percentile` 取 (0,1]，未指定时 X5 为 0.9999，S 系列为 1.0。比较精度时也需记录推理耗时与模型大小。
+若关键点、可靠性和描述子分支均有量化损失，可尝试以下混合精度配置。同时比较精度、推理耗时和模型大小。
+
+- `--sensitive-int16` 只调整 `block3`、`block_fusion`、`keypoint_head` 和 `heatmap_head` 的卷积输入激活，与 `--feats-int16` 互斥。
+- `--max-percentile` 取值范围为 (0,1]，X5 默认 0.9999，S 系列默认 1.0。
 
 ```bash
 python3 -m samples.vision.xfeat.conversion.compile --export-dir "$D/export$OP" --images "$D/cal160" --target "$TARGET" --output-dir "$D/${TARGET}_mixed" --max-percentile 0.9999 --sensitive-int16

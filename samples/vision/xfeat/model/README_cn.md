@@ -22,7 +22,11 @@
 <a id="preparation"></a>
 ## 下载与本地编译
 
-在仓库根目录下载已校验模型（需安装 `PyYAML`；下载时校验 SHA-256 且不覆盖哈希不匹配的已有文件）。支持 `--target {x5,s100,s100p,s600}`、`--output-dir DIR` 以及可选 `--with-images`（同步下载示例图 `ref.png`/`tgt.png`）。
+安装 `PyYAML` 后，从仓库根目录执行下载脚本。脚本校验 SHA-256，遇到哈希不匹配的已有文件时会停止下载并保留原文件。
+
+- `--target {x5,s100,s100p,s600}` 选择板卡。
+- `--output-dir DIR` 指定保存目录。
+- `--with-images` 同时下载示例图 `ref.png` 和 `tgt.png`，可选。
 
 ```bash
 export D="$HOME/xfeat-work"

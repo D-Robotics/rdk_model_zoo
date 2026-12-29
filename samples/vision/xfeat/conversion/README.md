@@ -5,7 +5,8 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) • PyTorch `weights/xfeat.pt` • [SHA-256](../UPSTREAM_NOTICE.md)
+- [VeRLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a)
+- PyTorch `weights/xfeat.pt` · [SHA-256](../UPSTREAM_NOTICE.md)
 
 <a id="directory"></a>
 ## Directory
@@ -39,7 +40,9 @@ for op in 11 17; do
 done
 ```
 
-The exporter verifies both source and checkpoint hashes. It compares each head with original eager PyTorch using a seeded image and exact grayscale instance normalization before byte encoding. `manifest.json` records maximum errors, atol and rtol. A fixed stride-8 one-hot convolution replaces unfold.
+The exporter verifies source and checkpoint hashes and replaces `unfold` with a fixed stride-8 one-hot convolution.
+
+It compares each head against eager PyTorch using a seeded image with exact grayscale instance normalization before byte encoding. `manifest.json` records maximum errors, atol and rtol.
 
 <a id="calibration"></a>
 ## Calibration
@@ -51,9 +54,16 @@ mkdir -p "$D/cal"
 cp datasets/coco/assets/{bus,kite}.jpg datasets/imagenet/asset/zebra_cls.jpg "$D/cal/"
 ```
 
-The compile command scans one directory for JPEG, PNG or PPM. Max calibration uses raw encoded RGB CHW on X5 and normalized RGB after a simulated BT.601 video NV12 round trip on S. CPU standardization encodes clip(floor(128.5 + 32z), 0, 255). The graph frontend subtracts 128 and scales by 1/32.
+The compiler scans one directory for JPEG, PNG or PPM images. The CPU standardizes pixels and encodes them as `clip(floor(128.5 + 32z), 0, 255)`. The graph frontend subtracts 128 and scales by 1/32.
 
-Use `calibration.py` to augment independent training frames. It keeps all originals and gamma-corrects every fourth image in filename order, alternating exponents 1.8 and 0.65. This COCO128 example yields 160 calibration images. Observe the source image licenses and keep HPatches out of calibration.
+Max calibration uses different inputs for each platform.
+
+- **X5** — Supply raw encoded RGB in CHW layout.
+- **S series** — Normalize RGB after a simulated BT.601 video-range NV12 round trip.
+
+`calibration.py` keeps all originals and applies gamma correction to every fourth image in filename order, alternating exponents 1.8 and 0.65. This example generates 160 calibration images from COCO128 training frames.
+
+Respect image licenses and keep the calibration set separate from HPatches.
 
 ```bash
 curl -fL https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip -o "$D/coco128.zip"
@@ -74,9 +84,12 @@ if [ "$TARGET" = x5 ]; then OP=11; fi
 python3 -m samples.vision.xfeat.conversion.compile --export-dir "$D/export$OP" --images "$D/cal" --target "$TARGET" --output-dir "$D/$TARGET"
 ```
 
-If paired matching degrades, add `--feats-int16` with a separate output directory. Only the input activation of the final Conv producing feats is overridden. Weights retain compiler defaults. Reliability also consumes feats. Recheck all metrics.
+If matching accuracy drops, add `--feats-int16` and use a fresh output directory. This affects only the input activation of the final `feats` convolution and keeps the compiler’s default weight precision. Recheck all metrics because the reliability branch also uses `feats`.
 
-For losses across detection, reliability and descriptor branches, try the mixed precision profile below. `--sensitive-int16` targets only convolution input activations in block3, block_fusion, keypoint_head and heatmap_head. It is mutually exclusive with `--feats-int16`. `--max-percentile` accepts (0,1] and defaults to 0.9999 on X5 or 1.0 on S. Compare inference latency and model size alongside accuracy.
+For losses across detection, reliability and descriptor branches, try the mixed precision profile below. Compare accuracy, inference latency and model size.
+
+- `--sensitive-int16` targets only convolution input activations in `block3`, `block_fusion`, `keypoint_head` and `heatmap_head`. It is mutually exclusive with `--feats-int16`.
+- `--max-percentile` accepts (0,1] and defaults to 0.9999 on X5 or 1.0 on S series boards.
 
 ```bash
 python3 -m samples.vision.xfeat.conversion.compile --export-dir "$D/export$OP" --images "$D/cal160" --target "$TARGET" --output-dir "$D/${TARGET}_mixed" --max-percentile 0.9999 --sensitive-int16
