@@ -84,6 +84,34 @@ N 帧，且**要求两侧都至少有 N 帧**（任一侧更短即失败；检�
 计算——既非本脚本产生，也不在其 uint8 帧尺度上）记录在
 [转换文档](../conversion/README_cn.md#validation)。
 
+<a id="performance"></a>
+### 性能
+
+下表为标准 CLI 渲染随附的 166 帧示例时的实测结果。各平台均使用 Torch 2.3.1
+和硬件编码。
+
+| 目标 | 渲染速率（166 帧窗口） | 端到端耗时 |
+| --- | --- | --- |
+| s100p | 18.7 fps | 24.7 秒 |
+| s600 | 20.5 fps | 28.3 秒 |
+| s100 | 15.3 fps | 28.6 秒 |
+
+渲染速率的计时范围包括渲染全部 166 帧、排空硬件编码器和封装 MP4。
+端到端耗时还包括背景硬件解码、音频特征提取和渲染器初始化等准备工作，
+覆盖整个 CLI 运行过程。
+
+<a id="runtime-configurations"></a>
+### 各平台的运行配置
+
+表中列出各目标的模型和视频处理方式。X5 暂不支持，表中用 `—` 表示。
+
+| 目标 | 所需模型 | 语言 | 背景解码 | 视频编码器 |
+| --- | --- | --- | --- | --- |
+| s100 | encoder + audio2mouth + net_encode + net_decode（`*_s100.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
+| s100p | encoder + audio2mouth + net_encode + net_decode（`*_s100p.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
+| s600 | encoder + audio2mouth + net_encode + net_decode（`*_s600.hbm`） | python | VPU H.264（文件模式） | VPU H.264 工作进程 |
+| x5 | — | — | — | — |
+
 <a id="boundaries"></a>
 ## 评估边界
 

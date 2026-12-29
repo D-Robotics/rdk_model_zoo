@@ -12,32 +12,30 @@ Sources: [HumanAIGC/lite-avatar](https://github.com/HumanAIGC/lite-avatar) (MIT)
 <a id="overview"></a>
 ## Overview
 
-The sample ships one Python runtime for S100, S100P and S600. The `LiteAvatarPipeline` class
-chains the four published HBM artifacts through a readable
-`preprocess → infer → postprocess` flow per stage and one whole-clip
-`predict`: the audio frontend extracts Paraformer features (Kaldi fbank,
-7/6 low-frame-rate stacking, CMVN), the audio encoder produces 50 stacked
-hidden-state streams, audio2mouth maps sliding 30-frame windows to mouth
-parameters (crossfaded and Butterworth-smoothed), and the face decoder
-renders each frame conditioned on the reference-frame feature pyramids.
-Each frame is composited over the background loop with the feathered mask
-and handed to the board's VPU H.264 encoder. FFmpeg muxes the input audio
-as AAC into the MP4, and `ffprobe` verifies the delivered file holds both
-tracks. Full CLI and API reference:
-[runtime/python/README.md](runtime/python/README.md).
+The Python runtime processes one speech clip per `LiteAvatarPipeline.predict`
+call. Each of the four HBM models follows `preprocess → infer → postprocess`.
+
+- The frontend extracts Paraformer features using Kaldi fbank, 7/6 low-frame-rate
+  stacking and CMVN. The audio encoder produces 50 hidden-state streams.
+- Audio2mouth predicts mouth parameters in sliding 30-frame windows. The
+  runtime crossfades overlapping fragments and applies a Butterworth filter.
+- The face encoder builds a feature pyramid for each reference frame. The
+  decoder uses it and the mouth parameters to generate the mouth image,
+  which the renderer blends into the looping background with a feathered mask.
+- The board VPU encodes H.264 video. FFmpeg muxes it with AAC audio in an
+  MP4 file, then `ffprobe` checks that both tracks are present.
+
+See the [runtime guide](runtime/python/README.md) for the CLI and Python API.
 
 ### Algorithm background
 
-LiteAvatar (HumanAIGC) drives a lightweight face generator from speech
-features: the paraformer encoder's intermediate hidden states carry
-articulation information that a small audio2mouth network decodes into
-32 mouth parameters per video frame; a decoder network (InstanceNorm-styled
-blocks with x2 upsamples) synthesizes the mouth region for the avatar's
-current pose, which is blended into the background video. The four per-target
-artifacts are quantized with INT16 configured on all nodes (the compiler
-still assigns a few ops other dtypes); the decoder's normalization path
-stays FP32 through its 21-node `run_on_cpu` list (see
-[conversion](conversion/README.md)).
+- HumanAIGC's LiteAvatar uses articulation information in the Paraformer
+  hidden states to predict 32 mouth parameters per frame. The decoder uses
+  InstanceNorm blocks and 2× upsampling to match the mouth to the current pose.
+- All four models request INT16 quantization for every node. The compiler
+  assigns other precisions to a few operations. The decoder's 21-node
+  `run_on_cpu` list keeps normalization in FP32. See the
+  [conversion guide](conversion/README.md).
 
 <a id="directory"></a>
 ## Directory structure
@@ -47,7 +45,7 @@ lite_avatar/
 ├── conversion/  # Export, transforms, calibration and compile configs
 ├── evaluator/  # Frame-level output quality comparison
 ├── model/  # Published artifact identities, preparation and verification
-├── runtime/  # Python inference (main.py, cli.py, avatar.py, frontend.py, media_worker.py)
+├── runtime/  # Python inference (main.py, cli.py, spec.py, avatar.py, frontend.py, media_worker.py)
 ├── test_data/  # Bundled example audio; avatar data preparation
 ├── tests/  # Host tests (SDK doubles, no board needed)
 ├── README.md  # English instructions
@@ -58,19 +56,13 @@ lite_avatar/
 <a id="support-matrix"></a>
 ## Support matrix
 
-The sample provides Python run entry points for S100, S100P and S600. Each
-target requires four matching model files — `encoder`, `audio2mouth`,
-`net_encode` and `net_decode` — placed under `model/<target>/`. Prepare the
-models from a local bundle or by self-compilation, see
-[model preparation](model/README.md). The table lists the per-target
-capabilities; `—` means not applicable.
+The Python runtime supports S100, S100P and S600. All three use the VPU for
+H.264 background decoding and video encoding. X5 is unsupported. See the
+[per-target model and video settings](evaluator/README.md#runtime-configurations).
 
-| Target | Required models | Language | Background decode | Video encoder |
-| --- | --- | --- | --- | --- |
-| s100 | encoder + audio2mouth + net_encode + net_decode (`*_s100.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
-| s100p | encoder + audio2mouth + net_encode + net_decode (`*_s100p.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
-| s600 | encoder + audio2mouth + net_encode + net_decode (`*_s600.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
-| x5 | — | — | — | — |
+Place the matching `encoder`, `audio2mouth`, `net_encode` and `net_decode`
+files under `model/<target>/`. Follow [model preparation](model/README.md)
+to use a local bundle or compile the four models yourself.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -150,21 +142,8 @@ Output quality is measured against a reference render with
 validation of a self-compiled set is described in
 [conversion](conversion/README.md#validation).
 
-### Performance
-
-Measured on the bundled 166-frame clip with the plain entry (torch 2.3.1,
-hardware encode on all targets):
-
-| Target | Render rate (166-frame window) | End-to-end wall |
-| --- | --- | --- |
-| s100p | 18.7 fps | 24.7 s |
-| s600 | 20.5 fps | 28.3 s |
-| s100 | 15.3 fps | 28.6 s |
-
-The render-rate window covers rendering the 166 frames plus hardware
-encoder drain and MP4 muxing; the one-time background decode, audio
-frontend and renderer setup before it are excluded. The wall time is the
-full CLI run, setup included.
+See [performance results](evaluator/README.md#performance) for render rates,
+end-to-end times and timing boundaries on the bundled 166-frame clip.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -178,16 +157,14 @@ full CLI run, setup included.
 <a id="license"></a>
 ## License
 
-Sample code follows the repository top-level LICENSE (Apache-2.0). The
-upstream project is [lite-avatar](https://github.com/HumanAIGC/lite-avatar)
-(MIT, pinned at `5b7ec850945e03d56fb290b05fb68440c359fa86`); its complete
-license text ships as [LICENSE-LiteAvatar](LICENSE-LiteAvatar) beside this
-README. The vendored FunASR frontend the conversion scripts call for CMVN
-(`am.mvn`) is MIT — see
-[conversion/LICENSE-FunASR](conversion/LICENSE-FunASR) — and the example
-utterance `test_data/asr_example.wav` ships with the ModelScope paraformer
-package (Apache-2.0; see [test_data/README.md](test_data/README.md)). The
-model weights are downloaded from the upstream ModelScope repository
-[HumanAIGC-Engineering/LiteAvatarGallery](https://modelscope.cn/models/HumanAIGC-Engineering/LiteAvatarGallery);
-its model card states no license for the weights, so they remain
-user-prepared conversion inputs (see [conversion](conversion/README.md)).
+- Sample code follows the repository's top-level Apache-2.0 license.
+- The upstream [lite-avatar](https://github.com/HumanAIGC/lite-avatar) revision
+  `5b7ec850945e03d56fb290b05fb68440c359fa86` uses the MIT license. See
+  [LICENSE-LiteAvatar](LICENSE-LiteAvatar) for the full text.
+- The conversion scripts use the vendored FunASR frontend for CMVN (`am.mvn`).
+  Its MIT terms appear in [conversion/LICENSE-FunASR](conversion/LICENSE-FunASR).
+- The ModelScope Paraformer package distributes `test_data/asr_example.wav`
+  under Apache-2.0. See [test_data/README.md](test_data/README.md).
+- The ModelScope [HumanAIGC-Engineering/LiteAvatarGallery](https://modelscope.cn/models/HumanAIGC-Engineering/LiteAvatarGallery)
+  model card lists no license for the weights. Download and prepare them
+  separately as described in the [conversion guide](conversion/README.md).

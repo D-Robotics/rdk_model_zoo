@@ -39,9 +39,8 @@ models, then *releases* them (their ~257 MiB of artifacts and workspaces are
 dead weight while rendering, and the S100 has 2.8 GiB RAM) before the
 renderer lazily loads the two face-generator models and caches reference
 pyramids.  Calling ``predict`` again reloads the audio models from disk;
-reference caches are kept.  Audio file reading, published selection and
-video writing live in ``cli.py``/``main.py``; the deterministic feature
-arithmetic lives in ``frontend.py``.
+reference caches are kept.  The CLI handles audio and video I/O.
+``spec.py`` resolves published assets and ``frontend.py`` computes features.
 """
 
 from __future__ import annotations
@@ -60,10 +59,15 @@ import numpy as np
 from utils.py_utils.quantization import OutputTransformError, dequantize_tensor
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import NamedArrayRunner
-from samples.vision.lite_avatar.runtime.python.cli import STAGES, Selection
 from samples.vision.lite_avatar.runtime.python.frontend import (
     AvatarFrontend,
     prepare_waveform,
+)
+from samples.vision.lite_avatar.runtime.python.spec import (
+    PUBLISHED_TARGETS,
+    STAGES,
+    Selection,
+    resolve_selections,
 )
 
 # ======================================================================
@@ -117,6 +121,15 @@ OUTPUTS = {
 
 @dataclass(frozen=True)
 class Binding:
+    """Associate one model with its validated runtime tensor names.
+
+    Attributes:
+        selection: Stage asset and local HBM path.
+        metadata: Runtime description of the loaded model.
+        inputs: Logical input roles mapped to physical tensor names.
+        outputs: Logical output roles mapped to physical tensor names.
+    """
+
     selection: Selection
     metadata: RuntimeMetadata
     inputs: Mapping[str, str]
@@ -154,8 +167,6 @@ def validate_selection(selection):
     """
 
     from dataclasses import replace as _replace
-
-    from samples.vision.lite_avatar.runtime.python.cli import resolve_selections
 
     if selection.stage not in STAGES:
         raise ValueError("Unknown LiteAvatar stage")
@@ -337,6 +348,13 @@ class AvatarContext:
 
 @dataclass(frozen=True)
 class PreparedInput:
+    """Keep the model feed separate from per-call timing information.
+
+    Attributes:
+        tensors: Owned float32 arrays keyed by physical input name.
+        context: Valid frame counts for the audio encoder, otherwise None.
+    """
+
     tensors: dict[str, np.ndarray]
     context: AvatarContext | None = None
 
@@ -345,6 +363,14 @@ class StageError(ValueError):
     """Stage/operation attribution with the original exception chained."""
 
     def __init__(self, stage, operation, error):
+        """Identify the operation that failed.
+
+        Args:
+            stage: Model stage name.
+            operation: Stage method that raised the error.
+            error: Original exception whose message is included.
+        """
+
         self.stage, self.operation = stage, operation
         super().__init__(f"{stage} {operation} failed: {error}")
 
@@ -376,6 +402,19 @@ class RawStage:
     stage = "stage"
 
     def __init__(self, runner, inputs, outputs, quants):
+        """Bind a model runner and copy its quantization descriptors.
+
+        Args:
+            runner: Callable from named inputs to named raw outputs.
+            inputs: Input names mapped to (shape, dtype) pairs.
+            outputs: Output names mapped to (shape, dtype) pairs.
+            quants: Per-output quantization descriptors or None.
+
+        Raises:
+            TypeError: The runner is not callable.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         if not callable(runner):
             raise TypeError("runner must be callable")
         self.runner = runner
@@ -398,10 +437,17 @@ class RawStage:
 
     @attributed(label="infer")
     def infer(self, tensors):
-        """Validate physical inputs, call only this model, return float outputs.
+        """Validate the feed and run this model once.
 
-        Raw integer outputs (non-golden builds) are dequantized through the
-        shared SCALE chain; activation/compositing stays in postprocess.
+        Args:
+            tensors: Named float32 arrays matching the stage input shapes.
+
+        Returns:
+            Named float32 arrays in the declared output shapes. Integer
+            outputs are dequantized using their SCALE descriptors.
+
+        Raises:
+            StageError: Tensor validation, execution or dequantization fails.
         """
 
         feed = self._validate(tensors, self.inputs)
@@ -424,6 +470,19 @@ class AudioEncoderStage(RawStage):
     stage = "audio_encoder"
 
     def __init__(self, runner, input_name, output_name, quants):
+        """Bind the fixed 400-frame audio encoder.
+
+        Args:
+            runner: Callable that runs the audio encoder.
+            input_name: Physical name of the feature input.
+            output_name: Physical name of the stacked hidden states.
+            quants: Output quantization descriptors or None.
+
+        Raises:
+            TypeError: The runner is not callable.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         self.input_name, self.output_name = input_name, output_name
         super().__init__(
             runner,
@@ -434,11 +493,17 @@ class AudioEncoderStage(RawStage):
 
     @attributed(label="preprocess")
     def preprocess(self, features):
-        """Own padded finite float32 [1,400,560] features; no audio I/O.
+        """Pad a clip to the encoder window without truncating speech.
 
-        Features longer than 400 LFR frames (~24 s) are rejected: the
-        published encoder artifact has a fixed 400-frame window and the
-        validated pipeline never extends it silently.
+        Args:
+            features: Finite float32 [T,560] LFR features, 1 to 400 frames.
+
+        Returns:
+            PreparedInput with a zero-padded float32 [1,400,560] tensor
+            and the original frame count for trimming.
+
+        Raises:
+            StageError: Features are invalid or exceed the roughly 24 s window.
         """
 
         if (
@@ -461,7 +526,18 @@ class AudioEncoderStage(RawStage):
 
     @attributed(label="postprocess")
     def postprocess(self, outputs, context):
-        """Return owned hidden states trimmed to the real feature frames."""
+        """Remove the batch axis and padded time steps.
+
+        Args:
+            outputs: Named float32 [1,400,50,512] encoder states.
+            context: Frame counts from preprocessing.
+
+        Returns:
+            Owned float32 [T,50,512] states for the T valid feature frames.
+
+        Raises:
+            StageError: The encoder output or context is invalid.
+        """
 
         raw = self._validate(outputs, self.outputs)
         hidden = raw[self.output_name]
@@ -474,6 +550,20 @@ class Audio2MouthStage(RawStage):
     stage = "audio2mouth"
 
     def __init__(self, runner, input_name, output_name, feat_name, quants):
+        """Bind the mouth parameter model and its auxiliary output.
+
+        Args:
+            runner: Callable that runs one audio window.
+            input_name: Physical name of the interpolated audio input.
+            output_name: Physical name of the mouth parameters.
+            feat_name: Physical name of the auxiliary features.
+            quants: Output quantization descriptors or None.
+
+        Raises:
+            TypeError: The runner is not callable.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         self.input_name, self.output_name, self.feat_name = (
             input_name,
             output_name,
@@ -491,7 +581,17 @@ class Audio2MouthStage(RawStage):
 
     @attributed(label="preprocess")
     def preprocess(self, au_window):
-        """Own one zero-padded finite float32 [1,30,50,512] window."""
+        """Prepare one second of audio features at video frame rate.
+
+        Args:
+            au_window: Finite float32 [T,50,512] states for up to 30 frames.
+
+        Returns:
+            PreparedInput with a zero-padded float32 [1,30,50,512] tensor.
+
+        Raises:
+            StageError: The input is invalid or longer than 30 frames.
+        """
 
         if (
             not isinstance(au_window, np.ndarray)
@@ -509,24 +609,37 @@ class Audio2MouthStage(RawStage):
 
     @attributed(label="postprocess")
     def postprocess(self, outputs):
-        """Return the [30,32] parameter rows (aux ``feat`` stays unused)."""
+        """Validate both outputs and retain only the mouth parameters.
+
+        Args:
+            outputs: Named float32 parameters [1,30,32] and auxiliary
+                features [1,30,256].
+
+        Returns:
+            Owned float32 [30,32] parameters in frame order.
+
+        Raises:
+            StageError: Either output fails validation.
+        """
 
         raw = self._validate(outputs, self.outputs)
         return np.array(raw[self.output_name][0], copy=True)
 
     def predict(self, au_data):
-        """Window loop with fragment crossfade and Butterworth smoothing.
+        """Crossfade overlapping windows and smooth each parameter.
 
-        ``au_data`` is ``[frame_count,50,512]`` (one row per output frame at
-        30 fps).  Each call owns one nominal 1-second window (``A2M_WINDOW``
-        = 30 rows); consecutive windows normally advance 0.4 s = 12 frames,
-        because the next start rewinds ``A2M_CROSSFADE / 10`` seconds from
-        the previous end.  The trailing fragment rows are re-anchored
-        against the next window with a linear crossfade, and the final
-        window slides back so it ends at ``audio_length`` and emits through
-        the full window.  The assembled parameter track is low-pass
-        filtered per dimension.  Equivalent to calling this stage's
-        preprocess/infer/postprocess per window.
+        One-second windows normally advance 12 frames. The last window
+        aligns with the clip end before zero-phase Butterworth filtering.
+
+        Args:
+            au_data: Finite float32 [N,50,512] audio states at 30 fps.
+
+        Returns:
+            Float32 [N,32] mouth parameters, one row per video frame.
+
+        Raises:
+            StageError: A window fails preprocessing, inference or decoding.
+            ValueError: The input sequence is invalid.
         """
 
         if (
@@ -622,6 +735,19 @@ class FaceGenEncoderStage(RawStage):
     stage = "facegen_encoder"
 
     def __init__(self, runner, input_name, f_names, quants):
+        """Bind the reference image encoder.
+
+        Args:
+            runner: Callable that encodes one reference frame.
+            input_name: Physical name of the RGB input.
+            f_names: Physical output names in pyramid order (f0 through f3).
+            quants: Output quantization descriptors or None.
+
+        Raises:
+            TypeError: The runner is not callable.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         self.input_name = input_name
         self.f_names = tuple(f_names)
         shapes = {
@@ -639,7 +765,17 @@ class FaceGenEncoderStage(RawStage):
 
     @attributed(label="preprocess")
     def preprocess(self, image):
-        """Own a finite float32 [1,3,384,384] image in [-1,1] RGB layout."""
+        """Copy a normalized reference frame into the encoder feed.
+
+        Args:
+            image: Float32 RGB [1,3,384,384] in NCHW order, scaled to [-1,1].
+
+        Returns:
+            PreparedInput with a contiguous copy of the RGB tensor.
+
+        Raises:
+            StageError: Shape, dtype or finiteness checks fail.
+        """
 
         return PreparedInput(
             {self.input_name: tensor(image, (1, 3, 384, 384), "reference image")}
@@ -647,10 +783,17 @@ class FaceGenEncoderStage(RawStage):
 
     @attributed(label="postprocess")
     def postprocess(self, outputs):
-        """Return the owned pyramid tuple (f0, f1, f2, f3).
+        """Copy the feature pyramid so it can outlive the encoder buffers.
 
-        Arrays are copied: raw runner outputs may be borrowed SDK buffers,
-        and the renderer caches pyramids across the whole clip.
+        Args:
+            outputs: Named float32 NCHW tensors for levels f0 through f3.
+
+        Returns:
+            A tuple of owned arrays with shapes [1,3,384,384],
+            [1,16,192,192], [1,32,96,96] and [1,64,48,48], in order.
+
+        Raises:
+            StageError: A pyramid level is missing or invalid.
         """
 
         raw = self._validate(outputs, self.outputs)
@@ -663,6 +806,20 @@ class FaceGenDecoderStage(RawStage):
     stage = "facegen_decoder"
 
     def __init__(self, runner, f_names, mouth_name, output_name, quants):
+        """Bind the decoder that renders one mouth image per frame.
+
+        Args:
+            runner: Callable that runs the face decoder.
+            f_names: Physical input names in pyramid order (f0 through f3).
+            mouth_name: Physical name of the mouth parameter input.
+            output_name: Physical name of the RGB output.
+            quants: Output quantization descriptors or None.
+
+        Raises:
+            TypeError: The runner is not callable.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         self.f_names, self.mouth_name, self.output_name = (
             tuple(f_names),
             mouth_name,
@@ -688,7 +845,18 @@ class FaceGenDecoderStage(RawStage):
 
     @attributed(label="preprocess")
     def preprocess(self, pyramid, mouth_param):
-        """Own the decoder feed: f0/f1/f2/f3 pyramids plus one [1,32] param."""
+        """Pair one reference pyramid with the current mouth parameters.
+
+        Args:
+            pyramid: Tuple of float32 NCHW levels f0 through f3 from the encoder.
+            mouth_param: Float32 [1,32] parameters for one video frame.
+
+        Returns:
+            PreparedInput with owned copies of all five named tensors.
+
+        Raises:
+            StageError: The pyramid or parameter tensor is invalid.
+        """
 
         if not isinstance(pyramid, tuple) or len(pyramid) != 4:
             raise ValueError("pyramid must be the (f0,f1,f2,f3) tuple")
@@ -698,7 +866,17 @@ class FaceGenDecoderStage(RawStage):
 
     @attributed(label="postprocess")
     def postprocess(self, outputs):
-        """Return the owned mouth image [3,384,384] in [-1,1] RGB layout."""
+        """Remove the batch axis before compositing.
+
+        Args:
+            outputs: Named float32 RGB tensor [1,3,384,384] in NCHW order.
+
+        Returns:
+            Owned float32 RGB image [3,384,384] on the decoder's [-1,1] scale.
+
+        Raises:
+            StageError: The mouth image fails validation.
+        """
 
         raw = self._validate(outputs, self.outputs)
         return np.array(raw[self.output_name][0], copy=True)
@@ -720,6 +898,15 @@ class CompressedBackground:
     library = None
 
     def __init__(self, frame):
+        """Compress a background frame and retain its array geometry.
+
+        Args:
+            frame: Uint8 BGR image [height,width,3] to cache.
+
+        Raises:
+            RuntimeError: The LZ4 library is unavailable or compression fails.
+        """
+
         if self.library is None:
             path = ctypes.util.find_library("lz4")
             if path is None:
@@ -875,6 +1062,22 @@ class AvatarRenderer:
 
     def __init__(self, data_dir, encoder_stage, decoder_stage, max_refs=150,
                  *, background_frames=None):
+        """Cache background frames, matching reference pyramids and a blend mask.
+
+        Args:
+            data_dir: Directory containing the background, face box and references.
+            encoder_stage: Face encoder used to build the reference cache.
+            decoder_stage: Face decoder used during frame rendering.
+            max_refs: Maximum number of background and reference pairs to cache.
+            background_frames: Optional decoded uint8 BGR frames [H,W,3] to
+                use in place of VPU decoding.
+
+        Raises:
+            ValueError: Background geometry, face box or references are invalid.
+            RuntimeError: Background decoding or compression fails.
+            OSError: A required data file cannot be read.
+        """
+
         from scipy import ndimage
 
         self.encoder_stage = encoder_stage
@@ -1073,6 +1276,21 @@ class LiteAvatarPipeline:
         self, frontend, runners, names, data_dir, output_quants, *,
         background_frames=None
     ):
+        """Configure the four model stages and defer renderer setup.
+
+        Args:
+            frontend: AvatarFrontend for LFR and CMVN feature extraction.
+            runners: Four callable model runners in stage order.
+            names: AvatarTensorNames from binding the four models.
+            data_dir: Directory of prepared avatar assets.
+            output_quants: One output descriptor mapping or None per stage.
+            background_frames: Optional predecoded uint8 BGR frames [H,W,3].
+
+        Raises:
+            TypeError: The frontend, runners, names or descriptor count is invalid.
+            MetadataMismatchError: A quantization descriptor is incomplete.
+        """
+
         if len(runners) != len(STAGES) or not all(callable(runner) for runner in runners):
             raise TypeError("Expected four callable model runners")
         if not isinstance(names, AvatarTensorNames):
@@ -1229,12 +1447,23 @@ class LiteAvatarPipeline:
         return self._renderer
 
     def predict(self, avatar_input: AvatarInput) -> AvatarResult:
-        """Render one clip: audio features to owned BGR frames.
+        """Compute mouth motion and prepare lazy rendering for one clip.
 
-        The two audio stages run first and their models are released before
-        the renderer loads the face-generator models and caches reference
-        pyramids (S100 memory discipline).  Returns once parameters exist;
-        frames are produced lazily by the result.
+        Release the audio models before caching reference pyramids to
+        limit peak memory on S100.
+
+        Args:
+            avatar_input: AvatarInput with a float32 or float64 waveform
+                [samples] or [samples,channels] and its sample rate in Hz.
+
+        Returns:
+            AvatarResult with float32 [N,32] parameters and lazy access to
+            N owned uint8 BGR frames [height,width,3] at 30 fps.
+
+        Raises:
+            StageError: A model stage fails during prediction or setup.
+            ValueError: Audio or avatar data is invalid.
+            RuntimeError: A required runtime or library is unavailable.
         """
 
         from time import perf_counter
@@ -1338,7 +1567,6 @@ def load_model_runners(selections, *, runtime_factory=None):
 
     if tuple(selection.stage for selection in selections) != STAGES:
         raise ValueError("Expected ordered four LiteAvatar stage selections")
-    from samples.vision.lite_avatar.runtime.python.cli import PUBLISHED_TARGETS
 
     targets = {selection.target for selection in selections}
     if len(targets) != 1:

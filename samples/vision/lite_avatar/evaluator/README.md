@@ -94,6 +94,34 @@ tensor check, computed on the decoder's normalized float output scale —
 not by this script and not on its uint8 frame scale) are recorded in
 [conversion](../conversion/README.md#validation).
 
+<a id="performance"></a>
+### Performance
+
+The standard CLI rendered the bundled 166-frame clip using Torch 2.3.1
+and hardware encoding on each target.
+
+| Target | Render rate (166-frame window) | End-to-end wall |
+| --- | --- | --- |
+| s100p | 18.7 fps | 24.7 s |
+| s600 | 20.5 fps | 28.3 s |
+| s100 | 15.3 fps | 28.6 s |
+
+The render rate covers all 166 frames, hardware encoder drain and MP4
+muxing. It excludes background decoding, audio feature extraction and
+renderer setup. End-to-end wall time includes the entire CLI run.
+
+<a id="runtime-configurations"></a>
+### Runtime configurations by target
+
+Each supported target uses its own four HBM files. The dashes mark the unsupported X5 target.
+
+| Target | Required models | Language | Background decode | Video encoder |
+| --- | --- | --- | --- | --- |
+| s100 | encoder + audio2mouth + net_encode + net_decode (`*_s100.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
+| s100p | encoder + audio2mouth + net_encode + net_decode (`*_s100p.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
+| s600 | encoder + audio2mouth + net_encode + net_decode (`*_s600.hbm`) | python | VPU H.264 (file mode) | VPU H.264 worker |
+| x5 | — | — | — | — |
+
 <a id="boundaries"></a>
 ## Evaluation boundary
 
