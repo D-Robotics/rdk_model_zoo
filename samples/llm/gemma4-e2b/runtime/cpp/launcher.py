@@ -27,6 +27,7 @@ def execution_environment(target, home, build):
     """Copy source runtime settings without altering the parent environment."""
     env = os.environ.copy()
     env.update(GEMMA4_HOME=str(home), GEMMA4_TARGET=target, GEMMA4_BUILD_DIR=str(build))
+    # S600 uses system UCP libraries and 4-core L2M partitioning without LD_LIBRARY_PATH override.
     if target == "s600":
         env.pop("LD_LIBRARY_PATH", None)
         env.pop("GEMMA4_USE_DNN_V3", None)
@@ -62,6 +63,7 @@ def main(argv=None):
     parser.add_argument("native_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
+        # Validate board target and requested native executable before building or launching.
         target = resolve_target(args.target)
         if target not in ("s100", "s100p", "s600"):
             raise ValueError("Gemma requires s100/s100p/s600; no X5 runtime")
@@ -107,6 +109,7 @@ def main(argv=None):
                 )
             )
             return 0
+        # Verify physical target identity before invoking build.sh or executing the native binary.
         require_execution_target(target)
         if args.build:
             return subprocess.run(build_command, env=env, check=False).returncode

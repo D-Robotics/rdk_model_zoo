@@ -65,4 +65,4 @@ bash samples/llm/oellm/runtime/cpp/run.sh --config_path /data/Qwen3-ASR-0.6B_w8/
 <a id="results-interpretation"></a>
 ## 结果解读
 
-输出保留 SDK 原生格式。SDK 请求指标与网页官方参考的输入条件可能不同，比较时以 [评估说明](../../evaluator/README_cn.md) 为准。本项目板端编译、加载、生成和性能测试均为 `not-run`。
+输出保留 SDK 原生格式。SDK 请求指标与官方参考表的输入条件可能不同，比较条件见[评估说明](../../evaluator/README_cn.md)。

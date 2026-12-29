@@ -61,6 +61,8 @@ class TextStageRefactorTests(unittest.TestCase):
                         str(NATIVE / "sdk_fixtures"),
                         "-I",
                         str(CPP / "inc"),
+                        "-I",
+                        str(CPP / "src"),
                         str(NATIVE / f"{name}.cpp"),
                         *[str(source) for source in sources],
                         "-ldl",

@@ -27,6 +27,8 @@ class TextOwnershipTests(unittest.TestCase):
                         str(NATIVE / "sdk_fixtures"),
                         "-I",
                         str(CPP / "inc"),
+                        "-I",
+                        str(CPP / "src"),
                         str(NATIVE / f"{name}_test.cpp"),
                     ]
                     if name == "text_resources":

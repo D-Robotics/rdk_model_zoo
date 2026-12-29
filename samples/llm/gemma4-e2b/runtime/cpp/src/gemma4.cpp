@@ -27,6 +27,8 @@
 #include "nlohmann/json.hpp"
 
 #include "gemma4_config.hpp"
+#include "gemma4_text_engine.hpp"
+#include "gemma4_vision_engine.hpp"
 
 namespace gemma4 {
 namespace {
@@ -99,6 +101,8 @@ Gemma4::Gemma4(const ChatPaths& paths, const ChatSettings& settings,
 
   tokenizer_ = std::make_unique<TokenizerBridge>(paths.tokenizer_json);
 }
+
+Gemma4::~Gemma4() = default;
 
 void Gemma4::Emit(const std::string& line) const {
   if (status_) {

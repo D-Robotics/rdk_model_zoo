@@ -72,6 +72,8 @@ def compile_sources(sources, output, *, json_include, extra_includes=(), extra_f
         "-I",
         str(CPP / "inc"),
         "-I",
+        str(CPP / "src"),
+        "-I",
         str(json_include),
         *extra_includes,
         *[str(source) for source in sources],

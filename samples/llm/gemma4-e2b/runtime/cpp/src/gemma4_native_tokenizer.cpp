@@ -172,7 +172,7 @@ std::unique_ptr<Tokenizer> Tokenizer::Create(
   std::filesystem::path huggingface;
   std::filesystem::path config_file;
   if (!std::filesystem::exists(path)) {
-    std::cerr << "Cannot find tokenizer via path: " << tokenizer_path;
+    LOGE(TAG, "Cannot find tokenizer via path: %s", tokenizer_path.c_str());
   }
   if (std::filesystem::is_directory(path)) {
     sentencepiece = path / "tokenizer.model";

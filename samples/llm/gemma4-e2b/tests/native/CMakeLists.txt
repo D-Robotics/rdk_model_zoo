@@ -41,7 +41,7 @@ target_compile_definitions(source_preprocess PRIVATE PreprocessImage=SourcePrepr
 add_executable(vision_test vision_test.cpp
   "${CPP}/src/gemma4_vision_engine.cpp"
   $<TARGET_OBJECTS:source_preprocess>)
-target_include_directories(vision_test PRIVATE sdk_fixtures "${CPP}/inc" ${OpenCV_INCLUDE_DIRS})
+target_include_directories(vision_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src" ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(vision_test PRIVATE ${OpenCV_LIBS} ${CMAKE_DL_LIBS})
 if(MSVC)
   target_compile_options(vision_test PRIVATE /UNDEBUG)
@@ -56,7 +56,7 @@ add_test(NAME vision_source_images COMMAND vision_test "${SAMPLE_ROOT}/test_data
 # The contract helpers live in the folded engine source, so the binary
 # compiles the full engine TU (OpenCV headers and SDK link stubs included).
 add_executable(vision_tensor_test vision_tensor_test.cpp "${CPP}/src/gemma4_vision_engine.cpp")
-target_include_directories(vision_tensor_test PRIVATE sdk_fixtures "${CPP}/inc" ${OpenCV_INCLUDE_DIRS})
+target_include_directories(vision_tensor_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src" ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(vision_tensor_test PRIVATE ${OpenCV_LIBS})
 if(MSVC)
   target_compile_options(vision_tensor_test PRIVATE /UNDEBUG)
@@ -66,7 +66,7 @@ endif()
 add_test(NAME vision_tensor_contract COMMAND vision_tensor_test)
 
 add_executable(kv_cache_test kv_cache_test.cpp "${CPP}/src/gemma4_kv_cache.cpp")
-target_include_directories(kv_cache_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(kv_cache_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 if(MSVC)
   target_compile_options(kv_cache_test PRIVATE /UNDEBUG)
 else()
@@ -82,7 +82,7 @@ endforeach()
 add_executable(text_tensor_test text_tensor_test.cpp
   "${CPP}/src/gemma4_text_engine.cpp" "${CPP}/src/gemma4_kv_cache.cpp"
   "${CPP}/src/gemma4_text_session.cpp")
-target_include_directories(text_tensor_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_tensor_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(text_tensor_test PRIVATE ${CMAKE_DL_LIBS})
 
 # Production TextEngine against an SDK double speaking the fixed contract:
@@ -90,20 +90,20 @@ target_link_libraries(text_tensor_test PRIVATE ${CMAKE_DL_LIBS})
 add_executable(text_tensor_flow_test text_tensor_flow_test.cpp
   "${CPP}/src/gemma4_text_engine.cpp" "${CPP}/src/gemma4_kv_cache.cpp"
   "${CPP}/src/gemma4_text_session.cpp")
-target_include_directories(text_tensor_flow_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_tensor_flow_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(text_tensor_flow_test PRIVATE ${CMAKE_DL_LIBS})
 
 add_executable(model_io_test model_io_test.cpp)
-target_include_directories(model_io_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(model_io_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 
 # R2: tensor adoption under injected allocation failure. The test replaces
 # global operator new and passes under the sanitizer runtime.
 add_executable(model_io_adopt_test model_io_adopt_test.cpp)
-target_include_directories(model_io_adopt_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(model_io_adopt_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 add_executable(text_resources_test text_resources_test.cpp
   "${CPP}/src/gemma4_text_engine.cpp" "${CPP}/src/gemma4_kv_cache.cpp"
   "${CPP}/src/gemma4_text_session.cpp")
-target_include_directories(text_resources_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_resources_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(text_resources_test PRIVATE ${CMAKE_DL_LIBS})
 foreach(OWNER_TEST model_io_test model_io_adopt_test text_resources_test)
   if(MSVC)
@@ -125,7 +125,7 @@ endforeach()
 # ---- Text stage/session refactor (design: 2026-09-28-gemma-text-stages) ----
 add_executable(text_session_test text_session_test.cpp
   "${CPP}/src/gemma4_text_session.cpp")
-target_include_directories(text_session_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_session_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 
 # The folded text engine TU carries input preparation, the tensor contract
 # and SDK transport alongside the orchestration; the session policy and KV
@@ -135,19 +135,19 @@ set(TEXT_STAGE_SOURCES
   "${CPP}/src/gemma4_text_session.cpp"
   "${CPP}/src/gemma4_kv_cache.cpp")
 add_executable(text_stages_test text_stages_test.cpp ${TEXT_STAGE_SOURCES})
-target_include_directories(text_stages_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_stages_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(text_stages_test PRIVATE ${CMAKE_DL_LIBS})
 
 add_executable(text_engine_flow_test text_engine_flow_test.cpp
   ${TEXT_STAGE_SOURCES})
-target_include_directories(text_engine_flow_test PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(text_engine_flow_test PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(text_engine_flow_test PRIVATE ${CMAKE_DL_LIBS})
 
 # The README stage/session example, compiled and run so the documented code
 # and its exact output stay executable.
 add_executable(readme_text_stages_example readme_text_stages_example.cpp
   ${TEXT_STAGE_SOURCES})
-target_include_directories(readme_text_stages_example PRIVATE sdk_fixtures "${CPP}/inc")
+target_include_directories(readme_text_stages_example PRIVATE sdk_fixtures "${CPP}/inc" "${CPP}/src")
 target_link_libraries(readme_text_stages_example PRIVATE ${CMAKE_DL_LIBS})
 
 foreach(STAGE_TEST text_session_test text_stages_test text_engine_flow_test

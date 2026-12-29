@@ -8,10 +8,8 @@
 <a id="dataset"></a>
 ## 数据与输入
 
-PC 对照使用转换教程中的 COCO 图像、文本验证 prompt、原始浮点权重及同目标 BC。
-板端 golden 校验使用 `$GEMMA4_HOME/golden_mask_kv/<prompt_id>/prefill_chunk_0/` 下五份文件：
-`input_ids.int64.bin`、`position_ids.int32.bin`、`inputs_embeds.f32.bin`、`full_mask.f32.bin`、`sliding_mask.f32.bin`。
-这套内部 golden 数据不随公开模型归档提供。四张示例图片用于冒烟测试的定性演示。
+- PC 对照：使用转换教程中的 COCO 图像、文本验证 prompt、原始浮点权重及同目标 BC。
+- 板端 golden 校验：读取 `$GEMMA4_HOME/golden_mask_kv/<prompt_id>/prefill_chunk_0/` 下的 5 份内部数据（`input_ids.int64.bin`、`position_ids.int32.bin`、`inputs_embeds.f32.bin`、`full_mask.f32.bin`、`sliding_mask.f32.bin`，不随公开包提供）；另附 4 张示例图用于定性冒烟演示。
 
 <a id="directory"></a>
 ## 目录结构

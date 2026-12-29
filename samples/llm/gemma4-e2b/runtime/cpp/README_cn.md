@@ -105,11 +105,9 @@ cd runtime/cpp
 ./run.sh --target s600 main --max_tokens=512
 ```
 
-启动器参数放在入口名之前，原生参数放在入口名之后。例如 `./run.sh --target s600 demo text --prompt "Hello"`。
-零参数仍选择 `main`，但要求已构建；`--build` 只构建，不启动推理。
-`--home`（默认 `GEMMA4_HOME` 或 `~/gemma4_e2b`）选择数据目录，`--build-dir` 默认本目录 `build/`。
-`--target auto` 默认从共享平台注册表识别实际板卡，包含 S100P 别名；显式 target 与板身份不符时拒绝运行。
-S100 保留手动 HBM 分支，没有默认公共 HBM。不同板目标使用不同数据目录，避免同名 HBM 混用。
+- 启动器参数放在入口名之前，原生参数放在入口名之后（如 `./run.sh --target s600 demo text --prompt "Hello"`）；零参数默认选择已构建的 `main`，`--build` 只构建不推理。
+- `--home` 默认取 `GEMMA4_HOME` 或 `~/gemma4_e2b`，`--build-dir` 默认取本目录 `build/`。
+- `--target auto` 通过平台注册表识别板卡（含 S100P 别名），不匹配时拒绝运行；S100 需手动准备 HBM。不同目标板卡请使用独立数据目录以免同名 HBM 混用。
 
 主机离线入口：
 ```bash
@@ -388,19 +386,17 @@ target_link_libraries(vision_example PRIVATE gemma4_runtime)
 # 预期：ALL PASSED（5 个输入比较分别满足各自判据）
 ```
 
-`main`、`demo` 输出生成文本；`server` 返回 JSON 或 SSE，`text_bench` 输出生成/吞吐记录。
-数据集级精度请使用评估指南的 PC BC 对比。Golden 校验器比较五个 prefill 输入：整数完全一致，embedding 最大绝对误差 ≤1e-3，两个 mask 误差为 0；cosine 仅打印参考。
-`ALL PASSED` 对应退出码 0；不匹配或异常为 1。完整数据前提见 [评测说明](../../evaluator/README_cn.md)。
-每个 TextEngine 持有一个会话及其 KV 状态，调用方应串行访问；不要把交互会话当成无状态、可并发共享的推理函数。
+- 输出形式：`main`、`demo` 打印生成文本，`server` 返回 JSON/SSE，`text_bench` 打印吞吐记录。
+- 校验判据：Golden 校验器核对 5 个 prefill 输入（整数完全一致、embedding 最大绝对误差 ≤1e-3、两份 mask 零误差；`ALL PASSED` 返回 0，异常/不匹配返回 1），数据集精度见[评测说明](../../evaluator/README_cn.md)。
+- 并发边界：每个 `TextEngine` 独占一个会话及其 KV 状态，须串行访问。
 
 ### SDK 失败处理
 
 Vision 构造失败时会释放已经取得的输入/输出 buffer 和 packed model；成功但返回空 handle/buffer 会显式报错。
 `MakeTensor` 在分配失败但仍返回内存时也会释放该内存。Vision 要求恰好一个输入和一个输出；具体张量类型、形状和 stride 检查见下节。
 
-全部刷新与 Text/KV 选择性刷新入口共用同一个 task 生命周期：输入刷新 → infer → 按编译核数调度 → submit/wait → 输出刷新与属性更新 → release。
-取得 task 之后的失败（包括 infer 返回错误但已给出 task）都会触发释放；正常路径的 release 错误继续上抛，不重复释放同一 handle。
-选择性刷新的索引语义、S600 的编译核数选择和可选 V3 入口均使用同一 task 生命周期。
+- 全部刷新与 Text/KV 选择性刷新共用同一 task 生命周期：输入刷新 → infer → 按编译核数调度 → submit/wait → 输出刷新与属性更新 → release。
+- 取得 task 后的任意失败均会释放句柄，正常路径的 release 错误直接上抛且不重复释放；选择性刷新、S600 核数选择及可选 V3 入口遵循相同生命周期。
 
 
 ### Vision 张量传输契约
@@ -435,11 +431,9 @@ vision 引擎源码集中负责物理描述符校验、F16 存储打包与带 st
 | `CompactShift(n_keep, discard)` | 保留当前驻留窗口最前面的 `n_keep` 行、丢弃其余行，重新编号为 0…`n_keep-1`；`discard` 必须等于旧逻辑长度减 `n_keep` |
 | `PhysicalIndex(pos)` | 返回右对齐物理行号，未驻留位置返回 -1；`OccupiedLen` 是逻辑结束位置，`CacheStart` 是最旧驻留位置 |
 
-成功重新 Allocate 会使旧别名失效，应只在绑定模型输入之前执行；分配失败不会使旧别名失效。
-Append 的源输出内存必须与缓存分离，并至少包含 `(rows-1)*row_stride + head_dim` 个可读字节；
-追加会直接拒绝指向任何已驻留 K/V 分配内部的源指针。同一层 K/V 输出行 stride 必须相同，
-这一前提由 Text 描述符层在每次追加前强制检查。
-共享输入 buffer 仍会由 CPU 搬运数据：追加和前缀保留都执行 CPU 移动/复制，随后推理入口刷新 CPU 改动的 KV 输入。
+- 重新 `Allocate` 成功后会使旧别名失效，因此仅应在绑定模型输入前调用；分配失败时保留旧别名。
+- `Append` 要求源输出内存与缓存分离且至少含 `(rows-1)*row_stride + head_dim` 字节，同层 K/V 输出行 stride 须一致（由 Text 描述符层校验）。
+- 共享输入 buffer 的追加与前缀保留仍由 CPU 搬运数据，并在推理前刷新 CPU 改动的 KV 输入。
 
 通过 Reset、Append 和 CompactShift 维护位置与数据一致。
 TextEngine 的 `ContextShift` 会调用前缀保留，后续由调用方重新 prefill 需要保留的后缀。
@@ -472,10 +466,8 @@ Text 引擎源码集中负责物理描述符校验、带 stride 的输入写入�
 | K/V 输入（5..34） | 每层 `S8` 稠密 `[4096,head_dim]`（忽略单例轴）；拒绝矩阵内部行 padding |
 | K/V 输出（1..30） | 每层 `S8` `[seq,head_dim]`；允许行 padding，同层 K/V 行 stride 必须一致 |
 
-单例轴在比较前折叠，因此同一物理布局的 `[4096,1,head_dim]`、`[1,seq]`、`[seq,1536]` 声明都会接受。
-byte stride 必须按元素大小对齐、互不重叠，且所有访问地址落在声明分配和原 buffer 容量内。
-序列维度固定：prefill 256、decode 1——`kChunkSize`/`kCacheLen`/`kHiddenSize`/`kVocabSize`/`kHeadDims`
-这些常量就是导出契约；不同导出的模型需要显式适配层，不得静默进入本引擎。
+- 形状与对齐：比较前折叠单例轴（如 `[4096,1,head_dim]`、`[1,seq]`、`[seq,1536]`）；byte stride 须按元素对齐、互不重叠且落在已分配容量内。
+- 固定导出契约：prefill 256、decode 1，由 `kChunkSize`/`kCacheLen`/`kHiddenSize`/`kVocabSize`/`kHeadDims` 常量约束，不同导出规格需显式适配。
 
 mask 的 int16 量化、logits 的 `kLogitScale` 反量化与 int8 KV 存储均为 CPU 侧算法：
 携带量化 metadata 的描述符会被拒绝；写入路径先清零 padding，再按描述符 stride 复制。
@@ -569,8 +561,8 @@ int main(int argc, char **argv) {
 
 程序打印首个生成 token ID 与会话 token 数量。生成结果由模型和输入 token 决定。
 
-示例的生命周期规则：子图句柄借用自 packed model，因此必须在释放 packed model 之前
-`Clear` `prefill`/`decode`；KV 输入槽借用 `KvCache` 内存，其有效性持续到 cache 重新分配或销毁；
-`CollectKvOutputs` 返回的行借用输出 tensor，仅在下一次推理之前有效。`TextEngine`
-（以及对 `ModelIo` 操作的各阶段）都不是线程安全——需串行化访问；阶段函数本身不持有全局状态。
-推理失败以异常上抛，task 已释放、所有 buffer 仍被持有，因此会话可以 `ResetSession` 后继续。
+示例的生命周期规则：
+
+- 子图句柄借用自 packed model，释放 packed model 前必须先 `Clear()` `prefill` 与 `decode`。
+- KV 输入槽借用 `KvCache` 内存（有效至重分配或销毁），`CollectKvOutputs` 返回的行借用输出 tensor（有效至下次推理）。
+- `TextEngine` 与 `ModelIo` 阶段函数均非线程安全，须串行访问；推理异常时会自动释放 task 并保留 buffer，调用方可 `ResetSession` 后继续。

@@ -75,21 +75,7 @@ bash samples/llm/gemma4/runtime/cpp/run.sh \
 
 成功时输出 `RESULT {JSON}`，含生成文本、token IDs、结束状态与可用 Runtime 指标。
 
-
-
-以下数字来自 [SDK 官方 S600 基准](https://developer.d-robotics.cc/oe_llm_doc/guide/benchmark/s600/gemma_benchmark.html)，使用纯文本 TTFT 列：
-
-| Profile | TTFT (ms) | Decode (token/s) | Memory (GB) |
-| --- | ---: | ---: | ---: |
-| e2b-w4 | 74 | 61.2 | 9.9 |
-| e2b-w8 | 79 | 47.8 | 13.5 |
-| e4b-w4 | 137 | 38.3 | 15.4 |
-| e4b-w8 | 139 | 27.9 | 15.5 |
-
-条件为 S600/Linux、4 核、chunk 512、上下文 4096、标准单请求模式。
-内存为官方完整模型的 Linux+ION 总占用，不是纯文本峰值内存。
-原始页面未公布对应包的二进制 SHA256 绑定、PPL 或两路并发数据。
-本地板端测试保持 `not-run`，数值保存在独立的 `evaluator/board_results/` 空记录中。
+四个官方配置（`e2b-w4`、`e2b-w8`、`e4b-w4`、`e4b-w8`）的 S600 TTFT、decode 吞吐、内存占用与测试条件见 [evaluator/README_cn.md](evaluator/README_cn.md#metrics)，本地板端实测模板位于 `evaluator/board_results/`。
 
 <a id="entry-points"></a>
 ## 入口与主机检查
