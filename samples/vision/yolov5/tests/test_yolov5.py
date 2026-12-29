@@ -121,9 +121,10 @@ class YOLOv5Tests(unittest.TestCase):
             for resize in (0,1):
                 with self.subTest(target=target,dtype=dtype,resize=resize):
                     task,runtime,b=self.make_task(target,dtype);old=legacy(target,runtime,resize)
-                    p=task.pre_process(image,resize_type=resize);old_inputs=old.pre_process(image)['detector']
+                    p=task.preprocess(image,resize_type=resize)
+                    old_inputs=old.pre_process(image)['detector']
                     for n,a in p.tensors.items():np.testing.assert_array_equal(a,old_inputs[n])
-                    actual=task.post_process(task.forward(p.tensors),p.context)
+                    actual=task.postprocess(task.infer(p.tensors),p.context)
                     expected=old.post_process({'detector':runtime.outputs},151,97)
                     if target=='x5':
                         boxes=np.array([x[2:] for x in expected],np.float32).reshape(-1,4);scores=np.array([x[1] for x in expected],np.float32);ids=np.array([x[0] for x in expected],np.int32)
@@ -134,31 +135,35 @@ class YOLOv5Tests(unittest.TestCase):
         for target in ('x5','s100'):
             task,runtime,b=self.make_task(target)
             a=np.zeros((97,151,3),np.uint8);z=np.zeros((151,97,3),np.uint8)
-            pa=task.pre_process(a,resize_type=0);pb=task.pre_process(z,resize_type=1)
-            ra=task.post_process(task.forward(pa.tensors),pa.context)
-            task.post_process(task.forward(pb.tensors),pb.context)
+            pa=task.preprocess(a,resize_type=0)
+            pb=task.preprocess(z,resize_type=1)
+            ra=task.postprocess(task.infer(pa.tensors),pa.context)
+            task.postprocess(task.infer(pb.tensors),pb.context)
             again=task.predict(a,resize_type=0)
             np.testing.assert_array_equal(ra.boxes,again.boxes)
             self.assertEqual(pa.context.original_size,(97,151));self.assertEqual(pa.context.resize_type,0)
             self.assertEqual(pb.context.resize_type,1)
             with self.assertRaises(Exception):pa.context.resize_type=1
-            raw=task.forward(pa.tensors)
+            raw=task.infer(pa.tensors)
             for name in raw:self.assertIs(raw[name],runtime.outputs[name])
 
     def test_native_mismatch_is_rejected_and_results_owned(self):
-        task,runtime,b=self.make_task('s100','int8');p=task.pre_process(np.zeros((45,71,3),np.uint8))
-        result=task.post_process(task.forward(p.tensors),p.context);boxes=result.boxes.copy()
+        task,runtime,b=self.make_task('s100','int8')
+        p=task.preprocess(np.zeros((45,71,3),np.uint8))
+        result=task.postprocess(task.infer(p.tensors),p.context)
+        boxes=result.boxes.copy()
         for x in runtime.outputs.values():x.fill(0)
         np.testing.assert_array_equal(result.boxes,boxes)
         runtime.outputs['small']=runtime.outputs['small'].astype(np.float32)
-        with self.assertRaises(MetadataMismatchError):task.forward(p.tensors)
+        with self.assertRaises(MetadataMismatchError):task.infer(p.tensors)
 
     def test_zero_threshold_override_is_not_replaced_with_default(self):
-        task,runtime,b=self.make_task('s100');p=task.pre_process(np.zeros((45,71,3),np.uint8))
+        task,runtime,b=self.make_task('s100')
+        p=task.preprocess(np.zeros((45,71,3),np.uint8))
         # Keep only three non-underflow detections; source `or` bug swallowed zero NMS.
-        raw=task.forward(p.tensors)
+        raw=task.infer(p.tensors)
         with patch('samples.vision.yolov5.runtime.python.detection.classwise_nms',return_value=np.array([],dtype=int)) as nms:
-            task.post_process(raw,p.context,score_thres=0,nms_thres=0)
+            task.postprocess(raw,p.context,score_thres=0,nms_thres=0)
             self.assertEqual(nms.call_args.args[-1],0)
 
 if __name__=='__main__':unittest.main()

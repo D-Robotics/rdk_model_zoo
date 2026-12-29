@@ -51,13 +51,14 @@ struct YoloV5Segment::Impl {
         !names || !names[0] || hbDNNGetModelHandle(&model, packed.handle, names[0]))
       throw std::runtime_error("Expected exactly one named segmentation model");
     std::string error;
-    plan = yolo::probe_input_protocol(model, &error);
+    plan = backend::probe_input_protocol(model, &error);
     if (plan.input_h != 640 || plan.input_w != 640 ||
-        plan.protocol == yolo::InputProtocol::kUnknown)
+        plan.protocol == backend::InputProtocol::kUnknown)
       throw std::runtime_error("Expected 640x640 NV12: " + error);
-    outputs.bind(model, 4, [&](const std::vector<yolo::OutputShape>& shapes) {
+    // Match heads by shape because SDK output enumeration can vary by export.
+    outputs.bind(model, 4, [&](const std::vector<backend::OutputShape>& shapes) {
       for (int i = 0; i < 4; ++i) {
-        order[i] = yolo::find_output_by_shape(shapes, grids[i], grids[i], channels[i]);
+        order[i] = backend::find_output_by_shape(shapes, grids[i], grids[i], channels[i]);
         if (order[i] < 0) throw std::invalid_argument("Invalid segmentation output shapes");
       }
     });
@@ -65,11 +66,11 @@ struct YoloV5Segment::Impl {
     outputs.allocate();
   }
   Config cfg;
-  yolo::PackedModelOwner packed;
+  backend::PackedModelOwner packed;
   hbDNNHandle_t model = nullptr;
-  yolo::InputPlan plan;
-  yolo::Nv12Input input;
-  yolo::TaskOutputs outputs;
+  backend::InputPlan plan;
+  backend::Nv12Input input;
+  backend::TaskOutputs outputs;
   std::array<int,4> order{};
 };
 YoloV5Segment::YoloV5Segment(const Config& config) : impl_(new Impl(config)) {}
@@ -92,6 +93,7 @@ YoloV5Segment::Prepared YoloV5Segment::preprocess(const Yolov5::Input& input) co
   cv::cvtColor(canvas,i420,cv::COLOR_BGR2YUV_I420);
   constexpr size_t n = 640*640;
   result.y.assign(i420.data,i420.data+n);
+  // Interleave planar I420 chroma for both packed and split NV12 uploads.
   result.uv.resize(n/2);
   for (size_t i=0;i<n/4;++i) {
     result.uv[2*i] = i420.data[n+i];
@@ -104,7 +106,7 @@ YoloV5Segment::RawResult YoloV5Segment::infer(const Prepared& prepared) {
   if (!impl_->input.upload_planes(impl_->plan,prepared.y.data(),prepared.y.size(),
                                   prepared.uv.data(),prepared.uv.size()))
     throw std::runtime_error("Cannot upload prepared NV12 input");
-  if (yolo::infer_sync(impl_->outputs.tensors(),impl_->input.tensors(),
+  if (backend::infer_sync(impl_->outputs.tensors(),impl_->input.tensors(),
                       impl_->input.input_count(),impl_->model))
     throw std::runtime_error("Segmentation inference failed");
   auto data = impl_->outputs.read();
@@ -167,6 +169,7 @@ YoloV5Segment::Result YoloV5Segment::postprocess(const RawResult& raw) const {
     cv::Mat prob=proto*coefficients;
     prob=prob.reshape(1,160);
     for (int i=0;i<160*160;++i) prob.ptr<float>()[i]=sigmoid(prob.ptr<float>()[i]);
+    // Map source pixel centers to the prototype grid with 1/32-pixel rounding.
     cv::Mat map_x(y2-y1,x2-x1,CV_32F), map_y(map_x.size(),CV_32F);
     for (int y=0;y<map_x.rows;++y) for (int x=0;x<map_x.cols;++x) {
       map_x.at<float>(y,x)=std::nearbyint((((x+x1+.5F)*g.width/g.source_w+g.left)/4-.5F)*32)/32;

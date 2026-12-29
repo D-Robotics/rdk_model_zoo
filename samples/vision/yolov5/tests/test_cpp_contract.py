@@ -724,15 +724,32 @@ class CppSurfaceTests(unittest.TestCase):
         self.assertNotIn("/sys/class/boardinfo", cmake)
         for token in (
             "src/detect.cpp",
+            "src/backend.cpp",
             "YOLOV5_TARGET_X5=1",
             "YOLOV5_TARGET_S=1",
             'YOLOV5_TARGET_NAME="x5"',
-            'YOLOV5_TARGET_NAME="${YOLOV5_TARGET}"',
-            "SOC_S600",
+            'YOLOV5_TARGET_NAME="${RDK_TARGET}"',
+            "SOC_${soc}=1",
+            "YOLO_DNN_STACK_X5=1",
+            "YOLO_DNN_STACK_UCP=1",
         ):
             self.assertIn(token, cmake)
-        # The five-file layout is one production unit; no adapter split remains.
+        for cmake_file in (CPP / "CMakeLists.txt", CPP.parent.parent / "tests/cpp/CMakeLists.txt"):
+            self.assertNotIn("ultralytics_yolo", cmake_file.read_text())
         self.assertNotIn("_adapter.cpp", cmake)
+
+    @unittest.skipUnless(shutil.which("cmake"), "CMake is required to configure the runtime")
+    def test_cmake_rejects_missing_automatic_unknown_or_conflicting_targets(self):
+        # Invalid board selections must fail before OpenCV or SDK discovery.
+        for args in ((), ("-DRDK_TARGET=auto",), ("-DRDK_TARGET=unknown",),
+                     ("-DYOLOV5_TARGET=auto",), ("-DRDK_TARGET=x5", "-DYOLOV5_TARGET=s600")):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as build:
+                run = subprocess.run(
+                    ["cmake", "-S", str(CPP), "-B", build, *args],
+                    capture_output=True, text=True, timeout=RUN_TIMEOUT,
+                )
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn("RDK_TARGET", run.stderr)
 
     def test_main_constructs_the_model_and_reports_through_the_cli(self):
         main_src = (CPP / "src" / "main.cpp").read_text()

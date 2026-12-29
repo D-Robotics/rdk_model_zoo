@@ -114,22 +114,16 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 
 The comparison requires matching target identities, tensor counts and shapes, dtypes, quantization parameters, thresholds and original-image detections. Input/output payloads, binaries, models and images are checked against their SHA-256 records. Supported layouts are uniform-pitch strided and exact-size compact arrays. Thresholds and scale descriptors are compared as float32 values; malformed layouts or missing captures return an error. Keep both process-record directories, payloads and `instrumentation-audit.json` together when copying results.
 
-The comparison restores logical arrays from each side's recorded physical
-layout (strides/dtype), so padded layouts compare correctly while
-uninitialized padding bytes are preserved in the evidence (`originals/`) but
-never claimed byte-equal. Fixed criteria, never adjusted per run: inputs
-exact; raw outputs `allclose(atol=1e-5, rtol=0)`; scale/zero-point
-descriptors exact; boxes `atol=1e-4`, scores `atol=1e-5`, class ids exact,
-after a declared order normalization (both sides sorted by class_id, score,
-x1..y2). Detections are compared in MODEL input space AND, mandatorily, in final
-original-image coordinates (`detections_original` from both sides — the
-capture emits it and the current dump); a missing or
-one-sided final-coordinate capture fails the whole comparison rather than
-passing with a disclaimer. Any missing material, nonzero run, model/image
-hash or threshold mismatch fails nonzero with the gathered evidence
-preserved; a native failure can never pass as empty arrays. These native
-comparison steps execute on the real boards (build guidance:
-`runtime/cpp/README.md`).
+Run both captures on the target board using the [native build instructions](../runtime/cpp/README.md#build). The comparator reconstructs logical arrays from the recorded strides and dtypes. It retains padding bytes in `originals/` and excludes them from comparisons.
+
+| Data | Comparison rule |
+| --- | --- |
+| Inputs, scales and zero points | Exact equality |
+| Raw outputs | `allclose(atol=1e-5, rtol=0)` |
+| Boxes and scores | Boxes `atol=1e-4`, scores `atol=1e-5`, class IDs exact |
+| Coordinates | Compare both model-space and original-image detections after sorting each side by class ID, score, x1, y1, x2 and y2 |
+
+Both captures must include `detections_original`. Missing files, nonzero process exits, mismatched model or image hashes, and inconsistent thresholds return a nonzero status and preserve the collected files. A failed run cannot count as an empty prediction.
 
 ### YOLOv5 v7.0 instance segmentation
 
@@ -145,7 +139,10 @@ python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
 python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score board-n --root coco
 ```
 
-Use x5, s100, s100p or s600 for the prepared target artifact. On S100, use `--capture-only` and transfer the capture directory to a host with the same validation images and annotations. Capture writes streaming `records.jsonl` and `capture.json` with dataset, model and prediction SHA-256. Scoring evaluates each COCO class separately, then combines the COCO metrics into `metrics.json` and writes `classes.csv`. The full evaluation uses confidence 0.001, class-wise NMS 0.6 and up to 300 predictions per image; COCO AP uses its standard 100-detection metric. Record OpenCV and ONNX Runtime versions alongside baseline comparisons.
+- Use x5, s100, s100p or s600 for the prepared target artifact. On S100, use `--capture-only` and transfer the capture directory to a host with the same validation images and annotations.
+- Capture writes streaming `records.jsonl` and `capture.json` with dataset, model and prediction SHA-256.
+- Scoring evaluates each COCO class separately, then combines the COCO metrics into `metrics.json` and writes `classes.csv`.
+- The full evaluation uses confidence 0.001, class-wise NMS 0.6 and up to 300 predictions per image; COCO AP uses its standard 100-detection metric. Record OpenCV and ONNX Runtime versions alongside baseline comparisons.
 
 
 <a id="metrics"></a>

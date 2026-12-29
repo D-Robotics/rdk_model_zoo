@@ -5,7 +5,7 @@
 <a id="artifacts"></a>
 ## 制品清单
 
-历史清单包含 9 个 X5 制品和 2 个 S 制品；本次新增制品见下方已转换表。下表的 `{size}` 只是表示 `s`、`m`、`l`、`x` 四种大小的文档简写，不能原样作为文件名。
+历史清单包含 9 个 X5 制品和 2 个 S 制品；转换制品见下方各表。下表的 `{size}` 只是表示 `s`、`m`、`l`、`x` 四种大小的文档简写，不能原样作为文件名。
 
 | 目标板卡 | variant | filename | format | URL | SHA-256 |
 |---|---|---|---|---|---|
@@ -21,9 +21,11 @@
 | S100 | x-672 | `s100/yolov5x_672x672_nv12.hbm` | hbm | `https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_s100/ultralytics_YOLO/yolov5x_672x672_nv12.hbm` | null (unknown) |
 | S600 | x-672 | `s600/yolov5x_672x672_nv12.hbm` | hbm | `https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_s600/ultralytics_YOLO/yolov5x_672x672_nv12.hbm` | null (unknown) |
 
-S100P 已转换的检测规格见下方。上表历史制品的发布校验值仍为 `sha256: null (unknown)`；新增转换制品有精确摘要。
+S100P 已转换的检测规格见下方。上表历史制品的发布校验值仍为 `sha256: null (unknown)`；转换制品有精确摘要。
 
-新增转换规格 `s-v2.0-native-20261102`、`n-v7.0-native-20261102` 使用独立文件名与精确清单身份。X5 默认 `n-v7.0`、S 默认 `x-672` 均不变。新模型为 640×640，几何为最近邻直接拉伸，三个 NHWC float32 raw head；S 的新 F32 输出不执行旧制品的反量化。新 S 规格仅绑定 Python，历史 C++ S32/672 实现不适用。板端性能、精度和执行状态继续待实测。
+- Python 检测默认在 X5 使用 `n-v7.0`，在 S100/S600 使用 `x-672`。S100P 需显式指定转换规格。
+- `s-v2.0-native-20261102` 和 `n-v7.0-native-20261102` 各有独立的文件名与清单条目。两者均用最近邻插值直接拉伸至 640×640，输出三个 NHWC float32 检测头。
+- S 系列转换模型使用 Python，直接读取 float32 输出，无需反量化。C++ 检测器使用 672×672 输入与 S32 输出。
 
 <a id="directory"></a>
 ## 目录结构
@@ -128,38 +130,36 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target "$targe
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
-历史 X5 制品为 640×640、Bayes-e、紧凑 NV12 的 `.bin`；历史 S100/S600 制品为 672×672 拆分 NV12 `.hbm`。上表历史制品的发布 SHA-256 为 `null`；新增 640×640 检测转换制品见已转换表，并登记精确摘要。分割 X5 使用 `.bin`，S 系列使用 `.hbm`，均为 640×640 NV12，并由 `download.sh --task segment` 按清单 SHA-256 校验（本地自编译时请保留 `conversion-manifest.json` 中的实际摘要）。
+- 历史 X5 制品为 640×640、Bayes-e、紧凑 NV12 的 `.bin`；历史 S100/S600 制品为 672×672 拆分 NV12 `.hbm`。
+- 上表历史制品的发布 SHA-256 为 `null`；640×640 检测转换制品的摘要见发布清单。
+- 分割 X5 使用 `.bin`，S 系列使用 `.hbm`，均为 640×640 NV12，并由 `download.sh --task segment` 按清单 SHA-256 校验（本地自编译时请保留 `conversion-manifest.json` 中的实际摘要）。
 
 <a id="license"></a>
 ## 许可
 
 仓库辅助脚本遵循 Apache-2.0。v7.0 上游源码遵循 GPL-3.0，参见[上游声明](../conversion/UPSTREAM_NOTICE.md)；模型来源和上游权重许可仍以 manifest/源发布为准。
 
-<!-- completed-s-converted-20261102 -->
 <a id="converted-s-artifacts"></a>
-## 已完成转换的 S 制品
+## S100 和 S600 的 640×640 检测制品
 
-| 目标 | 规格 | 文件 | 板端 |
+| 目标 | 规格 | 文件 | 运行时 |
 |---|---|---|---|
-| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
-| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
+| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
+| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
 
 ```bash
 python3 -m samples.vision.yolov5.model.download --target s100 --variant n-v7.0-native-20261102
 python3 -m samples.vision.yolov5.runtime.python.main --target s100 --variant n-v7.0-native-20261102 --dry-run
 ```
 
-这些 640×640 规格使用拆分 UINT8 Y/UV 输入和三个 NHWC float32 raw head。已核对 Python 绑定和主机对照；板端推理、精度和性能均为 not-run。历史 672×672 C++ 绑定不适用。精确 URL、SHA-256 和模型许可见 `docs/release/s/models.yaml` 及公开 release 清单。
-<!-- /completed-s-converted-20261102 -->
-
-<!-- converted-all-20261103 -->
+这些 640×640 规格使用拆分 UINT8 Y/UV 输入和三个 NHWC float32 raw head。请使用 Python 运行。S 系列 C++ 检测器要求 672×672 输入。精确 URL、SHA-256 和模型许可见 `docs/release/s/models.yaml` 及公开 release 清单。
 
 <a id="converted-s-profiles"></a>
-## 本轮 S 系列转换规格（2026-11-03）
+## S100P 检测模型转换规格
 
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
+源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
 
 | 目标 | Native variant | 组件 | 校准图片 |
 | --- | --- | --- | ---: |
@@ -171,4 +171,4 @@ python3 samples/vision/yolov5/model/download.py --target s100p --asset-id s:yolo
 python3 samples/vision/yolov5/runtime/python/main.py --target s100p --variant n-v7.0-native-20261102-s100p-o1-20261103 --asset-id s:yolov5:s100p/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm --test-img samples/vision/yolov5/test_data/kite.jpg
 ```
 
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+请将 `/path/to/` 替换为下载的 HBM 所在目录，并确保制品 ID、文件名和规格一致。

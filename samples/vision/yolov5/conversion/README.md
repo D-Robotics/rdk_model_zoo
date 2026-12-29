@@ -2,9 +2,11 @@ English | [简体中文](README_cn.md)
 
 # YOLOv5 conversion
 
-## Pinned native public preparation (2026-11-02)
+## Pinned native public preparation
 
-`prepare_native.py` supports official `s-v2.0` and `n-v7.0` checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export. Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`). ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
+- `prepare_native.py` supports official `s-v2.0` and `n-v7.0` checkpoints. It validates the source commit and observed checkpoint SHA-256, captures the original model's three raw heads, applies the documented NHWC export-only head, and asserts exact raw-head equality before ONNX export.
+- Three real calibration inputs and one deterministic random input must pass finite checks and native/ORT comparison (`atol=1e-4`, `rtol=1e-3`).
+- ONNX is static opset 11 with `images` `[1,3,640,640]` and `small/medium/big` `[1,80,80,255]`, `[1,40,40,255]`, `[1,20,20,255]`. No sigmoid, decode or NMS is added to those raw outputs.
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
@@ -26,7 +28,10 @@ python3 samples/vision/yolov5/conversion/prepare_native.py export \
   --variant n-v7.0 --calibration /work/v5-calibration --output /work/export-v7n
 ```
 
-Each output directory must be new. Calibration requires a 200-image seed-42 `manifest.json` with `images[].name/sha256`; it validates every image. It reuses Runtime's actual X5 `resized_image(..., resize_type=0)` (INTER_NEAREST), then stores RGB float32 NCHW 0–255 tensors; YAML applies `/255` once. The NV12 config declares BT.601 video range to match Runtime's OpenCV I420/NV12 conversion. Export and calibration run as separate processes to keep upstream and repository `utils` packages distinct.
+- Each output directory must be new. Calibration requires a 200-image seed-42 `manifest.json` with `images[].name/sha256`; it validates every image.
+- It reuses Runtime's actual X5 `resized_image(..., resize_type=0)` (INTER_NEAREST), then stores RGB float32 NCHW 0–255 tensors; YAML applies `/255` once.
+- The NV12 config declares BT.601 video range to match Runtime's OpenCV I420/NV12 conversion.
+- Export and calibration run as separate processes to keep upstream and repository `utils` packages distinct.
 
 Preparation writes ONNX, `export-report.json` and a new X5 `config.yaml`; it does not compile, register or publish. New output prefixes include `native` and `20261102` and cannot overwrite historical artifacts. Existing historical examples and measurements below keep their original identity.
 
@@ -47,7 +52,10 @@ python3 samples/vision/yolov5/conversion/prepare_s.py configure \
 hb_compile -c /work/v5-s100/compile.yaml
 ```
 
-For S600 generate a separate full template with `--march nash-p` and configure `--target s600`; use the matching v2s source for `--variant s-v2.0`. Keep every original template and specialized config. Defaults remain standard PTQ with no precision overrides, O2, one BPU core and two compiler jobs. Final HBM inputs must be split uint8 NV12 Y `[1,640,640,1]` and UV `[1,320,320,2]`; the three NHWC raw heads must remain float32. `hb_model_info` must prove each target and IO. New F32 heads use `raw_f32` and are never multiplied by quantization descriptors. The old S `x-672` binding and its historical C++ S32 adapter remain unchanged; new S profiles use the Python runtime.
+- For S600 generate a separate full template with `--march nash-p` and configure `--target s600`; use the matching v2s source for `--variant s-v2.0`.
+- Keep every original template and specialized config. Defaults remain standard PTQ with no precision overrides, O2, one BPU core and two compiler jobs.
+- Final HBM inputs must be split uint8 NV12 Y `[1,640,640,1]` and UV `[1,320,320,2]`; the three NHWC raw heads must remain float32. `hb_model_info` must prove each target and IO.
+- New F32 heads use `raw_f32` and are never multiplied by quantization descriptors. The old S `x-672` binding and its historical C++ S32 adapter remain unchanged; new S profiles use the Python runtime.
 
 <a id="source-model"></a>
 
@@ -553,9 +561,7 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - The source X5 Python path and S path have different physical tensor protocols and NMS/dequant behavior; a shared conversion paragraph cannot replace target-specific metadata.
 - Manifest publisher SHA-256 values are unknown.
 
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
+## S100P detection profiles
 
 Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
 
@@ -598,4 +604,7 @@ Use a separate output per target and replace `x5` with `s100`, `s100p` or `s600`
 | s100p | nash-m | hb_compile | O2 |
 | s600 | nash-p | hb_compile | O2 |
 
-The generated configuration and intermediate files remain in the output workspace. The compiler wrapper writes `conversion-manifest.json` with the artifact filename and SHA-256; copy that standalone artifact to the corresponding location in the [model guide](../model/README.md#segment-preparation). X5 uses raw RGB float32 0–255 NCHW calibration with scale 1/255. S uses normalized RGB float32 NCHW NPY calibration. Compiled artifacts must expose four float32 NHWC outputs; inspect metadata with `hrt_model_exec model_info --model_file FILE.bin` (X5) or `hb_model_info FILE.hbm` (S). Verify one model and packed NV12 input on X5 or Y/UV planes on S. Use the [evaluator](../evaluator/README.md#command) to validate both box and mask AP before relying on the artifact.
+- The generated configuration and intermediate files remain in the output workspace. The compiler wrapper writes `conversion-manifest.json` with the artifact filename and SHA-256; copy that standalone artifact to the corresponding location in the [model guide](../model/README.md#segment-preparation).
+- X5 uses raw RGB float32 0–255 NCHW calibration with scale 1/255. S uses normalized RGB float32 NCHW NPY calibration.
+- Compiled artifacts must expose four float32 NHWC outputs; inspect metadata with `hrt_model_exec model_info --model_file FILE.bin` (X5) or `hb_model_info FILE.hbm` (S). Verify one model and packed NV12 input on X5 or Y/UV planes on S.
+- Use the [evaluator](../evaluator/README.md#command) to validate both box and mask AP before relying on the artifact.

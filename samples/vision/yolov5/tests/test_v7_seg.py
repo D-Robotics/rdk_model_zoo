@@ -101,6 +101,33 @@ class PackedSegmentation(unittest.TestCase):
         )
 
     @patch("utils.py_utils.runtime.RuntimeSession")
+    def test_nv12_input_contract(self, session_type):
+        outputs = {str(k): v for k, v in self.outputs.items()}
+        session = session_type.return_value
+        runtime = session.runtime = self.fake_runtime("s100", outputs)
+        frame = np.zeros((640, 640, 3), np.uint8)
+        shapes = {"images_uv": (1, 320, 320, 2), "images_y": (1, 640, 640, 1)}
+        runtime.input_names["seg"] = list(shapes)
+        runtime.input_shapes["seg"] = shapes
+        runtime.input_dtypes["seg"] = dict.fromkeys(shapes, "uint8")
+        split = YOLOv5Segmentation("artifact", target="s100").preprocess(frame).tensors
+        for name, shape in shapes.items():
+            self.assertEqual(split[name].shape, shape)
+
+        runtime.input_shapes["seg"]["images_uv"] = (1, 320, 640, 1)
+        with self.assertRaises(ValueError):
+            YOLOv5Segmentation("artifact", target="s100")
+        runtime = session.runtime = self.fake_runtime("x5", outputs)
+        runtime.input_dtypes["seg"]["image"] = "nv12"
+        packed = YOLOv5Segmentation("artifact", target="x5").preprocess(frame).tensors
+        np.testing.assert_array_equal(packed["image"], np.concatenate(
+            (split["images_y"].ravel(), split["images_uv"].ravel())))
+        runtime.input_dtypes["seg"]["image"] = "float32"
+        with self.assertRaises(ValueError):
+            YOLOv5Segmentation("artifact", target="x5")
+        session.run.assert_not_called()
+
+    @patch("utils.py_utils.runtime.RuntimeSession")
     def test_standalone_board_inputs(self, session_type):
         frame = np.zeros((320, 640, 3), np.uint8)
         row = self.outputs[80][0, 35, 12, 117:234]
