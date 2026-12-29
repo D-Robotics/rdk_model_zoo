@@ -83,15 +83,15 @@ class StageTests(unittest.TestCase):
     def test_source_tensor_and_mask_parity(self):
         t,raw=task();old=self.source()
         image=cv2.imread(str(legacy_path('x5/samples/vision/pp_liteseg/test_data/street.png')))
-        prepared=t.pre_process(image)
+        prepared=t.preprocess(image)
         np.testing.assert_array_equal(prepared.tensors['images'],old.pre_process(image))
         self.assertEqual(prepared.tensors['images'].shape,(768,1024))
-        np.testing.assert_array_equal(t.post_process(raw),old.post_process(raw))
+        np.testing.assert_array_equal(t.postprocess(raw),old.post_process(raw))
 
     def test_raw_class_map_never_argmaxed_or_dequantized(self):
-        t,raw=task();prepared=t.pre_process(np.zeros((15,21,3),np.uint8))
-        np.testing.assert_array_equal(t.forward(prepared.tensors),raw)
-        labels=t.post_process(raw)
+        t,raw=task();prepared=t.preprocess(np.zeros((15,21,3),np.uint8))
+        np.testing.assert_array_equal(t.infer(prepared.tensors),raw)
+        labels=t.postprocess(raw)
         self.assertEqual(labels.shape,(512,1024));self.assertEqual(labels.dtype,np.int32)
         np.testing.assert_array_equal(labels,raw[0,:,:,0])
         raw[:]=18
@@ -99,21 +99,21 @@ class StageTests(unittest.TestCase):
 
     def test_predict_and_context_are_independent(self):
         t,raw=task();a=np.zeros((11,17,3),np.uint8);b=np.zeros((21,13,3),np.uint8)
-        pa=t.pre_process(a);pb=t.pre_process(b);again=t.pre_process(a)
+        pa=t.preprocess(a);pb=t.preprocess(b);again=t.preprocess(a)
         self.assertEqual(pa.context,again.context);self.assertNotEqual(pa.context,pb.context)
-        np.testing.assert_array_equal(t.predict(a),t.post_process(t.forward(pa.tensors)))
+        np.testing.assert_array_equal(t.predict(a),t.postprocess(t.infer(pa.tensors)))
 
     def test_reject_bad_images_and_class_maps(self):
         t,_=task()
         for image in (None,np.zeros((2,2),np.uint8),np.zeros((2,2,3),np.float32),np.empty((0,2,3),np.uint8)):
-            with self.assertRaises(ValueError):t.pre_process(image)
+            with self.assertRaises(ValueError):t.preprocess(image)
         for raw in (np.zeros((1,512,1024,19),np.float32),np.zeros((1,512,1024,1),np.float32),
                     np.full((1,512,1024,1),19,np.int32),np.full((1,512,1024,1),-1,np.int32)):
-            with self.assertRaises(ValueError):t.post_process(raw)
+            with self.assertRaises(ValueError):t.postprocess(raw)
 
     def test_visualization_matches_source_three_panels(self):
         from samples.vision.pp_liteseg.runtime.python.cli import render_result
-        t,raw=task();image=np.full((57,91,3),93,np.uint8);labels=t.post_process(raw)
+        t,raw=task();image=np.full((57,91,3),93,np.uint8);labels=t.postprocess(raw)
         np.testing.assert_array_equal(render_result(image,labels,alpha=0.55),self.source().visualize(image,labels))
 
 
@@ -122,16 +122,14 @@ class ReadableInterfaceTests(unittest.TestCase):
     def task(self):
         return task()
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist(self):
         t,raw=self.task()
         for name in ('preprocess','infer','postprocess','predict'):
             self.assertTrue(callable(getattr(t,name,None)),name)
         image=np.zeros((11,17,3),np.uint8)
-        pn=t.preprocess(image);po=t.pre_process(image)
-        self.assertEqual(pn.context,po.context)
-        np.testing.assert_array_equal(pn.tensors['images'],po.tensors['images'])
-        np.testing.assert_array_equal(t.infer(pn.tensors),t.forward(po.tensors))
-        np.testing.assert_array_equal(t.postprocess(raw),t.post_process(raw))
+        pn=t.preprocess(image)
+        np.testing.assert_array_equal(t.infer(pn.tensors),raw)
+        self.assertEqual(t.postprocess(raw).shape,(512,1024))
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         t,raw=self.task();calls=[];original=t.infer
@@ -149,17 +147,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed,['preprocess','postprocess'])
         self.assertEqual(len(calls),1)
         self.assertEqual(labels.shape,(512,1024))
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        t,raw=self.task();routed=[]
-        for canonical in ('preprocess','infer','postprocess'):
-            attr=getattr(t,canonical)
-            def spy(*args,_a=attr,_c=canonical,**kw):
-                routed.append(_c);return _a(*args,**kw)
-            setattr(t,canonical,spy)
-        image=np.zeros((11,17,3),np.uint8)
-        t.post_process(t.forward(t.pre_process(image).tensors))
-        self.assertEqual(routed,['preprocess','infer','postprocess'])
 
     def test_predict_equals_canonical_manual_composition(self):
         t,raw=self.task()

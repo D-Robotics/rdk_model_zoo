@@ -126,11 +126,13 @@ assert set(details.raw) == set(task.binding.metadata.output_names)
 | `postprocess` | 与元数据匹配的原始映射 | `LaneResult`：CHW 浮点嵌入和 HW uint8 二值标签 |
 | `predict` | BGR 图像 | 组合上述三阶段；`return_details=True` 额外返回单次调用的 prepared 输入与原始输出 |
 
-`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
-
 前处理保持源算术：BGR→RGB，INTER_AREA 拉伸到宽 512/高 256，/255，均值 `[0.485,0.456,0.406]`，标准差 `[0.229,0.224,0.225]`，转 CHW 并加 batch。校准数据复用同一纯图像函数。不增加 letterbox、sigmoid、softmax、argmax 或聚类。
 
-绑定要求单模型、单 float32 `[1,3,256,512]` 输入、float32 `[1,3,256,512]` 的 `instance_seg_logits`，以及 int64 `[1,1,256,512]` 或 `[1,256,512]` 的 `binary_seg_pred`。检查名称、维数、类型、有限值与全部声明的输出形状。辅助输出允许 float16/float32/int8/uint8/int16/int32/int64，形状须固定且各维为正。原始数值保留，任务返回所选结果的独立副本。Python 辅助类型范围比当前原生实现宽（原生无 float16），跨语言比较前必须检查真实元数据。
+绑定约束如下：
+
+- **输入与必需输出**：单模型、单 `float32 [1,3,256,512]` 输入，`float32 [1,3,256,512]` 的 `instance_seg_logits`，以及 `int64 [1,1,256,512]` 或 `[1,256,512]` 的 `binary_seg_pred`。
+- **校验与辅助输出**：校验名称、维数、类型、有限值与全部声明形状；辅助输出允许 `float16`/`float32`/`int8`/`uint8`/`int16`/`int32`/`int64`（形状固定且为正），原样复制返回。
+- **跨语言提示**：Python 支持的辅助数据类型范围较当前 C++ 实现更宽（C++ 不含 `float16`），跨语言比对前应核对实际元数据。
 
 <a id="troubleshooting"></a>
 ## 排障

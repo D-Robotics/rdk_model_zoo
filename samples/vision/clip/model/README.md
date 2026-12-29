@@ -93,4 +93,4 @@ python3 samples/vision/clip/model/download.py --target s100 --variant vit-b32-na
 python3 samples/vision/clip/runtime/python/main.py --target s100 --variant vit-b32-native-int16-o1-20261103 --image-model-path /path/to/clip_vitb32_image_nashe_int16_20261103_o1.hbm --image-asset-id s:clip:s100/clip_vitb32_image_nashe_int16_20261103_o1.hbm --text-model-path /path/to/clip_vitb32_text_20261103.onnx --text-asset-id s:clip:s100/clip_vitb32_text_20261103.onnx --test-img samples/vision/clip/test_data/dog.jpg --texts 'a diagram,a dog'
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities; board smoke, dataset accuracy, and throughput measurements for these converted S profiles are pending.

@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from utils.py_utils.assets import sha256_file, verify_asset_file
 from utils.py_utils.platforms import require_execution_target
-from samples.vision.lanenet.runtime.python.cli import (
+from samples.vision.lanenet.runtime.python.spec import (
     SAMPLE_DIR,
     list_available_assets,
     resolve_selection,
@@ -48,8 +48,10 @@ def build_parser():
 
 
 def validate_output_paths(output, extras):
+    """Ensure the output directory is new and extra images avoid canonical names."""
     if output.exists():
         raise FileExistsError(f"Output directory must be new: {output}")
+    # Reserve canonical output artifacts and captured launcher logs inside output/.
     reserved = {
         "embedding.npy",
         "binary.npy",
@@ -137,6 +139,7 @@ def main(argv=None):
         if args.dry_run:
             print(json.dumps(evidence, indent=2))
             return 0
+        # Enforce S100 identity and input preconditions before invoking CMake or the binary.
         require_execution_target("s100")
         model_digest = verify_asset_file(selection.asset, model)
         if not image.is_file():
@@ -181,6 +184,7 @@ def main(argv=None):
             returncode=result.returncode,
             finished_utc=datetime.now(timezone.utc).isoformat(),
         )
+        # Capture native stdout/stderr and the launcher provenance record when output exists.
         if output.is_dir():
             (output / "native.stdout.log").write_text(result.stdout)
             (output / "native.stderr.log").write_text(result.stderr)

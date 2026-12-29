@@ -11,124 +11,18 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
-
-from utils.py_utils.assets import Asset, list_assets, resolve_asset
 from utils.py_utils.runtime_meta import metadata_evidence
-
-
-class BindingError(ValueError):
-    """A PP-LiteSeg selection or metadata contract violation."""
-
-
-SUPPORTED_TARGETS = ("x5", "s100", "s100p", "s600")
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-ASSET_ID = "x5:pp_liteseg:pp_liteseg_stdc1_cityscapes_1024x512_nv12.bin"
-
-
-def converted_profiles() -> tuple[dict, ...]:
-    """Read accepted S profiles without loading a model or board SDK."""
-    path=SAMPLE_DIR/'conversion/converted_targets_20261103.json'
-    return tuple(json.loads(path.read_text())['profiles']) if path.is_file() else ()
-
-
-@dataclass(frozen=True)
-class ModelSelection:
-    """One published manifest asset and its selected local path.
-
-    Attributes:
-        target: Concrete execution target.
-        asset: Manifest asset record backing the selection.
-        model_path: Local compiled model path.
-        explicit_model_path: Whether the caller supplied the path explicitly.
-    """
-
-    target: str
-    asset: Asset
-    model_path: Path
-    explicit_model_path: bool = False
-
-    @property
-    def float_logits(self) -> bool:
-        """S profiles consume normalized RGB and expose pre-argmax logits."""
-        return self.target != 'x5'
-
-
-def _asset() -> Asset:
-    rows = list_assets("x5", "pp_liteseg")
-    if len(rows) != 1 or rows[0].reference != ASSET_ID:
-        raise BindingError(f"Expected one manifest asset {ASSET_ID!r}.")
-    return rows[0]
-
-
-def list_available_assets(target: Optional[str] = None) -> tuple[Asset, ...]:
-    """List exact published assets without board or SDK access.
-
-    Args:
-        target: Concrete target filter, or auto for all registered profiles.
-
-    Returns:
-        tuple[Asset, ...]: Published assets in manifest order.
-
-    Raises:
-        BindingError: The target is unknown.
-    """
-    if target not in (None,'auto',*SUPPORTED_TARGETS):
-        raise BindingError(f"Unknown target {target!r}.")
-    rows=[_asset()] if target in (None,'auto','x5') else []
-    rows.extend(resolve_asset('s:pp_liteseg:'+p['components']['model']['filename'])
-                for p in converted_profiles() if target in (None,'auto',p['target']['platform']))
-    return tuple(rows)
-
-
-def resolve_selection(
-    target: str = "auto",
-    *,
-    asset_id: Optional[str] = None,
-    model_path: "str | Path | None" = None,
-    variant: Optional[str] = None,
-) -> ModelSelection:
-    """Resolve PP-LiteSeg's exact published asset identity without loading it.
-
-    Args:
-        target: Concrete target; auto preserves the X5 default.
-        asset_id: Qualified manifest reference; a ``model_path`` override
-            requires the exact reference.
-        model_path: Optional explicit local path for the selected asset.
-
-    Returns:
-        ModelSelection: Concrete target, manifest asset, and local path.
-
-    Raises:
-        BindingError: The target, asset, or path combination is invalid.
-    """
-    key = (target or "auto").lower()
-    if key == "auto":
-        key = "x5"
-    if key not in SUPPORTED_TARGETS:
-        raise BindingError(f'Unknown target {target!r}.')
-    if key == 'x5':
-        if variant is not None:raise BindingError('The X5 default has no named converted S variant.')
-        asset=_asset()
-    else:
-        if not asset_id and not variant:raise BindingError('Select an exact S --asset-id or converted --variant.')
-        profiles=[p for p in converted_profiles() if p['target']['platform']==key
-                  and (variant is None or p['variant']==variant)
-                  and (asset_id is None or asset_id=='s:pp_liteseg:'+p['components']['model']['filename'])]
-        if len(profiles)!=1:raise BindingError('No exact PP-LiteSeg target/variant/asset combination is published.')
-        asset=resolve_asset('s:pp_liteseg:'+profiles[0]['components']['model']['filename'])
-    if asset_id is not None and asset_id != asset.reference:
-        raise BindingError(f"Expected asset-id {asset.reference}, got {asset_id!r}.")
-    if model_path is not None and asset_id is None:
-        raise BindingError('An external model path requires the exact --asset-id.')
-    return ModelSelection(
-        target=key,
-        asset=asset,
-        model_path=Path(model_path).expanduser() if model_path else SAMPLE_DIR / "model" / asset.filename,
-        explicit_model_path=model_path is not None,
-    )
+from samples.vision.pp_liteseg.runtime.python.spec import (
+    ASSET_ID,
+    BindingError,
+    ModelSelection,
+    SAMPLE_DIR,
+    SUPPORTED_TARGETS,
+    converted_profiles,
+    list_available_assets,
+    resolve_selection,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:

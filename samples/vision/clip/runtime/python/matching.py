@@ -22,7 +22,7 @@ import numpy as np
 from utils.py_utils.model_runner import _default_runtime_factory
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 
-from samples.vision.clip.runtime.python.cli import ModelSelection
+from samples.vision.clip.runtime.python.spec import ModelSelection, resolve_selection
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,6 @@ def bind_model(selection, image_metadata, text_session):
         MetadataMismatchError: Selection or tensor metadata violates the
             contract.
     """
-    from samples.vision.clip.runtime.python.cli import resolve_selection
-
     expected = resolve_selection(selection.target, image_asset_id=selection.image_asset.reference,
                                  variant=selection.variant,
                                  text_asset_id=selection.text_asset.reference,
@@ -123,6 +121,15 @@ class RuntimeModelRunner:
 
     def __init__(self, selection, *, image_runtime=None, text_session=None,
                  image_factory=None, text_factory=None):
+        """Store the encoder selection and optional host-test runtime seams.
+
+        Args:
+            selection: Manifest-backed encoder pair selection.
+            image_runtime: Optional prebuilt BPU image-encoder runtime.
+            text_session: Optional prebuilt ONNX text-encoder session.
+            image_factory: Optional callable creating the image runtime.
+            text_factory: Optional callable creating the text session.
+        """
         self.selection = selection
         self.image_runtime, self.text_session = image_runtime, text_session
         self.image_factory, self.text_factory = image_factory, text_factory
@@ -263,6 +270,7 @@ def prepare_inputs(image, texts, tokenizer):
         raise ValueError('image must be a nonempty BGR uint8 H×W×3 ndarray.')
     tokens = tokenizer(texts)
     h, w = image.shape[:2]
+    # Resize the shorter side to 224 with bicubic interpolation, then center-crop.
     if h < w:
         new_h, new_w = 224, int(round(w * 224 / h))
     else:
@@ -427,18 +435,6 @@ class CLIPMatcher:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image, texts):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image, texts)
-
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
 
     def __call__(self, image, texts):
         """Delegate to predict with the same input and error contract."""

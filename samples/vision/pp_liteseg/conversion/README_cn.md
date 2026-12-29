@@ -60,7 +60,9 @@ cd samples/vision/pp_liteseg/conversion
 PADDLESEG_DIR=/data/PaddleSeg CHECKPOINT=/data/checkpoints/pp_liteseg_stdc1_cityscapes.pdparams EXPORT_DIR="$PWD/inference_model/pp_liteseg_stdc1_cityscapes_1024x512" ONNX_DIR="$PWD/onnx" bash onnx_export/export_pp_liteseg_stdc1_onnx.sh
 ```
 
-进入 PaddleSeg 前解析权重文件路径；CONFIG 如非绝对路径则相对于该外部仓库。上例 EXPORT_DIR/ONNX_DIR 使用绝对路径以消除 cwd 歧义。源 Paddle 3 配方假定 tools/export.py 产生 model.json/model.pdiparams，再以 opset 11 执行 paddle2onnx，并用 onnxsim 固定尺寸；须核对所选版本的实际文件名。缺少 checkpoint/config 会在导出前失败。预期 ONNX 为 `onnx/pp_liteseg_stdc1_cityscapes_1024x512_sim.onnx`。
+- **路径解析**：进入 PaddleSeg 前解析权重路径；`CONFIG` 如非绝对路径则相对该外部目录，上例中 `EXPORT_DIR`/`ONNX_DIR` 采用绝对路径以避免工作目录歧义。
+- **导出流程**：按 Paddle 3 配方由 `tools/export.py` 生成 `model.json`/`model.pdiparams`，再以 opset 11 执行 `paddle2onnx` 并通过 `onnxsim` 固定尺寸；缺少权重或配置会在导出前失败。
+- **预期产物**：`onnx/pp_liteseg_stdc1_cityscapes_1024x512_sim.onnx`。
 
 编译前核对输出名称、形状和数据类型。统一运行时要求 `(1,512,1024,1)` int32 类别图；外部导出配方需先验证能产出这一部署边界。logits 输出需要明确验证的图适配或另行支持的运行时契约，改文件名或再做一次 argmax 不能解决契约不符。
 
@@ -89,7 +91,11 @@ hb_mapper makertbin --config ptq_yamls/pp_liteseg_stdc1_cityscapes_1024x512_nv12
 bash build_bin.sh
 ```
 
-正常构建选择直接命令或 build_bin.sh 其中一条路径，不需要两套都运行。检查 checker 日志中的不支持算子。YAML 保留源相对 ONNX/校准路径、输出前缀和 working_dir。脚本预期输出在 ptq_yamls/..._output 下；实际 OE 容器中须确认路径解析。即使 makertbin 返回零，缺少预期 BIN 仍会失败。CAL_SRC 可先准备数据，因此需要全新的校准目录。覆盖 MODEL 或 CONFIG 时须同步 YAML 的 ONNX/校准路径：仅改 MODEL 只影响 checker 输入。<a id="validation"></a>
+- 正常构建选择直接命令或 `build_bin.sh` 其一，并查看 `checker` 日志中的不支持算子。
+- YAML 保留源相对 ONNX/校准路径与 `working_dir`，`build_bin.sh` 预期产物位于 `ptq_yamls/..._output` 且在缺少 `.bin` 时返回非零错误。
+- 使用 `CAL_SRC` 时会先在新目录准备校准数据；覆盖 `MODEL` 或 `CONFIG` 时须保持 YAML 内路径一致（`MODEL` 仅影响 `checker` 输入）。
+
+<a id="validation"></a>
 ## 验证
 
 须检查实际元数据，并在相同输入下逐像素比较类别 ID。源文档的 logits 余弦阈值 ≥0.95 仅在两侧显式暴露相同 argmax 前 logits 时适用，不能用于整数类别 ID。数据集 mIoU 需要标注验证集和数据集执行器，本示例未提供该执行器。
@@ -112,24 +118,24 @@ hrt_model_exec perf --model_file model/pp_liteseg_stdc1_cityscapes_1024x512_nv12
 
 缺少钉住的 checkpoint/PaddleSeg/导出包组合；未随附导出图或编译产物；输出元数据、数值精度和性能未在本仓库验证。源文档预期的约 95 FPS／10.5 ms 不是本仓库的实测值。不支持算子需要检查，不能盲目删除 argmax，因为运行时边界已经是类别图。把 calibration_type 改为 mix 或补充代表性数据属于需要重新验证的实验，不是保证有效的修复。
 
-## Reproduce the S float-logits export
+## 复现 S 系列浮点 logits 导出
 
-Keep the checkpoint, calibration tensors, ONNX and HBM on dev-server. Use an isolated environment from `requirements-export.txt` and PaddleSeg commit `3c4db66de1d9d59d0628ed87590b6308a2f4aa2a`. The official checkpoint URL is recorded in `source_export_20261104.json`; its observed SHA-256 is `86543ad69437495f8e7688d497a52d2472ee098efa918dcfa551803570f5edf3` (not a separately verified publisher digest).
+使用 `requirements-export.txt` 建立独立导出环境，并检出 PaddleSeg 提交 `3c4db66de1d9d59d0628ed87590b6308a2f4aa2a`。官方权重 URL 记录于 `source_export_20261104.json`（观测 SHA-256：`86543ad69437495f8e7688d497a52d2472ee098efa918dcfa551803570f5edf3`）。
 
 ```bash
-python onnx_export/export_logits.py --source /server/PaddleSeg --checkpoint /server/model.pdparams --output /server/new-export --samples /server/a.jpg /server/b.jpg /server/c.jpg
-python prepare_calibration.py --src /server/representative-road-images --out /server/calibration/normalized --num 33 --seed 42 --source-logits
+python onnx_export/export_logits.py --source /path/to/PaddleSeg --checkpoint /path/to/model.pdparams --output /path/to/new-export --samples /path/to/a.jpg /path/to/b.jpg /path/to/c.jpg
+python prepare_calibration.py --src /path/to/representative-road-images --out /path/to/calibration/normalized --num 33 --seed 42 --source-logits
 ```
 
-The exporter strictly loads every trained tensor. Three non-trainable attention scales introduced by the pinned upstream source are explicitly reconstructed as its `Constant(1)`, preserving the original `(1 - attention)` formula. Four full-logit source/ONNX checks passed, and the portable exporter reproduced the compiled ONNX byte-for-byte. Do not use the legacy raw 0..255 calibration tensors or ImageNet normalization for this S variant. The recorded run used 33 existing COCO train2017 images with traffic-category annotations, its own normalized-input manifest and a full-output source CPU/SDK CPU parity gate at atol=1e-4, rtol=1e-3 before independent target PTQ. Runtime preprocessing uses the same RGB [-1,1] tensor domain.
+- **严格权重导出**：脚本严格加载全部训练张量，并将上游固定版本引入的 3 个非训练注意力缩放系数重构为 `Constant(1)`，保持原始 `(1 - attention)` 计算。
+- **校准输入域**：务必传入 `--source-logits`，使校准数据与 S 系列运行时一致（RGB `[-1, 1]`），不要混用旧版 0..255 原始值或 ImageNet 归一化张量。
+- **主机一致性校验**：记录中的导出在独立目标 PTQ 前使用 33 张道路场景图片通过了全量 logits 浮点/CPU SDK 一致性校验（`atol=1e-4`，`rtol=1e-3`）。
 
 <!-- BEGIN CPU S CONVERSIONS 20261104 -->
 
-## Additional CPU PTQ S profiles (2026-11-04)
+## S 系列 CPU PTQ 转换规格（2026-11-04）
 
-These exact trained-checkpoint exports passed the source host gate and the full-output CPU source/CPU SDK gate (three frozen images plus deterministic random input, atol=1e-4, rtol=1e-3). Each target has its own INT16 PTQ, compiler metadata, OE report and checksum in `converted_targets_20261103.json`. Compiler estimates describe conversion; board accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain not run.
-
-Models and intermediate outputs stay on dev-server. The Mac holds code and metadata only; Archive uploads stream from server files without a local model copy.
+每个 S 系列目标板卡均使用独立 INT16 PTQ 配置，对应的编译器元数据、OE 报告与摘要记录于 `converted_targets_20261103.json`；板端精度与吞吐基准尚待实测。
 
 | Target | Native variant | Manifest filename | SHA-256 | Bytes |
 |---|---|---|---|---:|

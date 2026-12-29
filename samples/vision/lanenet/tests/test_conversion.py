@@ -51,7 +51,7 @@ class ConversionTests(unittest.TestCase):
             expected = _Seg(
                 resolve_selection("s100"), runner=_PreprocessOnly(
                     bind_model(resolve_selection("s100"), metadata()))
-            ).pre_process(image)["input"]
+            ).preprocess(image)["input"]
             np.testing.assert_array_equal(
                 np.load(root / "cal" / record["tensor"]), expected
             )
