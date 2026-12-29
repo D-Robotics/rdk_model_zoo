@@ -106,7 +106,7 @@ bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --
 For C++ use the same model and input. The output shows boxes, masks and their overlay.
 
 ```bash
-YOLO_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
   model/s600/yolov9c-seg.hbm test_data/bus.jpg result-seg-cpp.jpg
 ```
 
@@ -135,8 +135,9 @@ YOLO26 detection visualization with class IDs and scores:
 - [evaluator](evaluator/README.md) — COCO/ImageNet/DOTA task evaluation and reference measurements.
 - [test_data](test_data/README.md) — Bundled input images, display-label tables and example visualizations.
 
-In `runtime/python/`, `main.py` is the command-line entry, `cli.py` handles options, published-asset selection and result printing, `backend.py` loads the model and binds tensors, and the task files (`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`) implement each task's preprocessing, inference and postprocessing. Detection DFL and YOLO26 direct LTRB are separate protocols; see the [detection input/output](runtime/python/README.md#detection-io). Input geometry comes from model metadata or an explicit fallback. YOLO26 OBB uses radians; X5 class-aware NMS/clipping differs from S-series targets.
-`rdk_bundle.py` loads Ultralytics official X5 `*_rdk_model/` export directories passed through `--model-path`.
+- In `runtime/python/`, `main.py` is the command-line entry, `cli.py` handles options and result printing, `spec.py` selects published assets, `backend.py` loads the model and binds tensors, and the task files (`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`) implement each task's preprocessing, inference and postprocessing.
+- Detection DFL and YOLO26 direct LTRB are separate protocols; see the [detection input/output](runtime/python/README.md#detection-io). Input geometry comes from model metadata or an explicit fallback. YOLO26 OBB uses radians; X5 class-aware NMS/clipping differs from S-series targets.
+- `rdk_bundle.py` loads Ultralytics official X5 `*_rdk_model/` export directories passed through `--model-path`.
 
 <a id="license"></a>
 ## License and provenance

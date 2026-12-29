@@ -216,7 +216,10 @@ COCO通过`pycocotools.COCOeval`的bbox/segm/keypoints计算AP/AR，只评估所
 
 ## 已发布的 YOLOv8 与 YOLO11 模型
 
-下表是 2026-10-14 与 2026-10-15 发布的 140 个 YOLOv8 / YOLO11 模型在板端的实测结果（INT8，NV12 输入，max-percentile 0.99995 校准，200 张 COCO train2017 图片）。模型文件从 `https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_<board>/ultralytics_yolo/` 下载（每个目录的 SHA256SUMS 列出该目录的校验和）；每个模型的发布记录 release.json 和 OE 转换报告位于 `https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/ultralytics_yolo/<family>/<task>/<size>/<board>/`。
+下表是 2026-10-14 与 2026-10-15 发布的 140 个 YOLOv8 / YOLO11 模型在板端的实测结果（INT8，NV12 输入，max-percentile 0.99995 校准，200 张 COCO train2017 图片）。
+
+- 模型文件从 `https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_<board>/ultralytics_yolo/` 下载（每个目录的 SHA256SUMS 列出该目录的校验和）。
+- 每个模型的发布记录 release.json 和 OE 转换报告位于 `https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/ultralytics_yolo/<family>/<task>/<size>/<board>/`。
 
 - 精度：COCO val2017 全部 5000 张（检测框、实例分割框/掩码、关键点 mAP50-95，conf 0.001，NMS 0.7）；分类为 ImageNetV2 MatchedFrequency 10000 张（不是 ILSVRC2012 val）。FP32 参考与板端使用同一个评估脚本、同一导出版本和同一阈值。
 - 相对损失取各指标中最大的一项；⚠ 表示超过 5%。

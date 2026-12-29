@@ -62,7 +62,7 @@ class PoseSource(unittest.TestCase):
             source.cfg.resize_type = task.cfg.resize_type = resize
             for width, height in ((64, 64), (128, 64)):
                 expected = source.post_process({"m": raw}, width, height)
-                result = task.post_process(task.forward({}), width, height)
+                result = task.postprocess(task.infer({}), width, height)
                 actual = (
                     result[0],
                     result[1],

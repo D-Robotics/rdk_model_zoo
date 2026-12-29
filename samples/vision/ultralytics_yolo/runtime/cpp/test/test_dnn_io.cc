@@ -186,11 +186,13 @@ int main() {
                                 uv.size()));
     fail_flush = -1;
     expect(!input.upload_planes(p, y.data(), y.size(), uv.data(), uv.size()));
+    expect(input.error() == "input cache clean failed, error code: -1");
     fail_flush = 0;
     std::vector<uint8_t> i420(36);
     for (size_t i = 0; i < i420.size(); ++i)
       i420[i] = i;
     expect(input.upload(p, i420.data()));
+    expect(input.error().empty());
     const auto *packed_uv =
         static_cast<const uint8_t *>(YOLO_SYS_MEM(input.tensors()[1])->virAddr);
     for (int i = 0; i < 6; ++i) {
@@ -239,6 +241,7 @@ int main() {
   {
     yolo::Nv12Input input;
     expect(!input.allocate(nullptr, p));
+    expect(input.error() == "input allocation failed, error code: -3");
     expect(allocated == freed);
     expect(!input.upload_planes(p, y.data(), 24, uv.data(), 12));
   }

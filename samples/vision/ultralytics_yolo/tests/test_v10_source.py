@@ -58,18 +58,18 @@ class SourceV10(unittest.TestCase):
             for shape in ((37, 59, 3), (64, 128, 3)):
                 img = rng.integers(0, 256, size=shape, dtype=np.uint8)
                 before = source.pre_process(img)["m"]
-                after = model.pre_process(img)["m"]
+                after = model.preprocess(img)["m"]
                 for name in before:
                     np.testing.assert_array_equal(before[name], after[name])
             for w, h in ((64, 64), (128, 64)):
                 before = source.post_process({"m": raw}, w, h)
-                after = model.post_process(model.forward({}), w, h)
+                after = model.postprocess(model.infer({}), w, h)
                 for a, b in zip(before, after):
                     np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-5)
         # Integer resize/padding fixes the old ideal-scale letterbox inverse.
         model.cfg.resize_type = source.cfg.resize_type = 1
         old = source.post_process({"m": raw}, 59, 37)[0]
-        new = model.post_process(model.forward({}), 59, 37).boxes
+        new = model.postprocess(model.infer({}), 59, 37).boxes
         self.assertFalse(np.allclose(old, new, atol=1e-4))
 
 

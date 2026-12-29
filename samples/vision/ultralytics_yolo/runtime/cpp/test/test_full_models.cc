@@ -252,6 +252,9 @@ void run_detect() {
   yolo::YoloDetect::Config config;
   config.model_path = "detect-fixture.bin";
   yolo::YoloDetect model(config);
+  const auto info = model.model_info();
+  expect(!info.name.empty() && info.width == 640 && info.height == 640);
+  expect(info.direct_ltrb && info.output_order.size() == 6);
   expect(model.input_h() == 640 && model.input_w() == 640);
 
   yolo::YoloDetect::Input input{constant_bgr(640, 640), 640, 640};
@@ -447,6 +450,7 @@ void run_segment() {
   expect(second.detections[0].mask.bytes == mask.bytes);
 
   const yolo::YoloSegment::Prediction prediction = model.predict(input);
+  expect(prediction.result.nms.before == 1 && prediction.result.nms.after == 1);
   expect(prediction.result.detections.size() == 1);
   expect(prediction.result.detections[0].mask.bytes == mask.bytes);
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
@@ -502,6 +506,7 @@ void run_pose() {
   expect(near_value(second.detections[0].score, kSigmoid5));
 
   const yolo::YoloPose::Prediction prediction = model.predict(input);
+  expect(prediction.result.nms.before == 1 && prediction.result.nms.after == 1);
   expect(prediction.result.detections.size() == 1);
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
   expect(near_value(prediction.result.detections[0].keypoints[0].x,
@@ -531,6 +536,7 @@ void run_classify() {
   yolo::YoloClassify::Config config;
   config.model_path = "classify-fixture.bin";
   yolo::YoloClassify model(config);
+  expect(model.model_info().class_stride == sizeof(float));
   expect(model.input_h() == 224 && model.input_w() == 224);
 
   // Softmax over one 10 and 999 entries of -10: the winner is
@@ -584,7 +590,7 @@ void run_obb() {
   config.model_path = "obb-fixture.bin";
   yolo::YoloObb model(config);
   expect(model.input_h() == 640 && model.input_w() == 640);
-  expect(model.classes() == 15);
+  expect(model.classes() == 15 && model.model_info().rotated_classes == 15);
 
   yolo::YoloObb::Input input{constant_bgr(640, 640), 640, 640};
   const yolo::YoloObb::Prepared prepared = model.preprocess(input);

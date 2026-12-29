@@ -17,16 +17,16 @@ packed/split NV12 input protocol are selected from model metadata.
 
 ```text
 cpp/
-├── CMakeLists.txt  # Board build (C++17, YOLO_TARGET=auto|x5|s100|s100p|s600)
+├── CMakeLists.txt  # Board build (C++17, RDK_TARGET=x5|s100|s100p|s600)
 ├── run.sh          # Out-of-tree build + launch, forwards all arguments
 ├── inc/
 │   ├── yolo.hpp            # Pure decode math, plans and task types (no SDK calls)
-│   ├── backend.hpp         # Shared DNN backend: stack probe, infer, RAII owners
 │   ├── cli.hpp             # Inline option parsing, benchmark math and entries
 │   └── imagenet_labels.hpp # 1000-entry ImageNet label order (classification)
 └── src/
 │   ├── main.cpp     # Constructs the task model, calls predict, reports
 │   ├── cli.cpp      # Image loading, rendering, benchmark drivers
+│   ├── backend.hpp  # Shared DNN backend: stack probe, infer, RAII owners
 │   ├── backend.cpp  # SDK lifecycle: infer_sync, input probe, NV12 upload
 │   ├── detect.cpp   # YoloDetect model (LTRB + DFL heads)
 │   ├── segment.cpp  # YoloSegment model (masks, prototypes)
@@ -60,16 +60,17 @@ Published-artifact compatibility by board:
 | pose | not compatible (see note) | supported: YOLOv8 / YOLO11 / YOLO26 n/s/m/l/x |
 | obb | not compatible (see note) | supported: YOLO26 n/s/m/l/x |
 
-On X5, the published segmentation, pose and oriented-box `.bin` artifacts —
-segment YOLOv8 / YOLO11 / YOLO26 n/s/m/l/x and YOLOv9c/e, pose YOLOv8 /
-YOLO11 / YOLO26 n/s/m/l/x, OBB YOLO26 n/s/m/l/x — fail this runtime's output
-binding: their task outputs do not expose the static rank-four unquantized
-FLOAT32 NHWC geometry the reader requires, and the program exits with
-`Task output requires NHWC aligned geometry.` Detect and classify artifacts
-are unaffected. Run X5 segmentation, pose and OBB through the
-[Python runtime](../python/README.md), or bind a locally exported model
-that keeps unquantized FLOAT32 NHWC task outputs as required by the output
-contracts below.
+- On X5, the published segmentation, pose and oriented-box `.bin` artifacts —
+  segment YOLOv8 / YOLO11 / YOLO26 n/s/m/l/x and YOLOv9c/e, pose YOLOv8 /
+  YOLO11 / YOLO26 n/s/m/l/x, OBB YOLO26 n/s/m/l/x — fail this runtime's output
+  binding: their task outputs do not expose the static rank-four unquantized
+  FLOAT32 NHWC geometry the reader requires, and the program exits with
+  `Task output requires NHWC aligned geometry.` Detect and classify artifacts
+  are unaffected.
+- Run X5 segmentation, pose and OBB through the
+  [Python runtime](../python/README.md), or bind a locally exported model
+  that keeps unquantized FLOAT32 NHWC task outputs as required by the output
+  contracts below.
 
 Custom class/model layouts must match the labels and dimensions expected by
 the selected task. Use the linked Python entry for the YOLOv10 NMS-free task
@@ -78,14 +79,11 @@ interface.
 <a id="dependencies"></a>
 ## Dependencies
 
-Board builds require CMake ≥3.16, a C++17 compiler, OpenCV development files
-and the matching board DNN SDK. `YOLO_TARGET=auto` (default) first checks
-`/usr/include/dnn/hb_dnn.h` and `/usr/lib`; otherwise it uses
-`/usr/include/hobot`, `/usr/include/hobot/dnn`, `/usr/hobot/include`,
-`/usr/hobot/lib` and links `hbucp`. Pin `-DYOLO_TARGET=x5|s100|s100p|s600` to
-select explicitly; the build never reads the host SoC. These files come from
-the matching board image/SDK; use the SDK version supplied for the target
-image.
+Board builds require CMake ≥3.16, a C++17 compiler, OpenCV development files and the DNN SDK supplied with the target image.
+
+- Set `RDK_TARGET` for `run.sh` or pass `-DRDK_TARGET=<board>` to CMake. Choose `x5`, `s100`, `s100p` or `s600`. Existing scripts can still supply an explicit `YOLO_TARGET` if `RDK_TARGET` is unset. Configuration fails for missing or unsupported targets, including `auto`.
+- X5 builds use `/usr/include/dnn/hb_dnn.h` and `/usr/lib`.
+- S-series builds use `/usr/include/hobot`, `/usr/include/hobot/dnn`, `/usr/hobot/include` and `/usr/hobot/lib`, and link `hbucp`.
 
 <a id="build"></a>
 ## Build
@@ -95,14 +93,14 @@ board. `run.sh` configures an out-of-tree build under `runtime/cpp/build/`,
 builds it and executes the binary; every argument is forwarded:
 
 ```bash
-bash runtime/cpp/run.sh --task detect model/yolo26n_detect_bayese_640x640_nv12.bin \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect model/yolo26n_detect_bayese_640x640_nv12.bin \
   test_data/bus.jpg /tmp/cpp-result.jpg
 ```
 
 Equivalent manual build:
 
 ```bash
-cmake -S runtime/cpp -B /tmp/ultralytics-cpp -DCMAKE_BUILD_TYPE=Release
+cmake -S runtime/cpp -B /tmp/ultralytics-cpp -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/ultralytics-cpp -j2
 /tmp/ultralytics-cpp/ultralytics_yolo_cpp --task detect ...
 ```
@@ -116,7 +114,7 @@ path explicitly prepares a model and produces a detection image:
 
 ```bash
 bash model/download_model.sh --platform x5 --family yolo26 --task detect --model-size n
-bash runtime/cpp/run.sh --task detect \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect \
   model/yolo26n_detect_bayese_640x640_nv12.bin \
   test_data/bus.jpg /tmp/cpp-result.jpg
 ```
@@ -128,10 +126,10 @@ On X5, use the Python entry for the published segment/pose/obb artifacts
 (see [Supported protocols](#supported-boards)).
 
 ```bash
-runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
-runtime/cpp/run.sh --task pose /models/pose.bin test_data/bus.jpg /tmp/cpp-pose.jpg
-runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tmp/cpp-segment.jpg
-runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task pose /models/pose.hbm test_data/bus.jpg /tmp/cpp-pose.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task segment /models/segmentation.hbm test_data/bus.jpg /tmp/cpp-segment.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task obb /models/obb.hbm test_data/dota.jpg /tmp/cpp-obb.jpg
 ```
 
 <a id="parameters"></a>
@@ -162,8 +160,6 @@ Detect/pose/segment draw a result image; classify prints Top-K only.
 | `--rounds` | `3` | Number of rounds |
 | `--pipeline-streams` | `1` | 1 or 2 independent complete concurrent pipelines |
 | `--json` | `empty` | Write aggregate benchmark JSON to this path |
-| `--runtime-source-sha256` | `empty` | Provenance hex recorded in the benchmark JSON |
-| `--executable-sha256` | `empty` | Provenance hex recorded in the benchmark JSON |
 | `--no-save` | `false` | Skip drawing and saving the validation image |
 | `--help / -h` | `false` | Print CLI help |
 
@@ -181,15 +177,17 @@ with `segment_result.jpg`/`pose_result.jpg`; classify uses
 
 `main.cpp` constructs `yolo::YoloDetect`, `YoloSegment`, `YoloPose`, `YoloClassify` or `YoloObb` from a `Config`. Fill a caller-owned `Input` with raw BGR pixels and source geometry, call `predict`, then use the returned `Prediction`. Each model owns its runtime handle and the `preprocess → infer → postprocess` stages. Each call owns its input/output buffers. The CLI handles options, image loading, rendering and benchmarking.
 
-Each concurrent benchmark stream owns its runtime context and tensors; do not
-reuse buffers across unfinished requests. The shared DNN backend
-(`inc/backend.hpp` + `src/backend.cpp`) owns the SDK surface: the X5/UCP stack
-probe, `infer_sync`, the NV12 input owner, `PackedModelOwner`/
-`OutputTensorOwner` and the stride-validated output reader. It also exposes
-`infer_tensors_sync` for out-of-sample consumers (ASR/Paraformer) with more
-than two already validated input tensors; the image-facing `infer_sync`
-retains its one/two-input restriction. Integrations must check SDK return
-codes, strides and valid shapes, not merely copy the inference call.
+- Each concurrent benchmark stream owns its runtime context and tensors; do not
+  reuse buffers across unfinished requests.
+- The shared DNN backend
+  (`src/backend.hpp` + `src/backend.cpp`) owns the SDK surface: the X5/UCP stack
+  probe, `infer_sync`, the NV12 input owner, `PackedModelOwner`/
+  `OutputTensorOwner` and the stride-validated output reader.
+- It also exposes
+  `infer_tensors_sync` for out-of-sample consumers (ASR/Paraformer) with more
+  than two already validated input tensors; the image-facing `infer_sync`
+  retains its one/two-input restriction. Integrations must check SDK return
+  codes, strides and valid shapes, not merely copy the inference call.
 
 <a id="classification-contract"></a>
 ## Classification output contract
@@ -222,16 +220,17 @@ Python classification on S and Python YOLO26 use stretch. Pass
 <a id="pose-segment-output-contract"></a>
 ## Pose and segmentation output contract
 
-Both tasks require square input dimensions divisible by 32, batch one and
-unquantized FLOAT32 NHWC outputs. Roles are matched by spatial shape and
-channels, not output enumeration: strides 8/16/32 each contain classes
-(pose 1, segment 80), boxes (4 direct LTRB or 64 DFL) and extras (pose 51
-keypoint values, segment 32 mask coefficients). All three scales must use the
-same box encoding. Segment adds one stride-4, 32-channel NHWC prototype.
-Missing/duplicate roles, mixed encodings, integer/SCALE tensors, unsupported
-layouts and nonfinite values fail explicitly. In particular this C++ prototype
-path does **not** accept Python's NCHW prototype
-alternative; use the matching NHWC export or the Python entry.
+- Both tasks require square input dimensions divisible by 32, batch one and
+  unquantized FLOAT32 NHWC outputs. Roles are matched by spatial shape and
+  channels, not output enumeration: strides 8/16/32 each contain classes
+  (pose 1, segment 80), boxes (4 direct LTRB or 64 DFL) and extras (pose 51
+  keypoint values, segment 32 mask coefficients).
+- All three scales must use the
+  same box encoding. Segment adds one stride-4, 32-channel NHWC prototype.
+- Missing/duplicate roles, mixed encodings, integer/SCALE tensors, unsupported
+  layouts and nonfinite values fail explicitly. In particular this C++ prototype
+  path does **not** accept Python's NCHW prototype
+  alternative; use the matching NHWC export or the Python entry.
 
 X5 aligned dimensions and S byte strides determine physical reads. After cache
 invalidation, valid values are copied to owned compact NHWC vectors, skipping
@@ -250,16 +249,17 @@ image save produces a nonzero exit.
 <a id="obb-output-contract"></a>
 ## Oriented-box output contract
 
-The oriented-box runtime (`--task obb`) requires a square input divisible by
-32, batch one and exactly nine unquantized FLOAT32 NHWC outputs: per stride
-8/16/32 one class map (`--classes`, default 15 DOTA classes), one 4-channel
-direct-LTRB box map and one 1-channel angle map. Roles are matched by spatial
-shape and channel count; class counts of 1 or 4 collide with the angle/box
-roles and are rejected, so pass an explicit `--classes` for such layouts.
-Decoding follows `runtime/python/obb.py`: LTRB distances scaled by the
-stride around the cell centre, angle scaled by `--angle-sign` and shifted by
-`--angle-offset` (degrees). Boxes are regularized by default (width ≥ height,
-angle wrapped); `--no-regularize` keeps the raw geometry.
+- The oriented-box runtime (`--task obb`) requires a square input divisible by
+  32, batch one and exactly nine unquantized FLOAT32 NHWC outputs: per stride
+  8/16/32 one class map (`--classes`, default 15 DOTA classes), one 4-channel
+  direct-LTRB box map and one 1-channel angle map.
+- Roles are matched by spatial
+  shape and channel count; class counts of 1 or 4 collide with the angle/box
+  roles and are rejected, so pass an explicit `--classes` for such layouts.
+- Decoding follows `runtime/python/obb.py`: LTRB distances scaled by the
+  stride around the cell centre, angle scaled by `--angle-sign` and shifted by
+  `--angle-offset` (degrees). Boxes are regularized by default (width ≥ height,
+  angle wrapped); `--no-regularize` keeps the raw geometry.
 
 The platform policy also matches the Python entry: X5 wraps angles to
 [-π/2, π/2), runs per-class greedy rotated NMS (`--nms-thres`, default 0.2)
@@ -279,7 +279,7 @@ Dataset scoring is described in the evaluator guide.
 Bounded benchmark, available for every task:
 
 ```bash
-runtime/cpp/run.sh --task detect \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect \
   model/yolo26n_detect_bayese_640x640_nv12.bin test_data/bus.jpg /tmp/cpp-result.jpg \
   --benchmark --warmup 20 --runs 200 --rounds 3 \
   --pipeline-streams 1 --opencv-threads all \
@@ -300,19 +300,21 @@ validation). The JSON record reports the task's `output_kind`
 (`detections`, `instance_masks`, `pose_instances`, `topk_predictions`,
 `rotated_boxes`) with `outputs_per_frame`, `resize_type` when applicable, the
 angle options for rotated boxes, and score/NMS for detection-style tasks.
-`--runtime-source-sha256`/`--executable-sha256` (64 hex digits) record optional
-provenance in the same record.
 
-The shared input owner validates metadata before allocating. Packed X5 NV12
-accepts RGB-shaped NCHW/NHWC descriptors only when the physical shape is
-compact; padded packed storage is explicitly rejected. Split Y/UV accepts
-exact batch-one geometry and unquantized byte planes. Dynamic `-1`
-strides/capacity are resolved from the actual row pitch; zero/overlapping
-strides, insufficient allocation and overflow are rejected. `upload_planes`
-takes exact-length compact Y and interleaved UV buffers, writes the allocated
-row pitch and cleans both caches. Existing I420 `upload` delegates to that
-path. Uploads before successful allocation or with a different plan fail;
-partial allocation releases all acquired buffers.
+- The shared input owner validates metadata before allocating.
+- Packed X5 NV12
+  accepts RGB-shaped NCHW/NHWC descriptors only when the physical shape is
+  compact. Padded packed storage is unsupported.
+- Split Y/UV accepts
+  exact batch-one geometry and unquantized byte planes. Dynamic `-1`
+  strides/capacity are resolved from the actual row pitch; zero/overlapping
+  strides, insufficient allocation and overflow are rejected.
+- `upload_planes`
+  takes exact-length compact Y and interleaved UV buffers, writes the allocated
+  row pitch and cleans both caches. Existing I420 `upload` delegates to that
+  path.
+- Uploads before successful allocation or with a different plan fail;
+  partial allocation releases all acquired buffers.
 
 Synchronous inference requires a non-null task handle, releases returned tasks
 on creation/submission/wait failures and preserves the first error code. UCP

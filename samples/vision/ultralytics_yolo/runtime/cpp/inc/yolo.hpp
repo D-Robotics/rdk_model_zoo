@@ -22,7 +22,7 @@
 //   * stride-validated compact output copies (task outputs),
 //   * the 1000-way classification math (classification),
 //   * the task model classes themselves (pimpl; implementations live in
-//     src/{detect,segment,pose,classify}.cpp on top of inc/backend.hpp).
+//     src/{detect,segment,pose,classify}.cpp on top of src/backend.hpp).
 //
 // Every task model follows the owned-stage contract: preprocess converts
 // caller-owned BGR pixels into an owned NV12 payload without touching the
@@ -539,8 +539,25 @@ inline std::vector<ClassificationScore> classification_topk(const void* data,
 // ---------------------------------------------------------------------------
 // Task model contracts. The declarations are SDK- and OpenCV-free; the
 // implementations live in src/<task>.cpp and hold the board resources
-// through inc/backend.hpp.
+// through src/backend.hpp.
 // ---------------------------------------------------------------------------
+
+// SDK-independent metadata for clients that report the loaded model.
+struct ModelInfo {
+  std::string name;
+  bool packed_nv12;
+  int width;
+  int height;
+  std::vector<int> output_order{};
+  bool direct_ltrb = false;
+  int rotated_classes = 0;
+  size_t class_stride = 0;
+};
+
+struct NmsCounts {
+  size_t before = 0;
+  size_t after = 0;  // Before any user-specified detection cap.
+};
 
 // Detection (direct-LTRB and DFL heads, six outputs, per-class NMS).
 class YoloDetect {
@@ -605,6 +622,7 @@ class YoloDetect {
   YoloDetect(const YoloDetect&) = delete;
   YoloDetect& operator=(const YoloDetect&) = delete;
 
+  ModelInfo model_info() const;
   int input_h() const;
   int input_w() const;
   bool direct_ltrb() const;
@@ -674,6 +692,7 @@ class YoloSegment {
   };
   struct Result {
     std::vector<Detection> detections;
+    NmsCounts nms;
   };
   struct Prediction {
     Result result;
@@ -688,6 +707,7 @@ class YoloSegment {
   YoloSegment(const YoloSegment&) = delete;
   YoloSegment& operator=(const YoloSegment&) = delete;
 
+  ModelInfo model_info() const;
   int input_h() const;
   int input_w() const;
   bool direct_ltrb() const;
@@ -748,6 +768,7 @@ class YoloPose {
   };
   struct Result {
     std::vector<Detection> detections;
+    NmsCounts nms;
   };
   struct Prediction {
     Result result;
@@ -762,6 +783,7 @@ class YoloPose {
   YoloPose(const YoloPose&) = delete;
   YoloPose& operator=(const YoloPose&) = delete;
 
+  ModelInfo model_info() const;
   int input_h() const;
   int input_w() const;
   bool direct_ltrb() const;
@@ -822,6 +844,7 @@ class YoloClassify {
   YoloClassify(const YoloClassify&) = delete;
   YoloClassify& operator=(const YoloClassify&) = delete;
 
+  ModelInfo model_info() const;
   int input_h() const;
   int input_w() const;
 
@@ -894,6 +917,7 @@ class YoloObb {
   YoloObb(const YoloObb&) = delete;
   YoloObb& operator=(const YoloObb&) = delete;
 
+  ModelInfo model_info() const;
   int input_h() const;
   int input_w() const;
   int classes() const;

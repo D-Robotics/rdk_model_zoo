@@ -1,6 +1,6 @@
 # Host tests for the consolidated C++ runtime vocabulary and production SDK
 # plumbing. No vendor headers are required: the fake_dnn_io X5/UCP doubles
-# select the stack through the genuine header probe in inc/backend.hpp; they
+# select the stack through the genuine header probe in src/backend.hpp; they
 # exercise descriptor/lifetime/binding logic, not real SDK ABI compatibility.
 #
 #   cmake -S . -B build-host && cmake --build build-host && ctest --test-dir build-host --output-on-failure
@@ -24,7 +24,7 @@ foreach(test_name test_decode test_head_probe test_nv12_geometry test_benchmark 
 endforeach()
 
 # Compile both descriptor adapters against the fake stacks. These exercise
-# production binding/resource code (inc/backend.hpp), not actual SDK ABI
+# production binding/resource code (src/backend.hpp), not actual SDK ABI
 # compatibility. The doubles directories are lowercase (x5/ucp); keep the
 # uppercase stack tag for target and test names only, so the include path
 # stays valid on case-sensitive filesystems.
@@ -32,7 +32,9 @@ foreach(stack X5 UCP)
   string(TOLOWER "${stack}" stack_dir)
   set(target test_classification_binding_${stack})
   add_executable(${target} test_classification_binding.cc)
-  target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack_dir})
+  target_include_directories(${target} BEFORE PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../src
+      ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack_dir})
   add_test(NAME ${target} COMMAND ${target})
 endforeach()
 
@@ -40,7 +42,9 @@ foreach(stack X5 UCP)
   string(TOLOWER "${stack}" stack_dir)
   set(target test_task_output_binding_${stack})
   add_executable(${target} test_task_output_binding.cc)
-  target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack_dir})
+  target_include_directories(${target} BEFORE PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../src
+      ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack_dir})
   add_test(NAME ${target} COMMAND ${target})
 endforeach()
 
@@ -49,7 +53,9 @@ endforeach()
 foreach(stack x5 ucp)
   set(target test_dnn_io_${stack})
   add_executable(${target} test_dnn_io.cc ../src/backend.cpp)
-  target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
+  target_include_directories(${target} BEFORE PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../src
+      ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
   if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
@@ -86,7 +92,9 @@ if(OpenCV_FOUND OR OPENCV_PC_NAME)
                                 ../src/classify.cpp
                                 ../src/obb.cpp
                                 ../src/cli.cpp)
-    target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
+    target_include_directories(${target} BEFORE PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../src
+      ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
     # Tensor-aware infer double: scenarios fabricate deterministic non-empty
     # task outputs the way test_full_models does.
     target_compile_definitions(${target} PRIVATE TEST_TENSOR_AWARE_INFER=1)
@@ -118,7 +126,9 @@ if(OpenCV_FOUND OR OPENCV_PC_NAME)
                                 ../src/pose.cpp
                                 ../src/classify.cpp
                                 ../src/obb.cpp)
-    target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
+    target_include_directories(${target} BEFORE PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/../src
+      ${CMAKE_CURRENT_SOURCE_DIR}/fake_dnn_io/${stack})
     target_compile_definitions(${target} PRIVATE TEST_TENSOR_AWARE_INFER=1)
     if(OpenCV_FOUND)
       target_include_directories(${target} PRIVATE ${OpenCV_INCLUDE_DIRS})

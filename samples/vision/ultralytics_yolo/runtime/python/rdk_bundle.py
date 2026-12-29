@@ -18,137 +18,20 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Mapping
 
 import numpy as np
 
+from .spec import (
+    PlatformProfile,
+    RdkBundleInfo,
+    UnsupportedAssetError,
+    inspect_rdk_bundle,
+    is_rdk_bundle_path,
+)
+
 if TYPE_CHECKING:
-    from .cli import PlatformProfile
     from .detect import PreparedDetection
-
-_TASKS = {'detect': 'detect', 'segment': 'seg', 'pose': 'pose', 'obb': 'obb', 'classify': 'cls'}
-
-
-@dataclass(frozen=True)
-class RdkBundleInfo:
-    """Validated export metadata and local paths, independent of the board SDK."""
-
-    bin_path: Path
-    tail_path: Optional[Path]
-    source_task: str
-    imgsz: Tuple[int, int]
-    names: Tuple[str, ...]
-    nms: Optional[bool]
-    kpt_shape: Optional[Tuple[int, int]]
-
-    @property
-    def task(self) -> str:
-        """Return the corresponding sample task."""
-        return _TASKS[self.source_task]
-
-    @property
-    def classes(self) -> int:
-        """Return the class count used for label validation and raw decoding."""
-        return len(self.names)
-
-
-def is_rdk_bundle_path(path) -> bool:
-    """Recognize a bundle candidate, including incomplete export directories.
-
-    Args:
-        path: CLI model path or None.
-
-    Returns:
-        Whether to validate this path as an export before native model dispatch.
-    """
-    if not path:
-        return False
-    path = Path(path)
-    return (path.name == 'metadata.yaml' or path.name.endswith('_rdk_model')
-            or (path.suffix == '.bin' and (path.parent / 'metadata.yaml').is_file())
-            or (path.is_dir() and (path / 'metadata.yaml').is_file()))
-
-
-def _pair(value, key):
-    from .cli import UnsupportedAssetError
-
-    if (not isinstance(value, list) or len(value) != 2
-            or any(type(v) is not int or v <= 0 for v in value)):
-        raise UnsupportedAssetError(f'Expected two positive integers for {key}.')
-    return tuple(value)
-
-
-def inspect_rdk_bundle(path) -> RdkBundleInfo:
-    """Validate local export files without constructing either runtime.
-
-    Args:
-        path: Bundle directory, its metadata.yaml or a specific .bin inside it.
-
-    Returns:
-        Ordered class names, geometry, task and decoding mode.
-
-    Raises:
-        UnsupportedAssetError: For missing files or ambiguous export contracts.
-    """
-    from .cli import UnsupportedAssetError
-
-    path = Path(path)
-    explicit_bin = path.suffix == '.bin' and not path.is_dir()
-    root = path.parent if explicit_bin or path.name == 'metadata.yaml' else path
-    if explicit_bin and not path.is_file():
-        raise UnsupportedAssetError(f'Missing .bin file: {path}')
-    try:
-        import yaml
-    except ImportError as exc:
-        raise UnsupportedAssetError('Install PyYAML to read metadata.yaml.') from exc
-    try:
-        data = yaml.safe_load((root / 'metadata.yaml').read_text(encoding='utf-8'))
-        bins = [path] if explicit_bin else [p for p in root.glob('*.bin') if p.is_file()]
-    except (OSError, UnicodeError, yaml.YAMLError) as exc:
-        raise UnsupportedAssetError(f'Cannot read metadata.yaml: {exc}') from exc
-    if not isinstance(data, dict):
-        raise UnsupportedAssetError('Expected a mapping in metadata.yaml.')
-    task = data.get('task')
-    if not isinstance(task, str) or task not in _TASKS:
-        raise UnsupportedAssetError(f'Unsupported Ultralytics RDK task: {task!r}')
-    if len(bins) != 1:
-        raise UnsupportedAssetError(f'Expected exactly one .bin in {root}.')
-    tail = root / 'tail.onnx'
-    if task != 'classify' and not tail.is_file():
-        raise UnsupportedAssetError(f'Missing tail.onnx for {task}: {tail}')
-    if task == 'classify' and tail.exists():
-        raise UnsupportedAssetError('Classification requires a standalone .bin without tail.onnx.')
-    size = data.get('imgsz')
-    size = _pair([size, size] if type(size) is int else size, 'imgsz')
-    if any(v % 2 for v in size):
-        raise UnsupportedAssetError('NV12 requires even imgsz dimensions.')
-    names = data.get('names')
-    if isinstance(names, dict):
-        if any(type(k) is not int for k in names) or set(names) != set(range(len(names))):
-            raise UnsupportedAssetError('metadata.yaml names must have contiguous IDs from 0.')
-        names = [names[i] for i in range(len(names))]
-    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
-        raise UnsupportedAssetError('metadata.yaml requires nonempty class names.')
-    args = data.get('args', {})
-    if not isinstance(args, dict) or (args.get('nms') is not None and args['nms'] is not False):
-        raise UnsupportedAssetError('Expected args.nms to be null (raw) or false (NMS-free).')
-    # Recent RDK exports record the decode mode only at the top level.
-    nms = args.get('nms')
-    if 'end2end' in data:
-        end2end = data['end2end']
-        if type(end2end) is not bool:
-            raise UnsupportedAssetError('Expected a boolean end2end in metadata.yaml.')
-        if 'nms' in args and (nms is False) != end2end and task != 'classify':
-            raise UnsupportedAssetError('Conflicting end2end and args.nms in metadata.yaml.')
-        nms = False if end2end else None
-    shape = None
-    if task == 'pose' and 'kpt_shape' in data:
-        shape = _pair(data['kpt_shape'], 'kpt_shape')
-        if shape[1] not in (2, 3):
-            raise UnsupportedAssetError('kpt_shape must use 2 or 3 coordinates.')
-    return RdkBundleInfo(bins[0], None if task == 'classify' else tail, task, size,
-                         tuple(names), nms, shape)
 
 
 @dataclass(frozen=True)
@@ -164,9 +47,6 @@ class RdkBundleConfig:
         topk (int): Positive maximum number of ranked classes, default 5.
         nkpt (int): Positive pose point count when kpt_shape is absent, default 17.
 
-    Raises:
-        UnsupportedAssetError: The platform is incompatible with X5 exports.
-        ValueError: A resize mode, count or threshold is out of range.
     """
 
     info: RdkBundleInfo
@@ -178,8 +58,6 @@ class RdkBundleConfig:
     nkpt: int = 17
 
     def __post_init__(self):
-        from .cli import UnsupportedAssetError
-
         if self.platform.key != 'x5':
             raise UnsupportedAssetError('Ultralytics format="rdk" supports RDK X5 only.')
         if self.resize_type not in (0, 1) or self.topk <= 0 or self.nkpt <= 0:
@@ -359,6 +237,7 @@ class RdkBundleModel:
             raise ValueError('Expected float32 .bin outputs.')
         if self.contract.task == 'cls':
             return [np.array(value, copy=True) for value in outputs.values()]
+        # Tail input order may differ from the order returned by the BPU.
         feed = {}
         for spec in self.tail.get_inputs():
             if spec.name not in outputs:
@@ -369,6 +248,7 @@ class RdkBundleModel:
                     or any(type(d) is not int or d <= 0 for d in shape)):
                 raise ValueError(f'Invalid tail.onnx input {spec.name!r} shape: {shape!r}.')
             expected_shape = tuple(shape)
+            # Some SDK versions flatten tensors while retaining their element count.
             if value.ndim == 1 and value.size == math.prod(expected_shape):
                 value = value.reshape(expected_shape)
             elif value.shape != expected_shape:

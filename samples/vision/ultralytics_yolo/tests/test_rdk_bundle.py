@@ -28,7 +28,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import yaml
 
-from samples.vision.ultralytics_yolo.runtime.python import cli, main, rdk_bundle as bundle
+from samples.vision.ultralytics_yolo.runtime.python import cli, main, rdk_bundle as bundle, spec
 
 
 class BundleTests(unittest.TestCase):
@@ -152,7 +152,7 @@ class BundleTests(unittest.TestCase):
                         main, 'require_execution_target'), patch('utils.py_utils.runtime.RuntimeSession') as session, patch(
                         'utils.py_utils.file_io.load_image', return_value=self.image), patch(
                         'utils.py_utils.inspect.print_model_info'), patch.object(main, 'present_result') as show, patch.object(
-                        cli, 'default_resize_type', wraps=cli.default_resize_type) as resize:
+                        spec, 'default_resize_type', wraps=spec.default_resize_type) as resize:
                     session.return_value.runtime = self.runner
                     code, output = self.invoke(task=None, path=self.bin)
                     self.assertEqual(code, 0, output)

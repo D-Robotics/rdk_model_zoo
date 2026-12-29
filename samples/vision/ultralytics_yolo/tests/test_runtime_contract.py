@@ -13,8 +13,8 @@ class RuntimeContract(unittest.TestCase):
         from test_segmentation_binding import fixture
         hwc, _, _ = fixture(chw=False, quantized=False)
         chw, _, _ = fixture(chw=True, quantized=False)
-        left = hwc.post_process(hwc.forward({}), 64, 64)
-        right = chw.post_process(chw.forward({}), 64, 64)
+        left = hwc.postprocess(hwc.infer({}), 64, 64)
+        right = chw.postprocess(chw.infer({}), 64, 64)
         for a, b in zip(left[:3], right[:3]):
             np.testing.assert_allclose(a, b)
         self.assertEqual(len(left[3]), len(right[3]))
@@ -80,7 +80,7 @@ class RuntimeContract(unittest.TestCase):
                     else:
                         with patch('samples.vision.ultralytics_yolo.runtime.python.backend.load_hbm_runtime', return_value=fake):
                             model = getattr(m, name)(cfg)
-                    tensors = model.pre_process(np.zeros((24, 36, 3), np.uint8))['m']
+                    tensors = model.preprocess(np.zeros((24, 36, 3), np.uint8))['m']
                     self.assertEqual(list(tensors), names)
                     self.assertEqual(sum(t.size for t in tensors.values()), 640 * 640 * 3 // 2)
                     for tensor in tensors.values():

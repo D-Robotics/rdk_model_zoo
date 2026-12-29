@@ -14,7 +14,8 @@ Run Ultralytics detection, segmentation, pose, classification and oriented-box m
 python/
 ├── backend.py  # Shared tensor binding, runner and runtime metadata
 ├── classify.py  # Classification task and Softmax/Top-K decode
-├── cli.py  # Platforms, published assets, dispatch, listing and rendering
+├── cli.py  # Options, dispatch, listing and rendering
+├── spec.py  # Board profiles, manifest selection and head contracts
 ├── detect.py  # Detection tasks (DFL / YOLOv10 / YOLO26) with decode and shared geometry
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── obb.py  # Rotated-box task and rotated NMS decode
@@ -180,7 +181,7 @@ bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --
 
 `--model-path` also accepts an Ultralytics official `format="rdk"` or
 Ultralytics Platform export directory on RDK X5. Only `--platform x5` is
-supported; S100/S100P/S600 are explicitly rejected. The supported tasks are
+supported. The supported tasks are
 `detect`, `seg`, `pose`, `obb`, and `cls` (`semantic`/`depth` are outside this
 sample). Both raw predictions with external NMS (top-level `end2end: false`
 in current metadata or legacy `args.nms: null`) and NMS-free end-to-end
@@ -286,7 +287,7 @@ if bgr_image is None:
     raise FileNotFoundError("Cannot read test image")
 prepared = detector.preprocess(bgr_image)
 raw = detector.infer(prepared)
-result = detector.post_process(raw, transform=prepared.transform)
+result = detector.postprocess(raw, transform=prepared.transform)
 for staged, predicted in zip(result, detector.predict(bgr_image)):
     np.testing.assert_allclose(staged, predicted)
 ```
@@ -294,23 +295,22 @@ for staged, predicted in zip(result, detector.predict(bgr_image)):
 `YoloDetect` accepts an injected runner for alternate runtime
 loaders. The runner is responsible for model execution; geometry preparation,
 protocol binding, DFL decode, class-wise NMS, and coordinate restoration stay
-in the shared task implementation. `pre_process` / `forward` / `post_process`
-are aliases of the stage methods.
+in the shared task implementation.
 `YOLO26Detect` uses the shared image and runtime flow with direct LTRB decoding.
 
 <a id="stage-io"></a>
 ## Code flow
 
-`YoloDetect` and `YOLO26Detect` process inputs through `preprocess` → `infer` → `postprocess`. Retain the transform returned by each `preprocess` call and pass it to the corresponding `postprocess`; call one model instance serially. Detection, classification, segmentation, pose and OBB use these stage names, with `pre_process`, `forward` and `post_process` as aliases.
+`YoloDetect` and `YOLO26Detect` process inputs through `preprocess` → `infer` → `postprocess`. Retain the transform returned by each `preprocess` call and pass it to the corresponding `postprocess`; call one model instance serially. Detection, classification, segmentation, pose and OBB use these stage names.
 
-- `preprocess(img_or_path, image_format="BGR")` (alias `pre_process`) requires nonempty uint8 H×W×3 BGR, or a readable local image path. It returns `PreparedDetection.tensors` and a frozen `.transform` containing original/model/resized sizes, actual integer padding and per-axis scale. X5 tensors are packed NV12; S tensors are Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)`, using metadata-derived H/W.
-- `infer(prepared)` (alias `forward`) calls the runner once and returns role-keyed `RawOutputs`. The bound runner validates physical shape, dtype and finite values; it does not dequantize, activate, decode or change layout. Arrays keep the SDK dtype and borrow SDK buffers; the lifetime rules are in the shared stage rules below.
-- `postprocess(raw, transform=prepared.transform)` (alias `post_process`) performs sigmoid/DFL or LTRB decoding, applicable NMS and coordinate restoration. Detection and DFL segmentation/pose require already-floating outputs; integer outputs or SCALE metadata fail at load time. No manual dequantization occurs in postprocessing.
+- `preprocess(img_or_path, image_format="BGR")` requires nonempty uint8 H×W×3 BGR, or a readable local image path. It returns `PreparedDetection.tensors` and a frozen `.transform` containing original/model/resized sizes, actual integer padding and per-axis scale. X5 tensors are packed NV12; S tensors are Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)`, using metadata-derived H/W.
+- `infer(prepared)` calls the runner once and returns role-keyed `RawOutputs`. The bound runner validates physical shape, dtype and finite values; it does not dequantize, activate, decode or change layout. Arrays keep the SDK dtype and borrow SDK buffers; the lifetime rules are in the shared stage rules below.
+- `postprocess(raw, transform=prepared.transform)` performs sigmoid/DFL or LTRB decoding, applicable NMS and coordinate restoration. Detection and DFL segmentation/pose require already-floating outputs; integer outputs or SCALE metadata fail at load time. No manual dequantization occurs in postprocessing.
 - `predict(img_or_path)` composes those methods and returns owned result arrays. Plain semantic mappings from an injected runner must already hold floating values; use the bound raw carrier for physical floating tensors.
 
 Prepared results support `[model_name]` mapping
-access, and `infer`/`forward(prepared)` unwraps `.tensors`. Explicit
-`post_process(outputs, original_width, original_height)` reconstructs the same
+access, and `infer(prepared)` unwraps `.tensors`. Explicit
+`postprocess(outputs, original_width, original_height)` reconstructs the same
 geometry. With both dimensions and a transform supplied,
 they must agree. Per-image geometry is carried on the prepared object.
 DFL segmentation shares this
@@ -319,7 +319,7 @@ DFL pose, classification and YOLO26 OBB stages are documented below.
 
 ```text
 main.py
-  -> resolve_target / platform Manifest selection (cli.py for listing,
+  -> resolve_platform / manifest selection in spec.py (cli.py for listing,
      dry-run, download preparation and presentation)
   -> cli.prepare_runtime_model -> Model(config) -> model.predict(image)
   -> ModelRunner + ModelBinding (input/output contract, shared SDK session)
@@ -366,7 +366,7 @@ all of them:
   documented ranks and dtypes (`N=0`), and `masks=[]` where applicable.
 
 Detection-style task APIs also accept an explicit
-`(original_width, original_height)` pair in `post_process` instead of the
+`(original_width, original_height)` pair in `postprocess` instead of the
 transform.
 
 <a id="detection-io"></a>
@@ -440,8 +440,8 @@ The three methods have the same explicit `PreparedDetection`/`RawOutputs`
 transport as detection. `YoloSeg(config, runner=...)` also supports an injected
 runner. The factory reads actual input/output metadata and enforces target
 identity before loading the real SDK. Inference never downloads a model.
-`preprocess` (alias `pre_process`) accepts nonempty BGR uint8 H×W×3;
-`postprocess` (alias `post_process`) takes either
+`preprocess` accepts nonempty BGR uint8 H×W×3;
+`postprocess` takes either
 `prepared.transform` or the explicit `(original_width, original_height)` pair.
 Missing or conflicting geometry is an error.
 
@@ -454,22 +454,21 @@ input geometry is required. Roles are bound from shapes or an explicit
 ignored. Postprocessing normalizes NCHW prototypes without manual
 dequantization.
 
-The result is `(boxes, scores, ids, masks)`: owned float32 `(N,4)` xyxy boxes
-clipped to original-image `[0,width]`/`[0,height]`, float32 `(N,)` probabilities,
-int64 `(N,)` class IDs, and N bool **ROI masks**, not full-image masks. Each mask
-has shape `max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`.
-Empty results retain these array ranks/dtypes and return `masks=[]`. A degenerate
-ROI preserves each zero-sized axis; no artificial one-pixel extent is added. Keep each mask paired with its own box.
-The mask decode is the same as YOLO26's: combine
-coefficients/prototypes, apply sigmoid, bilinearly resize the probabilities to
-model size, crop by the model-space box, remove actual padding, resize to the
-original image, threshold at `>0.5`, then take the box ROI. Thresholding after
-interpolation keeps mask edges smooth; no morphological opening is applied.
-The C++ sample thresholds at model resolution before cropping its ROI; this
-decode removes the letterbox padding, resizes the probabilities to the
-original image and thresholds there. The returned masks are per-box ROIs.
-Geometry uses actual integer resize/padding, so the letterbox padding never
-enters the mask.
+- The result is `(boxes, scores, ids, masks)`: owned float32 `(N,4)` xyxy boxes
+  clipped to original-image `[0,width]`/`[0,height]`, float32 `(N,)` probabilities,
+  int64 `(N,)` class IDs, and N bool **ROI masks**, not full-image masks. Each mask
+  has shape `max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`.
+- Empty results retain these array ranks/dtypes and return `masks=[]`. A degenerate
+  ROI preserves each zero-sized axis; no artificial one-pixel extent is added. Keep each mask paired with its own box.
+- The mask decode is the same as YOLO26's: combine
+  coefficients/prototypes, apply sigmoid, bilinearly resize the probabilities to
+  model size, crop by the model-space box, remove actual padding, resize to the
+  original image, threshold at `>0.5`, then take the box ROI. Thresholding after
+  interpolation keeps mask edges smooth; no morphological opening is applied.
+- The C++ sample thresholds at model resolution before cropping its ROI; this
+  decode removes the letterbox padding, resizes the probabilities to the
+  original image and thresholds there. The returned masks are per-box ROIs. Geometry uses actual integer resize/padding, so the letterbox padding never
+  enters the mask.
 
 <a id="pose-api"></a>
 ## DFL pose library interface
@@ -506,7 +505,7 @@ print(boxes.shape, keypoints_xy.shape, visibility.shape, visible.sum())
 
 `YoloPose(config, runner=...)` accepts an injected runner. Input handling and
 raw-buffer lifetime follow the shared stage rules; explicit
-`post_process(raw, original_width, original_height)` (alias of `postprocess`)
+`postprocess(raw, original_width, original_height)`
 is also accepted, and missing/conflicting geometry fails. The nine outputs are NHWC class logits
 `(1,H/s,W/s,1)`, DFL boxes `(1,H/s,W/s,64)` and keypoints `(1,H/s,W/s,51)`
 (17 x/y/logit triplets) at strides 8/16/32. Square inputs, 16 DFL bins and
@@ -558,8 +557,8 @@ assert ranked == classifier.predict(image)
 print(ranked)
 ```
 
-`preprocess` (alias `pre_process`) returns the nested NV12 input dictionary,
-with no geometry carrier needed for classification. `infer` (alias `forward`)
+`preprocess` returns the nested NV12 input dictionary,
+with no geometry carrier needed for classification. `infer`
 calls the shared runner once and returns
 `raw["logits"]` as the unchanged physical floating array, borrowing SDK storage.
 Exactly one output is required: one 1000-class vector with optional
@@ -568,7 +567,7 @@ outputs require a leading batch size of one. Extra outputs, spatial
 maps, batches, missing shape/dtype metadata, integer outputs and SCALE descriptors
 are rejected.
 
-`postprocess` (alias `post_process`) applies one SciPy Softmax and a descending
+`postprocess` applies one SciPy Softmax and a descending
 NumPy sort, then returns independent Python `(int class_id, float probability)`
 pairs. Exact ties keep the NumPy sort order. Top-K must be a positive integer
 (not a boolean); values above the class count return all classes, and zero,
@@ -787,12 +786,11 @@ for record in records:
 ```
 
 The class reuses the detection class's shared image transport and raw runner
-call (`preprocess`/`infer`, also reachable through the `pre_process`/`forward`
-aliases) and adds its own rotated decode: `preprocess` returns input tensors
+call (`preprocess`/`infer`) and adds its own rotated decode: `preprocess` returns input tensors
 plus this image's actual integer resize and
 padding. `infer` uses the common runner and returns borrowed raw SDK buffers;
 finish postprocessing before the next inference or copy the buffers. It performs
-no decoding or dequantization. `postprocess` (alias `post_process`) produces an
+no decoding or dequantization. `postprocess` produces an
 owned list of records:
 `rrect=(cx,cy,width,height,angle_radians)`, floating `score`, integer `id`.
 An empty detection set is `[]`.

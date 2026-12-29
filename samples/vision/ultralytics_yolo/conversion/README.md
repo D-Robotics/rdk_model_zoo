@@ -3,15 +3,16 @@ English | [简体中文](README_cn.md)
 # Ultralytics YOLO conversion
 
 
-This directory turns a float Ultralytics checkpoint into the ONNX graph and
-then into the target BPU artifact used by the shared Python sample. Export and
-compilation run on a host; they are not board runtime operations. Export covers
-YOLOv8/YOLO11 DFL detection and YOLO26 direct-LTRB detection; classification,
-segmentation, pose and OBB export entries are also listed below.
-This directory also documents Ultralytics official `format="rdk"` and
-Ultralytics Platform cloud export (RDK X5 only). The Python runtime accepts
-the export directory, its `metadata.yaml` or a sibling `.bin`. See
-[export compatibility](#ultralytics-rdk-export).
+- This directory turns a float Ultralytics checkpoint into the ONNX graph and
+  then into the target BPU artifact used by the shared Python sample. Export and
+  compilation run on a host; they are not board runtime operations.
+- Export covers
+  YOLOv8/YOLO11 DFL detection and YOLO26 direct-LTRB detection; classification,
+  segmentation, pose and OBB export entries are also listed below.
+- This directory also documents Ultralytics official `format="rdk"` and
+  Ultralytics Platform cloud export (RDK X5 only). The Python runtime accepts
+  the export directory, its `metadata.yaml` or a sibling `.bin`. See
+  [export compatibility](#ultralytics-rdk-export).
 
 <a id="source-model"></a>
 
@@ -223,15 +224,16 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
-Every YOLO26 task exporter applies `yolo26/batch_flex.py` after export: internal
-attention `Reshape` targets accept batch eight for PTQ calibration, while graph
-inputs and outputs stay static batch one. The adapter rewrites only recognized
-attention `Reshape` target constants, validates the ONNX and writes it back
-atomically, and fails closed when no matching node exists or a shape constant
-is shared unsafely. It does not change the calibration image list or count;
-mapper `--jobs` is compiler parallelism, not the calibration batch. Treat an
-artifact as batch-eight calibrated only when its toolchain log shows calibration
-at batch eight without a reset to one.
+- Every YOLO26 task exporter applies `yolo26/batch_flex.py` after export: internal
+  attention `Reshape` targets accept batch eight for PTQ calibration, while graph
+  inputs and outputs stay static batch one. The adapter rewrites only recognized
+  attention `Reshape` target constants, validates the ONNX and writes it back
+  atomically, and fails closed when no matching node exists or a shape constant
+  is shared unsafely.
+- It does not change the calibration image list or count;
+  mapper `--jobs` is compiler parallelism, not the calibration batch. Treat an
+  artifact as batch-eight calibrated only when its toolchain log shows calibration
+  at batch eight without a reset to one.
 
 Pass the generated ONNX to the mapper below, adding `--family yolo26` for YOLO26. Expected input is static batch-one float32 NCHW. Detection DFL and direct-LTRB outputs are not interchangeable; segmentation includes mask coefficients/prototypes, pose keypoints, OBB angles, and classification logits with runtime Softmax. Check each exporter's output description and runtime binding rather than inferring compatibility from tensor count alone.
 
@@ -344,36 +346,28 @@ $$x_2 = (x+0.5+r)\times{Stride(i)},\quad y_2 = (y+0.5+b)\times{Stride(i)}$$
 
 The final detection results are the class (id), score, and position (xyxy).
 
-**Where these stages run in this sample.** The exported graph stops at the
-per-stride messages drawn at the top of the figure — NHWC classification
-logits (`1×80×80×80` at stride 8, `1×40×40×80` at 16, `1×20×20×80` at 32
-for an 80-class model; a custom class count changes the 80) and DFL box
-logits (`...×64`) — and the runtime performs the ReduceMax /
-threshold-filter / gather / ArgMax, DFL SoftMax-plus-expected-bin, and
-dist2bbox stages, followed by class-wise NMS where the selected binding
-requires one, in its Python post-processing (`decode_dfl` in
-`runtime/python/detect.py`; protocol in the
-[detection input/output](../runtime/python/README.md#detection-io)
-section). The S-series YOLOv10
-binding is the NMS-free exception: it reuses the same decode stages with
-`nms='none'` fixed (see the [runtime
-README](../runtime/python/README.md)). The runtime consumes
-already-dequantized floating outputs: integer tensors or SCALE quantization
-metadata fail at binding, and no manual output dequantization step exists.
+**Exported outputs and runtime decoding**
+
+- Each stride produces NHWC class logits and DFL box logits (`...×64`). For 80 classes, the class tensors at strides 8, 16 and 32 are `1×80×80×80`, `1×40×40×80` and `1×20×20×80`. The last axis follows the class count.
+- In `runtime/python/detect.py`, `decode_dfl` performs ReduceMax, threshold filtering, gather, ArgMax, DFL SoftMax and expected-bin calculation, dist2bbox and, where configured, class-wise NMS. See [detection input/output](../runtime/python/README.md#detection-io).
+- S-series YOLOv10 uses the same decoder with `nms='none'` fixed. See the [runtime
+README](../runtime/python/README.md).
+- The runtime requires dequantized floating outputs. Binding fails for integer tensors or SCALE quantization metadata.
 
 ### Instance segmentation (DFL families)
 
 ![](./imgs/ultralytics_yolo_seg_dataflow.png)
 
-Instance segmentation extends the object detection flow. After bbox results
-that meet the requirement are selected from the detection branch, two
-GatherElements operations extract that grid cell's 32 mask coefficients,
-which are linearly combined with the prototype branch output (a weighted
-sum, drawn as MatMul; prototypes are `1×160×160×32`, i.e. stride 4) to
-generate the instance masks. The ReduceMax, Threshold(TopK), GatherElements,
-DFL, and Decode optimizations of the detection branch therefore still apply.
-The runtime performs the same coefficient–prototype combination
-in post-processing on floating heads (`decode_segmentation` in `runtime/python/segment.py`).
+- Instance segmentation extends the object detection flow.
+- After bbox results
+  that meet the requirement are selected from the detection branch, two
+  GatherElements operations extract that grid cell's 32 mask coefficients,
+  which are linearly combined with the prototype branch output (a weighted
+  sum, drawn as MatMul; prototypes are `1×160×160×32`, i.e. stride 4) to
+  generate the instance masks.
+- The ReduceMax, Threshold(TopK), GatherElements,
+  DFL, and Decode optimizations of the detection branch therefore still apply. The runtime performs the same coefficient–prototype combination
+  in post-processing on floating heads (`decode_segmentation` in `runtime/python/segment.py`).
 
 ### Pose estimation (DFL families)
 
@@ -408,38 +402,42 @@ COCO_keypoint_indexes = {
 }
 ```
 
-The object detection part of the Pose model is the same as the Detect model,
-and the pose head adds one per-cell feature map. Under the published
-17-keypoint COCO contract, the binding requires one class channel plus
-`3 × 17 = 51` keypoint channels per cell: each keypoint has an x/y
-coordinate relative to that feature level's downsampling factor, plus a
-visibility score (`runtime/python/pose.py` binds `cls` with 1 channel and
-`kpts` with `3 × nkpt`; the binding fixes `nkpt = 17`). After the
-detection branch selects a cell, the DFL decode computes each keypoint's
-model-input position as `(raw_xy × 2 + anchor − 0.5) × stride`, where
-`anchor` is the cell's half-integer center (`decode_kpts` in
-`utils/py_utils/postprocess.py`); `inverse_points`, together
-with `inverse_boxes`, then restores original-image geometry from the
-model-input letterbox, and Sigmoid converts the keypoint visibility logits
-into scores (`decode_pose` in `runtime/python/pose.py`). For comparison, the YOLO26 direct-LTRB pose
-branch uses `(raw_xy + anchor) × stride`, without the DFL ×2 form. The
-runtime decodes these heads in post-processing (`decode_pose`).
+- The object detection part of the Pose model is the same as the Detect model,
+  and the pose head adds one per-cell feature map. Under the published
+  17-keypoint COCO contract, the binding requires one class channel plus
+  `3 × 17 = 51` keypoint channels per cell: each keypoint has an x/y
+  coordinate relative to that feature level's downsampling factor, plus a
+  visibility score (`runtime/python/pose.py` binds `cls` with 1 channel and
+  `kpts` with `3 × nkpt`; the binding fixes `nkpt = 17`).
+- After the
+  detection branch selects a cell, the DFL decode computes each keypoint's
+  model-input position as `(raw_xy × 2 + anchor − 0.5) × stride`, where
+  `anchor` is the cell's half-integer center (`decode_kpts` in
+  `utils/py_utils/postprocess.py`); `inverse_points`, together
+  with `inverse_boxes`, then restores original-image geometry from the
+  model-input letterbox, and Sigmoid converts the keypoint visibility logits
+  into scores (`decode_pose` in `runtime/python/pose.py`).
+- For comparison, the YOLO26 direct-LTRB pose
+  branch uses `(raw_xy + anchor) × stride`, without the DFL ×2 form. The
+  runtime decodes these heads in post-processing (`decode_pose`).
 
 ### YOLO26 direct-LTRB difference
 
-The two box diagrams above describe the **DFL protocol only**; they do not
-describe YOLO26. YOLO26 detection exports three NHWC classification tensors
-plus three **direct four-channel LTRB** tensors (`[1,Hs,Ws,4]`, not
-`[1,Hs,Ws,64]`): the four channels are already the left/top/right/bottom
-distances in cell units, so the DFL SoftMax + 16-bin expectation stage does
-not exist in that protocol. The `ltrb2xyxy.jpg` illustration belongs to the
-DFL protocol's decode. The YOLO26 decoder takes the maximum class in
-raw-logit space, applies Sigmoid to the selected class only, converts the
-four distances using the same cell-center grid geometry, and then applies
-the shared class-wise NMS (`decode_ltrb`). DFL and direct-LTRB artifacts are
-not interchangeable, as stated in the export section above and in the
-[detection input/output](../runtime/python/README.md#detection-io) section
-of the runtime guide.
+- The two box diagrams above describe the **DFL protocol only**; they do not
+  describe YOLO26.
+- YOLO26 detection exports three NHWC classification tensors
+  plus three **direct four-channel LTRB** tensors (`[1,Hs,Ws,4]`, not
+  `[1,Hs,Ws,64]`): the four channels are already the left/top/right/bottom
+  distances in cell units, so the DFL SoftMax + 16-bin expectation stage does
+  not exist in that protocol. The `ltrb2xyxy.jpg` illustration belongs to the
+  DFL protocol's decode.
+- The YOLO26 decoder takes the maximum class in
+  raw-logit space, applies Sigmoid to the selected class only, converts the
+  four distances using the same cell-center grid geometry, and then applies
+  the shared class-wise NMS (`decode_ltrb`). DFL and direct-LTRB artifacts are
+  not interchangeable, as stated in the export section above and in the
+  [detection input/output](../runtime/python/README.md#detection-io) section
+  of the runtime guide.
 
 <a id="calibration"></a>
 ## Calibration data preparation

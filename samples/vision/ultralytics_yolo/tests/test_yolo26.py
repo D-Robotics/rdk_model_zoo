@@ -61,7 +61,7 @@ class Yolo26Contracts(unittest.TestCase):
                         contract={'cls':ClassificationContract,'pose':LTRBPoseContract,'seg':LTRBSegmentationContract,'obb':LTRBOBBContract}[task]()
                         runner=build_runner(ModelSelection('stub',target=platform,task={'cls':'classify','pose':'pose','seg':'segment','obb':'obb'}[task],contract=contract),runtime_loader=lambda:sdk)
                         runtime=Model(Config('stub',platform=profile),runner=runner)
-                    bound=runtime.pre_process(np.zeros((32,48,3),np.uint8))['m']
+                    bound=runtime.preprocess(np.zeros((32,48,3),np.uint8))['m']
                     self.assertEqual(list(bound),names)
                     self.assertEqual(sum(t.size for t in bound.values()),height*height*3//2)
 
@@ -193,7 +193,7 @@ class Yolo26Contracts(unittest.TestCase):
                 outputs['20-15'][0, 7, 15, 9] = 3
                 outputs['20-4'][0, 7, 15] = [1, 1, 3, 1]
                 outputs['20-1'][0, 7, 15, 0] = np.pi / 2
-                result = runtime.post_process({'m': outputs}, 640, 640)[0]
+                result = runtime.postprocess({'m': outputs}, 640, 640)[0]
                 np.testing.assert_allclose(result['rrect'][:4], [496, 272, 128, 64], atol=1e-4)
                 self.assertAlmostEqual(np.cos(2 * result['rrect'][4]), -1, places=6)
                 self.assertEqual(result['id'], 9)
@@ -269,7 +269,7 @@ class Yolo26Contracts(unittest.TestCase):
                     outputs[f'{g}-1'].fill(-20)
                 outputs[f'{grid}-1'][0, row, col, 0] = 3
                 outputs[f'{grid}-4'][0, row, col] = 1
-                boxes, scores, ids, xy, confidence = runtime.post_process({'m': outputs}, 640, 640)
+                boxes, scores, ids, xy, confidence = runtime.postprocess({'m': outputs}, 640, 640)
                 np.testing.assert_allclose(boxes, [box])
                 np.testing.assert_allclose(xy, [[point] * 17])
                 np.testing.assert_allclose(scores, [0.95257413])

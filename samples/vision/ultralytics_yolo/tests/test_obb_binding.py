@@ -55,9 +55,9 @@ class OBBBinding(unittest.TestCase):
     def test_raw_radians_and_owned_scalar_records(self):
         for target in ("x5", "s100", "s100p", "s600"):
             model, raw, _, _ = fixture(target)
-            out = model.forward({})
+            out = model.infer({})
             self.assertIs(out["angle_8"], raw["angle_8"])
-            result = model.post_process(out, 64, 64)
+            result = model.postprocess(out, 64, 64)
             np.testing.assert_allclose(
                 result[0]["rrect"][:4], [28, 36, 32, 16], atol=1e-5
             )
@@ -76,16 +76,16 @@ class OBBBinding(unittest.TestCase):
             raw["box_8"].fill(3)
             raw["cls_8"][0, 3, 4, 3] = 5
             counts.append(
-                len(model.post_process(model.forward({}), 64, 64, nms_thres=0.2))
+                len(model.postprocess(model.infer({}), 64, 64, nms_thres=0.2))
             )
         self.assertEqual(counts, [2, 1])
 
     def test_interleaved_context_and_integer_geometry(self):
         model, _, _, _ = fixture()
         image = np.zeros((37, 59, 3), np.uint8)
-        a = model.pre_process(image)
-        b = model.pre_process(np.zeros((93, 17, 3), np.uint8))
-        result = model.post_process(model.forward(a), transform=a.transform)
+        a = model.preprocess(image)
+        b = model.preprocess(np.zeros((93, 17, 3), np.uint8))
+        result = model.postprocess(model.infer(a), transform=a.transform)
         np.testing.assert_allclose(
             result[0]["rrect"][:4],
             [28 * 59 / 64, 24 * 37 / 40, 32 * 59 / 64, 16 * 37 / 40],
@@ -93,7 +93,7 @@ class OBBBinding(unittest.TestCase):
         )
         self.assertEqual(result, model.predict(image))
         with self.assertRaises(ValueError):
-            model.post_process(model.forward({}), 59, 37, transform=b.transform)
+            model.postprocess(model.infer({}), 59, 37, transform=b.transform)
 
     def test_invalid_protocol_metadata_and_thresholds(self):
         model, raw, meta, selection = fixture()
@@ -105,19 +105,19 @@ class OBBBinding(unittest.TestCase):
                 bind_model(selection, bad)
         for threshold in (0, 1, np.nan, np.inf):
             with self.assertRaises(ValueError):
-                model.post_process(model.forward({}), 64, 64, score_thres=threshold)
+                model.postprocess(model.infer({}), 64, 64, score_thres=threshold)
         for threshold in (-1, 2, np.nan):
             with self.assertRaises(ValueError):
-                model.post_process(model.forward({}), 64, 64, nms_thres=threshold)
+                model.postprocess(model.infer({}), 64, 64, nms_thres=threshold)
         raw["angle_8"][0, 0, 0, 0] = np.nan
         with self.assertRaises(RuntimeError):
-            model.forward({})
+            model.infer({})
 
     def test_empty_and_angle_override(self):
         model, raw, _, _ = fixture()
         model.cfg.angle_sign = -1
         model.cfg.angle_offset = 90
-        r = model.post_process(model.forward({}), 64, 64)[0]
+        r = model.postprocess(model.infer({}), 64, 64)[0]
         self.assertAlmostEqual(r["rrect"][4], 0, places=6)
         for stride in (8, 16, 32):
             raw[f"cls_{stride}"].fill(-20)
