@@ -87,4 +87,5 @@ python3 -m unittest discover -s samples/llm/oellm/tests
 <a id="license"></a>
 ## 来源与许可
 
-Sample 脚本采用 [Apache-2.0](LICENSE)。权重许可按 `model/manifests/<profile>.json` 的 `source.license` 保存；Qwen2.5 3B 与 Qwen2.5-VL 3B 为 Qwen RESEARCH LICENSE AGREEMENT，Phi-4 Mini、InternVL2/2.5 为 MIT，其余此批基础模型为 Apache-2.0。上游 HF 完整 revision 未由官方包披露，保持 null。SDK C++ 程序、头文件、运行库遵循随附 SDK 条款，需单独准备。
+- 代码许可：Sample 脚本遵循 [Apache-2.0](LICENSE)；SDK C++ 程序、头文件与运行库遵循随附 SDK 条款并单独准备。
+- 权重许可：逐配置记录于 `model/manifests/<profile>.json` 的 `source.license`（Qwen2.5 3B 与 Qwen2.5-VL 3B 为 Qwen RESEARCH LICENSE AGREEMENT，Phi-4 Mini 与 InternVL2/2.5 为 MIT，其余基础模型为 Apache-2.0；上游 HF revision 未随包披露，保持 `null`）。

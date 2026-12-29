@@ -28,7 +28,8 @@ cpp/
 <a id="dependencies"></a>
 ## 依赖与准备
 
-依赖：S600、配套 OELLM 2.0.4 runtime、C++17 编译器、CMake、gflags、nlohmann-json 和 curl。在 RDK OS 执行 `sudo apt-get install build-essential cmake libgflags-dev nlohmann-json3-dev curl`。以下命令均从本目录执行。`run.sh --build` 显式构建；普通 `run.sh` 只启动已有程序并设置库路径/L2M。请独立准备模型，见[启动器参数](../README_cn.md)。如果只将 SDK 的 runtime 目录复制到了板端，可以直接设置 OELLM_RUNTIME_ROOT。
+- 系统与编译依赖：S600、配套 OELLM 2.0.4 runtime、C++17 编译器、CMake、gflags、nlohmann-json 与 curl（在 RDK OS 执行 `sudo apt-get install build-essential cmake libgflags-dev nlohmann-json3-dev curl`）。
+- 运行方式：以下命令均从本目录执行；`run.sh --build` 显式构建，普通 `run.sh` 仅配置库路径/L2M 并运行已有二进制，模型请按[启动器参数](../README_cn.md)独立准备。仅复制 runtime 目录到板端时可直接设置 `OELLM_RUNTIME_ROOT`。
 
 <a id="build"></a>
 ## 手动构建
@@ -99,4 +100,5 @@ int main() {
 <a id="results-interpretation"></a>
 ## 结果解释
 
-每次请求输出一行以 RESULT 开头的 JSON，包含 text、token_ids、status、ttft_ms、decode_tps 和 e2e_ms；同时可能出现 SDK 日志。状态3表示EOS结束，6表示达到生成上限，4表示达到上下文上限。达到限制按有界请求成功处理；输入或运行错误返回非零退出码。只生成一个token的长度限制请求可能报告 decode_tps 为0。若指标非有限或为负数，该请求以非零退出码失败，不会输出 RESULT 行。
+- 输出格式：每次请求打印一行以 `RESULT` 开头的 JSON，包含 `text`、`token_ids`、`status`、`ttft_ms`、`decode_tps` 和 `e2e_ms`（同时可能伴随 SDK 日志）。
+- 状态码与退出码：`status` 为 `3` 表示 EOS 结束，`6` 表示达到生成上限，`4` 表示达到上下文上限（有界请求均视为成功）；输入或运行时错误及非法指标（非有限或负值）会返回非零退出码且不输出 `RESULT` 行（仅生成 1 个 token 时允许 `decode_tps` 为 0）。

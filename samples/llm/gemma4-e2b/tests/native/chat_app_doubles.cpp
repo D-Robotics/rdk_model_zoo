@@ -26,6 +26,7 @@
 #include "nlohmann/json.hpp"
 
 #include "gemma4.hpp"
+#include "gemma4_text_engine.hpp"
 #include "gemma4_vision_engine.hpp"
 
 namespace chat_test {

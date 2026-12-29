@@ -27,7 +27,7 @@ The active entry uses exported vendor HBMs directly. Custom export requires a se
 <a id="calibration"></a>
 ## Calibration and quantization
 
-The SDK Gemma route is AutoClip/GPTQ → HPP → HBDK. These ZIPs do not provide calibration corpora or full reproduction records; calibration and accuracy from the retired self-converted package are not assigned to them.
+The SDK Gemma route is AutoClip/GPTQ -> HPP -> HBDK. These ZIPs ship precompiled HBMs without calibration corpora; calibration and accuracy measurements from independent custom conversions are kept separate.
 
 <a id="compile"></a>
 ## Compile

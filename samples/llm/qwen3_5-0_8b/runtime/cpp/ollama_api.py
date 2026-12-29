@@ -1,121 +1,329 @@
 #!/usr/bin/env python3
-"""Lets any Ollama app talk to the model on this board. Speaks Ollama's API and passes requests on to llama-server, so
-pictures still go through the BPU. Standard library only. Started by run.sh web.
-Environment: HOST (127.0.0.1), PORT (11434), LLAMA (http://127.0.0.1:8080), NAME (qwen3.5:0.8b), ORIGINS (extra web origins, comma-separated, * for all)"""
-import base64, http.server, json, os, re, time, urllib.error, urllib.request
-HOST, PORT, LLAMA, NAME = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 11434)), os.environ.get("LLAMA", "http://127.0.0.1:8080"), os.environ.get("NAME", "qwen3.5:0.8b")
+"""Ollama-compatible HTTP bridge forwarding chat/vision requests to llama-server.
+
+Uses only the Python standard library. Started by ``run.sh web``.
+Environment variables:
+    HOST: Bind address (default ``127.0.0.1``).
+    PORT: Listen port (default ``11434``).
+    LLAMA: Upstream llama-server base URL (default ``http://127.0.0.1:8080``).
+    NAME: Advertised Ollama model name (default ``qwen3.5:0.8b``).
+    ORIGINS: Comma-separated extra CORS origins, or ``*`` for all.
+"""
+
+import base64
+import http.server
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+
+HOST = os.environ.get("HOST", "127.0.0.1")
+PORT = int(os.environ.get("PORT", "11434"))
+LLAMA = os.environ.get("LLAMA", "http://127.0.0.1:8080")
+NAME = os.environ.get("NAME", "qwen3.5:0.8b")
 ORIGINS = [o for o in os.environ.get("ORIGINS", "").split(",") if o]
-DETAILS = {"parent_model": "", "format": "gguf", "family": "qwen35", "families": ["qwen35"], "parameter_size": "0.8B", "quantization_level": "Q4_0"}
-now = lambda: time.strftime("%Y-%m-%dT%H:%M:%S.000000Z", time.gmtime())
-mime = lambda b: "image/png" if b[:4] == b"\x89PNG" else "image/webp" if b[8:12] == b"WEBP" else "image/jpeg"
+DETAILS = {
+    "parent_model": "",
+    "format": "gguf",
+    "family": "qwen35",
+    "families": ["qwen35"],
+    "parameter_size": "0.8B",
+    "quantization_level": "Q4_0",
+}
+
+
+def now():
+    """Return the current UTC timestamp in Ollama's ISO-8601 format."""
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000000Z", time.gmtime())
+
+
+def mime(header_bytes):
+    """Detect PNG/WebP/JPEG MIME type from decoded image header bytes."""
+    if header_bytes[:4] == b"\x89PNG":
+        return "image/png"
+    if header_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"
 
 
 def entry():
-    return {"name": NAME, "model": NAME, "modified_at": now(), "size": 466293504, "digest": "3fbfbeeffccd616be9038d2eb4a66817246caecf45536977537b8b17b6d2f1bd", "details": DETAILS}
+    """Build the advertised single-model metadata record for /api/tags."""
+    return {
+        "name": NAME,
+        "model": NAME,
+        "modified_at": now(),
+        "size": 466293504,
+        "digest": "3fbfbeeffccd616be9038d2eb4a66817246caecf45536977537b8b17b6d2f1bd",
+        "details": DETAILS,
+    }
 
 
 def to_openai(messages, q):
-    """Ollama keeps pictures beside the text as bare base64; OpenAI's format puts them inside the content"""
+    """Translate Ollama chat messages and options into llama-server's OpenAI payload."""
     out = []
     for m in messages:
-        c = m.get("content") or ""
+        content = m.get("content") or ""
         if m.get("images"):
-            c = [{"type": "image_url", "image_url": {"url": f"data:{mime(base64.b64decode(i[:64]))};base64,{i}"}} for i in m["images"]] + [{"type": "text", "text": c or "Describe this picture."}]
-        out.append({"role": m.get("role", "user"), "content": c})
-    o, body = q.get("options") or {}, {"messages": out, "stream": True, "stream_options": {"include_usage": True}}
-    for a, b in (("temperature", "temperature"), ("top_p", "top_p"), ("top_k", "top_k"), ("seed", "seed"), ("stop", "stop"), ("repeat_penalty", "repeat_penalty")):
-        if o.get(a) is not None: body[b] = o[a]
-    if (o.get("num_predict") or -1) > 0: body["max_tokens"] = o["num_predict"]
-    if q.get("format"): body["response_format"] = {"type": "json_object"} if q["format"] == "json" else {"type": "json_schema", "json_schema": {"name": "reply", "schema": q["format"]}}
+            # Ollama puts bare base64 images beside text; OpenAI wraps them as image_url parts.
+            content = [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{mime(base64.b64decode(img[:64]))};base64,{img}"},
+                }
+                for img in m["images"]
+            ] + [{"type": "text", "text": content or "Describe this picture."}]
+        out.append({"role": m.get("role", "user"), "content": content})
+
+    opts = q.get("options") or {}
+    body = {
+        "messages": out,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    # Map Ollama sampling options onto llama-server's OpenAI chat schema.
+    for src_key, dst_key in (
+        ("temperature", "temperature"),
+        ("top_p", "top_p"),
+        ("top_k", "top_k"),
+        ("seed", "seed"),
+        ("stop", "stop"),
+        ("repeat_penalty", "repeat_penalty"),
+    ):
+        if opts.get(src_key) is not None:
+            body[dst_key] = opts[src_key]
+    if (opts.get("num_predict") or -1) > 0:
+        body["max_tokens"] = opts["num_predict"]
+    if q.get("format"):
+        body["response_format"] = (
+            {"type": "json_object"}
+            if q["format"] == "json"
+            else {"type": "json_schema", "json_schema": {"name": "reply", "schema": q["format"]}}
+        )
     return body
 
 
 class Api(http.server.BaseHTTPRequestHandler):
+    """HTTP request handler exposing Ollama and OpenAI-compatible endpoints."""
+
     protocol_version = "HTTP/1.1"
 
-    def cors(self):  # like Ollama: pages from this computer and desktop apps or browser extensions; other web sites only if listed
-        o = self.headers.get("Origin")
-        if o and ("*" in ORIGINS or o in ORIGINS or re.match(r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$|(app|file|tauri|chrome-extension|moz-extension|safari-web-extension)://", o)):
-            self.send_header("Access-Control-Allow-Origin", o); self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Headers", "*, Authorization, Content-Type"); self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS, DELETE")
+    def cors(self):
+        """Allow localhost, desktop app schemes, browser extensions, and listed ORIGINS."""
+        origin = self.headers.get("Origin")
+        local_pattern = (
+            r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+            r"|(app|file|tauri|chrome-extension|moz-extension|safari-web-extension)://"
+        )
+        if origin and ("*" in ORIGINS or origin in ORIGINS or re.match(local_pattern, origin)):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "*, Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS, DELETE")
 
-    def reply(self, x, code=200, kind="application/json; charset=utf-8"):
-        b = x.encode() if isinstance(x, str) else json.dumps(x).encode()
-        self.send_response(code); self.cors(); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(b))); self.end_headers()
-        if self.command != "HEAD": self.wfile.write(b)
+    def reply(self, payload, code=200, kind="application/json; charset=utf-8"):
+        """Send a fixed-length JSON or plain-text response."""
+        body = payload.encode() if isinstance(payload, str) else json.dumps(payload).encode()
+        self.send_response(code)
+        self.cors()
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def start(self, kind):
-        self.send_response(200); self.cors(); self.send_header("Content-Type", kind); self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
+        """Begin a chunked HTTP/1.1 streaming response."""
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", kind)
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
 
-    def chunk(self, b):
-        self.wfile.write(b"%x\r\n%s\r\n" % (len(b), b)); self.wfile.flush()
+    def chunk(self, data):
+        """Write and flush one HTTP/1.1 chunk frame."""
+        self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+        self.wfile.flush()
 
     def do_OPTIONS(self):
-        self.send_response(204); self.cors(); self.send_header("Content-Length", "0"); self.end_headers()
+        """Respond to CORS preflight requests."""
+        self.send_response(204)
+        self.cors()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def do_GET(self):
-        p = self.path.split("?")[0].rstrip("/")
-        if p == "": self.reply("Ollama is running", kind="text/plain; charset=utf-8")
-        elif p == "/api/version": self.reply({"version": "0.9.0"})
-        elif p == "/api/tags": self.reply({"models": [entry()]})
-        elif p == "/api/ps": self.reply({"models": [{**entry(), "expires_at": "2099-01-01T00:00:00Z", "size_vram": 0}]})
-        elif p.startswith("/v1/"): self.forward(None)
-        else: self.reply({"error": "not found"}, 404)
+        """Serve health, version, model listing, and /v1/* passthrough endpoints."""
+        path = self.path.split("?")[0].rstrip("/")
+        if path == "":
+            self.reply("Ollama is running", kind="text/plain; charset=utf-8")
+        elif path == "/api/version":
+            self.reply({"version": "0.9.0"})
+        elif path == "/api/tags":
+            self.reply({"models": [entry()]})
+        elif path == "/api/ps":
+            self.reply(
+                {"models": [{**entry(), "expires_at": "2099-01-01T00:00:00Z", "size_vram": 0}]}
+            )
+        elif path.startswith("/v1/"):
+            self.forward(None)
+        else:
+            self.reply({"error": "not found"}, 404)
+
     do_HEAD = do_GET
 
     def do_POST(self):
-        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0)); p = self.path.split("?")[0].rstrip("/")
-        if p.startswith("/v1/"): return self.forward(raw)
-        try: q = json.loads(raw or b"{}")
-        except ValueError: return self.reply({"error": "invalid JSON"}, 400)
-        if p == "/api/show":
-            return self.reply({"modelfile": "", "parameters": "", "template": "{{ .Prompt }}", "details": DETAILS, "capabilities": ["completion", "vision"], "modified_at": now(),
-                               "model_info": {"general.architecture": "qwen35", "general.parameter_count": 772845888, "qwen35.context_length": 4096, "qwen35.embedding_length": 1024}})
-        if p == "/api/chat": return self.run(q, q.get("messages") or [], lambda t: {"message": {"role": "assistant", "content": t}})
-        if p == "/api/generate":
-            m = ([{"role": "system", "content": q["system"]}] if q.get("system") else []) + ([{"role": "user", "content": q.get("prompt") or "", "images": q.get("images")}] if q.get("prompt") or q.get("images") else [])
-            return self.run(q, m, lambda t: {"response": t})
-        self.reply({"error": "this board serves one fixed model; pulling and deleting models is not supported"}, 501)
+        """Handle /api/show, /api/chat, /api/generate, and /v1/* passthrough."""
+        content_length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(content_length)
+        path = self.path.split("?")[0].rstrip("/")
+        if path.startswith("/v1/"):
+            return self.forward(raw)
+        try:
+            query = json.loads(raw or b"{}")
+        except ValueError:
+            return self.reply({"error": "invalid JSON"}, 400)
+        if path == "/api/show":
+            return self.reply(
+                {
+                    "modelfile": "",
+                    "parameters": "",
+                    "template": "{{ .Prompt }}",
+                    "details": DETAILS,
+                    "capabilities": ["completion", "vision"],
+                    "modified_at": now(),
+                    "model_info": {
+                        "general.architecture": "qwen35",
+                        "general.parameter_count": 772845888,
+                        "qwen35.context_length": 4096,
+                        "qwen35.embedding_length": 1024,
+                    },
+                }
+            )
+        if path == "/api/chat":
+            return self.run(
+                query,
+                query.get("messages") or [],
+                lambda text: {"message": {"role": "assistant", "content": text}},
+            )
+        if path == "/api/generate":
+            messages = []
+            if query.get("system"):
+                messages.append({"role": "system", "content": query["system"]})
+            if query.get("prompt") or query.get("images"):
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": query.get("prompt") or "",
+                        "images": query.get("images"),
+                    }
+                )
+            return self.run(query, messages, lambda text: {"response": text})
+        self.reply(
+            {"error": "this board serves one fixed model; pulling and deleting models is not supported"},
+            501,
+        )
 
-    def run(self, q, messages, part):
-        base, t0 = {"model": q.get("model") or NAME}, time.time_ns()
-        if not any(m.get("role") != "system" for m in messages): return self.reply({**base, "created_at": now(), **part(""), "done": True, "done_reason": "load"})  # apps "load" a model with an empty request
-        try: up = urllib.request.urlopen(urllib.request.Request(LLAMA + "/v1/chat/completions", json.dumps(to_openai(messages, q)).encode(), {"Content-Type": "application/json"}))
-        except urllib.error.HTTPError as e: return self.reply({"error": e.read().decode(errors="ignore")[:500]}, e.code)
-        except OSError as e: return self.reply({"error": f"model server not reachable: {e}"}, 503)
-        stream, text, why, use, tm = q.get("stream", True), "", "stop", {}, {}
-        if stream: self.start("application/x-ndjson")
-        with up:
-            for line in up:
-                if not line.startswith(b"data: {"): continue
-                d = json.loads(line[6:]); use, tm = d.get("usage") or use, d.get("timings") or tm
-                for c in d.get("choices") or []:
-                    why = c.get("finish_reason") or why; t = (c.get("delta") or {}).get("content")
-                    if not t: continue
-                    text += t
-                    if stream: self.chunk(json.dumps({**base, "created_at": now(), **part(t), "done": False}).encode() + b"\n")
-        ns = lambda k: int(tm.get(k, 0) * 1e6)
-        end = {**base, "created_at": now(), **part("" if stream else text), "done": True, "done_reason": why, "total_duration": time.time_ns() - t0, "load_duration": 0, "prompt_eval_count": use.get("prompt_tokens", 0), "prompt_eval_duration": ns("prompt_ms"), "eval_count": use.get("completion_tokens", 0), "eval_duration": ns("predicted_ms")}
-        if stream: self.chunk(json.dumps(end).encode() + b"\n"); self.wfile.write(b"0\r\n\r\n")
-        else: self.reply(end)
+    def run(self, query, messages, part):
+        """Relay a translated chat/generate request to llama-server and stream NDJSON back."""
+        base = {"model": query.get("model") or NAME}
+        t0 = time.time_ns()
+        # Ollama clients preload models by sending an empty message list.
+        if not any(m.get("role") != "system" for m in messages):
+            return self.reply({**base, "created_at": now(), **part(""), "done": True, "done_reason": "load"})
 
-    def forward(self, raw):  # apps that use Ollama's OpenAI-compatible side
-        try: up = urllib.request.urlopen(urllib.request.Request(LLAMA + self.path, raw, {"Content-Type": "application/json"}))
-        except urllib.error.HTTPError as e: return self.reply(e.read().decode(errors="ignore"), e.code)
-        except OSError as e: return self.reply({"error": {"message": f"model server not reachable: {e}"}}, 503)
-        with up:
-            self.start(up.headers.get("Content-Type", "application/json"))
-            while b := up.read1(65536): self.chunk(b)
+        req = urllib.request.Request(
+            LLAMA + "/v1/chat/completions",
+            json.dumps(to_openai(messages, query)).encode(),
+            {"Content-Type": "application/json"},
+        )
+        try:
+            upstream = urllib.request.urlopen(req)
+        except urllib.error.HTTPError as exc:
+            return self.reply({"error": exc.read().decode(errors="ignore")[:500]}, exc.code)
+        except OSError as exc:
+            return self.reply({"error": f"model server not reachable: {exc}"}, 503)
+
+        stream = query.get("stream", True)
+        text = ""
+        finish_reason = "stop"
+        usage = {}
+        timings = {}
+        if stream:
+            self.start("application/x-ndjson")
+        # Stream Server-Sent Events from llama-server and translate into Ollama NDJSON lines.
+        with upstream:
+            for line in upstream:
+                if not line.startswith(b"data: {"):
+                    continue
+                payload = json.loads(line[6:])
+                usage = payload.get("usage") or usage
+                timings = payload.get("timings") or timings
+                for choice in payload.get("choices") or []:
+                    finish_reason = choice.get("finish_reason") or finish_reason
+                    token = (choice.get("delta") or {}).get("content")
+                    if not token:
+                        continue
+                    text += token
+                    if stream:
+                        event = {**base, "created_at": now(), **part(token), "done": False}
+                        self.chunk(json.dumps(event).encode() + b"\n")
+
+        def ms_to_ns(key):
+            return int(timings.get(key, 0) * 1e6)
+
+        final_event = {
+            **base,
+            "created_at": now(),
+            **part("" if stream else text),
+            "done": True,
+            "done_reason": finish_reason,
+            "total_duration": time.time_ns() - t0,
+            "load_duration": 0,
+            "prompt_eval_count": usage.get("prompt_tokens", 0),
+            "prompt_eval_duration": ms_to_ns("prompt_ms"),
+            "eval_count": usage.get("completion_tokens", 0),
+            "eval_duration": ms_to_ns("predicted_ms"),
+        }
+        if stream:
+            self.chunk(json.dumps(final_event).encode() + b"\n")
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.reply(final_event)
+
+    def forward(self, raw):
+        """Pass /v1/* requests directly through to llama-server."""
+        req = urllib.request.Request(LLAMA + self.path, raw, {"Content-Type": "application/json"})
+        try:
+            upstream = urllib.request.urlopen(req)
+        except urllib.error.HTTPError as exc:
+            return self.reply(exc.read().decode(errors="ignore"), exc.code)
+        except OSError as exc:
+            return self.reply({"error": {"message": f"model server not reachable: {exc}"}}, 503)
+        # Stream Server-Sent Events from llama-server and translate into Ollama NDJSON lines.
+        with upstream:
+            self.start(upstream.headers.get("Content-Type", "application/json"))
+            while buf := upstream.read1(65536):
+                self.chunk(buf)
         self.wfile.write(b"0\r\n\r\n")
 
     def handle_one_request(self):
-        try: super().handle_one_request()
-        except (BrokenPipeError, ConnectionResetError): self.close_connection = True  # the app pressed stop; closing `up` stops llama-server too
+        """Close cleanly when the client cancels a stream mid-generation."""
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
 
-    def log_message(self, f, *a): print(time.strftime("%H:%M:%S"), self.client_address[0], f % a, flush=True)
+    def log_message(self, fmt, *args):
+        """Print concise timestamped request logs."""
+        print(time.strftime("%H:%M:%S"), self.client_address[0], fmt % args, flush=True)
 
 
 if __name__ == "__main__":
-    s = http.server.ThreadingHTTPServer((HOST, PORT), Api); print(f"Ollama API on http://{HOST}:{PORT}, model {NAME}", flush=True)
-    try: s.serve_forever()
-    except KeyboardInterrupt: pass
+    server = http.server.ThreadingHTTPServer((HOST, PORT), Api)
+    print(f"Ollama API on http://{HOST}:{PORT}, model {NAME}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass

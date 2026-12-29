@@ -70,5 +70,3 @@ The request interface accepts text while retaining the complete official model f
 ## Interpret results
 
 `RESULT` metrics describe that SDK request. Published references are separate in [evaluator](../../evaluator/README.md).
-
-No on-device build, load, generation or performance test was run for this publication.

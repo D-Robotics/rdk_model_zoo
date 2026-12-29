@@ -47,9 +47,8 @@ CPU thread count is unspecified. The website's single-stream selector denotes re
 <a id="outputs"></a>
 ## Local outputs
 
-Local `board_results/<profile>.json` entries remain `not-run` and null.
-Published references are stored separately from local measurements. PPL, two-stream concurrency and C++ stage timings are not fabricated.
-Host PPL from the retired self-converted package is not attributed to these official profiles.
+Local `board_results/<profile>.json` templates start with `null` metric fields until on-device measurements are recorded.
+Published references are stored separately from local measurements; PPL, two-stream concurrency, and C++ stage timings remain blank when absent, and host PPL from custom conversions is kept separate from these official profiles.
 
 <a id="reference-results"></a>
 ## Reference results
@@ -59,4 +58,4 @@ The table above contains published vendor data without a binary-SHA binding. Hos
 <a id="boundaries"></a>
 ## Scope
 
-Single-request references help select an official profile. This project has not run board build, load, generation or performance tests for this publication.
+Single-request vendor references help select an official S600 profile; record local board measurements separately under `board_results/`.

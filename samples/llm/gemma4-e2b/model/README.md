@@ -100,9 +100,7 @@ sha256sum "$GEMMA4_HOME"/model/*.hbm
 # S600 Text:    aab1831b1ea2b86763d5457890d89c55b684e4ba4834c1e008c668813d1cf646
 ```
 
-The values above are the published hashes of the four HBMs from the S release README.
-The active release manifest records `sha256: null` for these files; the downloader prints the observed digest, which you can compare with the published digests above.
-HBM files are board models; `tok_embeddings.bin` is companion embedding data, not an X5 inference BIN.
-Downloads use a `.part` file renamed on completion; existing nonempty files are skipped.
-`GEMMA4_MODEL_BASE_URL`, `GEMMA4_COMMON_MODEL_BASE_URL` and `GEMMA4_TOKENIZER_BASE_URL` explicitly override the three sources.
-For the model conversion/quantization workflow, see the [conversion guide](../conversion/README.md).
+- The hashes above are the published HBM digests from the S release README; the downloader prints the observed digest for verification (`sha256: null` in the active manifest).
+- HBM files are board models, while `tok_embeddings.bin` is companion embedding data.
+- Downloads write to `.part` before renaming and skip existing nonempty files; `GEMMA4_MODEL_BASE_URL`, `GEMMA4_COMMON_MODEL_BASE_URL`, and `GEMMA4_TOKENIZER_BASE_URL` override the three sources.
+- See the [conversion guide](../conversion/README.md) for export and quantization.

@@ -93,6 +93,8 @@ class SdkResourceTests(unittest.TestCase):
                 str(NATIVE / "app_stubs"),
                 "-I",
                 str(CPP / "inc"),
+                "-I",
+                str(CPP / "src"),
                 str(NATIVE / "sdk_resources_test.cpp"),
                 str(CPP / "src/gemma4_vision_engine.cpp"),
                 "-o",

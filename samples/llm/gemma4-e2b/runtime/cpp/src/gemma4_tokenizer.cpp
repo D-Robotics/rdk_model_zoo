@@ -135,16 +135,9 @@ std::vector<int64_t> TokenizerBridge::EncodeMessagesJson(
   if (expand_images) {
     rendered = ExpandImageTokens(rendered);
   }
-  if (RuntimeDebugEnabled()) {
-    std::cerr << "[DEBUG] Rendered chat begin\n"
-              << rendered << "\n[DEBUG] Rendered chat end" << std::endl;
-  }
   // The tokenizer's added_tokens table makes special tokens (<bos>, <|turn>,
   // <|image>, <image|>) match as single tokens even with add_special_tokens off.
   const auto ids = tokenizer_->Encode(rendered);
-  if (RuntimeDebugEnabled()) {
-    std::cerr << "[DEBUG] Encoded prompt tokens=" << ids.size() << std::endl;
-  }
   return std::vector<int64_t>(ids.begin(), ids.end());
 }
 

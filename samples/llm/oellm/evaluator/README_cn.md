@@ -38,7 +38,7 @@ TTFT 为首字延迟；VLM 的 TTFT 已包含视觉与 prefill 总耗时，不�
 <a id="outputs"></a>
 ## 本地记录
 
-全部 `board_results/<profile>.json` 为 `not-run`，PPL、TTFT、decode、峰值内存、RTF、生成检查与环境均为 null。
+各 `board_results/<profile>.json` 为本地板端实测预留模板，尚未填入数据时 PPL、TTFT、decode、峰值内存、RTF、生成检查与环境字段均为 `null`。
 
 <a id="reference-results"></a>
 ## 官方参考值

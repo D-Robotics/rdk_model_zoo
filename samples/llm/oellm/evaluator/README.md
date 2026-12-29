@@ -38,7 +38,7 @@ TTFT is first-token latency. VLM TTFT already includes vision and prefill, so do
 <a id="outputs"></a>
 ## Local records
 
-Every `board_results/<profile>.json` is `not-run`; PPL, TTFT, decode, peak memory, RTF, generation checks and environment are null.
+Each `board_results/<profile>.json` starts as an unpopulated template (`null` PPL, TTFT, decode, peak memory, RTF, generation checks, and environment) for recording local S600 measurements.
 
 <a id="reference-results"></a>
 ## Vendor reference values
@@ -82,4 +82,4 @@ Every `board_results/<profile>.json` is `not-run`; PPL, TTFT, decode, peak memor
 <a id="boundaries"></a>
 ## Scope
 
-Vendor references remain separate from local tests. Unknown revisions/binary bindings remain unknown, and measurements from neighboring sizes, Runtime versions or acceleration modes are not mixed. Board tests have not been run for this integration.
+Vendor references remain separate from local tests. Unknown revisions and binary bindings remain `null`, and measurements from different model sizes, Runtime versions, or acceleration modes are kept separate.

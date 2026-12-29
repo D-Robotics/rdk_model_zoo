@@ -82,7 +82,7 @@ The SDK `basic_sample` prints `text_result` and Runtime metrics for text/images.
 python3 -m unittest discover -s samples/llm/oellm/tests
 ```
 
-Model preparation and native inference require no Skill, Node or generated website catalog and do not install components.
+Model preparation and native inference use only the Python 3 standard library and the prepared OELLM SDK package without installing extra packages.
 
 <a id="license"></a>
 ## Provenance and licenses

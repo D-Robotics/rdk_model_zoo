@@ -106,12 +106,9 @@ cd runtime/cpp
 ./run.sh --target s600 main --max_tokens=512
 ```
 
-Place launcher options before the app name and native flags after it, e.g. `./run.sh --target s600 demo text --prompt "Hello"`.
-Zero arguments still select `main`, which must already be built; `--build` builds only and never starts inference.
-`--home` defaults to `GEMMA4_HOME` or `~/gemma4_e2b`; `--build-dir` defaults to this directory's `build/`.
-The default `--target auto` resolves actual hardware through the shared platform registry, including S100P aliases.
-An explicit target mismatch rejects execution. S100 retains the manual-HBM route without a default public HBM.
-Use separate model directories for different targets, whose HBM filenames are identical.
+- Place launcher options before the app name and native flags after it (for example, `./run.sh --target s600 demo text --prompt "Hello"`). Zero arguments select `main`; `--build` builds only without starting inference.
+- `--home` defaults to `GEMMA4_HOME` or `~/gemma4_e2b`, and `--build-dir` defaults to `build/`.
+- `--target auto` resolves actual hardware via the shared platform registry (including S100P aliases) and rejects mismatches; S100 uses manually supplied HBMs. Keep separate model directories per target because HBM filenames are identical.
 
 Offline host entry points:
 ```bash
@@ -397,11 +394,9 @@ To verify board inference matches the PC golden data:
 # Expected: ALL PASSED (five input comparisons satisfy their individual criteria)
 ```
 
-`main` and `demo` print generated text; `server` returns JSON or SSE; `text_bench` prints generation/throughput records.
-For dataset-level accuracy, use the evaluator's PC BC comparison. The golden verifier compares five prefill inputs: exact integer equality,
-embedding maximum absolute error ≤1e-3, and zero error for both masks. The cosine value is informational.
-`ALL PASSED` corresponds to exit code 0; mismatches or exceptions return 1. See [evaluation prerequisites](../../evaluator/README.md).
-Each TextEngine owns one session and its KV state; callers must serialize access. An interactive session is not a stateless, concurrently shared inference function.
+- `main` and `demo` print generated text; `server` returns JSON or SSE; `text_bench` prints generation and throughput records.
+- For dataset-level accuracy, use the evaluator's PC BC comparison. The golden verifier checks five prefill inputs: exact integer equality, embedding max abs error `<= 1e-3`, and zero error for both masks (`ALL PASSED` exits 0; mismatches or exceptions exit 1; see [evaluation prerequisites](../../evaluator/README.md)).
+- Each `TextEngine` owns one session and its KV state; serialize access rather than sharing one instance concurrently.
 
 ### SDK failure handling
 
@@ -600,12 +595,8 @@ int main(int argc, char **argv) {
 
 The program prints the first generated token ID and the session token count. Generated IDs depend on the supplied model and prompt.
 
-Lifetime rules for the example: subgraph handles are borrowed from the packed
-model, so `prefill`/`decode` must be `Clear`ed before the packed model is
-released; KV input slots borrow `KvCache` memory, which stays valid until the
-cache is reallocated or destroyed; `CollectKvOutputs` rows borrow the output
-tensors and are only valid until the next inference. A `TextEngine` (and each
-stage operating on a `ModelIo`) is not thread-safe — serialize access; the
-stage functions themselves hold no global state. Inference failures propagate
-as exceptions with the task released and all buffers still owned, so a session
-can `ResetSession` and continue.
+Lifetime rules for the example:
+
+- Subgraph handles borrow from the packed model, so `Clear()` `prefill`/`decode` before calling `hbDNNRelease(packed)`.
+- KV input slots borrow `KvCache` memory until reallocation or destruction; `CollectKvOutputs` rows borrow output tensors until the next inference.
+- `TextEngine` and stage calls on a `ModelIo` are not thread-safe (serialize access; stage functions hold no global state). Inference errors throw after releasing the task while keeping buffers owned so callers can `ResetSession` and continue.

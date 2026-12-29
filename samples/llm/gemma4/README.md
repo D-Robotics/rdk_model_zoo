@@ -75,21 +75,7 @@ Use `--interactive` for terminal chat, `/reset` to clear history, and `/quit` to
 
 A successful request emits `RESULT {JSON}` containing generated text, token IDs, completion status and available Runtime metrics.
 
-
-
-These values are from the [official S600 benchmark](https://developer.d-robotics.cc/oe_llm_doc/guide/benchmark/s600/gemma_benchmark.html); TTFT uses its text-only column.
-
-| Profile | TTFT (ms) | Decode (token/s) | Memory (GB) |
-| --- | ---: | ---: | ---: |
-| e2b-w4 | 74 | 61.2 | 9.9 |
-| e2b-w8 | 79 | 47.8 | 13.5 |
-| e4b-w4 | 137 | 38.3 | 15.4 |
-| e4b-w8 | 139 | 27.9 | 15.5 |
-
-Conditions: S600/Linux, four BPU cores, chunk 512, context 4096, standard single-request generation.
-Memory is the vendor package's Linux+ION total, not text-only peak memory.
-The reference does not publish a binary-SHA binding, PPL or two-request concurrency measurements.
-Local board records remain `not-run` with null values in `evaluator/board_results/`.
+Official S600 TTFT, decode throughput, memory totals, and measurement conditions for all four profiles (`e2b-w4`, `e2b-w8`, `e4b-w4`, `e4b-w8`) are documented in [evaluator/README.md](evaluator/README.md#metrics). Local board measurement templates live in `evaluator/board_results/`.
 
 <a id="entry-points"></a>
 ## Entrypoints and host checks
@@ -100,8 +86,8 @@ Local board records remain `not-run` with null values in `evaluator/board_result
 python3 -m unittest discover -s samples/llm/gemma4/tests
 ```
 
-Preparation and inference require neither a Skill, Node nor a generated website catalog, and install no dependencies.
-The existing `develop` sample at `samples/llm/gemma4-e2b` is a separate native C++ implementation.
+Preparation and inference use only the Python 3 standard library and the prepared OELLM SDK package without installing extra packages.
+The existing sample at `samples/llm/gemma4-e2b` is a separate native C++ implementation.
 
 <a id="license"></a>
 ## Provenance and licensing
