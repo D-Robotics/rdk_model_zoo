@@ -8,14 +8,18 @@ Editorial style: concise, bullet-first, developer-facing; keep paragraphs short 
 <a id="overview"></a>
 ## Overview
 
-> **Must answer:** what the model does (one sentence); the algorithm in one short
-> paragraph; official paper/repo links; where it sits in this repository.
+> **Must answer:** task background and typical use cases (what real problem it solves); core algorithm principle and model/variant highlights; official paper/repo links; where it sits in this repository. Keep paragraphs short (<= 3 sentences) with concise bullets, without over-compressing into a bare one-line I/O spec.
 
-⟪Introduce the model and its method in one or two sentences, e.g. “ResNet uses residual connections to train deep image classifiers.”⟫
+⟪Paragraph 1 (1–2 sentences): intuitively explain the task background and real-world use cases (e.g., detection, tracking, stereo depth, cross-camera retrieval).⟫
 
-Sources: ⟪paper/upstream repository links⟫
+⟪Paragraph 2 (1–2 sentences): summarize the core algorithm mechanism and edge-deployment strengths, linking the official paper/upstream repository.⟫
 
-⟪Put boards and variants in the support matrix; put I/O and APIs in the runtime guide. Do not explain editorial choices in the finished README.⟫
+- **Core capability**: ⟪task output and typical usage⟫
+- **Model highlights / variants**: ⟪e.g., scale tiers or weight trade-offs⟫
+- **Boards & runtimes**: ⟪supported RDK boards and Python / C++ runtimes⟫
+- **Official source**: ⟪paper/upstream repository links⟫
+
+⟪Put detailed board×variant artifacts in the support matrix; put tensor I/O and APIs in the runtime guide. Do not explain editorial choices in the finished README.⟫
 
 <a id="directory"></a>
 ## Directory structure
