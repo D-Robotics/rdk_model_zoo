@@ -5,11 +5,11 @@
 <a id="artifacts"></a>
 ## 制品
 
-此处列出 X5 发布清单中的单阶段分类制品；目标与变体选择见根支持矩阵。
+按板卡下载分类模型。下表路径均相对于 `model/`。
 
-| Variant | Filename | Target | Format | Source |
-| --- | --- | --- | --- | --- |
-| `vargconvnet` | `vargconvnet_224x224_nv12.bin` | x5 | bin | download |
+| 目标板卡 | 变体 | 文件 |
+| --- | --- | --- |
+| `x5` | `vargconvnet` | `vargconvnet_224x224_nv12.bin` |
 
 <a id="directory"></a>
 ## 目录结构
@@ -26,19 +26,19 @@ model/
 <a id="preparation"></a>
 ## 准备
 
-cwd：仓库根。Shell 使用位置参数，Python 使用命名选项。两种形式省略变体均选择 `vargconvnet`。
+在仓库根目录运行。`download.sh` 使用位置参数，`download.py` 使用命名参数，默认选择 `x5` 和 `vargconvnet`。
 
 ```bash
 bash samples/vision/vargconvnet/model/download.sh x5 vargconvnet
 python3 samples/vision/vargconvnet/model/download.py --target x5 --variant vargconvnet
 ```
 
-输出：退出码 0，打印目标文件与观测 SHA-256。下载先写临时文件，不覆盖已有字节；大小或哈希不匹配时显式报错。服务器不可用时可手动传入匹配的发布文件至 `model/`，记录来源及观测哈希，不能用其他变体替代。
+下载成功后脚本打印文件路径和 SHA-256，退出码为 0。脚本保留已有文件，大小或校验值不匹配时会报错。离线使用时，按表中路径复制对应文件，并保留来源网址和校验值。
 
 <a id="accompanying-files"></a>
 ## 配套文件
 
-CLI 读取 `datasets/imagenet/imagenet_classes.names` 标签与默认 `test_data/box_turtle.JPEG` 图片。API 接收内存图像和可选标签；没有标签时返回类别 ID 字符串。无需 tokenizer 或额外模型。
+命令行默认读取 `test_data/box_turtle.JPEG`，类别名称来自 `datasets/imagenet/imagenet_classes.names`。调用 Python 接口时若省略标签，返回的标签为类别 ID 字符串。
 
 <a id="local-paths"></a>
 ## 本地路径
@@ -48,4 +48,4 @@ CLI 读取 `datasets/imagenet/imagenet_classes.names` 标签与默认 `test_data
 <a id="formats-checksums"></a>
 ## 格式与校验
 
-上述每个文件在 `docs/release/x5/models.yaml` 中均为 `format: bin`、`sha256: null (unknown)`。下载器打印收到字节的摘要，用于本地身份核对。
+[X5 发布清单](../../../../docs/release/x5/models.yaml) 中 `vargconvnet` 的校验值为 `sha256: null (unknown)`。请保留下载脚本打印的 SHA-256，便于核对本地文件。

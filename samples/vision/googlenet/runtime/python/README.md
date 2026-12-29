@@ -26,21 +26,19 @@ python/
 <a id="environment"></a>
 ## Environment
 
-Use the selected X5/S100/S100P/S600 target with its matching `hbm_runtime`, NumPy, OpenCV and PyYAML. Host imports/help/list/dry-run need no board SDK. Host Python dependencies: `samples/vision/googlenet/requirements-host.txt`.
-
-[Environment requirements](../../README.md#prerequisites). For board inference, use the matching board image with `hbm_runtime`.
+On the board, use the system Python with `hbm_runtime`, NumPy, OpenCV and PyYAML. For `--list-models` and `--dry-run` on a host, follow the [host setup](../../README.md#prerequisites).
 
 <a id="usage"></a>
 ## Usage
 
-All commands use repository-root cwd. On a host:
+Run all commands from the repository root. On a host, list the registered models and inspect the default X5 selection.
 
 ```bash
 python3 samples/vision/googlenet/runtime/python/main.py --list-models
 python3 samples/vision/googlenet/runtime/python/main.py --dry-run --target x5
 ```
 
-Expected: manifest references or the default `googlenet` contract, exit 0. A prepared X5 runs:
+On X5, download the model and run the example. A successful run prints five predictions and exits with code 0.
 
 ```bash
 # cwd: repository root
@@ -51,13 +49,17 @@ python3 samples/vision/googlenet/runtime/python/main.py \
   --label-file datasets/imagenet/imagenet_classes.names
 ```
 
-`run.sh` forwards all runtime options. Download is a separate action.
-
-After preparing the model above, run the default entry on X5 (target detected automatically):
+After download, the zero-argument command detects the board. `run.sh` forwards the same options.
 
 ```bash
 # cwd: repository root
 python3 samples/vision/googlenet/runtime/python/main.py
+```
+
+For S100, first follow [model preparation](../../model/README.md#preparation), then inspect the selection on a host.
+
+```bash
+python3 samples/vision/googlenet/runtime/python/main.py --target s100 --variant torchvision-021-crop224-int16-o1-20261103 --dry-run
 ```
 
 <a id="parameters"></a>
@@ -67,13 +69,13 @@ python3 samples/vision/googlenet/runtime/python/main.py
 | --- | --- | --- | --- |
 | `--target` | choice | auto | execution target: `auto`, `x5`, `s100`, `s100p`, `s600`; an execution target must match detected hardware |
 | `--asset-id` | string | null | complete `group:sample:filename` reference from the manifest |
-| `--variant` | choice | null | model variant (`googlenet` default when omitted; see `--list-models` for published combinations) |
-| `--model-path` | string | null | existing X5 `.bin` or S `.hbm`; must be paired with `--asset-id`; defaults to the `model/` location for the resolved reference when omitted |
+| `--variant` | choice | null | X5 default `googlenet`. Use `--list-models` for target-specific names. |
+| `--model-path` | string | null | Local `.bin` or `.hbm` path. Supply `--asset-id` when overriding the default path. |
 | `--test-img` | string | samples/vision/googlenet/test_data/indigo_bunting.JPEG | BGR input image |
 | `--label-file` | string | datasets/imagenet/imagenet_classes.names | one-label-per-line ImageNet labels |
 | `--top-k` | int | 5 | number of printed results |
 | `--topk` | int | 5 | alias of `--top-k` |
-| `--resize-type` | int | null | `0` direct stretch or `1` letterbox with BGR 127 padding; default follows the model: historical X5 uses 1; converted S uses Pillow bicubic short256/center224 (policy 2) |
+| `--resize-type` | int | null | `0` stretches, `1` preserves aspect ratio with padding. Omit to use the model policy. |
 | `--priority` | int | 0 | runtime scheduling priority (0-255) |
 | `--bpu-cores` | int list | [0] | runtime BPU core indexes |
 | `--img-save-path` | string | null | optional annotated output image path |
@@ -83,15 +85,12 @@ python3 samples/vision/googlenet/runtime/python/main.py
 <a id="results"></a>
 ## Results
 
-Prints Top-K class ID/score/label; `ClassificationResult` carries int64
-IDs, float32 scores and a label tuple. No file is written without
-`--img-save-path`. Score semantics are raw logits plus softmax; equal
-scores use ascending ID order.
+`ClassificationResult` contains int64 class IDs, float32 softmax scores and a tuple of labels. The CLI prints the top K in descending score order, breaking ties by ascending class ID. Pass `--img-save-path` to save an annotated image.
 
 <a id="integration-example"></a>
 ## Integration example
 
-cwd: repository root. Prepare the artifact with the downloader before constructing the classifier. Labels are optional and omitted here, so their values are class ID strings.
+Download the model first, then run this example from the repository root. Labels are optional and omitted here, so their values are class ID strings.
 
 ```python
 from samples.vision.googlenet.runtime.python.classify import GoogLeNetClassifier
@@ -119,14 +118,18 @@ print(result.class_ids, result.scores, result.labels)
 
 | Stage | Input | Output |
 | --- | --- | --- |
-| preprocess (pre_process) | image path or BGR uint8 H×W×3 | PreparedInput: packed X5 NV12 or split S Y/UV uint8 tensors and immutable resize context |
-| infer (forward) | PreparedInput | runner raw output mapping, unchanged; no softmax or sorting |
-| postprocess (post_process) | F32 scores squeezing to (1000,) | softmax and stable Top-K ClassificationResult |
-| predict | image path or BGR image | the three stages chained |
+| `preprocess` | Image path or BGR uint8 H×W×3 | `PreparedInput` with NV12 tensors and resize context |
+| `infer` | `PreparedInput` | Raw output tensors by name |
+| `postprocess` | float32 logits that squeeze to `(1000,)` | Softmax scores and stable Top-K in `ClassificationResult` |
+| `predict` | Image path or BGR array | Result of the three stages |
 
-Historical X5 default preprocessing is linear letterbox with BGR 127 padding. Converted S profiles use Pillow bicubic short256/center224 and the recorded normalization. Classification postprocessing does not consume geometry. The runner handles SDK loading, scheduling and metadata checks; file/label loading and drawing stay in the CLI layer (`cli.py`).
+- X5 uses one packed uint8 NV12 buffer (75264 bytes). The `googlenet` variant uses linear letterboxing with BGR 127 padding.
+- S-series models take separate uint8 Y `[1,224,224,1]` and UV `[1,112,112,2]` tensors.
+- The TorchVision preprocessing policy (mode 2) uses Pillow bicubic interpolation to resize the shorter edge to 256, then crops 224×224 at the rounded center offsets.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-Prepare the target-specific artifact with the model downloader. When using `--model-path`, pass its exact qualified reference with `--asset-id`. Select a target listed in the support matrix and check that artifact metadata matches the sample tensor contract before inference.
+- If the file is missing, follow [model preparation](../../model/README.md#preparation) for the selected board. An external path requires its exact `--asset-id`.
+- For a shape or dtype mismatch, compare the target, variant and model metadata with the listed input and output tensors.
+- S-series selection works with `--dry-run`. During inference, `GoogLeNetClassifier` omits `resize_shorter=256` when constructing the runner. Mode 2 then raises a resize error before model loading. Use the X5 example for inference.
