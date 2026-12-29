@@ -108,35 +108,7 @@ ONNX 或 X5 BIN，详见[evaluator/README_cn.md](./evaluator/README_cn.md)。
 
 ## 参考结果
 
-以下结果来自验证部署链路的 ResNet18 基线权重文件，在完整 1,449 张
-Pascal VOC 验证集上测得。使用相同的 ResNet18 权重文件与数据划分。
-已发布 ResNet18 可在 RDK X5 上正常下载并输出掩码与叠加图；板端精度与
-纯 BPU 性能复测按[评估说明](evaluator/README_cn.md)执行。
-
-| 后端 | mIoU | Pixel Accuracy |
-| --- | ---: | ---: |
-| PyTorch FP32 | 0.619695 | 0.911532 |
-| ONNX Runtime FP32 | 0.619694 | 0.911532 |
-| RDK X5 PTQ | 0.617198 | 0.910332 |
-
-RDK X5 上使用单线程、200 帧和真实 packed NV12 输入时，`hrt_model_exec` 实测
-平均延迟 52.72 ms、18.96 FPS。Python 端到端延迟还包含图片解码、预处理、
-输出回读和后处理，不能与纯 Runtime 指标直接等同。
-
-### ResNet34/50/101/152 发布结果
-
-四个变体使用相同的完整 1,449 张验证集。PTQ cosine 比较 `bayes-e` 量化输出
-与浮点参考。板端精度与性能测量方法见[评估说明](evaluator/README_cn.md)。
-
-| Backbone | PyTorch FP32 mIoU | Pixel Accuracy | PTQ 输出 Cosine | 板端 Runtime |
-| --- | ---: | ---: | ---: | --- |
-| ResNet34 | 0.689319 | 0.930947 | 0.998328 | 待测 |
-| ResNet50 | 0.683826 | 0.928404 | 0.995292 | 待测 |
-| ResNet101 | 0.709437 | 0.935887 | 0.996384 | 待测 |
-| ResNet152 | 0.740002 | 0.942805 | 0.996070 | 待测 |
-
-ResNet50 相较上游权重文件的 0.661483 mIoU 有提升，但没有超过 ResNet34。
-完整系列的下载地址和 SHA256 见[模型下载说明](./model/README_cn.md)。
+ResNet18 在 Pascal VOC 验证集的 1,449 张图片上使用 RDK X5 PTQ 得到 0.617198 mIoU，详见[各骨干网络的精度与测速条件](evaluator/README_cn.md#reference-results)。
 
 <a id="license"></a>
 ## License

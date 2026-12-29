@@ -91,7 +91,7 @@ class ReadmeTests(unittest.TestCase):
 
     def test_migration_comparison_fixture_keeps_evidence_and_never_auto_accepts_tied_ids(self):
         """Test-only source-parity check, not documented usage: execute the
-        legacy/unified comparison recipe preserved verbatim in
+        legacy/unified comparison recipe in
         tests/fixtures/migration_comparison.py (the heredoc the customer-facing
         evaluator rewrite removed) under a fake SDK and temporary repository."""
         import json

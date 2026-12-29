@@ -208,7 +208,7 @@ class FcosContractTests(unittest.TestCase):
         source_result = source.post_process({source.model_name: raw}, 512, 512)
 
         task = FCOSTask(runner=lambda tensors: raw, binding=binding)
-        unified_result = task.post_process(raw, task.pre_process(np.zeros((512, 512, 3), dtype=np.uint8)).context)
+        unified_result = task.postprocess(raw, task.preprocess(np.zeros((512, 512, 3), dtype=np.uint8)).context)
         for expected, actual in zip(source_result, unified_result.as_tuple()):
             np.testing.assert_allclose(actual, expected, rtol=0, atol=0)
 
@@ -227,11 +227,11 @@ class FcosContractTests(unittest.TestCase):
 
         task = FCOSTask(runner=runner, binding=binding)
         image = np.zeros((300, 500, 3), dtype=np.uint8)
-        prepared = task.pre_process(image)
-        outputs = task.forward(prepared)
+        prepared = task.preprocess(image)
+        outputs = task.infer(prepared)
         self.assertIs(outputs, raw)
         self.assertIs(outputs["cls_8"], raw["cls_8"])
-        explicit = task.post_process(outputs, prepared.context)
+        explicit = task.postprocess(outputs, prepared.context)
         predicted = task.predict(image)
         self.assertEqual(explicit, predicted)
         self.assertEqual(prepared.context.original_shape, (300, 500))
@@ -251,8 +251,8 @@ class FcosContractTests(unittest.TestCase):
         raw["box_8"][0, 20, 20, :] = (20, 20, 20, 20)
         task = FCOSTask(runner=lambda tensors: raw, binding=binding, resize_type=1)
         image = np.zeros((300, 500, 3), dtype=np.uint8)
-        prepared = task.pre_process(image)
-        result = task.post_process(raw, prepared.context)
+        prepared = task.preprocess(image)
+        result = task.postprocess(raw, prepared.context)
         # prepare() resizes to (new_h=307,new_w=512) and pads top=102,left=0.
         expected = np.asarray([[(148 / 512) * 500, (148 - 102) / 307 * 300,
                                 (180 / 512) * 500, (180 - 102) / 307 * 300]], dtype=np.float32)
@@ -326,7 +326,7 @@ class FcosContractTests(unittest.TestCase):
         task = FCOSTask(runner=lambda tensors: fixture_outputs(), binding=binding)
         bad_context = ImageContext((300, 500), (256, 256), 1, (307, 512), (102, 103, 0, 0))
         with self.assertRaises(ValueError):
-            task.post_process(fixture_outputs(), bad_context)
+            task.postprocess(fixture_outputs(), bad_context)
 
     def test_download_alias_and_wrappers_are_portable(self):
         model_dir = SAMPLE / "model"
@@ -360,12 +360,12 @@ class FcosContractTests(unittest.TestCase):
         def legacy_factory(selection, image, **kwargs):
             binding = bind_model(selection, metadata)
             task = FCOSTask(runner=lambda tensors: base_raw, binding=binding)
-            prepared = task.pre_process(image)
+            prepared = task.preprocess(image)
             return {
                 "metadata": RuntimeMetadata.from_mapping(metadata),
                 "inputs": {key: value.copy() for key, value in prepared.tensors.items()},
                 "raw": {key: value.copy() for key, value in base_raw.items()},
-                "result": dict(zip(("boxes", "scores", "class_ids"), task.post_process(base_raw, prepared.context).as_tuple())),
+                "result": dict(zip(("boxes", "scores", "class_ids"), task.postprocess(base_raw, prepared.context).as_tuple())),
             }
 
         class FakeRuntime:
@@ -468,12 +468,12 @@ class FcosContractTests(unittest.TestCase):
         def legacy_factory(selection, image, **kwargs):
             binding = bind_model(selection, metadata)
             task = FCOSTask(runner=lambda tensors: base_raw, binding=binding)
-            prepared = task.pre_process(image)
+            prepared = task.preprocess(image)
             return {
                 "metadata": RuntimeMetadata.from_mapping(metadata),
                 "inputs": {key: value.copy() for key, value in prepared.tensors.items()},
                 "raw": {key: value.copy() for key, value in base_raw.items()},
-                "result": dict(zip(("boxes", "scores", "class_ids"), task.post_process(base_raw, prepared.context).as_tuple())),
+                "result": dict(zip(("boxes", "scores", "class_ids"), task.postprocess(base_raw, prepared.context).as_tuple())),
             }
 
         class FakeRuntime:
@@ -578,9 +578,9 @@ class FcosContractTests(unittest.TestCase):
 
         binding = bind_model(resolve_selection("x5"), metadata_for("efficientnetb0"))
         task = FCOSTask(runner=lambda _: fixture_outputs(), binding=binding)
-        a = task.pre_process(np.zeros((17, 31, 3), dtype=np.uint8))
-        b = task.pre_process(np.zeros((29, 11, 3), dtype=np.uint8))
-        a2 = task.pre_process(np.zeros((17, 31, 3), dtype=np.uint8))
+        a = task.preprocess(np.zeros((17, 31, 3), dtype=np.uint8))
+        b = task.preprocess(np.zeros((29, 11, 3), dtype=np.uint8))
+        a2 = task.preprocess(np.zeros((17, 31, 3), dtype=np.uint8))
         self.assertEqual(a.context.original_shape, (17, 31))
         self.assertEqual(b.context.original_shape, (29, 11))
         self.assertEqual(a2.context.original_shape, (17, 31))
@@ -597,8 +597,8 @@ class FcosContractTests(unittest.TestCase):
         image_a = np.zeros((300, 500, 3), dtype=np.uint8)
         image_b = np.full((500, 300, 3), 17, dtype=np.uint8)
         result_a = task.predict(image_a)
-        prepared_b = task.pre_process(image_b)
-        result_b = task.post_process(task.forward(prepared_b), prepared_b.context)
+        prepared_b = task.preprocess(image_b)
+        result_b = task.postprocess(task.infer(prepared_b), prepared_b.context)
         result_a_again = task.predict(image_a)
         self.assertEqual(result_a, result_a_again)
         self.assertEqual(result_a.boxes.shape, (5, 4))
@@ -641,22 +641,19 @@ class ReadableInterfaceTests(unittest.TestCase):
         raw = fixture_outputs()
         return FCOSTask(runner=lambda tensors: raw, binding=binding, **kwargs), raw
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
-        task, raw = self.task()
+    def test_public_stage_names(self):
+        model, _ = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
-            self.assertTrue(callable(getattr(task, name, None)), name)
-        image = np.zeros((300, 500, 3), dtype=np.uint8)
-        prepared_new = task.preprocess(image)
-        prepared_old = task.pre_process(image)
-        self.assertEqual(prepared_new.context, prepared_old.context)
-        np.testing.assert_array_equal(
-            prepared_new.tensors[task.binding.input_names[0]],
-            prepared_old.tensors[task.binding.input_names[0]],
-        )
-        self.assertIs(task.infer(prepared_new), task.forward(prepared_old))
-        result_new = task.postprocess(raw, prepared_new.context)
-        result_old = task.post_process(raw, prepared_old.context)
-        self.assertEqual(result_new, result_old)
+            self.assertTrue(callable(getattr(model, name, None)), name)
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(model, name), name)
+
+    def test_cli_reexports_manifest_selection(self):
+        from samples.vision.fcos.runtime.python import cli, spec
+
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
+        self.assertIs(cli.list_available_assets, spec.list_available_assets)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, raw = self.task()
@@ -687,22 +684,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
         self.assertEqual(len(calls), 1)
         self.assertEqual(result.boxes.shape[1], 4)
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, raw = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        image = np.zeros((300, 500, 3), dtype=np.uint8)
-        prepared = task.pre_process(image)
-        task.post_process(task.forward(prepared), prepared.context)
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
 
     def test_predict_equals_canonical_manual_composition_and_single_call(self):
         task, raw = self.task()

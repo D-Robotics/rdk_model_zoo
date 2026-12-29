@@ -56,24 +56,24 @@ class UNetTests(unittest.TestCase):
         expected[:area]=planar[:area]
         expected[area::2]=planar[area:area+area//4]
         expected[area+1::2]=planar[area+area//4:]
-        t,_=task();prepared=t.pre_process(image)
+        t,_=task();prepared=t.preprocess(image)
         np.testing.assert_array_equal(prepared.tensors['images'].reshape(-1),expected)
         self.assertEqual(prepared.tensors['images'].shape,(1,768,512,1))
 
     def test_predict_explicit_stages_both_layouts(self):
         for layout in ['nchw','nhwc']:
             t,raw=task(layout); image=np.zeros((11,23,3),np.uint8)
-            prepared=t.pre_process(image)
-            np.testing.assert_array_equal(t.forward(prepared.tensors),raw)
-            np.testing.assert_array_equal(t.predict(image),t.post_process(raw))
+            prepared=t.preprocess(image)
+            np.testing.assert_array_equal(t.infer(prepared.tensors),raw)
+            np.testing.assert_array_equal(t.predict(image),t.postprocess(raw))
             self.assertEqual(t.predict(image).shape,(512,512))
             self.assertEqual(t.predict(image).dtype,np.uint8)
             self.assertTrue(np.all(t.predict(image)==3))
 
     def test_per_call_context_not_overwritten(self):
-        t,_=task();a=t.pre_process(np.zeros((11,23,3),np.uint8))
-        b=t.pre_process(np.zeros((29,13,3),np.uint8))
-        c=t.pre_process(np.zeros((11,23,3),np.uint8))
+        t,_=task();a=t.preprocess(np.zeros((11,23,3),np.uint8))
+        b=t.preprocess(np.zeros((29,13,3),np.uint8))
+        c=t.preprocess(np.zeros((11,23,3),np.uint8))
         self.assertEqual(a.context,c.context);self.assertNotEqual(a.context,b.context)
         with self.assertRaises(dataclasses.FrozenInstanceError): a.context.original_height=99
 
@@ -81,20 +81,20 @@ class UNetTests(unittest.TestCase):
         scales=np.ones(21,np.float32); scales[2]=10
         q=types.SimpleNamespace(quant_type='SCALE',scale=scales,zero_point=np.array([0]),axis=1)
         t,raw=task(dtype='int16',quant=q);raw[:,2]=2
-        np.testing.assert_array_equal(t.forward(t.pre_process(np.zeros((4,6,3),np.uint8)).tensors),raw)
-        self.assertTrue(np.all(t.post_process(raw)==2))
+        np.testing.assert_array_equal(t.infer(t.preprocess(np.zeros((4,6,3),np.uint8)).tensors),raw)
+        self.assertTrue(np.all(t.postprocess(raw)==2))
 
     def test_f32_vestigial_descriptor_is_not_applied(self):
         q=types.SimpleNamespace(quant_type='SCALE',scale=[-1],zero_point=[0],axis=1)
         t,raw=task(quant=q)
-        self.assertTrue(np.all(t.post_process(raw)==3))
+        self.assertTrue(np.all(t.postprocess(raw)==3))
 
     def test_bad_inputs_and_outputs(self):
         t,_=task()
         for value in [None,np.empty((0,2,3),np.uint8),np.zeros((5,4,3),np.float32),np.zeros((5,4),np.uint8)]:
-            with self.assertRaises(ValueError):t.pre_process(value)
+            with self.assertRaises(ValueError):t.preprocess(value)
         for value in [np.zeros((1,21,511,512),np.float32),np.zeros((1,21,512,512),np.int16),np.full((1,21,512,512),np.nan,np.float32)]:
-            with self.assertRaises(ValueError):t.post_process(value)
+            with self.assertRaises(ValueError):t.postprocess(value)
 
     def test_all_five_assets_and_variant_mismatch(self):
         from samples.vision.unet.runtime.python.cli import resolve_selection, list_available_assets
@@ -124,15 +124,19 @@ class UNetTests(unittest.TestCase):
 
 class ReadableInterfaceTests(unittest.TestCase):
     """Canonical preprocess/infer/postprocess names drive predict."""
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
-        t,raw=task();image=np.zeros((11,23,3),np.uint8)
-        for name in ['preprocess','infer','postprocess','predict']:
-            self.assertTrue(callable(getattr(t,name,None)),name)
-        pn=t.preprocess(image);po=t.pre_process(image)
-        self.assertEqual(pn.context,po.context)
-        np.testing.assert_array_equal(pn.tensors['images'],po.tensors['images'])
-        np.testing.assert_array_equal(t.infer(pn.tensors),t.forward(po.tensors))
-        np.testing.assert_array_equal(t.postprocess(raw),t.post_process(raw))
+    def test_public_stage_names(self):
+        model, _ = task()
+        for name in ("preprocess", "infer", "postprocess", "predict"):
+            self.assertTrue(callable(getattr(model, name, None)), name)
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(model, name), name)
+
+    def test_cli_reexports_manifest_selection(self):
+        from samples.vision.unet.runtime.python import cli, spec
+
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
+        self.assertIs(cli.list_available_assets, spec.list_available_assets)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         t,raw=task();routed=[];calls=[]
@@ -150,17 +154,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed,['preprocess','postprocess'])
         self.assertEqual(len(calls),1)
         self.assertEqual(mask.shape,(512,512))
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        t,raw=task();routed=[]
-        for canonical in ['preprocess','infer','postprocess']:
-            attr=getattr(t,canonical)
-            def spy(*args,_a=attr,_c=canonical,**kw):
-                routed.append(_c);return _a(*args,**kw)
-            setattr(t,canonical,spy)
-        image=np.zeros((11,23,3),np.uint8)
-        t.post_process(t.forward(t.pre_process(image).tensors))
-        self.assertEqual(routed,['preprocess','infer','postprocess'])
 
     def test_predict_equals_canonical_manual_composition(self):
         t,raw=task()
@@ -228,8 +221,8 @@ class SourceAndDocsTests(unittest.TestCase):
         old.output_quant=types.SimpleNamespace(quant_type=types.SimpleNamespace(name='NONE'))
         t,raw=task()
         image=cv2.imread(str(ROOT/'samples/vision/unet/test_data/2007_000033.jpg'))
-        np.testing.assert_array_equal(old.pre_process(image)['unet']['images'],t.pre_process(image).tensors['images'])
-        np.testing.assert_array_equal(old.post_process({'unet':{'logits':raw}}),t.post_process(raw))
+        np.testing.assert_array_equal(old.pre_process(image)['unet']['images'],t.preprocess(image).tensors['images'])
+        np.testing.assert_array_equal(old.post_process({'unet':{'logits':raw}}),t.postprocess(raw))
 
     def test_runtime_readme_examples_with_real_runner_fixture(self):
         import re

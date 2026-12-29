@@ -5,8 +5,7 @@
 ``fcos.py`` owns the model end to end: the observed-metadata tensor binding
 (all fifteen FCOS outputs resolved by exact shape family), the lazy X5
 runtime adapter, and the ``FCOSTask`` stages (``preprocess`` → ``infer`` →
-``postprocess`` → ``predict``). Published asset identity/selection and
-rendering live in ``cli.py``.
+``postprocess`` → ``predict``). Manifest selection lives in ``spec.py`` and rendering in ``cli.py``.
 """
 
 from __future__ import annotations
@@ -21,11 +20,11 @@ import numpy as np
 from utils.py_utils.image import bgr_to_nv12_planes
 from utils.py_utils.quantization import apply_output_transform
 from utils.py_utils.runtime_meta import RuntimeMetadata, canonicalise_dtype
-from samples.vision.fcos.runtime.python.cli import (
+from .spec import (
     BindingError,
     FCOSContract,
     ModelSelection,
-    _records,
+    list_available_assets,
 )
 
 # ======================================================================
@@ -135,7 +134,7 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
     source shape family for each stride and channel count; every output keeps
     its runtime quantization descriptor for post-processing.
     """
-    records = {record.asset_id: record for record in _records()}
+    records = {record.asset_id: record for record in list_available_assets()}
     if selection.asset_id not in records or records[selection.asset_id].variant != selection.variant:
         raise BindingError("Selection does not match a current FCOS manifest asset.")
     facts = metadata if isinstance(metadata, RuntimeMetadata) else RuntimeMetadata.from_mapping(metadata)
@@ -205,6 +204,17 @@ class RuntimeModelRunner:
     """Load the board SDK only after an execution call requests it."""
 
     def __init__(self, selection: ModelSelection, *, runtime_factory: Callable[[str], Any] | None = None, runtime: Any = None):
+        """Configure lazy binding for the fifteen X5 FCOS output tensors.
+
+        Args:
+            selection: Manifest entry, target and local model path.
+            runtime: Optional runtime instance to use directly.
+            runtime_factory: Optional callable taking the model path string
+                when no runtime instance is supplied.
+
+        Returns:
+            None.
+        """
         self.selection = selection
         self._factory = runtime_factory
         self._runtime = runtime
@@ -385,13 +395,32 @@ class FCOSTask:
     original-image ``xyxy`` pixels, float32 ``scores (N,)``, and int32
     ``class_ids (N,)``.  ``ValueError`` identifies invalid input, metadata, or
     quantization contracts before model math is attempted.  ``predict``
-    composes ``preprocess`` → ``infer`` → ``postprocess``; the established
-    ``pre_process``/``forward``/``post_process`` names stay thin aliases.
+    composes ``preprocess`` → ``infer`` → ``postprocess``.
     """
 
     def __init__(self, selection=None, *, runner=None, binding=None, runtime_factory=None,
                  conf_thres: float | None = None, iou_thres: float | None = None,
                  resize_type: int | None = None):
+        """Bind an FCOS variant and configure decoding for repeated predictions.
+
+        Args:
+            selection: Manifest selection required when creating a runner.
+            runner: Optional callable accepting a packed input mapping.
+            binding: Validated tensor metadata, required if an injected
+                runner does not expose its own binding.
+            runtime_factory: Optional model path loader for the default runner.
+            conf_thres: Minimum detection confidence in [0, 1].
+            iou_thres: IoU threshold for non-maximum suppression in [0, 1].
+            resize_type: Direct resize (0), letterbox (1), or the variant default.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: A selection is missing or the runner is not callable.
+            ValueError: Invalid binding, model metadata or thresholds.
+            RuntimeError: The selected board runtime cannot load the model.
+        """
         if runner is None:
             if not isinstance(selection, ModelSelection):
                 raise TypeError("Pass a ModelSelection from resolve_selection, or inject runner=/binding=.")
@@ -421,11 +450,35 @@ class FCOSTask:
     # ------------------------------------------------------------------
 
     def preprocess(self, image: np.ndarray) -> PreparedInput:
-        """Produce packed NV12 tensors and a frozen per-call geometry context."""
+        """Pack an image for inference and record the realized resize geometry.
+
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            PreparedInput with a flat contiguous uint8 NV12 tensor of
+            3 * input_height * input_width / 2 bytes and an ImageContext.
+
+        Raises:
+            ValueError: Invalid pixels, resize mode or letterbox dimensions.
+        """
         return prepare(image, self.binding, resize_type=self.resize_type)
 
     def infer(self, prepared: PreparedInput | Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
-        """Invoke the runner and validate raw tensors without decoding them."""
+        """Run one inference and validate the raw output mapping.
+
+        Args:
+            prepared: PreparedInput or its mapping of input name to packed
+                uint8 NV12 bytes.
+
+        Returns:
+            Fifteen native-dtype NHWC arrays keyed by runtime name. Each
+            stride has 80 class, four box and one centerness channel.
+
+        Raises:
+            ValueError: The tensor mapping violates the bound contract.
+            RuntimeError: The SDK cannot execute the model.
+        """
         tensors = prepared.tensors if isinstance(prepared, PreparedInput) else prepared
         outputs = self.runner(tensors)
         if isinstance(outputs, Mapping) and self.binding.model_name in outputs and isinstance(outputs[self.binding.model_name], Mapping):
@@ -435,7 +488,19 @@ class FCOSTask:
         return self.binding.validate_outputs(outputs)
 
     def postprocess(self, outputs: Mapping[str, np.ndarray], context: ImageContext) -> DetectionResult:
-        """Dequantize, decode FCOS heads, apply source NMS, and restore pixels."""
+        """Dequantize the heads, decode boxes and suppress overlapping detections.
+
+        Args:
+            outputs: Raw class, box and centerness tensors from infer.
+            context: Resize dimensions and padding for this same image.
+
+        Returns:
+            DetectionResult with float32 (N, 4) xyxy boxes in original-image
+            pixels, float32 (N,) scores and int32 (N,) class IDs.
+
+        Raises:
+            ValueError: Invalid geometry, tensor metadata or quantization.
+        """
         _validate_context(context, self.binding)
         raw = self.binding.validate_outputs(outputs)
         transformed = apply_output_transform("dequant", raw, self.binding.output_quants)
@@ -490,26 +555,21 @@ class FCOSTask:
         return DetectionResult(boxes.astype(np.float32, copy=True), scores[keep].astype(np.float32, copy=True), class_ids[keep].astype(np.int32, copy=True))
 
     def predict(self, image: np.ndarray) -> DetectionResult:
-        """Run exactly ``preprocess → infer → postprocess`` for one image."""
+        """Run all three stages using the geometry of one image.
+
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            DetectionResult with float32 (N, 4) xyxy boxes in input-image
+            pixels, float32 (N,) scores and int32 (N,) class IDs.
+
+        Raises:
+            ValueError: Invalid pixels, tensor contract or resize geometry.
+            RuntimeError: The SDK cannot execute the model.
+        """
         prepared = self.preprocess(image)
         return self.postprocess(self.infer(prepared), prepared.context)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image)
-
-    def forward(self, prepared: PreparedInput | Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(prepared)
-
-    def post_process(self, outputs: Mapping[str, np.ndarray], context: ImageContext) -> DetectionResult:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs, context)
 
     def __call__(self, image: np.ndarray) -> DetectionResult:
         """Delegate to :meth:`predict`."""
@@ -536,7 +596,7 @@ def _empty_result() -> DetectionResult:
 def _validate_context(context: ImageContext, binding) -> None:
     """Reject externally supplied contexts that cannot describe this binding."""
     if not isinstance(context, ImageContext):
-        raise ValueError("FCOS post_process requires an ImageContext from pre_process.")
+        raise ValueError("FCOS postprocess requires an ImageContext from preprocess.")
     if len(context.original_shape) != 2 or any(type(value) is not int or value <= 0 for value in context.original_shape):
         raise ValueError(f"Invalid original image shape {context.original_shape!r}.")
     if tuple(context.input_shape) != (binding.input_height, binding.input_width):

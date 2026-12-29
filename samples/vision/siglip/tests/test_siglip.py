@@ -121,7 +121,7 @@ class TaskTests(unittest.TestCase):
             saved=[]
             for shape in ((31,59,3),(92,33,3),(31,59,3)):
                 image=rng.integers(0,256,shape,dtype=np.uint8)
-                got=task.pre_process(image)
+                got=task.preprocess(image)
                 expected=legacy.pre_process(image)['pooler_output']['_input_0']
                 np.testing.assert_array_equal(got.tensors['_input_0'],expected)
                 self.assertEqual(got.context.original_shape,shape[:2]);saved.append(got)
@@ -133,16 +133,16 @@ class TaskTests(unittest.TestCase):
             for s in SUBMODELS:
                 task,raw=self.task(v,s)
                 image=np.zeros((32,81,3),dtype=np.uint8)
-                self.assertIs(task.forward(task.pre_process(image).tensors),raw)
-                actual=task.post_process(raw)
+                self.assertIs(task.infer(task.preprocess(image).tensors),raw)
+                actual=task.postprocess(raw)
                 np.testing.assert_array_equal(actual,raw['_output_0'])
                 self.assertFalse(np.shares_memory(actual,raw['_output_0']))
-                np.testing.assert_array_equal(task.predict(image),task.post_process(task.forward(task.pre_process(image).tensors)))
+                np.testing.assert_array_equal(task.predict(image),task.postprocess(task.infer(task.preprocess(image).tensors)))
 
     def test_integer_outputs_remain_native_no_unrequested_softmax_or_dequant(self):
         task,raw=self.task(dtype='I16')
         raw['_output_0'][0,0,:3]=[10,-20,30]
-        out=task.post_process(raw)
+        out=task.postprocess(raw)
         self.assertEqual(out.dtype,np.int16)
         np.testing.assert_array_equal(out,raw['_output_0'])
 
@@ -153,16 +153,16 @@ class TaskTests(unittest.TestCase):
                 legacy=self.source.SigLIP.__new__(self.source.SigLIP)
                 legacy.cfg=self.source.SigLIPConfig('not-loaded',224,s)
                 expected=legacy.post_process({s:raw})
-                actual=task.post_process(raw)
+                actual=task.postprocess(raw)
                 self.assertEqual(actual.dtype,expected.dtype)
                 np.testing.assert_array_equal(actual,expected)
 
     def test_bad_inputs_output_nonfinite_shape_and_dtype_rejected(self):
         task,raw=self.task()
         for image in (np.zeros((0,10,3),np.uint8),np.zeros((10,10),np.uint8),np.zeros((10,10,3),np.float32)):
-            with self.assertRaises(ValueError):task.pre_process(image)
+            with self.assertRaises(ValueError):task.preprocess(image)
         for bad in (np.full((1,1,768),np.nan,np.float32),np.zeros((1,768),np.float32),np.zeros((1,1,768),np.int16)):
-            with self.assertRaises(ValueError):task.post_process({'_output_0':bad})
+            with self.assertRaises(ValueError):task.postprocess({'_output_0':bad})
 
 
 class ReadmeTests(unittest.TestCase):

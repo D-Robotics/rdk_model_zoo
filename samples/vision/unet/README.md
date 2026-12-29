@@ -114,38 +114,7 @@ checkpoint, an ONNX model, or an X5 BIN. See
 
 ## Reference Results
 
-The following results were measured on all 1,449 Pascal VOC validation samples
-using the ResNet18 checkpoint that validated the deployment pipeline; the
-numbers describe that checkpoint and do not represent the other backbones. The
-published ResNet18 model downloads and produces its mask and overlay on RDK X5;
-board accuracy and pure BPU performance are measured with the [evaluator](evaluator/README.md)
-on the target.
-
-| Backend | mIoU | Pixel Accuracy |
-| --- | ---: | ---: |
-| PyTorch FP32 | 0.619695 | 0.911532 |
-| ONNX Runtime FP32 | 0.619694 | 0.911532 |
-| RDK X5 PTQ | 0.617198 | 0.910332 |
-
-On RDK X5, `hrt_model_exec` measured 52.72 ms average latency and 18.96 FPS
-with one thread, 200 frames, and a real packed NV12 input. End-to-end Python
-latency also includes image decoding, preprocessing, output transfer, and
-post-processing.
-
-### ResNet34/50/101/152 Release Results
-
-The four additional variants use the same complete 1,449-image validation set. PTQ cosine compares quantized outputs with the float reference using `bayes-e` compilation.
-
-| Backbone | PyTorch FP32 mIoU | Pixel Accuracy | PTQ Output Cosine | Board Runtime |
-| --- | ---: | ---: | ---: | --- |
-| ResNet34 | 0.689319 | 0.930947 | 0.998328 | Pending |
-| ResNet50 | 0.683826 | 0.928404 | 0.995292 | Pending |
-| ResNet101 | 0.709437 | 0.935887 | 0.996384 | Pending |
-| ResNet152 | 0.740002 | 0.942805 | 0.996070 | Pending |
-
-ResNet50 improved over the upstream checkpoint's 0.661483 mIoU but did not
-exceed the ResNet34 result. Download URLs and SHA256 values for the complete
-family are listed in the [model guide](./model/README.md).
+ResNet18 reached 0.617198 mIoU on all 1,449 Pascal VOC validation images with RDK X5 PTQ. See [backbone results and timing conditions](evaluator/README.md#reference-results).
 
 <a id="license"></a>
 ## License

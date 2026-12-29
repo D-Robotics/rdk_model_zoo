@@ -14,13 +14,14 @@ Extract image embeddings from a selected SigLIP submodel.
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, model previews and result output
+├── spec.py  # Manifest selection and target support
 ├── embedding.py  # Model initialization and inference stages
 ├── main.py  # CLI entry: construct model and call predict
 └── run.sh  # Run the sample
 ```
 
-Start with [main.py](main.py): it constructs `SigLIPEmbedder` and calls `predict`. [embedding.py](embedding.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `SigLIPEmbedder` and calls `predict`. [embedding.py](embedding.py) contains model initialization and inference stages; [spec.py](spec.py) resolves manifest entries and [cli.py](cli.py) handles arguments and output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
@@ -100,7 +101,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from samples.vision.siglip.runtime.python.cli import resolve_selection
+from samples.vision.siglip.runtime.python.spec import resolve_selection
 from samples.vision.siglip.runtime.python.embedding import SigLIPEmbedder
 
 repo = Path.cwd()

@@ -3,7 +3,7 @@
 """UNet segmentation entry.
 
 Parse arguments, build the segmenter, call ``predict``, and write the result.
-``cli.py`` holds options, model selection, and file output.
+``cli.py`` holds options, model previews, and file output.
 ``unet.py`` holds preprocess, infer, and postprocess.
 ``--list-models`` and ``--dry-run`` do not load the board SDK.
 """

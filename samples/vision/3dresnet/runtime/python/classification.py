@@ -6,8 +6,7 @@
 ``R3D18Classifier`` owns the fixed five-dimensional S100 contract end to end:
 construction loads the model through the sample's lazy runner, and each
 ``predict`` call runs preprocess -> infer -> postprocess visible in this
-file. Catalog selection, reporting, and Kinetics label decoding live in
-``cli.py``.
+file. Manifest selection lives in ``spec.py``. The CLI handles reports and labels.
 """
 
 from __future__ import annotations
@@ -23,8 +22,7 @@ from utils.py_utils.cls_binding import score_vector_shape
 from utils.py_utils.model_runner import _default_runtime_factory
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata, canonicalise_dtype
 
-INPUT_SHAPE = (1, 3, 16, 112, 112)
-CLASS_COUNT = 400
+from .spec import ASSET_ID, CLASS_COUNT, INPUT_SHAPE, resolve_selection
 
 
 @dataclass(frozen=True)
@@ -69,14 +67,10 @@ def bind_model(selection, metadata: RuntimeMetadata | Mapping[str, Any]) -> Mode
         MetadataMismatchError: Tensor names, shapes, or dtypes violate the
             contract.
     """
-    import importlib
-
-    # ``3dresnet`` starts with a digit: package imports go through importlib.
-    _cli = importlib.import_module("samples.vision.3dresnet.runtime.python.cli")
-
-    if selection.asset.reference != _cli.ASSET_ID or selection.target != "s100":
+    if selection.asset.reference != ASSET_ID or selection.target != "s100":
         raise ValueError("3DResNet binding received an unpublished selection.")
-    published = _cli.resolve_selection(
+    # Recheck caller-built selections before accepting their tensor metadata.
+    published = resolve_selection(
         selection.target,
         asset_id=selection.asset.reference,
         model_path=selection.model_path,
@@ -128,6 +122,14 @@ class RuntimeModelRunner:
         runtime: Any = None,
         runtime_factory: Callable[[str], Any] | None = None,
     ) -> None:
+        """Configure lazy binding for the S100 R3D-18 clip classifier.
+
+        Args:
+            selection: Manifest entry, target and local model path.
+            runtime: Optional runtime instance to use directly.
+            runtime_factory: Optional callable taking the model path string
+                when no runtime instance is supplied.
+        """
         self.selection = selection
         self._runtime = runtime
         self._runtime_factory = runtime_factory
@@ -197,6 +199,7 @@ class RuntimeModelRunner:
         outputs = self.runtime.run({binding.model_name: dict(tensors)})
         if not isinstance(outputs, Mapping):
             raise MetadataMismatchError("Runtime returned a non-mapping output.")
+        # SDK versions can return the score mapping nested under the model name.
         flat = outputs.get(binding.model_name, outputs)
         if not isinstance(flat, Mapping) or set(flat) != {binding.output_name}:
             raise MetadataMismatchError("Runtime output must contain exactly the bound score tensor.")
@@ -260,6 +263,7 @@ def prepare_clip(clip: np.ndarray, binding: ModelBinding) -> PreparedInput:
         raise ValueError(f"Expected input shape {INPUT_SHAPE}, got {clip.shape}.")
     if not np.issubdtype(clip.dtype, np.number):
         raise ValueError(f"Video clip must be numeric, got {clip.dtype}.")
+    # Copy even a contiguous F32 clip so later caller edits cannot change this input.
     tensor = np.ascontiguousarray(clip.astype(np.float32, copy=True))
     if not np.isfinite(tensor).all():
         raise ValueError("Video clip contains NaN or infinity.")
@@ -295,7 +299,7 @@ class R3D18Classifier:
         """Load the compiled model and validate its classification settings.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             top_k: Number of results in [1, 400]; defaults to 5.
             labels: Optional class-name mapping or sequence.
             runner: Optional injected runner (host-test seam); defaults to
@@ -384,6 +388,7 @@ class R3D18Classifier:
         selected_k = self.top_k if top_k is None else top_k
         if not isinstance(selected_k, (int, np.integer)) or isinstance(selected_k, bool) or not 1 <= int(selected_k) <= CLASS_COUNT:
             raise ValueError(f"top_k must be between 1 and {CLASS_COUNT}.")
+        # The model emits logits, so normalize over all 400 classes before ranking.
         return topk_from_scores(raw, int(selected_k), self.labels, softmax=True)
 
     def predict(self, clip: np.ndarray, *, top_k: int | None = None) -> ClassificationResult:
@@ -419,18 +424,6 @@ class R3D18Classifier:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, clip: np.ndarray) -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(clip)
-
-    def forward(self, prepared: "PreparedInput | Mapping[str, np.ndarray]") -> Mapping[str, np.ndarray]:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(prepared)
-
-    def post_process(self, outputs: Mapping[str, np.ndarray], *, top_k: int | None = None) -> ClassificationResult:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(outputs, top_k=top_k)
 
     def __call__(self, clip: np.ndarray, *, top_k: int | None = None) -> ClassificationResult:
         """Delegate to predict with the same input and error contract."""
