@@ -27,7 +27,6 @@
 #pragma once
 
 #include <cstdint>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -278,7 +277,7 @@ class TaskHandleOwner {
 // Move-only RAII owner for one cached BPU hbDNNTensor buffer.
 class TensorOwner {
  public:
-  TensorOwner() noexcept { std::memset(&tensor_, 0, sizeof(tensor_)); }
+  TensorOwner() noexcept = default;
 
   ~TensorOwner() noexcept { static_cast<void>(release()); }
 
@@ -288,7 +287,7 @@ class TensorOwner {
   TensorOwner(TensorOwner&& other) noexcept
       : tensor_(other.tensor_),
         allocated_(std::exchange(other.allocated_, false)) {
-    std::memset(&other.tensor_, 0, sizeof(other.tensor_));
+    other.tensor_ = hbDNNTensor{};
   }
 
   TensorOwner& operator=(TensorOwner&& other) noexcept {
@@ -296,7 +295,7 @@ class TensorOwner {
       static_cast<void>(release());
       tensor_ = other.tensor_;
       allocated_ = std::exchange(other.allocated_, false);
-      std::memset(&other.tensor_, 0, sizeof(other.tensor_));
+      other.tensor_ = hbDNNTensor{};
     }
     return *this;
   }
@@ -312,7 +311,7 @@ class TensorOwner {
     if (bytes <= 0) {
       return -1;
     }
-    std::memset(&tensor_, 0, sizeof(tensor_));
+    tensor_ = hbDNNTensor{};
     tensor_.properties = properties;
     SysMem* mem = sys_mem(tensor_);
     const int32_t rc = alloc_cached(mem, bytes);
@@ -346,7 +345,7 @@ class TensorOwner {
     allocated_ = false;
     SysMem* mem = sys_mem(tensor_);
     const int32_t rc = free_mem(mem);
-    std::memset(&tensor_, 0, sizeof(tensor_));
+    tensor_ = hbDNNTensor{};
     return rc;
   }
 

@@ -6,16 +6,22 @@
 // Host-only unit tests for utils/c_utils/inc/dnn_raii.hpp across both
 // RDK X5 (TEST_DNN_X5) and RDK S-series UCP (TEST_DNN_UCP) SDK surfaces.
 
-#include <cassert>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
 
+#define EXPECT(cond)                                                          \
+  do {                                                                        \
+    if (!(cond)) {                                                            \
+      throw std::runtime_error("EXPECT failed: " #cond);                      \
+    }                                                                         \
+  } while (0)
+
 // Minimal host-only mock SDK surface (NOT real vendor headers).
 struct hbDNNTensorProperties {
-  int32_t alignedByteSize = 0;
+  int32_t alignedByteSize;
 };
 
 using hbDNNHandle_t = void*;
@@ -55,16 +61,16 @@ void reset() { state() = State{}; }
 
 #if defined(TEST_DNN_X5)
 struct hbSysMem {
-  void* virAddr = nullptr;
+  void* virAddr;
 };
 struct hbDNNTensor {
-  hbSysMem sysMem[4]{};
-  hbDNNTensorProperties properties{};
+  hbSysMem sysMem[4];
+  hbDNNTensorProperties properties;
 };
 using hbPackedDNNHandle_t = void*;
 using hbDNNTaskHandle_t = void*;
 struct hbDNNInferCtrlParam {
-  int32_t bpuCoreId = 0;
+  int32_t bpuCoreId;
 };
 #define HB_DNN_INITIALIZE_INFER_CTRL_PARAM(p) (*(p) = hbDNNInferCtrlParam{})
 
@@ -80,7 +86,7 @@ inline int32_t hbDNNInitializeFromFiles(hbPackedDNNHandle_t* handle,
 }
 
 inline int32_t hbDNNRelease(hbPackedDNNHandle_t handle) {
-  assert(handle != nullptr);
+  EXPECT(handle != nullptr);
   ++mock_sdk::state().release_model_calls;
   return 0;
 }
@@ -99,7 +105,7 @@ inline int32_t hbSysAllocCachedMem(hbSysMem* mem, int32_t size) {
 }
 
 inline int32_t hbSysFlushMem(hbSysMem* mem, int32_t flag) {
-  assert(mem->virAddr != nullptr);
+  EXPECT(mem->virAddr != nullptr);
   auto& s = mock_sdk::state();
   if (flag == HB_SYS_MEM_CACHE_CLEAN) {
     ++s.clean_calls;
@@ -129,14 +135,14 @@ inline int32_t hbDNNInfer(hbDNNTaskHandle_t* task, hbDNNTensor** /*out*/,
 }
 
 inline int32_t hbDNNWaitTaskDone(hbDNNTaskHandle_t task, int32_t /*timeout*/) {
-  assert(task != nullptr);
+  EXPECT(task != nullptr);
   auto& s = mock_sdk::state();
   ++s.wait_calls;
   return s.next_wait_rc;
 }
 
 inline int32_t hbDNNReleaseTask(hbDNNTaskHandle_t task) {
-  assert(task != nullptr);
+  EXPECT(task != nullptr);
   auto& s = mock_sdk::state();
   ++s.release_task_calls;
   return s.next_release_task_rc;
@@ -144,16 +150,16 @@ inline int32_t hbDNNReleaseTask(hbDNNTaskHandle_t task) {
 
 #elif defined(TEST_DNN_UCP)
 struct hbUCPSysMem {
-  void* virAddr = nullptr;
+  void* virAddr;
 };
 struct hbDNNTensor {
-  hbUCPSysMem sysMem{};
-  hbDNNTensorProperties properties{};
+  hbUCPSysMem sysMem;
+  hbDNNTensorProperties properties;
 };
 using hbDNNPackedHandle_t = void*;
 using hbUCPTaskHandle_t = void*;
 struct hbUCPSchedParam {
-  uint64_t backend = 0;
+  uint64_t backend;
 };
 #define HB_UCP_INITIALIZE_SCHED_PARAM(p) (*(p) = hbUCPSchedParam{})
 constexpr uint64_t HB_UCP_BPU_CORE_ANY = 1ULL << 7;
@@ -170,7 +176,7 @@ inline int32_t hbDNNInitializeFromFiles(hbDNNPackedHandle_t* handle,
 }
 
 inline int32_t hbDNNRelease(hbDNNPackedHandle_t handle) {
-  assert(handle != nullptr);
+  EXPECT(handle != nullptr);
   ++mock_sdk::state().release_model_calls;
   return 0;
 }
@@ -189,7 +195,7 @@ inline int32_t hbUCPMallocCached(hbUCPSysMem* mem, int32_t size, int /*flags*/) 
 }
 
 inline int32_t hbUCPMemFlush(hbUCPSysMem* mem, int32_t flag) {
-  assert(mem->virAddr != nullptr);
+  EXPECT(mem->virAddr != nullptr);
   auto& s = mock_sdk::state();
   if (flag == HB_SYS_MEM_CACHE_CLEAN) {
     ++s.clean_calls;
@@ -218,20 +224,20 @@ inline int32_t hbDNNInferV2(hbUCPTaskHandle_t* task, hbDNNTensor* /*out*/,
 }
 
 inline int32_t hbUCPSubmitTask(hbUCPTaskHandle_t task, hbUCPSchedParam* /*s*/) {
-  assert(task != nullptr);
+  EXPECT(task != nullptr);
   ++mock_sdk::state().submit_calls;
   return 0;
 }
 
 inline int32_t hbUCPWaitTaskDone(hbUCPTaskHandle_t task, int32_t /*timeout*/) {
-  assert(task != nullptr);
+  EXPECT(task != nullptr);
   auto& s = mock_sdk::state();
   ++s.wait_calls;
   return s.next_wait_rc;
 }
 
 inline int32_t hbUCPReleaseTask(hbUCPTaskHandle_t task) {
-  assert(task != nullptr);
+  EXPECT(task != nullptr);
   auto& s = mock_sdk::state();
   ++s.release_task_calls;
   return s.next_release_task_rc;
@@ -249,31 +255,31 @@ int main() {
   {
     rdk::dnn::PackedModelOwner owner;
     owner.init_from_file("demo.bin");
-    assert(owner);
+    EXPECT(owner);
     rdk::dnn::PackedModelOwner moved(std::move(owner));
-    assert(!owner);
-    assert(moved);
+    EXPECT(!owner);
+    EXPECT(moved);
   }
-  assert(mock_sdk::state().init_calls == 1);
-  assert(mock_sdk::state().release_model_calls == 1);
+  EXPECT(mock_sdk::state().init_calls == 1);
+  EXPECT(mock_sdk::state().release_model_calls == 1);
 
   // 2. TensorOwner allocation, cache clean/invalidate, move, and partial-error unwinding.
   mock_sdk::reset();
   {
     rdk::dnn::TensorOwner tensor;
     hbDNNTensorProperties props{64};
-    assert(tensor.allocate(props) == 0);
-    assert(tensor.allocated() && tensor.vir_addr() != nullptr);
-    assert(tensor.flush_clean() == 0);
-    assert(tensor.flush_invalidate() == 0);
+    EXPECT(tensor.allocate(props) == 0);
+    EXPECT(tensor.allocated() && tensor.vir_addr() != nullptr);
+    EXPECT(tensor.flush_clean() == 0);
+    EXPECT(tensor.flush_invalidate() == 0);
     rdk::dnn::TensorOwner moved = std::move(tensor);
-    assert(!tensor.allocated());
-    assert(moved.allocated());
+    EXPECT(!tensor.allocated());
+    EXPECT(moved.allocated());
   }
-  assert(mock_sdk::state().alloc_calls == 1);
-  assert(mock_sdk::state().clean_calls == 1);
-  assert(mock_sdk::state().invalidate_calls == 1);
-  assert(mock_sdk::state().free_calls == 1);
+  EXPECT(mock_sdk::state().alloc_calls == 1);
+  EXPECT(mock_sdk::state().clean_calls == 1);
+  EXPECT(mock_sdk::state().invalidate_calls == 1);
+  EXPECT(mock_sdk::state().free_calls == 1);
 
   mock_sdk::reset();
   mock_sdk::state().next_alloc_rc = -7;
@@ -281,33 +287,33 @@ int main() {
   {
     rdk::dnn::TensorOwner tensor;
     hbDNNTensorProperties props{32};
-    assert(tensor.allocate(props) == -7);
-    assert(tensor.allocated());
+    EXPECT(tensor.allocate(props) == -7);
+    EXPECT(tensor.allocated());
   }
-  assert(mock_sdk::state().free_calls == 1);
+  EXPECT(mock_sdk::state().free_calls == 1);
 
   // 3. infer_sync normal path and non-swallowed release failure.
   mock_sdk::reset();
   hbDNNTensor in{};
   hbDNNTensor out{};
   hbDNNHandle_t model = reinterpret_cast<void*>(0x3003);
-  assert(rdk::dnn::infer_sync(&out, &in, model) == 0);
-  assert(mock_sdk::state().infer_calls == 1);
-  assert(mock_sdk::state().wait_calls == 1);
-  assert(mock_sdk::state().release_task_calls == 1);
+  EXPECT(rdk::dnn::infer_sync(&out, &in, model) == 0);
+  EXPECT(mock_sdk::state().infer_calls == 1);
+  EXPECT(mock_sdk::state().wait_calls == 1);
+  EXPECT(mock_sdk::state().release_task_calls == 1);
 
   // Release error must be surfaced when submit+wait succeeded.
   mock_sdk::reset();
   mock_sdk::state().next_release_task_rc = -42;
-  assert(rdk::dnn::infer_sync(&out, &in, model) == -42);
-  assert(mock_sdk::state().release_task_calls == 1);
+  EXPECT(rdk::dnn::infer_sync(&out, &in, model) == -42);
+  EXPECT(mock_sdk::state().release_task_calls == 1);
 
   // Wait failure takes precedence while still releasing the task handle.
   mock_sdk::reset();
   mock_sdk::state().next_wait_rc = -11;
   mock_sdk::state().next_release_task_rc = -42;
-  assert(rdk::dnn::infer_sync(&out, &in, model) == -11);
-  assert(mock_sdk::state().release_task_calls == 1);
+  EXPECT(rdk::dnn::infer_sync(&out, &in, model) == -11);
+  EXPECT(mock_sdk::state().release_task_calls == 1);
 
   // 4. TaskHandleOwner exception unwinding releases handle automatically.
   mock_sdk::reset();
@@ -316,7 +322,7 @@ int main() {
     throw std::runtime_error("boom");
   } catch (const std::runtime_error&) {
   }
-  assert(mock_sdk::state().release_task_calls == 1);
+  EXPECT(mock_sdk::state().release_task_calls == 1);
 
   std::cout << "test_dnn_raii passed\n";
   return 0;
