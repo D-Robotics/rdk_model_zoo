@@ -1,7 +1,9 @@
 [English](README.md) | 简体中文
 
+# HobotMot Python 运行时
+
 <a id="overview"></a>
-## Python 运行时
+## 概述
 
 使用 `HobotMotTracker` 接收检测框并生成轨迹 ID，也可用命令行回放 JSONL 文件。
 Python 通过 `native.py` 调用 C++ 构建生成的 `libhobot_mot_capi.so`。

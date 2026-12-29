@@ -1,7 +1,9 @@
 [English](README.md) | 简体中文
 
+# HobotMot（IOU 2.0）多目标跟踪器
+
 <a id="overview"></a>
-## HobotMot（IOU 2.0）多目标跟踪器
+## 算法与来源
 
 HobotMot 是 D-Robotics 的 CPU 多目标跟踪器。逐帧输入检测框、置信度和类别，
 即可得到目标的轨迹 ID，并获知哪些目标已经离开画面。可将 YOLO 等检测器的输出转换为本示例的输入格式后接入。
@@ -20,6 +22,7 @@ hobot_mot/
 ├── model/               # 固定版本上游源码准备 + 跟踪器配置
 ├── runtime/python/      # Python 回放 CLI 与 HobotMotTracker 模型类
 ├── runtime/cpp/         # C++ 跟踪器、C ABI 绑定与回放可执行程序
+├── evaluator/           # CPU 吞吐测速与 Python/C++ 一致性评估
 └── test_data/           # 72 帧检测框示例
 ```
 
@@ -73,12 +76,12 @@ frame 10 ts 1400:
 frame 70 ts 3800: [cls 0 id 1 (380,100,440,260) score 0.95 valid] [cls 0 id 2 (400,300,460,460) score 0.92 valid] [removed cls 1 id 1]
 ```
 
-输出解读：每个输入检测对应一行（顺序不变），行走的人保持 `id 1`，静止的
-人保持 `id 2`；第 10 帧为空输入（无输出行，轨迹老化）；第 12–14 帧的低分
-干扰框保持 `id -1 invalid`（低于 `min_score`）；第 19 帧后离开的汽车在消失
-窗口（`vanish_frame_count * time_gap` = 50 × 40 ms）到期时被报告一次
-`[removed cls 1 id 1]`。传入 `--output results.json` 可同时写出完整结果
-JSON（格式见 [runtime/cpp/README_cn.md](runtime/cpp/README_cn.md)）。
+输出解读：
+
+- 每个输入检测对应一行且顺序不变：行走的人保持 `id 1`，静止的人保持 `id 2`。
+- 第 10 帧为空输入（无输出行，已有轨迹老化）；第 12–14 帧的低分干扰框低于 `min_score`，保持 `id -1 invalid`。
+- 第 19 帧后离开的汽车在消失窗口（`vanish_frame_count * time_gap` = 50 × 40 ms）到期时报告一次 `[removed cls 1 id 1]`。
+- 传入 `--output results.json` 可写出完整结果 JSON（格式见 [runtime/cpp/README_cn.md](runtime/cpp/README_cn.md)）。
 
 <a id="entry-points"></a>
 ## 入口索引
@@ -88,6 +91,7 @@ JSON（格式见 [runtime/cpp/README_cn.md](runtime/cpp/README_cn.md)）。
 | [model/download.py](model/download.py) | 拉取并校验固定版本上游源码（见 [model/README_cn.md](model/README_cn.md)） |
 | [runtime/python/main.py](runtime/python/main.py) | Python 回放 CLI 与 `HobotMotTracker` 类（见 [runtime/python/README_cn.md](runtime/python/README_cn.md)） |
 | [runtime/cpp/run.sh](runtime/cpp/run.sh) | 运行 C++ 回放程序（见 [runtime/cpp/README_cn.md](runtime/cpp/README_cn.md)） |
+| [evaluator/README_cn.md](evaluator/README_cn.md) | CPU 延迟测速与 Python/C++ 输出一致性评估 |
 
 <a id="license"></a>
 ## 许可
