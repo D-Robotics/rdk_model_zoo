@@ -80,8 +80,43 @@ RULE_LINKS = "R-README-LINKS"
 RULE_CLI = "R-CLI-DEFAULTS"
 RULE_I18N = "R-I18N-PARAMS"
 RULE_PURITY = "R-STAGE-PURITY"
+RULE_DIR_EVALUATOR = "R-DIR-EVALUATOR"
+RULE_README_STYLE = "R-README-STYLE"
+RULE_CODE_DOCSTRING = "R-CODE-DOCSTRING"
+RULE_CODE_COMMENTS = "R-CODE-COMMENTS"
 RULE_EXEMPTION = "R-EXEMPTION"
 RULE_SCOPE = "R-SCOPE"
+
+# Golden rule-set thresholds (docs/sample-standards/readme-contract.md,
+# runtime-code.md §8, cpp-runtime-code.md §7).
+MAX_PARAGRAPH_ZH = 220
+MAX_PARAGRAPH_EN = 600
+MIN_COMMENT_CHECK_LINES = 60
+BENCHMARK_HEADER_TOKENS = (
+    "fps", "latency", "延迟", "miou", "map", "top-1", "hrt",
+    "温度", "mhz", "max_abs_diff", "throughput", "吞吐",
+)
+DISALLOWED_README_PHRASES = (
+    "host-verified",
+    "board-verified",
+    "export-verified",
+    "not-run",
+    "新增转换已隔离",
+    "已转换，未板测",
+    "差异像素均为 0",
+    "不代表视频流水线吞吐",
+    "不代表数据集精度",
+    "本仓库没有它们的延迟记录",
+    "写作意图",
+    "审计过程",
+    "均不受支持，下载脚本",
+    "does not represent video-pipeline throughput",
+    "nor dataset accuracy",
+    "explicitly rejected by both the download",
+    "not yet board-tested",
+)
+ORDERED_LIST_RE = re.compile(r"^\d+[.)]\s+")
+MD_LINK_LABEL_RE = re.compile(r"!?\[([^\]]*)\]\([^)]+\)")
 
 # Levels: (directory, template stem, required pairing)
 README_LEVELS: tuple[tuple[str, str], ...] = (
@@ -726,12 +761,222 @@ def check_stage_purity(report: SampleReport, sample_dir: Path) -> None:
                 "boundary, not model stages")
 
 
+def check_vision_evaluator_dir(report: SampleReport, sample_dir: Path) -> None:
+    """R-DIR-EVALUATOR: every vision sample must provide evaluator/ READMEs."""
+
+    if sample_dir.parent.name != "vision":
+        return
+    eval_dir = sample_dir / "evaluator"
+    if not eval_dir.is_dir():
+        report.add(
+            RULE_DIR_EVALUATOR, sample_dir, 0,
+            "vision sample missing required evaluator/ directory "
+            "(move performance/accuracy benchmarks into evaluator/README*.md)")
+        return
+    for name in ("README.md", "README_cn.md"):
+        if not (eval_dir / name).is_file():
+            report.add(
+                RULE_DIR_EVALUATOR, eval_dir, 1,
+                f"evaluator/{name} missing for vision sample")
+
+
+def _strip_markdown_urls(text: str) -> str:
+    """Replace markdown links with their visible labels before measuring prose."""
+
+    return MD_LINK_LABEL_RE.sub(r"\1", text)
+
+
+def check_readme_style(report: SampleReport, readme: Path,
+                       is_root: bool) -> None:
+    """R-README-STYLE: human readability, anti-AI-slop, and root table guard."""
+
+    raw_text = readme.read_text(encoding="utf-8")
+    masked = mask_fenced_code(raw_text)
+    is_zh = readme.name == "README_cn.md"
+    limit = MAX_PARAGRAPH_ZH if is_zh else MAX_PARAGRAPH_EN
+    lines = masked.splitlines()
+
+    # 1. Disallowed PR-audit / defensive AI phrases outside fenced code.
+    for line_no, line in enumerate(lines, start=1):
+        lowered = line.lower()
+        for phrase in DISALLOWED_README_PHRASES:
+            if phrase in lowered:
+                report.add(
+                    RULE_README_STYLE, readme, line_no,
+                    f"disallowed PR-audit / defensive phrase {phrase!r} in "
+                    "user-facing README (keep audit disclaimers in PR body)")
+
+    # 2. Wall-of-text prose paragraph & oversized bullet guard.
+    bullet_limit = limit + 40
+    para_lines: list[str] = []
+    para_start = 1
+
+    def flush_paragraph() -> None:
+        nonlocal para_lines
+        if not para_lines:
+            return
+        joiner = "" if is_zh else " "
+        visible = _strip_markdown_urls(joiner.join(para_lines)).strip()
+        if len(visible) > limit:
+            report.add(
+                RULE_README_STYLE, readme, para_start,
+                f"prose paragraph has {len(visible)} chars (limit {limit}); "
+                "split into concise bullets or a structured table")
+        para_lines = []
+
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        is_bullet = (
+            stripped.startswith(("- ", "* ", "+ "))
+            or bool(ORDERED_LIST_RE.match(stripped))
+        )
+        if is_bullet:
+            flush_paragraph()
+            visible_bullet = _strip_markdown_urls(stripped)
+            if len(visible_bullet) > bullet_limit:
+                report.add(
+                    RULE_README_STYLE, readme, line_no,
+                    f"list item has {len(visible_bullet)} chars "
+                    f"(limit {bullet_limit}); break into sub-bullets or a table")
+            continue
+        is_structural = (
+            not stripped
+            or stripped.startswith(("#", "|", "-", "*", "+", ">", "<", "!"))
+        )
+        if is_structural:
+            flush_paragraph()
+        else:
+            if not para_lines:
+                para_start = line_no
+            para_lines.append(stripped)
+    flush_paragraph()
+
+    # 3. Root README must not dump large multi-row benchmark tables.
+    if not is_root:
+        return
+    table_start = 0
+    table_rows: list[list[str]] = []
+
+    def flush_table() -> None:
+        nonlocal table_rows
+        if len(table_rows) >= 2:
+            header_text = " ".join(table_rows[0]).lower()
+            data_rows = [r for r in table_rows[1:] if not is_separator_row(r)]
+            if len(data_rows) >= 4 and any(
+                tok in header_text for tok in BENCHMARK_HEADER_TOKENS
+            ):
+                report.add(
+                    RULE_README_STYLE, readme, table_start,
+                    f"root README contains a {len(data_rows)}-row benchmark "
+                    "table; move detailed latency/accuracy tables into "
+                    "evaluator/README*.md and link from root README")
+        table_rows = []
+
+    for line_no, line in enumerate(lines, start=1):
+        if line.strip().startswith("|"):
+            if not table_rows:
+                table_start = line_no
+            table_rows.append(split_table_row(line))
+        else:
+            flush_table()
+    flush_table()
+
+
+def check_code_docstrings(report: SampleReport, sample_dir: Path) -> None:
+    """R-CODE-DOCSTRING: Google-style docstrings on model classes & stages."""
+
+    runtime = sample_dir / "runtime" / "python"
+    if not runtime.is_dir():
+        return
+    skip_names = set(POLICY_SKIPPED_FILES) | CLI_HELPER_FILES | {"__init__.py"}
+    stage_methods = {"preprocess", "infer", "postprocess", "predict"}
+
+    for py_file in sorted(runtime.glob("*.py")):
+        if py_file.name in skip_names:
+            continue
+        try:
+            tree = ast.parse(py_file.read_text(encoding="utf-8"),
+                             filename=str(py_file))
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or node.name.startswith("_"):
+                continue
+            if not ast.get_docstring(node):
+                report.add(
+                    RULE_CODE_DOCSTRING, py_file, node.lineno,
+                    f"public class {node.name} is missing a docstring")
+            for item in node.body:
+                if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                if item.name not in stage_methods and item.name != "__init__":
+                    continue
+                doc = ast.get_docstring(item) or ""
+                if not doc:
+                    report.add(
+                        RULE_CODE_DOCSTRING, py_file, item.lineno,
+                        f"{node.name}.{item.name}() is missing a Google-style "
+                        "docstring")
+                    continue
+                if item.name in stage_methods:
+                    params = [a.arg for a in item.args.args
+                              if a.arg not in {"self", "cls"}]
+                    if params and "Args:" not in doc:
+                        report.add(
+                            RULE_CODE_DOCSTRING, py_file, item.lineno,
+                            f"{node.name}.{item.name}() docstring missing "
+                            "'Args:' section (runtime-code.md §8)")
+                    if "Returns:" not in doc:
+                        report.add(
+                            RULE_CODE_DOCSTRING, py_file, item.lineno,
+                            f"{node.name}.{item.name}() docstring missing "
+                            "'Returns:' section (runtime-code.md §8)")
+
+
+def check_code_comments(report: SampleReport, sample_dir: Path) -> None:
+    """R-CODE-COMMENTS: non-trivial runtime code must include inline comments."""
+
+    targets: list[tuple[Path, tuple[str, ...]]] = []
+    py_dir = sample_dir / "runtime" / "python"
+    if py_dir.is_dir():
+        for py_file in sorted(py_dir.glob("*.py")):
+            if py_file.name not in {"__init__.py", "legacy.py"}:
+                targets.append((py_file, ("#",)))
+    cpp_dir = sample_dir / "runtime" / "cpp" / "src"
+    if cpp_dir.is_dir():
+        for cpp_file in sorted(cpp_dir.glob("*.cpp")):
+            targets.append((cpp_file, ("//", "/*")))
+
+    for src_file, prefixes in targets:
+        lines = src_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+        # Exclude the top 15-line license header from inline comment counts.
+        body = lines[15:]
+        non_blank = [ln.strip() for ln in body if ln.strip()]
+        if len(non_blank) < MIN_COMMENT_CHECK_LINES:
+            continue
+        comment_count = sum(
+            1 for ln in non_blank
+            if ln.startswith(prefixes) and not ln.startswith("#!")
+        )
+        required = max(3, len(non_blank) // 80)
+        if comment_count < required:
+            report.add(
+                RULE_CODE_COMMENTS, src_file, 1,
+                f"file has {len(non_blank)} non-blank body lines but only "
+                f"{comment_count} inline comment(s) (minimum {required} "
+                "required for human readability)")
+
+
 def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
                parser_mode: str, rule_set: str = "strict") -> SampleReport:
     """Run every applicable rule against one sample directory."""
 
     report = SampleReport(path=display_path(sample_dir))
-    strict = rule_set == "strict"
+    strict = rule_set in {"strict", "golden"}
+    golden = rule_set == "golden"
+
+    if golden:
+        check_vision_evaluator_dir(report, sample_dir)
 
     en_tables: dict[str, Optional[dict]] = {}
     zh_tables: dict[str, Optional[dict]] = {}
@@ -761,6 +1006,8 @@ def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
                     readme.read_text(encoding="utf-8"))
             }
             check_links(report, readme, file_anchors)
+            if golden:
+                check_readme_style(report, readme, is_root=(stem == "sample"))
         if stem == "runtime-python":
             for readme, store in ((en_readme, en_tables),
                                   (zh_readme, zh_tables)):
@@ -785,6 +1032,9 @@ def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
             RULE_PURITY, sample_dir / "runtime" / "python",
             "delivery rule set: stage purity not evaluated "
             "(opt-in via --rule-set strict)")
+    if golden:
+        check_code_docstrings(report, sample_dir)
+        check_code_comments(report, sample_dir)
     return report
 
 
@@ -927,11 +1177,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=REPO_ROOT / "utils/tools/sample_contract/sample-scope.md",
         help="maintained-samples markdown used by --scope")
     parser.add_argument(
-        "--rule-set", choices=("delivery", "strict"), default="strict",
+        "--rule-set", choices=("delivery", "strict", "golden"), default="strict",
         help="delivery: bilingual pairing, anchor presence/uniqueness, local "
              "links, CLI defaults and en/zh table agreement (section order "
-             "and stage purity recorded as skips); strict: everything "
-             "(default)")
+             "and stage purity recorded as skips); strict: adds template "
+             "section order and stage purity (default); golden: adds vision "
+             "evaluator/ requirement, README human-readability/anti-AI-slop "
+             "lint, Google-style docstrings and inline code comments")
     parser.add_argument(
         "--samples-root", type=Path, default=REPO_ROOT / "samples",
         help="root directory holding <domain>/<sample> directories")

@@ -1,6 +1,7 @@
 English | [简体中文](README_cn.md)
 
-<!-- Keep section anchors, fill ⟪…⟫ and remove guidance before publishing. Maintain the Chinese version alongside this file. -->
+<!-- Keep section anchors, fill ⟪…⟫ and remove guidance before publishing. Maintain the Chinese version alongside this file.
+Editorial style: concise, bullet-first, developer-facing; keep paragraphs short (<= 3 sentences); keep full multi-board benchmark tables in evaluator/README.md; never include PR audit tags or defensive AI disclaimers. Golden reference: samples/vision/dstereo/README.md. -->
 
 # ⟪Model Name⟫ (⟪task⟫)
 
@@ -67,10 +68,11 @@ python3 samples/⟪domain⟫/⟪name⟫/runtime/python/main.py ⟪actual target-
 <a id="expected-results"></a>
 ## Expected Results
 
-> **Must answer:** what a correct run looks like — real output shapes/values from
-> test_data, output file paths and naming. Never invent accuracy numbers.
+> **Must answer:** what a single-image run produces — output file paths,
+> visualization image, and concrete output summary. **Do NOT** dump full
+> multi-board accuracy/latency tables here; link to `evaluator/README.md`.
 
-⟪e.g. Top-5 = […] on test_data/⟪image⟫; result image written to ⟪path⟫⟫
+⟪e.g. visual result on test_data/⟪image⟫ and output file list; see [evaluator/README.md](evaluator/README.md#reference-results) for full board benchmarks.⟫
 
 <a id="entry-points"></a>
 ## Entry Points

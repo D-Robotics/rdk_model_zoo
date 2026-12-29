@@ -7,6 +7,10 @@
 
 层次使用 `static / host / board`，检查结果使用 `passed / failed / not-run / not-applicable`。必需检查以 `required: true` 记录；缺板卡使用 not-run + reason，而不是 not-applicable。分阶段证据不能自动升级成全仓兼容性认证。
 
+## 放置边界（严禁污染用户 README）
+
+四态验证标签（`host-verified` / `board-verified` / `not-run` / `export-verified`）、审计免责声明、逐项负向拒绝清单及 PR 验收过程记录**只允许出现在 PR 描述、评审报告或独立验证 JSON 中，严禁写入面向用户的 Sample `README*.md`**。Sample README 必须保持人类可读、简短直接（遵循 `docs/sample-standards/readme-contract.md` 与标杆 `samples/vision/dstereo/`）。
+
 ## 人工/Agent 工作流
 
 先列验证计划、命令工作目录和权限，再执行。保存准确 argv、cwd、开始结束时间、exit code、环境摘要、输入和输出身份、日志和判断条件。stderr 也是证据；避免用管道丢失真实退出码。输出图像要检查本次生成时间/内容，不能用仓库内已提交截图证明刚运行成功。

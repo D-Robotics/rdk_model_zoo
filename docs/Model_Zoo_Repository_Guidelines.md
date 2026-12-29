@@ -2,9 +2,11 @@
 
 本文档定义 Model Zoo 仓库的目录组织、命名约定与通用编码规则。具体规范链接各专门文档，不在本文重复：
 
-- [Runtime 代码规范](sample-standards/runtime-code.md)：main/cli/模型文件结构、阶段接口、公共 Runtime、行为要求
-- [README 契约](sample-standards/readme-contract.md)：各级 README 必答内容、双语配对、模板
+- [Runtime 代码规范](sample-standards/runtime-code.md)：main/cli/模型文件结构、阶段接口、公共 Runtime、可读性与注释要求
+- [README 契约](sample-standards/readme-contract.md)：各级 README 必答内容、人类可读风格、反 AI 审计腔红线、双语配对与模板
 - [模型示例架构](architecture/model-examples.md)：可读模型示例的当前形态
+
+**标杆参考（Golden Reference）**：新增或重写 Sample 前，必须先对照历史 `rdk_x5` / `rdk_s` 的简洁工程师风格及统一仓库标杆样例 `samples/vision/dstereo/`（文档结构、目录分工、`evaluator/` 归位与中英文/代码注释密度）。
 
 适用对象：仓库开发者、维护者与文档贡献者。
 
@@ -45,12 +47,14 @@ X5 与 S（S100/S100P/S600）的 Sample 存放于 `samples/`。通过各 Sample 
 ```text
 samples/<领域>/<模型>/
 ├── model/                  # 编译后模型的获取、制品和板卡对应关系
-├── conversion/             # 原始权重、导出和编译配方
+├── conversion/             # 原始权重、导出和编译配方（官方闭源预编译制品除外）
 ├── runtime/{python,cpp}/   # 运行时实现
-├── evaluator/              # 数据集评估及指标
-├── test_data/              # 可直接运行的输入示例
+├── evaluator/              # 性能与精度评测脚本、指标定义、完整 benchmark 表格（vision 样例必需）
+├── test_data/              # 可直接运行的输入示例与可视化参考图
 └── tests/                  # Sample 的行为与数值回归
 ```
+
+> **目录职责铁律**：所有 `samples/vision/*` 样例**必须**包含 `evaluator/` 目录。即使模型为官方预编译交付、没有开源数据集精度脚本，`evaluator/` 也必须承载板端延迟测速脚本/命令、复现步骤与完整多板卡性能表格，**禁止**省略 `evaluator/` 并将详细性能/精度大表倒灌进根 README。
 
 ## 3. 命名规范
 
@@ -64,9 +68,9 @@ samples/<领域>/<模型>/
 
 ## 4. 编码通用规则
 
-- Python 遵循 PEP 8；C/C++ 遵循对应平台指南。Google-style docstring 说明职责、
-  参数、返回值与异常（详见 [Runtime 代码规范 §8](sample-standards/runtime-code.md)）。
-- 行内注释用英文，解释关键算法或平台约束。
+- Python 遵循 PEP 8；C/C++ 遵循对应平台指南。公开类与核心阶段方法（`__init__`、`preprocess`、`infer`、`postprocess`、`predict`）必须编写结构化 Google-style docstring（包含 `Args:`、`Returns:`、`Raises:` 与 shape/dtype/坐标语义）；C++ 头文件使用简洁 Doxygen 注释（详见 [Runtime 代码规范 §8](sample-standards/runtime-code.md) 与 [C++ Runtime 规范 §7](sample-standards/cpp-runtime-code.md)）。
+- **人类可读性优先**：使用语义清晰的变量名，禁止在业务逻辑中堆砌无意义的单字母缩写（如 `a`/`d`/`p`/`m`/`q`）；函数与逻辑段之间保留适当空行。
+- **强制步骤注释**：非平凡的 Python/C++ 运行时源码（≥ 60 行）必须包含清晰的英文行内步骤注释（`#` / `//`），解释关键算法（如预处理、NV12 打包、反量化、解码、NMS/上采样融合、坐标还原）与平台硬件约束；禁止生成零注释的高度压缩代码。
 - 板卡选择显式传递；`utils/py_utils/platforms.py` 负责身份识别，未知目标报错。
 - 公共能力只维护一份：Python 在 `utils/py_utils/`，C/C++ 在 `utils/c_utils/`。
   公共库不依赖某个 Sample 的入口。
@@ -80,7 +84,6 @@ samples/<领域>/<模型>/
 
 ## 6. 文档与行为检查
 
-- 目录、命名与本规范一致；新 Sample 按 [README 契约](sample-standards/readme-contract.md)
-  编写双语文档并通过 `utils/tools/sample_contract/check.py`。
+- 目录、命名与本规范一致；新 Sample 或重写 Sample 必须按 [README 契约](sample-standards/readme-contract.md) 编写人类可读的双语文档，并通过 `python3 utils/tools/sample_contract/check.py --sample <path> --rule-set golden --parser-mode import`（0 违规）。
 - 新增或修改的代码通过对应 Sample `tests/` 中的主机测试。
 - 测试覆盖输入输出格式、数值结果、错误处理与资源释放。

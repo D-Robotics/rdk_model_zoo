@@ -43,7 +43,7 @@ README/支持文档差异或文档类审计扩展到改动行之外：
 
 - **全局目录与索引**：root README、分类/sample 索引、全局目录表中同一模型的支持行，逐条对照目标 ref 的完整 Manifest（逐资产）、download/模型准备映射、CLI 与构建守卫。发布资产（task/variant/size/input/board）与 runtime 覆盖分开判断：资产缺失不直接判硬件或 runtime 不支持，manual/BSP/共用模型路线按其条件核对。
 - **双语与全文**：EN/CN 成对读语义而不是逐词；prose、快速上手、示例代码与表格同一优先级；相邻未改动语句与修正后事实矛盾时列 finding。只使用已存在的索引，没有分类 README 且根 README 是唯一索引时不强制新建。
-- **措辞**：样例用法/准备/runtime 文档只写当前前置/命令/输出/限制；写作意图与审计过程叙述（“未虚构”“已移除”类）列为清理项，同时保留真实缺失输入、null 校验和、许可证状态、SDK 约束、编译与模型绑定事实。替换声明给出代码/清单证据；比对改动前后可执行代码块，命令变化必须可解释。CHANGELOG/版本记录与明确要求的升级、兼容性指南按其自身用途评审，不套用本条。
+- **措辞与人类可读性（对标 `samples/vision/dstereo`）**：样例用法/准备/runtime 文档只写面向开发者的前置/命令/输出/限制，保持短段与清晰列表；完整多板卡性能/精度大表须归位到 `evaluator/README*.md`。以下问题直接判 **`changes-required`**：vision 样例缺失 `evaluator/`、将完整 benchmark 大表倒灌进根 README、出现大段无换行文字墙（中文 > 220 字 / 英文 > 600 字符）、在 README 夹带 AI 审计腔/四态标签/PR 验收过程叙述或跨层级重复负向拒绝清单。替换语句给出代码/清单证据；比对改动前后可执行代码块，命令变化必须可解释。CHANGELOG/版本记录与明确要求的升级、兼容性指南按其自身用途评审，不套用本条。
 - **覆盖计数**：全文语义阅读、全文静态扫描、关键词筛查分开记录数量与路径，不把筛查报成全文审阅；CI/结构校验不是语义完整性证明。结论限定在已审范围；执行报告留在仓库外。
 
 ## 5. 三维独立判断
@@ -54,7 +54,7 @@ README/支持文档差异或文档类审计扩展到改动行之外：
 
 ## 6. Finding 与 verdict
 
-Finding 最少包含：id、axis、severity、confidence、change_relation、location、rule_source、evidence、impact、minimal_fix。找不到足够依据的疑点放 Open Questions，不编造确定性。注释与格式问题不能盖过功能阻塞。
+Finding 最少包含：id、axis、severity、confidence、change_relation、location、rule_source、evidence、impact、minimal_fix。找不到足够依据的疑点放 Open Questions，不编造确定性。对**本次新增或重写的 Sample**，README 人类不可读（文字墙 / AI 审计腔 / 评测倒灌根 README）、vision 样例缺失 `evaluator/`、以及运行时代写零注释压缩代码均属于 **`major / changes-required` 必需修复项**，不可当作可忽略格式建议放行（但仍须按严重度排序，不掩盖功能阻塞）。
 
 `pass`：已审范围没有必需修复项，允许单独列 minor 建议。`changes-required`：有明确可局部修复的必需问题。`needs-rework`：架构、平台或交付主体错误，需要大幅返工。`insufficient-evidence`：缺关键文件/需求信息导致无法合理判断。缺少板测本身是否阻断 review/ready，取决于已批准交付要求，不能一刀切。
 

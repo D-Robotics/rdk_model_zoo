@@ -14,11 +14,16 @@
 | `R-CLI-DEFAULTS` | 每种语言的 runtime/python 参数表与实际 `build_parser` 默认值一致 | delivery |
 | `R-I18N-PARAMS` | 英中参数表的选项集合和默认值一致 | delivery |
 | `R-STAGE-PURITY` | AST 扫描：阶段函数——标准 `preprocess`/`infer`/`postprocess`/`predict` 以及兼容名称 `pre_process`/`forward`/`post_process`，连同对应的 `preprocess_*`/`infer_*`/`postprocess_*`/`forward_*`/`pre_process_*`/`post_process_*`/`run_*` 前缀——不得包含下载、文件写入/保存、子进程或破坏性调用。`main.py` 与 `legacy.py` 按策略跳过并记录原因；`cli.py`/`yolo_cli.py` 中的模块级辅助函数（如响应明确请求进行下载的 `run_prepare`）属于 CLI 应用边界，记录为跳过，但这些文件中使用阶段名称的类方法仍接受检查 | strict |
+| `R-DIR-EVALUATOR` | 所有 `samples/vision/*` 样例必须提供 `evaluator/README.md` + `evaluator/README_cn.md` | golden |
+| `R-README-STYLE` | 保障 README 人类可读性：单段长度上限（中文 ≤ 220 字 / 英文 ≤ 600 字符）、禁止在根 README 展开多行 benchmark 大表（须放 `evaluator/README*.md`）、拦截 PR 审计腔/AI 防御性短语 | golden |
+| `R-CODE-DOCSTRING` | Python 模型类与 `preprocess`/`infer`/`postprocess`/`predict` 必须具备含 `Args:` 与 `Returns:` 的 Google-style docstring | golden |
+| `R-CODE-COMMENTS` | 非平凡 Python（`runtime/python/*.py`）与 C++（`runtime/cpp/src/*.cpp`）源文件（≥ 60 非空正文行）必须包含解释性行内注释 | golden |
 
 `--rule-set delivery`（CI 门禁）只执行 delivery 规则。章节顺序不参与评估
 （不逐文件记录 skip——每个样例一条 skip 不携带任何信息）；阶段纯度扫描
 记录为显式 skip，绝不是静默通过。`--rule-set strict`（默认值，也是经
-`utils/tools/host_validation/run.py` 的本地完整门禁）执行全部规则。
+`utils/tools/host_validation/run.py` 的本地完整门禁）增加模板顺序与阶段纯度检查。
+`--rule-set golden` 面向新增与重写样例，叠加视觉 `evaluator/` 强制检查、README 人类可读性、Google-style docstring 与行内注释门禁。
 
 ## 使用方法
 
