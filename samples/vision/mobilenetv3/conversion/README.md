@@ -3,8 +3,8 @@ English | [简体中文](README_cn.md)
 # MobileNetV3 model conversion
 
 This recipe rebuilds the published MobileNetV3 deployment models from pinned
-timm checkpoints: FP32 ONNX export, INT8 post-training quantization (PTQ), and
-a compile for each RDK target. It runs on an x86 Linux host with Docker. The
+timm checkpoints: FP32 ONNX export, post-training quantization (PTQ) with INT16 activations and INT8 weights, and
+compilation for each S-series target. It runs on an x86 Linux host with Docker. The
 export, calibration, and configuration steps use the shared
 [host workflow](../../../../utils/tools/classification/README.md); each compile runs
 in the matching OpenExplorer (OE) toolchain container.
@@ -41,7 +41,7 @@ the output `logits` is `[1,1000]`. In the deployed model the normalization is
 compiled in (`mean_value` = mean x 255, `scale_value` = 1 / (255 x std)), so the
 runtime feeds NV12 produced from the 224x224 crop. NV12 conversion uses
 OpenCV's limited-range BT.601 transform, hence `input_space_and_range:
-bt601_video` in both configurations.
+bt601_video` in `ptq_s.yaml`.
 
 `checkpoints.json` records mean `0.485 0.456 0.406` and std `0.229 0.224 0.225`. The PTQ YAML in this directory compiles that normalization in as `norm_type: data_mean_and_scale`, `mean_value: 123.675 116.28 103.53`, `scale_value: 0.0171247538317 0.0175070028011 0.0174291938998`, `input_type_rt: nv12`, and `calibration_type: default`.
 
@@ -72,7 +72,7 @@ digest with the build. Versions used for the published artifacts:
 | s100p | nash-m | same image as s100 | same as s100 | `ptq_s.yaml` |
 | s600 | nash-p | same image as s100 | same as s100 | `ptq_s.yaml` |
 
-There is no X5 build (see [Compile](#compile)).
+See [Compile](#compile) for the S-series quantization settings.
 
 Documentation: [RDK S toolchain overview](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview),
 [D-Robotics toolchain download](https://toolchain.d-robotics.cc/).
@@ -163,7 +163,9 @@ name carries the march token: `nashe`, `nashm`, `nashp`.
 `ptq_s.yaml` sets `quant_config.model_config.all_node_type: int16`: every
 activation is INT16 and the weights stay INT8. With INT8 activations the
 S builds lose 17.7% (Large) and 99.7% (Small) of the FP32 Top-1; with INT16
-activations 0.3% and 1.9-2.2%. There is no X5 build: the X5 toolchain keeps
+activations 0.3% and 1.9-2.2%.
+
+The X5 toolchain keeps
 MobileNetV3's stride-2 depthwise convolutions and SE pooling in INT8 even when
 all nodes are set to INT16, and none of its configurations (INT8 with KL, max
 or per-channel calibration, bias correction, node-level or full INT16) kept
@@ -184,9 +186,8 @@ the Top-1 loss under 5%.
 2. Smoke test with the sample quick start using the fresh artifact: exit 0 and
    a Top-5 list (see [Expected results](../README.md#expected-results)).
 3. Measure the full-set accuracy with the [evaluator](../evaluator/README.md)
-   and compare it with the FP32 ONNX baseline of the same checkpoint; the
-   published results are in the
-   [sample README](../README.md#performance).
+   and compare it with the FP32 ONNX baseline of the same checkpoint.
+   See the [reference results](../evaluator/README.md#reference-results).
 
 <a id="artifacts"></a>
 ## Artifacts

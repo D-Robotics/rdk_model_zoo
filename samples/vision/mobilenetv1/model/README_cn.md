@@ -88,10 +88,14 @@ SHA-256 校验，原子落盘且不覆盖已有文件（校验失败时保留原
 | `s600/mobilenetv1_125_nashp_224x224_nv12.hbm` | nash-p `.hbm`，split Y/UV 输入 (224x224), F32 `[1,1000]` logits 输出 | `993f487a9861a7281479d9a0cf825a253df7752cd2bb3ec3ff5dc2509bcfff64` |
 
 所有制品都是对固定版本 [timm](https://github.com/huggingface/pytorch-image-models)
-检查点（`mobilenetv1_100.ra4_e3600_r224_in1k`、`mobilenetv1_125.ra4_e3600_r224_in1k`，Apache-2.0）做训练后 INT8 量化的结果，
-并按文件名中的 march 标记编译：`bayese`（bayes-e，X5）、`nashe`（nash-e，
-S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。网络输入的归一化
+检查点（`mobilenetv1_100.ra4_e3600_r224_in1k`、`mobilenetv1_125.ra4_e3600_r224_in1k`，Apache-2.0）做训练后 INT8 量化的结果。
+
+文件名中的 march 标记对应编译目标。`bayese`（bayes-e，X5）、`nashe`（nash-e，
+S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。
+
+网络输入的归一化
 已编译进模型；runtime 送入的是由模型输入尺寸的中心裁剪图转换的 NV12
 （见[转换说明](../conversion/README_cn.md#preprocessing)）。
+
 `100` 的 S100、S100P、S600 构建额外使用工具链的权重偏差校正（仍为 INT8，见
 [转换说明](../conversion/README_cn.md#compile)）。

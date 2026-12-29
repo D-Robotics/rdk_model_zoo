@@ -3,34 +3,18 @@
 # MobileNetV2 评估
 
 使用 [`evaluate.py`](evaluate.py) 在主机上评估指定 timm 权重导出的 FP32 ONNX。安装和运行步骤见[公共主机流程](../../../../utils/tools/classification/README_cn.md)；使用对应权重的中心裁剪预处理，以 batch=1 生成 logits 并统计全量数据集精度。
+
 使用随附图片进行单图分类。计算数据集精度时，准备对应验证集及逐图真值类别索引，并将其与运行时返回的 Top-1 类别 ID 对照。
 
-
-## 固定制品的板端评测
-
-`evaluate_board.py` 加载一次模型，对ImageNetV2 MatchedFrequency 清单逐图评测。
-使用与板卡匹配的制品（X5 `.bin`；S100、S100P 或 S600 `.hbm`），输入为
-`bt601_video` NV12，输出为 float32 logits，并用 `--variant`（`v2-100`、`v2-140`）选择检查点的预处理配置。前处理为 PIL bicubic 短边缩放
-（100 为 256，140 为 256）、中心裁剪到模型输入尺寸（224），再调用样例的 OpenCV NV12 转换；
-这与 runtime 使用 `--resize-type 2` 时的几何相同。campaign 固定标签顺序、
-几何变换和完整 10,000 张图片数量；程序校验每张图片与模型的 SHA256。
-
-```bash
-python3 samples/vision/mobilenetv2/evaluator/evaluate_board.py \
-  --target s100 --variant v2-100 \
-  --model samples/vision/mobilenetv2/model/s100/mobilenetv2_100_nashe_224x224_nv12.hbm \
-  --model-sha256 <model/README_cn.md 中的 sha256> \
-  --campaign /path/to/campaign.json --manifest /path/to/manifest.json \
-  --data-root /path/to/imagenetv2/images --output /path/to/new-evaluation
-```
-
-新输出目录包含全量预测、张量元信息、三个固定输入的输出，以及记录 Top-1/Top-5 和源码哈希的
-`evaluation.json`。C++ 性能计时与输入边界见[评测说明](../../../../utils/tools/classification/cpp/README.md)。
-
 <a id="dataset"></a>
-
 ## 数据集
-单图分类使用随附测试图。上面的 `evaluate_board.py` 使用 ImageNetV2 MatchedFrequency（10,000 张）。下文逐图统计方法使用 ImageNet ILSVRC2012 验证集（50,000 张、1,000 类）。准备逐图到模型零起始类别索引的真值映射，并与运行时返回的 Top-1 类别 ID 对照。`datasets/imagenet/imagenet_classes.names` 将输出索引映射为显示名称；逐图真值取自数据集标注。参见 [ImageNet 数据准备](../../../../datasets/imagenet/README_cn.md)。
+
+- 单图分类使用随附测试图。
+- `evaluate_board.py` 使用 ImageNetV2 MatchedFrequency（10,000 张）。
+- 下文的逐图统计使用 ImageNet ILSVRC2012 验证集（50,000 张、1,000 类）。
+
+从数据集标注中读取每张图的真实类别索引（从 0 开始），与运行时返回的 Top-1 类别 ID 对照。
+`datasets/imagenet/imagenet_classes.names` 将类别索引映射为显示名称。参见 [ImageNet 数据准备](../../../../datasets/imagenet/README_cn.md)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -69,6 +53,33 @@ S100、S100P、S600 替换 `s:` 引用与 `s100/`、`s100p/`、`s600/` 制品路
 Top-K，在标签格式化之前比较类别 ID 与原始分数；预期类别 ID 相同、
 分数差在 1e-5 内。对照双方使用相同板型。
 
+### ImageNetV2 板端评测
+
+`evaluate_board.py` 加载一次模型，对 ImageNetV2 MatchedFrequency 清单逐图评测。
+
+使用与板卡匹配的制品（X5 `.bin`；S100、S100P 或 S600 `.hbm`），输入为
+`bt601_video` NV12，输出为 float32 logits，并用 `--variant`（`v2-100`、`v2-140`）选择检查点的预处理配置。
+
+前处理为 PIL bicubic 短边缩放
+（100 为 256，140 为 256）、中心裁剪到模型输入尺寸（224），再调用样例的 OpenCV NV12 转换；
+这与 runtime 使用 `--resize-type 2` 时的几何相同。
+
+评测配置（campaign）指定标签顺序、几何变换和预期图像数量（10,000 张）。程序会校验每张图像和模型的 SHA-256。
+
+在仓库根目录执行下列命令。请按[模型校验值](../model/README_cn.md#formats-checksums)填写 `--model-sha256`，并替换评测配置、清单、数据集和输出目录的路径。
+
+```bash
+python3 samples/vision/mobilenetv2/evaluator/evaluate_board.py \
+  --target s100 --variant v2-100 \
+  --model samples/vision/mobilenetv2/model/s100/mobilenetv2_100_nashe_224x224_nv12.hbm \
+  --model-sha256 <model/README_cn.md 中的 sha256> \
+  --campaign /path/to/campaign.json --manifest /path/to/manifest.json \
+  --data-root /path/to/imagenetv2/images --output /path/to/new-evaluation
+```
+
+新输出目录包含全量预测、张量元信息、三个固定输入的输出，以及记录 Top-1/Top-5 和源码哈希的
+`evaluation.json`。C++ 性能计时与输入边界见[评测说明](../../../../utils/tools/classification/cpp/README.md)。
+
 <a id="metrics"></a>
 ## 指标
 
@@ -86,9 +97,14 @@ Top-K，在标签格式化之前比较类别 ID 与原始分数；预期类别 I
 <a id="reference-results"></a>
 ## 参考结果
 
-已发布模型的精度，用上面的固定板端评测在完整 ImageNetV2 MatchedFrequency 集合
-（10,000 张图像）上测得。它不是 ILSVRC2012 验证集，因此数值不能与 ImageNet-1k
-验证集的结果相比。“FP32”是同一检查点的 ONNX 导出在相同裁剪图上的结果。
+下列数字均在真实板卡上用已发布制品测得（INT8，224x224，batch 1）。模型规模为
+3.50 M 参数 / 0.60 GFLOPs（100）、6.11 M 参数 / 1.16 GFLOPs（140）；
+GFLOPs 按每次 Conv 与 Gemm 乘加计 2 次运算。
+
+**精度。** 在完整的 ImageNetV2 MatchedFrequency 集合（10,000 张图像，1,000
+类）上的 Top-1 / Top-5。它不是 ILSVRC2012 验证集，因此数值不能与 ImageNet-1k
+验证集的结果相比。“FP32”是同一检查点的 ONNX 导出在相同裁剪图上的结果；
+“板端”是编译后的模型在对应板卡上的结果。
 
 | 模型 | Target | FP32 Top-1 | 板端 Top-1 | FP32 Top-5 | 板端 Top-5 |
 | --- | --- | --- | --- | --- | --- |
@@ -101,7 +117,29 @@ Top-K，在标签格式化之前比较类别 ID 与原始分数；预期类别 I
 | MobileNetV2-140 | S100P | 63.71% | 63.13% | 84.68% | 84.41% |
 | MobileNetV2-140 | S600 | 63.71% | 63.09% | 84.68% | 84.51% |
 
-相同制品的延迟与吞吐及测量条件见 [sample README](../README_cn.md#performance)。
+**速度。** Runtime 数字来自 BPU 核 0 上的 `hrt_model_exec perf`（只含模型：
+不含前处理与后处理）；FPS 为 3 次运行（每次 200 帧、先热身 20 帧）完成的
+总帧数除以共同墙钟时间。C++ 流水线一列统计从内存中的 BGR 图像到 Top-5 列表的
+单帧耗时，包括缩放、裁剪、NV12 打包、输入上传、推理和排序（不含读文件与
+解码），分别为 1 路与 2 路独立流。
+
+C++ 流水线 FPS 由共享分类测速工具 [`utils/tools/classification/cpp`](../../../../utils/tools/classification/cpp/README.md) 测得。
+
+| 模型 | Target | Runtime 延迟，1 线程（ms） | Runtime FPS，1 / 2 线程 | C++ 流水线 FPS，1 / 2 路 | CPU / BPU（GHz） | CPU 线程数 |
+| --- | --- | --- | --- | --- | --- | --- |
+| MobileNetV2-100 | X5 | 1.039 | 957 / 1,347 | 108 / 119 | 1.5 / 1.0 | 8 |
+| MobileNetV2-100 | S100 | 0.457 | 2,102 / 3,748 | 370 / 428 | 1.5 / 1.0 | 6 |
+| MobileNetV2-100 | S100P | 0.373 | 2,588 / 4,254 | 464 / 551 | 2.0 / 1.5 | 6 |
+| MobileNetV2-100 | S600 | 0.325 | 2,953 / 5,758 | 732 / 963 | 2.1 / 1.5 | 18 |
+| MobileNetV2-140 | X5 | 1.642 | 607 / 742 | 101 / 113 | 1.5 / 1.0 | 8 |
+| MobileNetV2-140 | S100 | 0.528 | 1,836 / 3,181 | 358 / 421 | 1.5 / 1.0 | 6 |
+| MobileNetV2-140 | S100P | 0.452 | 2,132 / 3,589 | 451 / 541 | 2.0 / 1.5 | 6 |
+| MobileNetV2-140 | S600 | 0.366 | 2,634 / 5,086 | 710 / 927 | 2.1 / 1.5 | 18 |
+
+每次测量时 CPU 调频策略为 `performance`，所有在线核心运行在表中所列频率；
+各板卡的 CPU 与 BPU 频率不同，比较不同 target 时需谨慎。C++ 流水线使用对
+Pillow 双三次缩放的标量、逐位一致的重新实现，它主导了前处理耗时；表中延迟列为该实现的实测值。
+
 下面的 X5 与 X3 数据属于早期构建（权重与前处理不同），请按各表的权重和预处理条件比较。
 
 ### RDK X5 / X5 Module 性能

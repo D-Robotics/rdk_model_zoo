@@ -112,8 +112,11 @@ SHA-256 校验，原子落盘且不覆盖已有文件（校验失败时保留原
 | `s600/resnet152_nashp_224x224_nv12.hbm` | nash-p `.hbm`，split Y/UV 输入 (224x224), F32 `[1,1000]` logits 输出 | `382582948c00baafe070ee702b71104d3f4bd48aa9e4651bfb387e77c625c6f9` |
 
 所有制品都是对固定版本 [timm](https://github.com/huggingface/pytorch-image-models)
-检查点（`resnet18.a1_in1k`、`resnet34.a1_in1k`、`resnet50.a1_in1k`、`resnet101.a1_in1k`、`resnet152.a1_in1k`，Apache-2.0）做训练后 INT8 量化的结果，
-并按文件名中的 march 标记编译：`bayese`（bayes-e，X5）、`nashe`（nash-e，
-S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。网络输入的归一化
+检查点（`resnet18.a1_in1k`、`resnet34.a1_in1k`、`resnet50.a1_in1k`、`resnet101.a1_in1k`、`resnet152.a1_in1k`，Apache-2.0）做训练后 INT8 量化的结果。
+
+文件名中的 march 标记对应编译目标。`bayese`（bayes-e，X5）、`nashe`（nash-e，
+S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。
+
+网络输入的归一化
 已编译进模型；runtime 送入的是由模型输入尺寸的中心裁剪图转换的 NV12
 （见[转换说明](../conversion/README_cn.md#preprocessing)）。

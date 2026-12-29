@@ -193,9 +193,8 @@ build of `100` uses `ptq_x5.yaml` unchanged.
 2. Run the sample quick start with the compiled artifact: exit 0 and
    a Top-5 list (see [Expected results](../README.md#expected-results)).
 3. Measure the full-set accuracy with the [evaluator](../evaluator/README.md)
-   and compare it with the FP32 ONNX baseline of the same checkpoint; the
-   published results are in the
-   [sample README](../README.md#performance).
+   and compare it with the FP32 ONNX baseline of the same checkpoint.
+   See the [reference results](../evaluator/README.md#reference-results).
 
 <a id="artifacts"></a>
 ## Artifacts

@@ -34,9 +34,11 @@ OpenExplorer（OE）工具链容器中运行。
 
 缩放为抗锯齿双三次（Pillow）。像素为 RGB；ONNX 输入 `data` 是按均值 0.5 / 标准差 0.5（MobileNetV1
 检查点自带的归一化）归一化的 float32 `[1,3,224,224]`，输出 `logits` 为 `[1,1000]`。
+
 部署模型把归一化编译进去（`mean_value` = 均值 x 255，`scale_value` =
-1 / (255 x 标准差)），因此 runtime 送入由 224x224 裁剪图转换的 NV12。NV12
-转换使用 OpenCV 的有限范围 BT.601 变换，所以两种配置都设置
+1 / (255 x 标准差)），因此 runtime 送入由 224x224 裁剪图转换的 NV12。
+
+NV12 转换使用 OpenCV 的有限范围 BT.601 变换，所以两种配置都设置
 `input_space_and_range: bt601_video`。
 
 `checkpoints.json` 记录均值/标准差 `0.5`。本目录 PTQ YAML 将其编译进模型：`norm_type: data_mean_and_scale`，`mean_value: 127.5 127.5 127.5`，`scale_value: 0.0078431372549 0.0078431372549 0.0078431372549`，`input_type_rt: nv12`，`calibration_type: default`。
@@ -180,8 +182,7 @@ docker run --rm --user "$(id -u):$(id -g)" --shm-size 15g \
 2. 用新模型执行样例快速开始中的命令：退出码 0 并打印 Top-5 列表
    （见[预期结果](../README_cn.md#expected-results)）。
 3. 用[评测器](../evaluator/README_cn.md)测量全量精度，并与同一检查点的 FP32
-   ONNX 基线比较；已发布结果见
-   [sample README](../README_cn.md#performance)。
+   ONNX 基线比较。详见[参考结果](../evaluator/README_cn.md#reference-results)。
 
 <a id="artifacts"></a>
 ## 产物
