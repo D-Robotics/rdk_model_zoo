@@ -5,9 +5,12 @@
 int main(int argc, char **argv) {
     try {
         auto opt = sddf::parse(argc, argv);
+        // Help and model listing finish before image decoding or model loading.
         if (opt.done) return 0;
         auto image = cv::imread(opt.image);
         if (image.empty()) throw std::runtime_error("Cannot read image: " + opt.image);
+
+        // Dry runs need only the static preprocessor. Benchmarks create one detector per stream.
         if (opt.dry_run) {
             auto input = sddf::SDDFDetector::preprocess(image);
             std::cout << "NV12 bytes: " << input.nv12.size() << '\n';

@@ -22,17 +22,20 @@ void require(bool ok, const char *what) {
 }
 
 bool shape(const hbDNNTensorProperties &p, std::array<int, 4> dims) {
+    // Flat indexing below requires valid and aligned dimensions to match exactly.
     return p.validShape.numDimensions == 4 && p.alignedShape.numDimensions == 4 &&
            std::equal(dims.begin(), dims.end(), p.validShape.dimensionSize) &&
            std::equal(dims.begin(), dims.end(), p.alignedShape.dimensionSize);
 }
 
+// Keep the task handle alive through wait and release it even if a later SDK call fails.
 struct Task {
     hbDNNTaskHandle_t handle{};
     ~Task() { if (handle) hbDNNReleaseTask(handle); }
 };
 
 float expectation(const float *p) {
+    // Shift logits by their maximum for a stable 16-bin softmax expectation.
     float peak = *std::max_element(p, p + 16);
     float sum = 0, total = 0;
     for (int i = 0; i < 16; ++i) {
@@ -51,6 +54,7 @@ struct SDDFDetector::Impl {
     std::array<hbDNNTensor, 6> out{};
     std::array<int, 6> slots{};
     ~Impl() {
+        // A failed load can leave only a prefix of the output buffers allocated.
         for (auto &t : out) if (t.sysMem[0].virAddr) hbSysFreeMem(t.sysMem);
         if (input.sysMem[0].virAddr) hbSysFreeMem(input.sysMem);
         if (pack) hbDNNRelease(pack);
@@ -68,6 +72,8 @@ struct SDDFDetector::Impl {
         const char *name = nullptr;
         check(hbDNNGetInputName(&name, model, 0), "input name");
         check(hbDNNGetInputTensorProperties(&input.properties, model, 0), "input metadata");
+
+        // The logical NCHW shape describes the image, but NV12 storage uses 1.5 bytes per pixel.
         const auto &ip = input.properties;
         require(std::string(name) == "images" && ip.tensorType == HB_DNN_IMG_TYPE_NV12 &&
                 ip.tensorLayout == HB_DNN_LAYOUT_NCHW && shape(ip, {1, 3, size, size}) &&
@@ -76,6 +82,8 @@ struct SDDFDetector::Impl {
         check(hbSysAllocCachedMem(input.sysMem, bytes), "allocate input");
         check(hbDNNGetOutputCount(&count, model), "output count");
         require(count == 6, "Expected six SDDF heads");
+
+        // Map stride-ordered logits (0-2) and distances (3-5) to SDK output indices.
         slots.fill(-1);
         for (int i = 0; i < count; ++i) {
             auto &p = out[i].properties;
@@ -96,6 +104,8 @@ struct SDDFDetector::Impl {
             require(shape(p, dims) && p.tensorType == HB_DNN_TENSOR_TYPE_F32 &&
                     (p.tensorLayout == HB_DNN_LAYOUT_NCHW || (!cls && p.tensorLayout == HB_DNN_LAYOUT_NHWC)) &&
                     p.quantiType == NONE, "Unexpected head shape, type or layout");
+
+            // Walk from the innermost axis out to rule out padding before flat float access.
             int64_t capacity = sizeof(float);
             for (int d = 3; d >= 0; --d) {
                 require(static_cast<int64_t>(p.stride[d]) == capacity, "Non-contiguous SDDF head");
@@ -117,18 +127,24 @@ SDDFDetector::~SDDFDetector() = default;
 
 PreparedInput SDDFDetector::preprocess(const cv::Mat &image) {
     require(!image.empty() && image.type() == CV_8UC3, "Expected BGR image");
+
+    // Keep the actual integer dimensions for the inverse transform on each axis.
     double scale = double(size) / std::max(image.cols, image.rows);
     int w = std::max(1, int(image.cols * scale)), h = std::max(1, int(image.rows * scale));
     int left = (size - w) / 2, top = (size - h) / 2;
     cv::Mat canvas(size, size, CV_8UC3, cv::Scalar::all(114));
     cv::resize(image, canvas(cv::Rect(left, top, w, h)), {w, h}, 0, 0,
                scale < 1 ? cv::INTER_AREA : cv::INTER_LINEAR);
+
+    // OpenCV returns Y, Cr, Cb. Average each 2x2 chroma block for NV12 subsampling.
     cv::Mat ycc, planes[3], u, v;
     cv::cvtColor(canvas, ycc, cv::COLOR_BGR2YCrCb);
     cv::split(ycc, planes);
     cv::resize(planes[2], u, {size/2, size/2}, 0, 0, cv::INTER_AREA);
     cv::resize(planes[1], v, {size/2, size/2}, 0, 0, cv::INTER_AREA);
     PreparedInput input{std::vector<unsigned char>(bytes), {image.cols, image.rows, w, h, left, top}};
+
+    // Write the full Y plane first, then alternate Cb (U) and Cr (V) bytes.
     auto *dst = input.nv12.data();
     std::memcpy(dst, planes[0].data, size * size);
     for (int i = 0; i < size * size / 4; ++i) {
@@ -141,6 +157,8 @@ PreparedInput SDDFDetector::preprocess(const cv::Mat &image) {
 RawOutputs SDDFDetector::infer(const PreparedInput &input) {
     require(input.nv12.size() == static_cast<size_t>(bytes), "Invalid NV12 length");
     auto &m = *impl_;
+
+    // Clean CPU cache lines so the BPU reads the new frame from shared memory.
     std::memcpy(m.input.sysMem->virAddr, input.nv12.data(), bytes);
     check(hbSysFlushMem(m.input.sysMem, HB_SYS_MEM_CACHE_CLEAN), "upload");
     hbDNNInferCtrlParam ctrl;
@@ -149,6 +167,9 @@ RawOutputs SDDFDetector::infer(const PreparedInput &input) {
     auto *outputs = m.out.data();
     check(hbDNNInfer(&task.handle, &outputs, &m.input, m.model, &ctrl), "submit");
     check(hbDNNWaitTaskDone(task.handle, 0), "wait");
+
+    // Invalidate stale CPU lines after the BPU finishes. The graph already emits
+    // float32, so each head can be copied directly before the next frame reuses it.
     RawOutputs result;
     for (int j = 0; j < 6; ++j) {
         auto &t = m.out[m.slots[j]];
@@ -162,6 +183,8 @@ RawOutputs SDDFDetector::infer(const PreparedInput &input) {
 
 Results SDDFDetector::postprocess(const RawOutputs &raw, const Geometry &g) const {
     require(g.w > 0 && g.h > 0 && g.width > 0 && g.height > 0, "Invalid geometry");
+
+    // Compare in logit space to skip sigmoid and DFL work for low scores.
     const float cutoff = std::log(threshold_ / (1 - threshold_));
     Results candidates, result;
     auto higher = [](const Detection &a, const Detection &b) { return a.score > b.score; };
@@ -173,13 +196,19 @@ Results SDDFDetector::postprocess(const RawOutputs &raw, const Geometry &g) cons
             bool decoded = false;
             cv::Rect2d box;
             for (int c = 0; c < classes; ++c) {
+                // Class logits are channel-first, so consecutive classes are one grid apart.
                 const float logit = raw.logits[k][c*cells + i];
                 if (!(logit > cutoff)) continue;
                 float score = 1.f / (1.f + std::exp(-logit));
                 if (score <= threshold_) continue;
+
+                // All passing classes at a cell share its four contiguous 16-bin
+                // distance distributions in left, top, right, bottom order.
                 if (!decoded) {
                     const float *p = raw.distances[k].data() + i*64;
                     const double x = i%n + 0.5, y = i/n + 0.5;
+
+                    // Undo canvas padding in model pixels before scaling back to the source.
                     const double sx = double(g.width)/g.w, sy = double(g.height)/g.h;
                     double x1 = ((x - expectation(p))*s - g.left)*sx;
                     double y1 = ((y - expectation(p+16))*s - g.top)*sy;
@@ -192,6 +221,8 @@ Results SDDFDetector::postprocess(const RawOutputs &raw, const Geometry &g) cons
             }
         }
     }
+
+    // Limit the combined candidate pool before running NMS separately for each class.
     std::stable_sort(candidates.begin(), candidates.end(), higher);
     if (candidates.size() > 30000) candidates.resize(30000);
     for (int c = 0; c < classes; ++c) {
@@ -204,12 +235,15 @@ Results SDDFDetector::postprocess(const RawOutputs &raw, const Geometry &g) cons
         std::vector<int> kept;
         cv::dnn::NMSBoxes(boxes, scores, threshold_, 0.7f, kept);
         for (int i : kept) {
+            // Clip only after NMS to preserve overlaps for boxes that cross an image edge.
             auto &b = boxes[i];
             auto clip = [](double x, int lim) { return std::clamp(x, 0., double(lim)); };
             double x = clip(b.x, g.width), y = clip(b.y, g.height);
             result.push_back({c, scores[i], {x, y, clip(b.br().x, g.width)-x, clip(b.br().y, g.height)-y}});
         }
     }
+
+    // Restore global score order after collecting the per-class survivors.
     std::stable_sort(result.begin(), result.end(), higher);
     if (result.size() > 300) result.resize(300);
     return result;
