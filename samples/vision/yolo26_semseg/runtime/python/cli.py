@@ -10,7 +10,20 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class Platform(NamedTuple):
-    """Associate each artifact suffix with its board input protocol."""
+    """Describe a board's artifact name and NV12 input format.
+
+    Args:
+        target: Board key used as the model subdirectory.
+        march: Architecture token embedded in the filename.
+        extension: File suffix without a leading dot.
+        packed: True for one NV12 buffer, False for separate Y and UV.
+
+    Returns:
+        An immutable profile shared by model selection and tensor binding.
+
+    Raises:
+        TypeError: Required tuple fields are missing or unexpected.
+    """
 
     target: str
     march: str
@@ -18,6 +31,7 @@ class Platform(NamedTuple):
     packed: bool
 
 
+# Keep the filename tokens and the physical input layout in one profile.
 _PROFILES = {
     profile.target: profile for profile in (
         Platform("x5", "bayese", "bin", True),
@@ -39,6 +53,7 @@ def model_path(target, variant):
     profile = resolve_platform(target)
     if variant not in tuple("nsmlx"):
         raise ValueError("Unknown variant")
+    # Resolve relative to the sample so a launcher can run from any directory.
     return (
         ROOT
         / "model"
@@ -65,6 +80,8 @@ def build_parser():
     p.add_argument(
         "--output", type=Path, default=Path("result"), help="New output directory"
     )
+
+    # Discovery flags must work before OpenCV or the board SDK is imported.
     p.add_argument(
         "--list-models", action="store_true", default=False, help="List published models"
     )
@@ -82,6 +99,7 @@ def build_parser():
 
 def list_models(target):
     """Print all published models matching the target filter."""
+    # For listing, auto means every published board, even on a host PC.
     for board in MARCH if target == "auto" else [target]:
         for v in "nsmlx":
             show(model_path(board, v))

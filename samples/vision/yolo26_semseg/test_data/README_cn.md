@@ -5,9 +5,9 @@
 <a id="overview"></a>
 ## 示例输入
 
-- `bus.jpg`：单张 RGB 街景示例图（原样复用自 [YOLO26 Depth](../../yolo26_depth/test_data/bus.jpg)），作为 Python 与 C++ 单图验证的默认 `--test-img` 输入。
+`bus.jpg` 是一张来自 [YOLO26 Depth](../../yolo26_depth/test_data/bus.jpg) 的 RGB 街景照片。Python 与 C++ 均默认使用它作为 `--test-img` 输入。
 
-将编译产物放到 `model/<target>/` 后，在 `samples/vision/yolo26_semseg` 目录执行：
+将[下载的模型](../model/README_cn.md#preparation)放到 `model/<target>/` 后，在 `samples/vision/yolo26_semseg` 目录执行以下命令。
 
 ```bash
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result

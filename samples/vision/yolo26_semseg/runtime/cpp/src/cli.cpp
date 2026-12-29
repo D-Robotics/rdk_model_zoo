@@ -389,6 +389,8 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline> &pipelines,
       std::cerr << "[ERROR] Benchmark round failed: " << error << std::endl;
       return false;
     }
+    // Pool per-frame latencies across streams but count each round's
+    // shared wall time only once when computing aggregate throughput.
     aggregate.append(measured.samples);
     aggregate_wall_ms += measured.wall_ms;
     completed_frames += measured.completed_frames;
@@ -439,6 +441,7 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline> &pipelines,
 }
 
 } // namespace
+
 Options parse(int argc, char **argv) {
   Options o;
   auto &b = o.benchmark;
@@ -480,6 +483,7 @@ Options parse(int argc, char **argv) {
     } else {
       int n = 0;
       auto end = v.data() + v.size();
+      // Reject trailing characters so values like 20ms cannot become 20 frames.
       auto result = std::from_chars(v.data(), end, n);
       if (result.ec != std::errc() || result.ptr != end ||
           n < (k == "--warmup" ? 0 : 1))
@@ -501,6 +505,7 @@ Options parse(int argc, char **argv) {
         throw std::invalid_argument("Unsupported " + k);
     }
   }
+  // Check mode conflicts after parsing so --benchmark can appear last.
   if (o.image.empty() || o.model.empty() || (timing_only && !o.timing) ||
       std::filesystem::path(o.output).extension() != ".png" ||
       (o.timing && seen.count("--output")))
@@ -508,8 +513,10 @@ Options parse(int argc, char **argv) {
         "Expected model, image and compatible output options");
   return o;
 }
+
 int execute(const Options &o) {
   auto b = o.benchmark;
+  // Check the intended PNG or JSON destination before loading the model.
   auto dest = o.timing ? b.json_path : o.output;
   if (o.save && !dest.empty() &&
       (std::filesystem::exists(dest) || std::filesystem::is_symlink(dest)))
@@ -526,6 +533,8 @@ int execute(const Options &o) {
   cv::setNumThreads(b.opencv_threads ? b.opencv_threads
                                      : meta.online_cpu_threads);
   meta.opencv_threads = cv::getNumThreads();
+
+  // Decode once outside the timer. All streams read the same BGR frame.
   auto image = cv::imread(o.image);
   if (image.empty())
     throw std::invalid_argument("Unreadable image");
@@ -536,6 +545,8 @@ int execute(const Options &o) {
       throw std::runtime_error("PNG write failed");
     return 0;
   }
+
+  // Each stream needs private SDK buffers because infer reuses them.
   std::vector<BenchmarkPipeline> streams;
   for (int i = 0; i < b.pipeline_streams; i++) {
     auto model = std::make_shared<Yolo26SemSeg>(o.model);
@@ -546,6 +557,7 @@ int execute(const Options &o) {
           auto start = Clock::now();
           auto input = model->preprocess(image);
           auto pre = Clock::now();
+          // The infer interval includes NV12 upload, BPU execution and copy-out.
           auto raw = model->infer(input);
           auto runtime = Clock::now();
           auto labels = model->postprocess(raw);

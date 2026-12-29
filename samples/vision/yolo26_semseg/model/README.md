@@ -22,7 +22,7 @@ Run `bash download.sh --list-models` for all 20 published URLs, SHA-256 digests 
 `artifacts.py` reads URLs, sizes and SHA-256 digests from `docs/release/{x5,s}/models.yaml` using PyYAML. `download.py` downloads and verifies models. `download.sh` and `download_model.sh` forward the same options.
 
 <a id="preparation"></a>
-## Explicit preparation
+## Download a model
 
 Run from this directory. The first two commands display metadata without downloading. The last downloads the model or verifies an existing copy, preserving it on mismatch.
 
@@ -42,7 +42,7 @@ No label file is required. IDs follow the exported class order.
 
 `model/<target>/yolo26{n,s,m,l,x}-sem-ade20k.bpu_{bayese,nashe,nashm,nashp}_640x640_nv12.{bin,hbm}`
 
-Override with --model-path for a local file.
+Pass `--model-path` to select a local model file.
 
 <a id="formats-checksums"></a>
 ## Formats and checksums
