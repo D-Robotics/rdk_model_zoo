@@ -16,7 +16,7 @@
  */
 
 #include "classify.hpp"
-#include "geometry.hpp"
+#include "classification_geometry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -190,6 +190,8 @@ ResNet::ResNet(const std::string& model_path, int resize_shorter) : impl_(new Im
     const auto& out_props = impl_->output_tensors[0].properties;
     if (out_props.tensorType != HB_DNN_TENSOR_TYPE_F32)
         throw std::runtime_error("output tensor must be F32 for this runtime");
+    if (out_props.quantiType != NONE)
+        throw std::runtime_error("output tensor must be unquantized F32");
     if (out_props.validShape.numDimensions <= 0 ||
         out_props.validShape.numDimensions > 8)
         throw std::runtime_error("output tensor dimension count out of range");
@@ -270,7 +272,8 @@ ResNetPrepared ResNet::preprocess(const cv::Mat& image) const
     if (impl_->input_h != impl_->input_w || impl_->resize_shorter < impl_->input_w)
         throw std::invalid_argument(
             "center crop needs a square input and resize_shorter >= input size");
-    const cv::Mat resized = classification::center_crop(image, impl_->input_w, impl_->resize_shorter);
+    const cv::Mat resized = rdk::classification::center_crop_bicubic(
+        image, impl_->input_w, impl_->resize_shorter);
 
     // Convert BGR -> I420 (Y + U + V planar) and keep the planes as owned
     // NV12 bytes.

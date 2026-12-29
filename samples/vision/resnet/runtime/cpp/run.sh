@@ -103,7 +103,7 @@ if [[ ! -f "$LABEL_FILE" ]]; then
   exit 2
 fi
 
-cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR"
+cmake -S "$SCRIPT_DIR" -B "$BUILD_DIR" -DRDK_TARGET="$SOC_RAW"
 cmake --build "$BUILD_DIR" --parallel "${BUILD_JOBS:-$(nproc)}"
 
 NATIVE_ARGS=("$@")

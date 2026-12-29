@@ -224,7 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--resize-type",
         type=int,
-        choices=(0, 1),
+        choices=(0, 1, 2),
         default=None,
         help="0 direct resize or 1 letterbox; default follows the bound source.",
     )

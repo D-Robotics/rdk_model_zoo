@@ -1,4 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 D-Robotics Corporation
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -40,9 +42,6 @@ from utils.py_utils.model_runner import RuntimeModelRunner
 
 class RepVGGClassifier:
     """RepVGG image classifier.
-
-    Args:
-        model_path: Compiled model path; see __init__ for tensor and target options.
 
     Attributes:
         runner: Shared classification Runtime adapter.
@@ -91,14 +90,13 @@ class RepVGGClassifier:
             BindingError: Runtime metadata or the selected target violates the contract.
             RuntimeError: Board identity, SDK availability, or model loading fails.
         """
-        from utils.py_utils.model_runner import RuntimeModelRunner
-
         self.resize_type = resize_type
         self.runner = runner if runner is not None else RuntimeModelRunner.from_file(
             model_path, target=target, input_size=input_size, class_count=class_count,
             resize_type=1 if resize_type is None else resize_type, resize_shorter=resize_shorter,
             resize_interpolation=resize_interpolation or ("linear" if target == "x5" else "nearest"),
             score_policy=score_policy, output_transform=output_transform)
+        # Bind physical tensor shapes/dtypes on load and validate top_k against class count.
         self.binding = self.runner.load()
         class_count = self.binding.contract.class_count
         if not 1 <= top_k <= class_count:
@@ -126,6 +124,7 @@ class RepVGGClassifier:
             ValueError: Image shape/dtype, resize options, or tensor binding is invalid.
         """
 
+        # Accept either a file path or an in-memory BGR image without mutating caller data.
         image = read_bgr_image(source) if isinstance(source, (str, Path)) else source
         if not isinstance(image, np.ndarray):
             raise TypeError("source must be an image path or a BGR NumPy array.")
@@ -148,6 +147,7 @@ class RepVGGClassifier:
             RuntimeError: SDK execution fails.
         """
 
+        # Accept either PreparedInput or a raw physical tensor mapping for BPU execution.
         tensors = prepared.tensors if isinstance(prepared, PreparedInput) else prepared
         return self.runner(tensors)
 
@@ -174,6 +174,7 @@ class RepVGGClassifier:
             is required. Top-K probabilities alone need not sum to one.
         """
 
+        # Extract the bound score tensor, apply any quantization transform, and rank Top-K.
         raw = extract_score_tensor(outputs, self.binding)
         values = apply_output_transform(
             self.binding.contract.output_transform,
@@ -211,43 +212,6 @@ class RepVGGClassifier:
 
         prepared = self.preprocess(source)
         outputs = self.infer(prepared)
-        return self.postprocess(outputs)
-
-
-    def pre_process(self, source: "str | Path | np.ndarray") -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract.
-
-        Args:
-            source: Input accepted by preprocess; see that method for shape and dtype.
-
-        Returns:
-            PreparedInput: NV12 tensors and the per-call image transform.
-        """
-
-        return self.preprocess(source)
-
-    def forward(self, prepared: "PreparedInput | Mapping[str, np.ndarray]") -> object:
-        """Delegate to infer with the same input and error contract.
-
-        Args:
-            prepared: Input accepted by infer; see that method for shape and dtype.
-
-        Returns:
-            Mapping[str, np.ndarray]: Raw bound output tensors.
-        """
-
-        return self.infer(prepared)
-
-    def post_process(self, outputs: object) -> ClassificationResult:
-        """Delegate to postprocess with the same input and error contract.
-
-        Args:
-            outputs: Input accepted by postprocess; see that method for shape and dtype.
-
-        Returns:
-            ClassificationResult: Ranked class IDs, scores, and labels.
-        """
-
         return self.postprocess(outputs)
 
     def __call__(self, source: "str | Path | np.ndarray") -> ClassificationResult:
