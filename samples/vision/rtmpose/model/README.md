@@ -3,9 +3,9 @@ English | [简体中文](README_cn.md)
 # RTMPose artifacts
 
 <a id="artifacts"></a>
-## Model availability
+## Model files
 
-Each combination is a single top-down graph. S100, S100P, and S600 provide verified OSS downloads via `download.sh`; X5 models are built locally with [conversion](../conversion/README.md).
+Choose one model per board and variant. Download S100, S100P or S600 HBM files with `download.sh`. For X5, [compile a BIN locally](../conversion/README.md).
 
 | Target | march | opset | NV12 | Source | File |
 | --- | --- | --- | --- | --- | --- |
@@ -23,7 +23,8 @@ Each combination is a single top-down graph. S100, S100P, and S600 provide verif
 <a id="directory"></a>
 ## Directory
 
-`download.sh` runs `download.py`. The downloader reads [the S manifest](../../../../docs/release/s/models.yaml), checks SHA-256 and refuses to replace conflicting files. Keep graphs outside the repository.
+- `download.sh` launches `download.py` with the supplied options.
+- `download.py` reads the [S-series manifest](../../../../docs/release/s/models.yaml) and checks SHA-256. If a local file has a different digest, choose a fresh output directory.
 
 <a id="preparation"></a>
 ## Prepare a model
@@ -44,7 +45,7 @@ All three arguments are required. Choose `body-17`, `hand-21` or `wholebody-133`
 
 ### X5
 
-From the repository root in the export environment set `D` as below. Prepare subject crops in `$D/people`, then run the second command block for compilation in X5 OE with the same environment variables. If downloading fails, supply the matching [pinned checkpoint](../conversion/weights.json) via `--weights FILE`.
+From the repository root in the [export environment](../conversion/README.md#export), set `D` and export the model. If the download fails, pass the [pinned checkpoint](../conversion/weights.json) via `--weights FILE`.
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -55,6 +56,8 @@ export PYTHONPATH="$PWD"
 ```bash
 python3 -m samples.vision.rtmpose.conversion.export --target x5 --variant body-17 --output-dir "$D/export"
 ```
+
+Prepare [single-person crops](../conversion/README.md#calibration) in `$D/people`. In X5 OE 1.2.8, mount the same workspace and repeat the environment settings above before compiling.
 
 ```bash
 python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build"
@@ -69,7 +72,10 @@ Keep `manifest.json` with `model.onnx` for compilation. Board inference needs th
 <a id="local-paths"></a>
 ## Local paths
 
-On S100/S100P/S600, `download.sh` saves models to `$D/models/rtmpose_<id>_<target>.hbm`. On X5, copy `$D/build/compiled/` to the board. Pass the exact file using `--model-path` every time.
+- **S100 / S100P / S600** — Use `$D/models/rtmpose_<id>_<target>.hbm`.
+- **X5** — Copy `$D/build/compiled/` to the board and select the matching BIN.
+
+Pass the full filename with `--model-path` for each run.
 
 <a id="formats-checksums"></a>
 ## Checksums

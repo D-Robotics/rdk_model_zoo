@@ -11,15 +11,26 @@ from utils.py_utils.image import read_bgr_image
 
 
 def main(argv=None):
-    """Release the runtime on inference and output errors."""
+    """Run all requested regions with one session and release it on error.
+
+    Args:
+        argv: Command-line arguments without the program name, or None.
+
+    Raises:
+        ValueError: Invalid options, model metadata or prediction inputs.
+        OSError: The image, model or output file is inaccessible.
+        RuntimeError: The board SDK fails to load or execute the model.
+    """
     args = parse_args(argv)
     if args is None:
         return
+    # Host previews finish before importing the OpenCV and NumPy pipeline.
     from samples.vision.rtmpose.runtime.python.pose import RTMPose
 
     image = read_bgr_image(args.image)
     model = RTMPose(args.model_path, args.target, args.variant)
     try:
+        # Predict all boxes before drawing so overlapping crops see the same pixels.
         results = [model.predict(image, b) for b in args.boxes]
         deliver(args, image, results)
     finally:

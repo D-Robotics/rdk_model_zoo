@@ -25,6 +25,7 @@ struct Task {
       hbDNNReleaseTask(task);
   }
   void run(hbDNNHandle_t model, hbDNNTensor *in, hbDNNTensor *out) {
+    // X5 submits work during inference. Wait before reading the output buffers.
     hbDNNInferCtrlParam ctrl;
     HB_DNN_INITIALIZE_INFER_CTRL_PARAM(&ctrl);
     if (hbDNNInfer(&task, &out, in, model, &ctrl) || hbDNNWaitTaskDone(task, 0))
@@ -61,6 +62,7 @@ struct Task {
       hbUCPReleaseTask(task);
   }
   void run(hbDNNHandle_t model, hbDNNTensor *in, hbDNNTensor *out) {
+    // UCP creates a task first, then schedules it on an available BPU core.
     hbUCPSchedParam schedule;
     HB_UCP_INITIALIZE_SCHED_PARAM(&schedule);
     schedule.backend = HB_UCP_BPU_CORE_ANY;
@@ -105,6 +107,7 @@ static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
   long long span = item;
   row = plane = 0;
 
+  // Walk outward from a single element so no stride overlaps an inner dimension.
   for (int i = rank - 1; i >= 0; --i) {
     require(dims[i] > 0, "Invalid tensor dimension");
     long long step = p.stride[i];
@@ -116,6 +119,7 @@ static long long checkStrides(hbDNNTensorProperties &p, const Shape &dims,
     if (!step)
       step = span;
 #else
+    // Resolve dynamic UCP pitches on 32-byte boundaries, keeping UV pairs adjacent.
     if (input && step == -1) {
       step = i == rank - 1 || (split && i == 2) ? span : (span + 31) / 32 * 32;
       require(step <= INT_MAX, "Dynamic stride overflow");
@@ -143,6 +147,7 @@ static Layout bind(hbDNNTensor &t, const Spec &spec, bool input, int role,
   bool packed = input && !split;
   int c = input ? 1 : spec.points;
   if (!input) {
+    // One row per keypoint, with two SimCC bins per pixel on the selected axis.
     w = 2 * (role ? h : w);
     h = 1;
   }
@@ -176,6 +181,7 @@ static Layout bind(hbDNNTensor &t, const Spec &spec, bool input, int role,
                 dims == Shape{1, 1, h * 3 / 2, w} ||
                 dims == Shape{h * 3 / 2, w},
             "Wrong packed geometry");
+    // Logical three-channel shapes still carry only H luma rows and H/2 UV rows.
     l.row = w;
     if (dims == Shape{1, h * 3 / 2, w, 1} ||
         dims == Shape{1, 1, h * 3 / 2, w} || rank == 2) {
@@ -212,6 +218,7 @@ static Layout bind(hbDNNTensor &t, const Spec &spec, bool input, int role,
   require(dims == expected, "Tensor shape mismatch");
   require(input ? u8 : (fp || i16 || type == HB_DNN_TENSOR_TYPE_S32),
           "Invalid tensor dtype");
+  // Expand shared scales and zero points so decoding can index them by keypoint.
   if (p.quantiType == SCALE) {
     int n = p.scale.scaleLen, z = p.scale.zeroPointLen;
     require(!input && !fp && p.scale.scaleData &&
@@ -248,6 +255,7 @@ struct RTMPose::Impl {
   std::vector<hbDNNTensor> in, out;
   std::vector<Layout> inputs, outputs;
   ~Impl() {
+    // Construction can fail partway through allocation. Free only acquired buffers.
     for (auto *list : {&in, &out})
       for (auto &t : *list)
         if (memory(t)->virAddr)
@@ -284,6 +292,7 @@ struct RTMPose::Impl {
             !(input ? hbDNNGetInputTensorProperties(&t.properties, model, i)
                     : hbDNNGetOutputTensorProperties(&t.properties, model, i)),
             "Metadata query failed");
+        // Keep SDK order for execution, but use names to identify Y/UV and x/y.
         int role = -1;
         std::string key(name);
         if (!input)
@@ -328,6 +337,7 @@ RTMPose::~RTMPose() = default;
 static cv::Mat nv12(const cv::Mat &image) {
   cv::Mat planar;
   cv::cvtColor(image, planar, cv::COLOR_BGR2YUV_I420);
+  // I420 stores Y, U and V separately. Keep Y and interleave U/V for NV12.
   int area = image.rows * image.cols;
   std::vector<unsigned char> uv(area / 2);
   for (int i = 0; i < area / 4; i++) {
@@ -346,12 +356,15 @@ Prepared RTMPose::preprocess(const cv::Mat &image,
     require(std::isfinite(v) && std::abs(v) <= 1e8, "Invalid bbox");
   require(c > a && d > b, "Empty bbox");
   int w = spec.input.width, h = spec.input.height;
+  // Match the model aspect ratio without stretching the subject, then pad by 25%.
   double scale = 1.25 * std::max((c - a) / w, (d - b) / h);
   double x = (a + c - w * scale) * .5, y = (b + d - h * scale) * .5;
   cv::Mat crop;
+  // Map destination pixels back into the source. Out-of-frame samples are black.
   cv::warpAffine(image, crop, cv::Matx23d(scale, 0, x, 0, scale, y), spec.input,
                  cv::INTER_LINEAR | cv::WARP_INVERSE_MAP);
   auto packed = nv12(crop);
+  // X5 reads one NV12 buffer. UCP expects independent Y and UV planes.
   if (spec.target == "x5")
     return {{packed}, {scale, x, y}};
   return {
@@ -365,6 +378,7 @@ Heads RTMPose::infer(const Prepared &prepared) {
     auto &t = m.in[i];
     auto &l = m.inputs[i];
     auto *dst = static_cast<unsigned char *>(memory(t)->virAddr);
+    // Clear padding between rows before copying pixels at the SDK pitch.
     std::memset(dst, 0, l.bytes);
     auto &image = prepared.planes[l.role];
     require(image.type() == CV_8UC1 && image.cols == l.w &&
@@ -372,6 +386,7 @@ Heads RTMPose::infer(const Prepared &prepared) {
             "Invalid plane");
     for (int y = 0; y < image.rows; y++)
       std::memcpy(dst + y * l.row, image.ptr(y), l.w);
+    // Clean the CPU cache so the BPU sees the newly written input.
     require(!flush(t, true), "Upload failed");
   }
   Task task;
@@ -380,10 +395,12 @@ Heads RTMPose::infer(const Prepared &prepared) {
   for (size_t i = 0; i < m.out.size(); i++) {
     auto &t = m.out[i];
     auto &l = m.outputs[i];
+    // Invalidate cached output before reading the values written by the BPU.
     require(!flush(t, false), "Download failed");
     auto &a = heads[l.role];
     a.create(l.channels, l.w, CV_32F);
     for (int c = 0; c < l.channels; c++) {
+      // Skip alignment bytes between keypoints and copy only the valid bins.
       auto *src =
           static_cast<unsigned char *>(memory(t)->virAddr) + c * l.plane;
       auto *dst = a.ptr<float>(c);
@@ -394,6 +411,7 @@ Heads RTMPose::infer(const Prepared &prepared) {
                   : type == HB_DNN_TENSOR_TYPE_S16
                       ? float(reinterpret_cast<int16_t *>(src)[x])
                       : float(reinterpret_cast<int32_t *>(src)[x]);
+        // Float heads use zero point 0 and scale 1. Integer heads use SCALE metadata.
         dst[x] = (v - l.zero[c]) * l.scale[c];
       }
     }
@@ -413,14 +431,17 @@ Result RTMPose::postprocess(const Heads &raw, const Context &ctx) const {
             "Invalid logits");
     for (int k = 0; k < spec.points; ++k) {
       auto row = head.ptr<float>(k);
+      // Search each 1D row independently. Strict comparison keeps the first maximum.
       int peak = 0;
       for (int i = 0; i < head.cols; ++i) {
         require(std::isfinite(row[i]), "Nonfinite logit");
         if (row[i] > row[peak])
           peak = i;
       }
+      // Convert half-pixel bins to crop pixels, then recover the source coordinate.
       result[k][axis] =
           float(peak * .5 * ctx.scale + (axis ? ctx.top : ctx.left));
+      // Keep the weaker of the two peak logits as the signed keypoint score.
       result[k][2] = axis ? std::min(result[k][2], row[peak]) : row[peak];
     }
   }

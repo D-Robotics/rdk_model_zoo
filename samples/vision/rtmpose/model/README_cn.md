@@ -3,9 +3,9 @@
 # RTMPose 制品
 
 <a id="artifacts"></a>
-## 模型获取方式
+## 模型文件
 
-每个组合对应单阶段姿态图。S100、S100P、S600 可直接通过 `download.sh` 下载已校验 OSS 制品；X5 使用[转换配方](../conversion/README_cn.md)自行编译。
+按板卡和变体选择模型。S100、S100P 和 S600 通过 `download.sh` 下载 HBM，X5 需[本地编译 BIN](../conversion/README_cn.md)。
 
 | Target | march | opset | NV12 | 来源 | File |
 | --- | --- | --- | --- | --- | --- |
@@ -21,9 +21,10 @@
 | wholebody-133 | wholebody_133 | 256 × 192 | 1×133×384 | 1×133×512 |
 
 <a id="directory"></a>
-## 目录
+## 目录结构
 
-`download.sh` 调用 `download.py`，从 [S 系列清单](../../../../docs/release/s/models.yaml) 读取地址、核对 SHA-256，不覆盖内容不符的文件。模型保存在仓库外。
+- `download.sh` 将命令行参数传给 `download.py`。
+- `download.py` 读取 [S 系列清单](../../../../docs/release/s/models.yaml)并核对 SHA-256。若已有文件的摘要不匹配，请换用新目录。
 
 <a id="preparation"></a>
 ## 准备模型
@@ -44,7 +45,7 @@ export MODEL="$D/models/rtmpose_body_17_${TARGET}.hbm"
 
 ### X5
 
-在导出环境的仓库根设置 `D` 并导出。在 `$D/people` 放入目标裁剪图后，保留相同变量进入 X5 OE 执行编译块。下载失败时通过 `--weights FILE` 提供[锁定权重](../conversion/weights.json)。
+在[导出环境](../conversion/README_cn.md#export)的仓库根目录设置 `D` 并导出模型。下载失败时通过 `--weights FILE` 指定[对应权重](../conversion/weights.json)。
 
 ```bash
 export D="$HOME/rtmpose-work"
@@ -55,6 +56,8 @@ export PYTHONPATH="$PWD"
 ```bash
 python3 -m samples.vision.rtmpose.conversion.export --target x5 --variant body-17 --output-dir "$D/export"
 ```
+
+在 `$D/people` 中放入[单人裁剪图](../conversion/README_cn.md#calibration)。在 X5 OE 1.2.8 中挂载同一目录，重新设置上述环境变量并编译。
 
 ```bash
 python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build"
@@ -69,7 +72,10 @@ sha256sum "$D/build/compiled/rtmpose_body_17_x5.bin"
 <a id="local-paths"></a>
 ## 本地路径
 
-S100/S100P/S600 通过 `download.sh` 将模型保存到 `$D/models/rtmpose_<id>_<target>.hbm`；X5 将 `$D/build/compiled/` 复制到板端。每次推理均通过 `--model-path` 显式指定模型文件。
+- **S100 / S100P / S600**　使用 `$D/models/rtmpose_<id>_<target>.hbm`。
+- **X5**　将 `$D/build/compiled/` 复制到板端，选择对应 BIN。
+
+每次运行通过 `--model-path` 指定完整文件路径。
 
 <a id="formats-checksums"></a>
 ## 校验值

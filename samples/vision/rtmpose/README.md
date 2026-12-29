@@ -1,21 +1,38 @@
 English | [简体中文](README_cn.md)
 
-# RTMPose top-down pose
+# RTMPose top-down 2D pose estimation
 
 <a id="overview"></a>
 ## Overview
 
-[MMPose RTMPose](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose) estimates landmarks inside a supplied hand or person box. SimCC predicts independent horizontal and vertical logits. Supply one box per subject.
+RTMPose estimates 2D human poses one person at a time. It takes a box from a person detector and returns joint positions for action recognition, fitness coaching or human–robot interaction.
+
+The CSPNeXt backbone extracts features from each crop. The SimCC head classifies horizontal and vertical positions separately, locating 17 COCO keypoints quickly and accurately without a 2D heatmap.
+
+- **Models** — `body-17` (default), `hand-21` and `wholebody-133`
+- **Boards** — RDK X5, S100, S100P and S600
+- **Languages** — Python and C++
+- **Source** — [OpenMMLab MMPose v1.3.2](https://github.com/open-mmlab/mmpose/tree/v1.3.2/projects/rtmpose)
 
 <a id="directory"></a>
 ## Directory
 
-`conversion/` exports and compiles graphs. `model/` provides downloads and local build instructions. `runtime/{python,cpp}/` runs one graph. `test_data/` describes example regions. `evaluator/` compares model pairs. `tests/` covers offline behavior. `NOTICE` records OpenMMLab attribution.
+```text
+rtmpose/
+├── model/           # Board models and download scripts
+├── runtime/python/  # Python CLI and RTMPose class
+├── runtime/cpp/     # C++ API, CMake and launcher
+├── conversion/      # Checkpoints, ONNX export and OE compilation
+├── evaluator/       # Accuracy and throughput measurements
+├── test_data/       # Example image and box coordinates
+├── tests/           # Host regression tests and board benchmark source
+└── NOTICE           # OpenMMLab attribution
+```
 
 <a id="support-matrix"></a>
-## Targets and profiles
+## Supported boards and models
 
-Python and C++ implement all combinations below. Build X5 locally. S100, S100P and S600 each have three [verified downloads](model/README.md). See [paired AP](evaluator/README.md#reference-results) and [performance](tests/README.md#performance).
+Both runtimes support all three variants on every board. [Download an S-series HBM](model/README.md) or [compile an X5 BIN](conversion/README.md).
 
 | Target | march | opset | NV12 | File |
 | --- | --- | --- | --- | --- |
@@ -33,85 +50,39 @@ Python and C++ implement all combinations below. Build X5 locally. S100, S100P a
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Python 3.10, NumPy 1.23, OpenCV 4.6 and image-provided `hbm_runtime`. Use X5 DNN 1.24.5 or S UCP/DNN 3.13.6 with a compatible RDK OS image. Use OE 1.2.8 for X5 or 3.7.0 for S. Budget several GB for dependencies, intermediate graphs and calibration. Memory use grows with crop count.
+- **RDK OS** with X5 DNN 1.24.5 or S-series UCP/DNN 3.13.6
+- **Python 3.10** with NumPy 1.23, OpenCV 4.6, the board's `hbm_runtime` and PyYAML (`python3 -m pip install PyYAML`)
+- **Local compilation** with X5 OE 1.2.8 or S OE 3.7.0. Allow several GB for dependencies, graphs and calibration images. Memory use grows with crop count.
 
 <a id="quickstart"></a>
 ## Quick start
 
-### S100 / S100P / S600
-
-From the repository root on an S board, set `TARGET` to `s100`, `s100p` or `s600`. Use the same target and variant for download and inference.
+From the repository root on RDK S100, download `body-17` and run it on the person to the left of the bus. For S100P or S600, change `TARGET` to `s100p` or `s600`.
 
 ```bash
-export D="$HOME/rtmpose-work"
-export TARGET=s100
-python3 -m pip install PyYAML
-bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 --output-dir "$D/models"
-export MODEL="$D/models/rtmpose_body_17_${TARGET}.hbm"
+export D="$HOME/rtmpose-work" TARGET=s100
+bash samples/vision/rtmpose/model/download.sh --target "$TARGET" --variant body-17 \
+  --output-dir "$D/models"
+bash samples/vision/rtmpose/runtime/python/run.sh --target "$TARGET" --variant body-17 \
+  --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 \
+  --model-path "$D/models/rtmpose_body_17_${TARGET}.hbm" --output-dir "$D/results"
 ```
 
-```bash
-bash samples/vision/rtmpose/runtime/python/run.sh --target "$TARGET" --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
-```
-
-### X5
-
-Run each block from the repository root. On an x86 Linux host with Python 3.10 use a fresh export environment. Keep `D` outside the checkout.
-
-```bash
-export D="$HOME/rtmpose-work"
-mkdir -p "$D"
-export PYTHONPATH="$PWD"
-```
-
-```bash
-python3 -m pip install torch==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu
-python3 -m pip install numpy==1.23.5 onnx==1.15.0 onnxruntime==1.19.0 opencv-python==4.6.0.66 mmengine==0.10.7 mmcv==2.1.0 mmdet==3.3.0 xtcocotools==1.14.3 mmpose==1.3.2 -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1/index.html
-```
-
-```bash
-python3 -m samples.vision.rtmpose.conversion.export --target x5 --variant body-17 --output-dir "$D/export"
-```
-
-Use these nine crops only for an INT8 smoke build. For accuracy tests, follow the [evaluation recipe](evaluator/README.md) with representative crops and `--activation-int16`. Use independent representative subjects for deployment.
-
-```bash
-mkdir -p "$D/people"
-python3 - "$D/people" <<'END'
-import cv2, sys
-from pathlib import Path
-im = cv2.imread('datasets/coco/assets/bus.jpg')
-for i,(x,y,r,b) in enumerate([(48,390,245,905),(221,400,345,860),(667,375,809,878)]):
-    for j in range(3):
-        crop = im[y-j*10:b+j*10,x-j*6:r+j*6]
-        assert cv2.imwrite(str(Path(sys.argv[1])/f'{i}-{j}.png'), crop)
-END
-```
-
-In X5 OE 1.2.8 mount the repository and the same workspace, repeat the environment block with the mounted path, then compile in the original OE Python environment.
-
-```bash
-python3 -m samples.vision.rtmpose.conversion.compile --export-dir "$D/export" --images "$D/people" --output-dir "$D/build"
-sha256sum "$D/build/compiled/rtmpose_body_17_x5.bin"
-```
-
-Copy the compiled file to the same relative path under `D` on X5 and compare its SHA-256 before running.
-
-```bash
-export D="$HOME/rtmpose-work"
-export MODEL="$D/build/compiled/rtmpose_body_17_x5.bin"
-bash samples/vision/rtmpose/runtime/python/run.sh --target x5 --variant body-17 --image datasets/coco/assets/bus.jpg --bbox 48,390,245,905 --model-path "$MODEL" --output-dir "$D/results"
-```
+For X5, follow the [export, calibration and board run](conversion/README.md#toolchain-targets) with the same image and box.
 
 <a id="expected-results"></a>
 ## Expected results
 
-Exit 0 prints a `1 × 17 × 3` JSON array (one `17 × 3` `[x,y,score]` table per input box) and writes `$D/results/pose.png`. Inspect the person at the left of the bus.
+On success the command exits with code 0 and prints a `1 × 17 × 3` JSON array. Each row gives `[x, y, score]` in source image coordinates. Open `$D/results/pose.png` to see yellow points on the selected person.
+
+See [accuracy and board throughput](evaluator/README.md#reference-results) for all variants.
 
 <a id="entry-points"></a>
-## Entry points
+## Guides
 
-[Weights and compilation](conversion/README.md) · [Artifacts](model/README.md) · [Python](runtime/python/README.md) · [C++](runtime/cpp/README.md) · [Evaluation](evaluator/README.md) · [Example](test_data/README.md) · [Tests](tests/README.md)
+- [Models](model/README.md) and [conversion](conversion/README.md) cover downloads, checksums and local builds.
+- [Python](runtime/python/README.md) and [C++](runtime/cpp/README.md) describe CLI options and model APIs.
+- [Sample inputs](test_data/README.md), [evaluation](evaluator/README.md) and [host tests](tests/README.md) cover box selection, metrics and regression checks.
 
 <a id="license"></a>
 ## License

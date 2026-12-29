@@ -1,6 +1,10 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Top-down SimCC on packed X5 and split UCP NV12."""
+"""Estimate one pose per box using RTMPose on RDK X5 and S-series boards.
+
+Warp the source region, submit NV12 to the BPU and decode the two SimCC
+axes in source pixels. The FP32 evaluator shares the crop and decoder.
+"""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +21,20 @@ NAMES = ("simcc_x", "simcc_y")
 
 
 def crop_roi(image, bbox, variant):
-    """Warp BGR uint8 to model resolution, returning inverse scale and origin."""
+    """Sample a padded region at the model aspect ratio.
+
+    Args:
+        image: Nonempty uint8 BGR frame of shape (height, width, 3).
+        bbox: Source pixel (x1, y1, x2, y2), or None for the full frame.
+        variant: Profile defining model width W and height H.
+
+    Returns:
+        A uint8 (H, W, 3) BGR crop and (scale, left, top) in source pixels.
+
+    Raises:
+        ValueError: The frame or box is invalid.
+        KeyError: The profile is unknown.
+    """
     if (
         not isinstance(image, np.ndarray)
         or image.ndim != 3
@@ -28,9 +45,11 @@ def crop_roi(image, bbox, variant):
         raise ValueError("Expected nonempty uint8 HWC BGR")
     w, h, _ = PROFILES[variant]
     a, b, c, d = box((0, 0, image.shape[1], image.shape[0]) if bbox is None else bbox)
+    # Fit both axes with a common scale, then add 25% context about the center.
     scale = 1.25 * max((c - a) / w, (d - b) / h)
     x = (a + c - w * scale) * 0.5
     y = (b + d - h * scale) * 0.5
+    # Map crop pixels to source pixels. OpenCV fills out-of-frame samples with black.
     matrix = np.array([[scale, 0, x], [0, scale, y]], np.float64)
     return cv2.warpAffine(
         image, matrix, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP
@@ -38,7 +57,18 @@ def crop_roi(image, bbox, variant):
 
 
 def normalized(crop):
-    """Convert a BGR crop to owned normalized RGB float32 NCHW for ONNX/PTQ."""
+    """Normalize the reference input for ONNX inference and S calibration.
+
+    Args:
+        crop: Model-sized uint8 BGR image of shape (H, W, 3).
+
+    Returns:
+        An independent float32 RGB tensor of shape (1, 3, H, W).
+
+    Raises:
+        ValueError: The channels cannot broadcast against the RGB constants.
+    """
+    # Reverse BGR before applying the channel-specific RGB mean and standard deviation.
     rgb = crop[:, :, ::-1].astype(np.float32)
     rgb -= np.array([123.675, 116.28, 103.53], np.float32)
     rgb /= np.array([58.395, 57.12, 57.375], np.float32)
@@ -46,7 +76,20 @@ def normalized(crop):
 
 
 def decode(outputs, context, variant):
-    """Map the first maximum in each axis to pixels, retaining signed scores."""
+    """Decode independent SimCC axes for one region.
+
+    Args:
+        outputs: Float32 x and y logits shaped (1, K, 2W) and (1, K, 2H).
+        context: Source pixels per crop pixel and the crop origin (scale, x, y).
+        variant: Profile defining crop dimensions W, H and keypoint count K.
+
+    Returns:
+        A float32 (K, 3) array of source x, y and the smaller peak logit.
+
+    Raises:
+        ValueError: Invalid geometry, logit shape, dtype or finite-value check.
+        KeyError: The profile is unknown.
+    """
     w, h, k = PROFILES[variant]
     scale, x, y = context
     if not np.isfinite(context).all() or scale <= 0:
@@ -62,16 +105,33 @@ def decode(outputs, context, variant):
             or not np.isfinite(a).all()
         ):
             raise ValueError("Invalid SimCC logits")
+        # The first peak wins ties. Convert half-pixel bins to crop pixels,
+        # then undo the warp in float64 before storing the float32 coordinate.
         result[:, i] = np.argmax(a[0], axis=1).astype(np.float64) * 0.5 * scale + offset
         peaks.append(a[0].max(axis=1))
+    # Keep the weaker axis score without a softmax or visibility threshold.
     result[:, 2] = np.minimum(*peaks)
     return result
 
 
 def bind(m, target, variant):
-    """Validate graph names, geometry and scale descriptors before inference."""
+    """Match the graph to the selected NV12 layout and SimCC heads.
+
+    Args:
+        m: RuntimeMetadata from a loaded graph.
+        target: Board identifier for packed X5 or split S-series inputs.
+        variant: Profile specifying crop size and keypoint count.
+
+    Returns:
+        Input names in plane order and output quantization by head name.
+
+    Raises:
+        ValueError: Tensor names, shapes, dtypes or scales are incompatible.
+        KeyError: The profile is unknown.
+    """
     w, h, k = PROFILES[variant]
     if target == "x5":
+        # X5 may describe a packed NV12 buffer using the logical image shape.
         names = ["image"]
         if m.input_shapes.get("image") not in (
             (1, 3, h, w),
@@ -83,6 +143,7 @@ def bind(m, target, variant):
             raise ValueError("Expected packed NV12")
     else:
         names = []
+        # Bind Y then UV by name even when the SDK enumerates planes in reverse.
         for suffix, shape in [("y", (1, h, w, 1)), ("uv", (1, h // 2, w // 2, 2))]:
             hits = [
                 n
@@ -110,6 +171,7 @@ def bind(m, target, variant):
         if str(getattr(kind, "name", kind)) not in ("None", "NONE", "0"):
             raise ValueError("Unexpected NV12 quantization")
     quants = {}
+    # Each axis has two bins per pixel and may have its own quantization.
     for n, size in zip(NAMES, (w, h)):
         dtype = m.output_dtypes.get(n)
         shape = (1, k, 2 * size)
@@ -153,6 +215,7 @@ def _valid(raw, m, name):
         return a
     strides = m.output_strides.get(name)
     if strides and a.flags.c_contiguous:
+        # Check the last reachable byte before viewing an aligned SDK buffer.
         span = a.itemsize
         if len(strides) != len(shape):
             raise ValueError("Invalid stride rank")
@@ -170,7 +233,25 @@ def _valid(raw, m, name):
 
 
 class RTMPose:
-    """One synchronous session per worker. Stage outputs survive close()."""
+    """Estimate one pose at a time with a reusable, synchronous BPU session.
+
+    Use one instance per worker. Stage outputs own their storage and remain
+    valid after the next prediction and after close().
+
+    Args:
+        model_path: Compiled X5 BIN or S-series HBM file.
+        target: Local board ID or "auto" for hardware detection.
+        variant: "body-17", "hand-21" or "wholebody-133".
+
+    Returns:
+        A session whose predict method returns float32 (K, 3) source pixel
+        coordinates and signed peak scores, one row per keypoint.
+
+    Raises:
+        FileNotFoundError: The compiled model is missing.
+        ValueError: The board, profile or graph metadata does not match.
+        RuntimeError: The SDK cannot load the model.
+    """
 
     def __init__(self, model_path, target="auto", variant="body-17"):
         """Load and bind a single graph to a recognized local board.
@@ -213,16 +294,24 @@ class RTMPose:
         """Prepare named uint8 NV12 arrays and inverse affine context.
 
         Args:
-            image: HWC BGR uint8 source frame.
-            bbox: Optional xyxy in continuous image coordinates.
+            image: Nonempty uint8 BGR array of shape (height, width, 3).
+            bbox: Source (x1, y1, x2, y2) in pixels, or None for the full image.
 
         Returns:
-            Owned packed bytes or Y and UV arrays, and (scale, left, top).
+            A pair (tensors, context). Named uint8 tensors hold 3HW/2 packed
+            bytes on X5 or Y (1, H, W, 1) and UV (1, H/2, W/2, 2) on S.
+            Context holds (scale, left, top) for mapping crop pixels back.
+
+        Raises:
+            ValueError: Empty image, unsupported image format or invalid box.
+            cv2.error: OpenCV cannot warp the crop or convert its colors.
         """
         crop, context = crop_roi(image, bbox, self.variant)
         y, uv = bgr_to_nv12_planes(crop)
+        # S-series graphs accept separate luma and interleaved chroma planes.
         if len(self.names) == 2:
             return dict(zip(self.names, (y.copy(), uv.copy()))), context
+        # X5 consumes Y followed by UV. Reshape only if the metadata counts bytes.
         data = np.concatenate((y.ravel(), uv.ravel()))
         shape = self.meta.input_shapes["image"]
         if np.prod(shape) == data.size:
@@ -233,10 +322,11 @@ class RTMPose:
         """Run named physical inputs and copy dequantized float32 logits.
 
         Args:
-            tensors: Contiguous uint8 arrays from preprocess.
+            tensors: Named contiguous uint8 NV12 arrays from preprocess.
 
         Returns:
-            Owned x and y arrays of shape (1,K,2W) and (1,K,2H).
+            Independent float32 x and y logits shaped (1, K, 2W) and
+            (1, K, 2H), with two bins per crop pixel for each keypoint.
 
         Raises:
             ValueError: Unexpected tensor names, types or storage.
@@ -257,6 +347,7 @@ class RTMPose:
         result = self.session.run({name: tensors})
         if set(result) != {name} or set(result[name]) != set(NAMES):
             raise ValueError("Unexpected inference outputs")
+        # Remove padding before dequantization and detach both heads from SDK storage.
         return tuple(
             dequantize_tensor(_valid(result[name][n], self.meta, n), self.quants[n])
             .reshape(1, PROFILES[self.variant][2], -1)
@@ -268,11 +359,12 @@ class RTMPose:
         """Map SimCC logits to continuous image coordinates.
 
         Args:
-            outputs: The float32 x and y arrays returned by infer.
+            outputs: Float32 x (1, K, 2W) and y (1, K, 2H) logits from infer.
             context: Inverse affine scale and origin for this ROI.
 
         Returns:
-            Owned K×3 float32 array of x, y and minimum peak logits.
+            Owned float32 (K, 3) array of unclipped source pixel coordinates
+            (x, y) and the lesser of the two raw peak logits.
 
         Raises:
             ValueError: Nonfinite logits or incompatible geometry.
@@ -280,7 +372,24 @@ class RTMPose:
         return decode(outputs, context, self.variant)
 
     def predict(self, image, bbox=None):
-        """Estimate one ROI, retaining all keypoints in dataset order."""
+        """Estimate one pose and keep every keypoint in dataset order.
+
+        Args:
+            image: Nonempty uint8 BGR frame of shape (height, width, 3).
+            bbox: Optional (x1, y1, x2, y2) in source pixels. None selects
+                the full frame.
+
+        Returns:
+            An owned float32 (K, 3) array for K = 17, 21 or 133. Each row
+            holds unclipped source x and y in pixels and the smaller of the
+            two raw SimCC peak logits. Scores can be negative or exceed 1.
+
+        Raises:
+            ValueError: Invalid frame, box, tensors or nonfinite logits.
+            RuntimeError: The session is closed or BPU inference fails.
+            cv2.error: OpenCV cannot sample or convert the image.
+        """
+        # Keep the inverse transform paired with this crop across the BPU call.
         tensors, context = self.preprocess(image, bbox)
         outputs = self.infer(tensors)
         return self.postprocess(outputs, context)
