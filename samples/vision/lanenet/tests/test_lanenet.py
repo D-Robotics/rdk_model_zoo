@@ -136,7 +136,7 @@ class LaneTests(unittest.TestCase):
             source.transpose(2, 0, 1)
             - np.array([0.485, 0.456, 0.406], np.float32)[:, None, None]
         ) / np.array([0.229, 0.224, 0.225], np.float32)[:, None, None]
-        result = self.task().pre_process(image)
+        result = self.task().preprocess(image)
         np.testing.assert_array_equal(result["input"], source[None])
         native_order = cv2.cvtColor(
             cv2.resize(image, (512, 256), interpolation=cv2.INTER_AREA),
@@ -153,7 +153,7 @@ class LaneTests(unittest.TestCase):
 
     def test_postprocess_keeps_raw_embedding_and_discrete_model_grid(self):
         raw = raw_outputs(True)
-        result = self.task(True).post_process(raw)
+        result = self.task(True).postprocess(raw)
         np.testing.assert_array_equal(result.embedding, raw["instance_seg_logits"][0])
         self.assertFalse(np.shares_memory(result.embedding, raw["instance_seg_logits"]))
         self.assertEqual(result.binary.shape, (256, 512))
@@ -168,7 +168,7 @@ class LaneTests(unittest.TestCase):
             raw = raw_outputs()
             raw["binary_seg_pred"][0, 0, 0, 0] = bad
             with self.assertRaises(ValueError):
-                t.post_process(raw)
+                t.postprocess(raw)
         for value in (
             np.zeros((3, 256, 512), np.float32),
             np.full((1, 3, 256, 512), np.nan, np.float32),
@@ -176,9 +176,9 @@ class LaneTests(unittest.TestCase):
             raw = raw_outputs()
             raw["instance_seg_logits"] = value
             with self.assertRaises(ValueError):
-                t.post_process(raw)
+                t.postprocess(raw)
         with self.assertRaises(ValueError):
-            t.pre_process(np.zeros((0, 3, 3), np.uint8))
+            t.preprocess(np.zeros((0, 3, 3), np.uint8))
 
     def test_visualization_clip_round_separate_from_raw(self):
         x = np.tile(np.array([[-0.1, 0.1, 0.5, 1, 1.2]], np.float32), (3, 1, 1))
@@ -197,7 +197,7 @@ class LaneTests(unittest.TestCase):
         )
         runner = create_runner(resolve_selection("s100"), runtime=runtime)
         t = LaneNetSegmenter(runner.selection, runner=runner)
-        result = t.forward(t.pre_process(np.zeros((8, 9, 3), np.uint8)))
+        result = t.infer(t.preprocess(np.zeros((8, 9, 3), np.uint8)))
         self.assertEqual(set(result), set(raw))
         self.assertEqual(result["binary_seg_pred"].dtype, np.int64)
         for name in result:
@@ -219,9 +219,6 @@ class LaneTests(unittest.TestCase):
                 "infer",
                 "postprocess",
                 "predict",
-                "pre_process",
-                "forward",
-                "post_process",
                 "set_scheduling_params",
                 "__call__",
             },
@@ -237,24 +234,17 @@ class LaneTests(unittest.TestCase):
 class ReadableInterfaceTests(unittest.TestCase):
     """The canonical preprocess/infer/postprocess names drive predict."""
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist(self):
         binding = bind_model(resolve_selection("s100"), metadata())
         t = LaneNetSegmenter(resolve_selection("s100"), runner=StubRunner(binding, raw_outputs()))
         image = np.zeros((37, 71, 3), np.uint8)
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(t, name, None)), name)
-        np.testing.assert_array_equal(
-            t.preprocess(image)["input"], t.pre_process(image)["input"]
-        )
-        raw_new = t.infer(t.preprocess(image))
-        raw_old = t.forward(t.pre_process(image))
-        self.assertEqual(set(raw_new), set(raw_old))
-        for name in raw_new:
-            np.testing.assert_array_equal(raw_new[name], raw_old[name])
-        result_new = t.postprocess(raw_new)
-        result_old = t.post_process(raw_old)
-        np.testing.assert_array_equal(result_new.embedding, result_old.embedding)
-        np.testing.assert_array_equal(result_new.binary, result_old.binary)
+        prepared = t.preprocess(image)
+        raw = t.infer(prepared)
+        result = t.postprocess(raw)
+        self.assertEqual(result.embedding.shape, (3, 256, 512))
+        self.assertEqual(result.binary.shape, (256, 512))
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         raw = raw_outputs()
@@ -272,22 +262,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         result = t.predict(np.zeros((37, 71, 3), np.uint8))
         self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
         self.assertEqual(result.binary.shape, (256, 512))
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        binding = bind_model(resolve_selection("s100"), metadata())
-        t = LaneNetSegmenter(resolve_selection("s100"), runner=StubRunner(binding, raw_outputs()))
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(t, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(t, canonical, spy)
-        image = np.zeros((37, 71, 3), np.uint8)
-        t.post_process(t.forward(t.pre_process(image)))
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
 
     def test_predict_equals_canonical_manual_composition(self):
         binding = bind_model(resolve_selection("s100"), metadata())

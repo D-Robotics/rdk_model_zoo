@@ -66,16 +66,16 @@ class DirectPoseBinding(unittest.TestCase):
         for target in ("x5", "s100", "s100p", "s600"):
             model, arrays, _, _ = fixture(target)
             arrays["kpts_8"][0, 3, 3, 2::3] = [-1000, 0, 1000] + [2] * 14
-            raw = model.forward({})
+            raw = model.infer({})
             self.assertIs(raw["box_8"], arrays["box_8"])
             with warnings.catch_warnings():
                 warnings.simplefilter("error", RuntimeWarning)
-                result = model.post_process(raw, 64, 64)
+                result = model.postprocess(raw, 64, 64)
             np.testing.assert_allclose(result[0], [[20, 20, 36, 36]])
             np.testing.assert_allclose(result[3], 30)
             np.testing.assert_array_equal(result[4][0, :3, 0], [0, 0.5, 1])
-            self.assertIs(YOLO26Pose.pre_process, YoloPose.pre_process)
-            self.assertIs(YOLO26Pose.post_process, YoloPose.post_process)
+            self.assertIs(YOLO26Pose.preprocess, YoloPose.preprocess)
+            self.assertIs(YOLO26Pose.postprocess, YoloPose.postprocess)
             for a in result:
                 self.assertTrue(a.flags.owndata)
 
@@ -84,7 +84,7 @@ class DirectPoseBinding(unittest.TestCase):
         arrays["cls_8"][0, 3, 4, 0] = 8
         arrays["box_8"].fill(3)
         arrays["kpts_8"][0, 3, 4, 0::3] = -0.25
-        result = model.post_process(model.forward({}), 64, 64, nms_thres=0.3)
+        result = model.postprocess(model.infer({}), 64, 64, nms_thres=0.3)
         self.assertEqual(len(result[0]), 1)
         np.testing.assert_allclose(result[3][..., 0], 34)
         saved = [a.copy() for a in result]
@@ -93,7 +93,7 @@ class DirectPoseBinding(unittest.TestCase):
         arrays["kpts_8"].fill(99)
         for a, b in zip(result, saved):
             np.testing.assert_array_equal(a, b)
-        empty = model.post_process(model.forward({}), 64, 64)
+        empty = model.postprocess(model.infer({}), 64, 64)
         self.assertEqual(
             [a.shape for a in empty], [(0, 4), (0,), (0,), (0, 17, 2), (0, 17, 1)]
         )
@@ -102,16 +102,16 @@ class DirectPoseBinding(unittest.TestCase):
     def test_explicit_context_uses_actual_integer_geometry(self):
         model, _, _, _ = fixture()
         img = np.zeros((37, 59, 3), np.uint8)
-        first = model.pre_process(img)
-        second = model.pre_process(np.zeros((93, 17, 3), np.uint8))
-        result = model.post_process(model.forward(first), transform=first.transform)
+        first = model.preprocess(img)
+        second = model.preprocess(np.zeros((93, 17, 3), np.uint8))
+        result = model.postprocess(model.infer(first), transform=first.transform)
         np.testing.assert_allclose(
             result[3][0], np.tile([30 * 59 / 64, 18 * 37 / 40], (17, 1)), rtol=1e-6
         )
         for a, b in zip(result, model.predict(img)):
             np.testing.assert_array_equal(a, b)
         with self.assertRaises(ValueError):
-            model.post_process(model.forward({}), 59, 37, transform=second.transform)
+            model.postprocess(model.infer({}), 59, 37, transform=second.transform)
 
     def test_malformed_metadata_and_incompatible_protocol_fail(self):
         model, arrays, meta, selection = fixture()
@@ -129,7 +129,7 @@ class DirectPoseBinding(unittest.TestCase):
             YOLO26Pose(YOLO26PoseConfig("stub"), runner=dfl.runner)
         arrays["kpts_8"][0, 0, 0, 0] = np.nan
         with self.assertRaises(RuntimeError):
-            model.forward({})
+            model.infer({})
 
 
 if __name__ == "__main__":

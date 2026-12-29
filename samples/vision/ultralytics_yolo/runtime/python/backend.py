@@ -13,15 +13,9 @@
 # limitations under the License.
 """Physical transport, tensor binding and runtime metadata for YOLO tasks.
 
-This is the shared backend every YOLO task file builds on: validated NV12
-input/output tensor adapters and contracts, the logical DFL/LTRB/
-segmentation/pose/OBB/classification contract dataclasses, the lazy
-``ModelRunner`` that loads one artifact through ``utils.py_utils.runtime.RuntimeSession``,
-the strict metadata-derived ``Nv12InputAdapter``, and the lazy board-runtime
-bridge.  Nothing here decodes task outputs, renders results or parses
-arguments; the task files (``detect.py``/``segment.py``/``pose.py``/
-``obb.py``/``classify.py``) own the numeric pipelines and ``cli.py`` owns
-platform/asset selection and presentation.
+The runner loads an artifact through RuntimeSession and binds its NV12
+inputs and physical outputs to the logical contracts in ``spec.py``.
+Task modules decode those outputs. The CLI handles presentation.
 """
 
 from __future__ import annotations
@@ -34,7 +28,24 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 import numpy as np
 
 from utils.py_utils.model_runner import _default_runtime_factory
-from samples.vision.ultralytics_yolo.runtime.python.cli import PlatformProfile
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
+    PlatformProfile,
+    resolve_platform,
+    BindingError,
+    _role_key,
+    _normalise_roles,
+    DFLDetectionContract,
+    DFLPoseContract,
+    DFLSegmentationContract,
+    LTRBDetectionContract,
+    LTRBPoseContract,
+    LTRBSegmentationContract,
+    LTRBOBBContract,
+    ClassificationContract,
+    ModelSelection,
+    default_dfl_contract,
+    resolve_selection,
+)
 
 # ====================================================================
 # Validated tensor adapters (input binding, dtype/shape normalisation, raw output reading).
@@ -526,368 +537,8 @@ def read_output(binding: OutputBinding, outputs: Any) -> Dict[str, np.ndarray]:
     return binding.read(outputs)
 
 # ====================================================================
-# Runtime metadata view and the logical tensor contracts.
+# Runtime metadata and physical bindings for the selected contract.
 # ====================================================================
-
-class BindingError(ValueError):
-    """Raised when an artifact cannot be safely bound to the task."""
-
-
-def _role_key(kind: str, stride: int) -> str:
-    return f"{str(kind).lower()}_{int(stride)}"
-
-
-def _normalise_roles(roles: Optional[Mapping[str, str]]) -> Dict[str, str]:
-    """Copy the reviewed flat semantic-role map without guessing spellings."""
-    if not roles:
-        return {}
-    result: Dict[str, str] = {}
-    for key, value in roles.items():
-        if not isinstance(key, str) or not isinstance(value, str):
-            raise BindingError("Detection output_roles must map string roles to string tensor names.")
-        result[key] = value
-    return result
-
-
-@dataclass(frozen=True, init=False)
-class DFLDetectionContract:
-    """Logical DFL detection semantics for the source-supported YOLO heads.
-
-    ``output_roles`` maps semantic role names such as ``cls_8`` and ``box_8``
-    to physical runtime names.  Role names are intentionally exact: an alias
-    or nested shorthand is rejected instead of being interpreted as a new
-    protocol.
-    """
-
-    task: str
-    classes: int
-    reg_bins: int
-    strides: Tuple[int, ...]
-    classification: str
-    box_distribution: str
-    nms: str
-    input_roles: Mapping[str, str]
-    output_roles: Mapping[str, str]
-    output_layouts: Mapping[str, str]
-
-    def __init__(self,
-                 classes: int = 80,
-                 reg_bins: int = 16,
-                 strides: Sequence[int] = (8, 16, 32),
-                 classification: str = "logits",
-                 box_distribution: str = "logits",
-                 nms: str = "classwise",
-                 input_roles: Optional[Mapping[str, str]] = None,
-                 output_roles: Optional[Mapping[str, str]] = None,
-                 output_layouts: Optional[Mapping[str, str]] = None,
-                 task: str = "detect") -> None:
-        classes = int(classes)
-        reg_bins = int(reg_bins)
-        strides = tuple(int(stride) for stride in strides)
-        if classes <= 0:
-            raise BindingError("DFL contract classes must be positive.")
-        if reg_bins <= 0:
-            raise BindingError("DFL contract reg_bins must be positive.")
-        if not strides or any(stride <= 0 for stride in strides) or len(set(strides)) != len(strides):
-            raise BindingError("DFL contract strides must be distinct positive values.")
-        classification = str(classification).lower()
-        box_distribution = str(box_distribution).lower()
-        nms = str(nms).lower()
-        if classification not in {"logits", "probabilities"}:
-            raise BindingError("classification must be 'logits' or 'probabilities'.")
-        if box_distribution not in {"logits", "probabilities"}:
-            raise BindingError("box_distribution must be 'logits' or 'probabilities'.")
-        if nms not in {"none", "classwise", "agnostic"}:
-            raise BindingError("nms must be 'none', 'classwise', or 'agnostic'.")
-        object.__setattr__(self, "task", str(task))
-        object.__setattr__(self, "classes", classes)
-        object.__setattr__(self, "reg_bins", reg_bins)
-        object.__setattr__(self, "strides", strides)
-        object.__setattr__(self, "classification", classification)
-        object.__setattr__(self, "box_distribution", box_distribution)
-        object.__setattr__(self, "nms", nms)
-        object.__setattr__(self, "input_roles", {
-            str(key): str(value) for key, value in (input_roles or {}).items()
-        })
-        object.__setattr__(self, "output_roles", _normalise_roles(output_roles))
-        layouts = output_layouts or {
-            _role_key(kind, stride): "NHWC"
-            for stride in strides
-            for kind in ("cls", "box")
-        }
-        object.__setattr__(self, "output_layouts", {
-            str(key): str(value) for key, value in layouts.items()
-        })
-
-    @property
-    def required_roles(self) -> Tuple[str, ...]:
-        return tuple(role for stride in self.strides
-                     for role in (_role_key("cls", stride), _role_key("box", stride)))
-
-
-@dataclass(frozen=True, init=False)
-class DFLPoseContract(DFLDetectionContract):
-    """Single-person-class DFL pose heads with 17 COCO (x,y,logit) triplets."""
-
-    nkpt: int
-
-    def __init__(self, reg_bins=16, strides=(8, 16, 32), nkpt=17,
-                 input_roles=None, output_roles=None, output_layouts=None):
-        if int(reg_bins) != 16 or tuple(strides) != (8, 16, 32) or int(nkpt) != 17:
-            raise BindingError("DFL pose requires 16 bins, strides 8/16/32 and 17 COCO keypoints.")
-        super().__init__(classes=1, reg_bins=reg_bins, strides=strides, task="pose",
-                         input_roles=input_roles, output_roles=output_roles,
-                         output_layouts=output_layouts)
-        object.__setattr__(self, "nkpt", int(nkpt))
-
-    @property
-    def required_roles(self):
-        return tuple(_role_key(kind, stride) for stride in self.strides
-                     for kind in ("cls", "box", "kpts"))
-
-
-@dataclass(frozen=True, init=False)
-class DFLSegmentationContract(DFLDetectionContract):
-    """Source YOLOv8/9/11 DFL heads plus 32 mask coefficients and stride-4 prototypes.
-
-    Head tensors are NHWC. Prototypes may be NHWC or NCHW; quantization
-    is not implemented here: outputs must already be floating. Ambiguous shapes need an
-    explicit reviewed output_roles map, never runtime enumeration order.
-    """
-
-    mces_num: int
-
-    def __init__(self, classes=80, reg_bins=16, strides=(8, 16, 32),
-                 mces_num=32, input_roles=None, output_roles=None,
-                 output_layouts=None):
-        if int(reg_bins) != 16 or tuple(strides) != (8, 16, 32) or int(mces_num) != 32:
-            raise BindingError("DFL segmentation requires 16 bins, strides 8/16/32 and 32 mask coefficients.")
-        super().__init__(classes=classes, reg_bins=reg_bins, strides=strides,
-                         task="segment", input_roles=input_roles, output_roles=output_roles,
-                         output_layouts=output_layouts)
-        object.__setattr__(self, "mces_num", int(mces_num))
-
-    @property
-    def required_roles(self):
-        return tuple(_role_key(kind, stride) for stride in self.strides
-                     for kind in ("cls", "box", "mces")) + ("protos",)
-
-
-@dataclass(frozen=True, init=False)
-class LTRBDetectionContract:
-    """Logical direct-offset semantics for the reviewed YOLO26 detect head.
-
-    YOLO26 exposes one class-logit tensor and one four-channel LTRB tensor at
-    each stride.  The contract intentionally has no DFL-bin or quantization
-    setting: the observed artifacts are floating point tensors whose box
-    values are already direct grid-cell distances.
-    """
-
-    task: str
-    classes: int
-    strides: Tuple[int, ...]
-    classification: str
-    box_encoding: str
-    nms: str
-    input_roles: Mapping[str, str]
-    output_roles: Mapping[str, str]
-    output_layouts: Mapping[str, str]
-
-    def __init__(self,
-                 classes: int = 80,
-                 strides: Sequence[int] = (8, 16, 32),
-                 classification: str = "logits",
-                 box_encoding: str = "ltrb",
-                 nms: str = "classwise",
-                 input_roles: Optional[Mapping[str, str]] = None,
-                 output_roles: Optional[Mapping[str, str]] = None,
-                 output_layouts: Optional[Mapping[str, str]] = None,
-                 task: str = "detect") -> None:
-        classes = int(classes)
-        strides = tuple(int(stride) for stride in strides)
-        classification = str(classification).lower()
-        box_encoding = str(box_encoding).lower()
-        nms = str(nms).lower()
-        task = str(task).lower()
-        if classes <= 0:
-            raise BindingError("LTRB contract classes must be positive.")
-        if not strides or any(stride <= 0 for stride in strides) or len(set(strides)) != len(strides):
-            raise BindingError("LTRB contract strides must be distinct positive values.")
-        if strides != (8, 16, 32):
-            raise BindingError("LTRB contract supports only strides 8, 16 and 32.")
-        if classification != "logits":
-            raise BindingError("LTRB classification must be 'logits'.")
-        if box_encoding != "ltrb":
-            raise BindingError("LTRB box_encoding must be 'ltrb'.")
-        if nms != "classwise":
-            raise BindingError("LTRB NMS must be 'classwise'.")
-        if task != "detect":
-            raise BindingError("LTRB contract task must be 'detect'.")
-        object.__setattr__(self, "task", task)
-        object.__setattr__(self, "classes", classes)
-        object.__setattr__(self, "strides", strides)
-        object.__setattr__(self, "classification", classification)
-        object.__setattr__(self, "box_encoding", box_encoding)
-        object.__setattr__(self, "nms", nms)
-        object.__setattr__(self, "input_roles", {
-            str(key): str(value) for key, value in (input_roles or {}).items()
-        })
-        object.__setattr__(self, "output_roles", _normalise_roles(output_roles))
-        layouts = output_layouts or {
-            _role_key(kind, stride): "NHWC"
-            for stride in strides
-            for kind in ("cls", "box")
-        }
-        object.__setattr__(self, "output_layouts", {
-            str(key): str(value) for key, value in layouts.items()
-        })
-
-    @property
-    def box_channels(self) -> int:
-        return 4
-
-    @property
-    def protocol(self) -> str:
-        return "LTRB"
-
-    @property
-    def required_roles(self) -> Tuple[str, ...]:
-        return tuple(role for stride in self.strides
-                     for role in (_role_key("cls", stride), _role_key("box", stride)))
-
-
-@dataclass(frozen=True, init=False)
-class LTRBPoseContract(LTRBDetectionContract):
-    """YOLO26: direct LTRB distances and COCO-17 grid-relative (x,y,logit)."""
-
-    nkpt: int
-
-    def __init__(self, strides=(8, 16, 32), input_roles=None,
-                 output_roles=None, output_layouts=None):
-        super().__init__(classes=1, strides=strides, input_roles=input_roles,
-                         output_roles=output_roles, output_layouts=output_layouts)
-        object.__setattr__(self, "task", "pose")
-        object.__setattr__(self, "nkpt", 17)
-
-    @property
-    def required_roles(self):
-        return tuple(_role_key(kind, stride) for stride in self.strides
-                     for kind in ("cls", "box", "kpts"))
-
-
-@dataclass(frozen=True, init=False)
-class LTRBSegmentationContract(LTRBDetectionContract):
-    """YOLO26 direct LTRB heads with 32 coefficients and stride-4 prototypes."""
-
-    mces_num: int
-
-    def __init__(self, classes=80, strides=(8, 16, 32), input_roles=None,
-                 output_roles=None, output_layouts=None):
-        super().__init__(classes=classes, strides=strides, input_roles=input_roles,
-                         output_roles=output_roles, output_layouts=output_layouts)
-        object.__setattr__(self, "task", "segment")
-        object.__setattr__(self, "mces_num", 32)
-
-    @property
-    def required_roles(self):
-        return tuple(_role_key(kind, stride) for stride in self.strides
-                     for kind in ("cls", "box", "mces")) + ("protos",)
-
-
-@dataclass(frozen=True, init=False)
-class LTRBOBBContract(LTRBDetectionContract):
-    """YOLO26 direct rotated distances plus one angle in radians per anchor."""
-
-    def __init__(self, classes=15, strides=(8, 16, 32), input_roles=None,
-                 output_roles=None, output_layouts=None):
-        super().__init__(classes=classes, strides=strides, input_roles=input_roles,
-                         output_roles=output_roles, output_layouts=output_layouts)
-        object.__setattr__(self, "task", "obb")
-
-    @property
-    def required_roles(self):
-        return tuple(_role_key(kind, stride) for stride in self.strides
-                     for kind in ("cls", "box", "angle"))
-
-
-@dataclass(frozen=True)
-class ClassificationContract:
-    """One floating logit vector; singleton physical axes carry no extra samples."""
-
-    classes: int = 1000
-    task: str = "classify"
-    input_roles: Mapping[str, str] = field(default_factory=dict)
-
-    def __post_init__(self):
-        if isinstance(self.classes, bool) or not isinstance(self.classes, int) or self.classes < 2:
-            raise BindingError("Classification classes must be an integer greater than one.")
-        if self.task != "classify":
-            raise BindingError("ClassificationContract task must be 'classify'.")
-
-
-@dataclass(frozen=True)
-class ModelSelection:
-    """Read-only selection passed from an entrypoint to the runner factory."""
-
-    model_path: str
-    target: Optional[str] = None
-    task: str = "detect"
-    contract: Optional[Any] = None
-    input_shape: Optional[Tuple[int, int]] = None
-    family: Optional[str] = None
-    artifact_id: Optional[str] = None
-    platform: Any = None
-
-    def __post_init__(self) -> None:
-        if not self.model_path:
-            raise BindingError("model_path is required for a model selection.")
-        if self.input_shape is not None:
-            if len(self.input_shape) != 2 or any(int(value) <= 0 for value in self.input_shape):
-                raise BindingError("input_shape must contain positive (height, width).")
-            object.__setattr__(self, "input_shape", (int(self.input_shape[0]),
-                                                       int(self.input_shape[1])))
-        if self.contract is not None:
-            if getattr(self.contract, "task", None) == "classify":
-                if not all(hasattr(self.contract, name) for name in ("classes", "input_roles")):
-                    raise BindingError("Classification contract requires classes and input_roles.")
-                return
-            required = ("classes", "strides", "required_roles")
-            if getattr(self.contract, "box_encoding", None) == "ltrb":
-                required += ("box_channels",)
-            else:
-                required += ("reg_bins",)
-            if not all(hasattr(self.contract, name) for name in required):
-                raise BindingError(
-                    "selection.contract does not expose the selected detection protocol fields.")
-
-    @property
-    def profile(self) -> Any:
-        return self.platform if self.platform is not None else self.target
-
-
-def default_dfl_contract(classes: int = 80,
-                         reg_bins: int = 16,
-                         strides: Sequence[int] = (8, 16, 32)) -> DFLDetectionContract:
-    """Return source-supported DFL semantics without fabricating asset names."""
-    return DFLDetectionContract(classes=classes, reg_bins=reg_bins, strides=strides)
-
-
-def resolve_selection(model_path: str,
-                      target: Optional[str] = None,
-                      task: str = "detect",
-                      contract: Optional[Any] = None,
-                      input_shape: Optional[Sequence[int]] = None,
-                      family: Optional[str] = None,
-                      artifact_id: Optional[str] = None,
-                      platform: Any = None) -> ModelSelection:
-    """Resolve a local model selection without importing the SDK or networking."""
-    if contract is None and task == "detect":
-        contract = default_dfl_contract()
-    shape = None if input_shape is None else (int(input_shape[0]), int(input_shape[1]))
-    return ModelSelection(model_path=model_path, target=target, task=task,
-                          contract=contract, input_shape=shape, family=family,
-                          artifact_id=artifact_id, platform=platform)
-
 
 @dataclass(frozen=True)
 class ModelBinding:
@@ -944,7 +595,6 @@ def _selection_profile(selection: ModelSelection) -> Any:
         raise BindingError("A concrete target profile is required to bind NV12 inputs.")
     if isinstance(profile, str):
         try:
-            from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
             return resolve_platform(profile)
         except Exception as exc:  # board identity is handled by the caller
             raise BindingError(f"Unknown target profile {profile!r}.") from exc
@@ -1212,6 +862,8 @@ class RuntimeMetadata:
         """Extract the descriptor attributes exposed by current RDK runtimes."""
         names = list(getattr(runtime, "model_names", ()) or ())
         if model_name is None:
+            if len(names) > 1:
+                raise BindingError("Expected one model in the runtime artifact.")
             model_name = str(names[0]) if names else None
         if model_name is None:
             raise BindingError("Runtime reports no model name.")
@@ -1284,6 +936,13 @@ class ModelRunner:
                  model: Any,
                  binding: ModelBinding,
                  metadata: Optional[RuntimeMetadata] = None) -> None:
+        """Expose the loaded model through its validated tensor adapters.
+
+        Args:
+            model: Loaded runtime model with a run method.
+            binding: Validated input and output adapters for this model.
+            metadata: Optional runtime metadata overriding the binding metadata.
+        """
         self.model = model
         self.binding = binding
         self.metadata = metadata or binding.metadata
@@ -1372,8 +1031,18 @@ class ModelRunner:
         """Pack preprocessed NV12 planes through the bound adapter."""
         return self.input_adapter.build(y_plane, uv_plane)
 
-    def __call__(self, prepared_input: Mapping[str, Any]):
-        """Execute once and return role-keyed raw arrays without changing their values."""
+    def infer(self, prepared_input: Mapping[str, Any]):
+        """Execute the bound runtime once.
+
+        Args:
+            prepared_input: NV12 tensors keyed by model and physical input name.
+
+        Returns:
+            Raw arrays keyed by semantic role, with their original dtype and layout.
+
+        Raises:
+            RunnerError: Model execution or output validation failed.
+        """
         try:
             raw_outputs = self.model.run(prepared_input)
         except Exception as exc:
@@ -1383,12 +1052,12 @@ class ModelRunner:
         except BindingError as exc:
             raise RunnerError(str(exc)) from exc
 
+    def __call__(self, prepared_input: Mapping[str, Any]):
+        """Run inference through the callable runner interface."""
+        return self.infer(prepared_input)
+
     def run(self, prepared_input: Mapping[str, Any]):
         """Compatibility alias for the callable runner interface."""
-        return self(prepared_input)
-
-    def forward(self, prepared_input: Mapping[str, Any]):
-        """Compatibility alias used by older task wrappers."""
         return self(prepared_input)
 
     def set_scheduling_params(self, **kwargs: Any) -> None:

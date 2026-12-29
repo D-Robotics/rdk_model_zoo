@@ -20,12 +20,14 @@
 #include "gemma4.hpp"
 
 int main(int argc, char** argv) {
+  // Parse gflags CLI options before initializing BPU engines or terminal I/O.
   gemma4::cli::ChatOptions options;
   if (!gemma4::cli::ParseOptions(argc, argv, &options)) {
     return 2;
   }
 
   try {
+    // Construct the stateful VLM model once and serve interactive terminal turns.
     gemma4::cli::PrintBanner();
     gemma4::Gemma4 model(options.paths, options.settings,
                          gemma4::cli::StatusLineSink(),

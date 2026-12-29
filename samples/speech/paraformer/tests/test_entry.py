@@ -30,7 +30,7 @@ TOKENS = (
 
 def fake_frontend(valid_frames=7):
     return SimpleNamespace(
-        pre_process=lambda audio, rate: SimpleNamespace(
+        preprocess=lambda audio, rate: SimpleNamespace(
             tensor=np.zeros((1, 400, 560), np.float32),
             valid_frames=valid_frames,
             original_frames=valid_frames + 3,
@@ -60,7 +60,7 @@ def inference_args(root, audio):
 
 
 def add_model_paths(args, root):
-    from samples.speech.paraformer.runtime.python.cli import resolve_selections
+    from samples.speech.paraformer.runtime.python.spec import resolve_selections
 
     for selected in resolve_selections("s100"):
         path = root / f"{selected.stage}.hbm"

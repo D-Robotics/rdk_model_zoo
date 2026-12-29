@@ -44,26 +44,26 @@ class V10Stages(unittest.TestCase):
         for stride in (8, 16, 32):
             raw[f"box_{stride}"].fill(-24)
             raw[f"box_{stride}"][..., [3, 19, 35, 51]] = 16
-        output = model.forward({})
+        output = model.infer({})
         self.assertIs(output["box_8"], raw["box_8"])
-        result = model.post_process(output, 64, 64)
+        result = model.postprocess(output, 64, 64)
         self.assertEqual(len(result.scores), 2)
         self.assertLess(result.scores[0], result.scores[1])
         saved = result.boxes.copy()
         raw["box_8"].fill(0)
         np.testing.assert_array_equal(result.boxes, saved)
-        self.assertIs(YoloV10Detect.pre_process, YoloDetect.pre_process)
-        self.assertIs(YoloV10Detect.forward, YoloDetect.forward)
-        self.assertIs(YoloV10Detect.post_process, YoloDetect.post_process)
+        self.assertIs(YoloV10Detect.preprocess, YoloDetect.preprocess)
+        self.assertIs(YoloV10Detect.infer, YoloDetect.infer)
+        self.assertIs(YoloV10Detect.postprocess, YoloDetect.postprocess)
 
     def test_context_interleaving_empty_and_predict(self):
         model, raw = fixture()
         a = np.zeros((37, 59, 3), np.uint8)
         b = np.zeros((83, 17, 3), np.uint8)
-        pa = model.pre_process(a)
-        pb = model.pre_process(b)
-        ra = model.post_process(model.forward(pa), transform=pa.transform)
-        rb = model.post_process(model.forward(pb), transform=pb.transform)
+        pa = model.preprocess(a)
+        pb = model.preprocess(b)
+        ra = model.postprocess(model.infer(pa), transform=pa.transform)
+        rb = model.postprocess(model.infer(pb), transform=pb.transform)
         np.testing.assert_allclose(
             ra.boxes,
             [[20 * 59 / 64, 8 * 37 / 40, 36 * 59 / 64, 24 * 37 / 40]],
@@ -82,16 +82,16 @@ class V10Stages(unittest.TestCase):
 
     def test_confidence_endpoints_and_invalid_values(self):
         model, _ = fixture()
-        raw = model.forward({})
-        self.assertEqual(len(model.post_process(raw, 64, 64, score_thres=0).scores), 84)
-        self.assertEqual(len(model.post_process(raw, 64, 64, score_thres=1).scores), 0)
-        expected = model.post_process(raw, 64, 64)
-        ignored = model.post_process(raw, 64, 64, nms_thres=0)
+        raw = model.infer({})
+        self.assertEqual(len(model.postprocess(raw, 64, 64, score_thres=0).scores), 84)
+        self.assertEqual(len(model.postprocess(raw, 64, 64, score_thres=1).scores), 0)
+        expected = model.postprocess(raw, 64, 64)
+        ignored = model.postprocess(raw, 64, 64, nms_thres=0)
         for a, b in zip(expected, ignored):
             np.testing.assert_array_equal(a, b)
         for value in (-.1, 1.1, np.nan, np.inf):
             with self.subTest(threshold=value), self.assertRaises(ValueError):
-                model.post_process(raw, 64, 64, score_thres=value)
+                model.postprocess(raw, 64, 64, score_thres=value)
 
     def test_nms_contract_cannot_be_overridden(self):
         runner, _, _, _ = detection_fixture()

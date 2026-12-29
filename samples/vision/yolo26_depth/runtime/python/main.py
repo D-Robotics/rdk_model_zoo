@@ -52,6 +52,7 @@ def main(argv=None):
         output = args.output.expanduser()
         if output.exists():
             raise FileExistsError(f"Use a new output directory: {output}")
+        # Defer OpenCV and the model until after the host-only modes.
         from samples.vision.yolo26_depth.runtime.python.yolo26_depth import (
             Yolo26DepthTask,
         )
@@ -59,6 +60,7 @@ def main(argv=None):
         image_path = args.test_img.expanduser()
         image = read_bgr_image(image_path)
         task = Yolo26DepthTask(selection)
+        # Preserve X5 SDK scheduling defaults and select core zero on S boards.
         priority = (
             args.priority
             if args.priority is not None
@@ -70,6 +72,7 @@ def main(argv=None):
             else (None if selection.target == "x5" else [0])
         )
         task.set_scheduling_params(priority=priority, bpu_cores=cores)
+        # Collect tensors and timing from the same prediction for the report.
         details = task.predict(
             image, warmup=args.warmup, return_details=True
         )

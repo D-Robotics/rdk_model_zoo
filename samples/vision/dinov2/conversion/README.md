@@ -78,7 +78,9 @@ printf '%s  %s\n' \
 <a id="export"></a>
 ## Export (ONNX)
 
-`onnx_export/export_dinov2.py` verifies the pinned source checkout and checkpoint, builds ViT-S/14, bakes positional embeddings at 224, rewrites attention to explicit MatMul + Softmax + MatMul, and exports two outputs (`cls_feat`, `patch_feat`) with input `input` `(1,3,224,224)` float32. It checks the unmodified upstream model against both the export rewrites and ONNX Runtime. Every output must be finite, have its declared shape, pass `atol=1e-3, rtol=1e-3`, and have cosine similarity at least `0.99999`; a mismatch stops export. The random input uses seed 0. Repeat `--parity-input normalized.npy` to check real preprocessed inputs, and use `--parity-report host_parity.json` to retain the measurements. Run:
+`onnx_export/export_dinov2.py` verifies the pinned source checkout and checkpoint, builds ViT-S/14, bakes positional embeddings at 224, rewrites attention to explicit MatMul + Softmax + MatMul, and exports two outputs (`cls_feat`, `patch_feat`) with input `input` `(1,3,224,224)` float32.
+
+It checks the unmodified upstream model against both the export rewrites and ONNX Runtime. Every output must be finite, have its declared shape, pass `atol=1e-3, rtol=1e-3`, and have cosine similarity at least `0.99999`; a mismatch stops export. The random input uses seed 0. Repeat `--parity-input normalized.npy` to check real preprocessed inputs, and use `--parity-report host_parity.json` to retain the measurements. Run:
 
 ```bash
 # cwd: samples/vision/dinov2/conversion; prerequisites: OE environment, local source clone, verified checkpoint
@@ -104,7 +106,6 @@ Use featuremap float32 input, int16 for all nodes and model outputs, and hmct's 
 python3 mapper.py --cal-images ./cal_images --march nash-e --output-dir ./output
 # expect: temporary calibration_data_norm/*.npy and calibration_manifest.json before hb_compile
 ```
-
 
 ### Fixed-source quantization matrix (Nash-E)
 
@@ -143,7 +144,9 @@ Use `--march nash-m` or `nash-p` for S100P or S600. Other mapper defaults are `-
 
 ### Rebuild the independently named O1 variant from source
 
-The mapper accepts `--optimize-level O1` and `--output-prefix`; their defaults remain O2 and the historical target filename. For this O1 route, start a fresh OE container with its bundled ONNX/ONNX Runtime packages; use the source/checkpoint fetch commands above and skip the package-upgrade command. Record the installed versions with `python3 -c "import torch, onnx, onnxruntime; print(torch.__version__, onnx.__version__, onnxruntime.__version__)"`. Under that container environment, this command starts from the pinned upstream source, verified checkpoint and 50 real calibration images. It exports and checks ONNX, calibrates, and compiles through `hb_compile`; it does not require a saved private BC file.
+The mapper accepts `--optimize-level O1` and `--output-prefix`; their defaults remain O2 and the historical target filename. For this O1 route, start a fresh OE container with its bundled ONNX/ONNX Runtime packages; use the source/checkpoint fetch commands above and skip the package-upgrade command.
+
+Record the installed versions with `python3 -c "import torch, onnx, onnxruntime; print(torch.__version__, onnx.__version__, onnxruntime.__version__)"`. Under that container environment, this command starts from the pinned upstream source, verified checkpoint and 50 real calibration images. It exports and checks ONNX, calibrates, and compiles through `hb_compile`; it does not require a saved private BC file.
 
 ```bash
 # cwd: samples/vision/dinov2/conversion; same pinned source and checkpoint as above
@@ -180,9 +183,9 @@ The exporter validates the ONNX graph and enforces upstream-to-rewrite and upstr
 - Run conversion in the specified OE container with network access to the pinned checkpoint. Use the matching board for the runtime check.
 - Historical HBM rows retain `sha256: null (unknown)`; the new converted rows above have exact digests. The downloader prints the SHA-256 of the downloaded file.
 
-## Converted artifacts (2026-11-02)
+## Converted artifacts
 
-The explicit variant `vits14_224_int16_20261102_o1` currently provides 3 separately compiled O1 HBM artifacts for `s100`, `s100p`, `s600`. The historical default remains selected when `--variant` and `--asset-id` are omitted. These artifacts passed float graph checks, native conversion, and static HBM IO/march inspection. Board smoke, accuracy, and Python/C++ performance checks are **not-run**; historical measurements do not describe these files.
+Use `--variant vits14_224_int16_20261102_o1` to select the O1 HBM compiled for S100, S100P or S600. Omitting both `--variant` and `--asset-id` selects the original model. Historical measurements apply only to that default.
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

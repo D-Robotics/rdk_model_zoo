@@ -7,7 +7,11 @@
 <a id="source-model"></a>
 ## 源模型
 
-[TorchVision v0.21.0](https://github.com/pytorch/vision/tree/v0.21.0/torchvision/models/detection) 的 `fasterrcnn_mobilenet_v3_large_320_fpn`，权重为 `COCO_V1`。构造模型时使用 COCO 权重与 `weights_backbone=None`。`export_split.py` 将[官方权重](https://download.pytorch.org/models/fasterrcnn_mobilenet_v3_large_320_fpn-907ea3f9.pth)下载到 Torch Hub 缓存，SHA-256 为 `907ea3f91ff92242bc1baea8049276a3e76bca48ce7560bd268cc029f37977b5`。
+[TorchVision v0.21.0](https://github.com/pytorch/vision/tree/v0.21.0/torchvision/models/detection) 的 `fasterrcnn_mobilenet_v3_large_320_fpn`，权重为 `COCO_V1`。构造模型时使用 COCO 权重与 `weights_backbone=None`。
+
+`export_split.py` 将[官方权重](https://download.pytorch.org/models/fasterrcnn_mobilenet_v3_large_320_fpn-907ea3f9.pth)下载到 Torch Hub 缓存。
+
+权重 SHA-256 为 `907ea3f91ff92242bc1baea8049276a3e76bca48ce7560bd268cc029f37977b5`。
 
 <a id="directory"></a>
 ## 目录结构
@@ -30,7 +34,12 @@ verify_pair.py               # 文件哈希比对
 | X5 compile | `openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310`; hb_mapper 1.24.3, HBDK 3.49.15 |
 | S compile | `registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0`; HBDK4 4.7.5 |
 
-通过 [X5 指南](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/intermediate/environment_config)与 [S 指南](https://developer.d-robotics.cc/rdk_s_doc/en/Advanced_development/toolchain_development/algorithm_toolchain/overview)获取镜像，在 x86_64 Linux 上运行 Docker。将仓库挂载到 `/work`，下面的命令从宿主机仓库根目录执行。
+按板卡选择工具链镜像。
+
+- [X5 指南](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/intermediate/environment_config)
+- [S 指南](https://developer.d-robotics.cc/rdk_s_doc/en/Advanced_development/toolchain_development/algorithm_toolchain/overview)
+
+在 x86_64 Linux 上运行 Docker。将仓库挂载到 `/work`，下面的命令从宿主机仓库根目录执行。
 
 <a id="export"></a>
 ## 导出 ONNX
@@ -46,7 +55,9 @@ docker run --rm -v "$PWD":/work \
     python3 prepare_calibration.py --images ../test_data/bus.jpg ../../yolov5/test_data/kite.jpg --coco-urls recorded_calibration_urls.txt --hflip repo
   '
 ```
-导出产生 `onnx/part_a_f0only.op11.onnx`、`part_a_f0only.op16.onnx`、`part_b_batch150.op11.onnx`、`part_b_packed.op16.onnx` 及 `export_report.json`。部署画布为 320×320，等比例缩放后在右侧、底部补零。PartA 输出 RPN 分数、回归量及 feat0，PartB 接收补齐到 150 个的 ROI 特征。
+导出产生 `onnx/part_a_f0only.op11.onnx`、`part_a_f0only.op16.onnx`、`part_b_batch150.op11.onnx`、`part_b_packed.op16.onnx` 及 `export_report.json`。
+
+部署画布为 320×320，等比例缩放后在右侧、底部补零。PartA 输出 RPN 分数、回归量及 feat0，PartB 接收补齐到 150 个的 ROI 特征。
 
 <a id="calibration"></a>
 ## 校准数据
@@ -79,7 +90,11 @@ docker run --rm -v "$PWD":/work \
   registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0 bash -lc \
   'python3 make_configs.py && bash compile_models.sh s'
 ```
-`make_configs.py` 生成 `build/<target>/<part>/config.yaml`。PartA 使用 NV12 输入、BT.601 视频值域，RGB 均值为 `123.675 116.28 103.53`，缩放系数为 `0.0171247538317 0.0175070028011 0.0174291938998`。X5 使用 O3/latency/单核，S 系列使用 O2/latency/单核。PartB 接收 float32 特征，在模型图内量化；X5 的输入为 `[150,256,7,7]`，S 系列为 `[1,256,1050,7]`，输入、输出不补齐。
+`make_configs.py` 生成 `build/<target>/<part>/config.yaml`。
+
+PartA 使用 NV12 输入、BT.601 视频值域，RGB 均值为 `123.675 116.28 103.53`，缩放系数为 `0.0171247538317 0.0175070028011 0.0174291938998`。
+
+X5 使用 O3/latency/单核，S 系列使用 O2/latency/单核。PartB 接收 float32 特征，在模型图内量化；X5 的输入为 `[150,256,7,7]`，S 系列为 `[1,256,1050,7]`，输入、输出不补齐。
 
 <a id="validation"></a>
 ## 查看并运行产物
@@ -111,26 +126,27 @@ python3 samples/vision/fasterrcnn/runtime/python/main.py --target x5 \
 
 将 JPEG/PNG/BMP 图片放入容器挂载目录，通过 `--images` 指定，`--hflip` 可选择 `repo`、`all` 或 `none`。先生成四份校准数据目录，再执行 `make_configs.py` 和所选系列的编译命令。
 
-## 本轮 S100 复现（2026-11-03）
+## S100 复现（2026-11-03）
 
-本轮新增配方采用上面的独立 variant、S100/nash-e 和 O1；旧配方保留。配方使用相对工作目录，实际执行的绝对路径 YAML 摘要另存于 `converted.json`。
+该配方适用于 S100/nash-e，优化等级为 O1。配方使用相对工作目录，实际执行的绝对路径 YAML 摘要另存于 `converted.json`。
 
 - `parta`: [mbv3_320_native_20261103_o1_s100_parta.yaml](recipes/mbv3_320_native_20261103_o1_s100_parta.yaml)
 - `partb`: [mbv3_320_native_20261103_o1_s100_partb.yaml](recipes/mbv3_320_native_20261103_o1_s100_partb.yaml)
 
-原生 `export_split.py --out /work/export --threads 2` 后，运行 `validate_export.py --onnx /work/export --image IMAGE1 --image IMAGE2 --image IMAGE3 --output /work/host-smoke.json`；它实际串联 PartA → RPN/ROIAlign → packed PartB。`prepare_calibration.py --images /path/to/train-images --hflip none --onnx /work/export --out /work/calibration --threads 2` 为每张图生成真实 ROI 特征。本轮共200张图。
+运行 `export_split.py --out /work/export --threads 2` 后，使用以下命令。
 
-在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。板端各项数据仍为 `not-run`。
+- `validate_export.py --onnx /work/export --image IMAGE1 --image IMAGE2 --image IMAGE3 --output /work/host-smoke.json` 串联 PartA → RPN/ROIAlign → packed PartB。
+- `prepare_calibration.py --images /path/to/train-images --hflip none --onnx /work/export --out /work/calibration --threads 2` 为每张图生成真实 ROI 特征。校准使用 200 张图片。
 
-<!-- converted-all-20261103 -->
+在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。
 
-## 本轮 S 系列转换规格（2026-11-03）
+## S 系列转换规格（2026-11-03）
 
-每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；本轮按已读取的 float32 输出绑定。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
+每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。模型内部使用 INT16 配置，输出类型为 float32。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
 
 - `s100p / mbv3-320-native-20261103-o1 / parta`: [mbv3_320_native_20261103_o1_s100p_parta.yaml](recipes/mbv3_320_native_20261103_o1_s100p_parta.yaml)
 - `s100p / mbv3-320-native-20261103-o1 / partb`: [mbv3_320_native_20261103_o1_s100p_partb.yaml](recipes/mbv3_320_native_20261103_o1_s100p_partb.yaml)
 - `s600 / mbv3-320-native-20261103-o1 / parta`: [mbv3_320_native_20261103_o1_s600_parta.yaml](recipes/mbv3_320_native_20261103_o1_s600_parta.yaml)
 - `s600 / mbv3-320-native-20261103-o1 / partb`: [mbv3_320_native_20261103_o1_s600_partb.yaml](recipes/mbv3_320_native_20261103_o1_s600_partb.yaml)
 
-原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+使用首张校准图的 NodeInfo 检查节点信息。板端视频测速见[评估指南](../evaluator/README_cn.md#command)。

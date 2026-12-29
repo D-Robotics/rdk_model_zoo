@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import cv2
 import numpy as np
-from samples.vision.paddle_ocr.conversion.preprocess_v3 import prepare
+from samples.vision.paddle_ocr.runtime.python.preprocess_v3 import prepare
 
 
 def main(argv=None):

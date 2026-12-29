@@ -1,149 +1,112 @@
 [English](README.md) | 简体中文
 
-# YOLOE PF 实例分割
+# YOLOE-PF（开放词表免提示检测与实例分割）
 
 <a id="overview"></a>
-## 概述
+## 算法与来源
 
-YOLOE 在本示例中提供固定 4585 类词表的 Prompt-Free（PF）实例分割。11（E11）使用 DFL16 框回归——64 个框通道在 stride 8/16/32 上按 LTRB 四边各解码为 16-bin 分布——随后做类别内 NMS。26（E26）不使用 DFL（reg_max=1）：框头对每边直接输出一个 LTRB 距离，候选筛选取全局 Top-K 分数，不做 NMS。模型词表固定，不提供任意文字或视觉提示输入。
+**开放词表免提示目标检测与实例分割（Prompt-Free Open-Vocabulary Detection & Segmentation）** 突破了传统 80 类闭集检测器的类别局限，推理时无需输入文本或图像提示即可在板端识别数千类常见物体并分割每个实例的像素轮廓，适用于机器人桌面抓取、开放环境巡检与通用场景理解。
 
-两版的实例掩码组合方式相同：每个保留候选携带 32 个掩码系数，与模型 32 通道 160×160 原型特征线性组合，再按 sigmoid 中点二值化。
+YOLOE-PF（涵盖 `YOLOE-v8`、`YOLOE-11` 与 `YOLOE-26` 系列）基于内置的 4,585 类有序词表预测类别分数与边界框，同时为每个检测实例输出 32 个掩码系数并与共享掩码原型线性组合，一次性生成目标框与精细实例掩码。
 
-本示例位于 `samples/vision/yoloe`。
-
-来源出处：
-
-- 论文：[YOLOE: Real-Time Seeing Anything](https://arxiv.org/pdf/2503.07465v1)；官方仓库：[um-assn/yoloe](https://github.com/um-assn/yoloe)（X5 源）
-- 基础检测器谱系：[ultralytics/ultralytics](https://github.com/ultralytics/ultralytics)（S11 源）
+- **4,585 类大词表**：开箱覆盖 LVIS / RAM++ 级宽词表目标，完整类别与索引见[随附词表](test_data/classes.names)。
+- **多代架构与精度**：支持 `v8/11`（含 X5 INT16 混合精度）及 `26n/s/m/l/x` 多档规模。
+- **支持平台与语言**：覆盖 RDK X5 / S100 / S100P / S600 全系列，提供 Python 与 C++ 双语言推理。
+- **官方来源**：清华大学 [YOLOE 论文](https://arxiv.org/pdf/2503.07465v1) · [官方仓库](https://github.com/um-assn/yoloe)（X5）· [Ultralytics](https://github.com/ultralytics/ultralytics)（S11 / S26）
 
 <a id="directory"></a>
 ## 目录结构
 
 ```text
 yoloe/
-├── conversion/  # 导出与量化配置
-├── evaluator/  # 评估程序与指标
-├── model/  # 模型文件与下载脚本
-├── runtime/  # 推理程序
-├── test_data/  # 示例输入
-├── README.md  # 英文说明
-└── README_cn.md  # 中文说明
+├── model/            # 下载脚本、模型标识与 SHA-256 校验值
+├── runtime/
+│   ├── python/       # Python 命令行入口与 YOLOE 推理类
+│   └── cpp/          # CMake 构建、原生 CLI 与三阶段 SDK 库
+├── conversion/       # 权重导出、校准与多板卡 OE 编译
+├── evaluator/        # COCO 映射评测与全平台板端性能表
+├── test_data/        # 样图、4585 类有序词表与结果插图
+└── tests/            # 运行时、文档示例与转换主机测试
 ```
-
-权重导出、转换准备和评估流程见下方文档。浮点导出检查覆盖图结构；编译与板端运行见[转换指南](conversion/README_cn.md)。
 
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-| 变体 | x5 | s100 | s100p | s600 | Python | C++ |
-| --- | --- | --- | --- | --- | --- | --- |
-| 11s-native-20261102 | 已转换；未板测 | 不支持 | 不支持 | 不支持 | 浮点头 | 浮点头 |
-| 11s | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
-| 11m / 11l | 支持 | 支持（Python）* | 不支持 | 不支持 | X5/S 发布制品* | 仅浮点输出模型† |
-| 26n/s/m/l/x | 不支持 | 支持（Python）* | 支持（Python）* | 不支持 | S 发布制品* | 仅浮点输出模型† |
+`11{s,m,l}` 和 `v8{s,m,l}` 共 6 款 PF 模型覆盖四款板卡 24 种本地转换组合；使用本地编译模型时需显式提供对应文件的 SHA-256。
 
-* Python 支持 S11 发布制品的混合 float32/int32/int16 输出与 S26 的 int32/int8 输出。整数头需要有效的运行时 SCALE 元数据，postprocess 先反量化，再执行与浮点头相同的 logit/sigmoid 解码。可选本地浮点模型需显式 SHA-256。S100 11m 与 11l 是已发布制品，本仓库没有它们的延迟记录。S600 没有发布 YOLOE 模型。
+| PF 变体 | 发布模型 | 本地模型 | 运行语言 |
+| --- | --- | --- | --- |
+| `11s/m/l` | X5 与 S100（Python） | 四款板卡 | Python / C++ |
+| `v8s/m/l` | 见下方 X5 混合精度规格 | 四款板卡 | Python / C++ |
+| `11s-native-20261102` | X5（十路 FLOAT32 输出头） | — | Python / C++ |
+| `11s/m/l`、`v8s/m/l`（`-int16` 后缀） | X5（Python） | X5（传基础变体名与摘要） | Python / C++ |
+| `26n/s/m/l/x` | S100 与 S100P | 四款板卡 | Python / C++ |
 
-† C++ 运行时只绑定未量化 FLOAT32 NHWC 输出，仅运行显式提供 SHA-256 的本地转换浮点输出模型。已发布制品——X5 11s/m/l BIN 与 S 量化 HBM——请使用 Python 运行时运行。详见 [C++ 运行时](runtime/cpp/README_cn.md)。
+> **转换限制（Quarantine）**：`ultralytics==8.4.127` 的 `one2one_cv3` 与 `lrpc.vocab` 存在映射错配，影响 `26{n,s,m,l,x}` 的 20 种新转换组合。
+>
+> 请直接使用已发布的原模型；修正上游分支与词表映射后，需重新核对权重与 ONNX 输出、COCO 精度及板端结果。
 
-权重导出与校准/配置准备工作见[转换说明](conversion/README_cn.md)。下方板测数据使用已发布制品测得；本地浮点路线在自行编译后另行测量。
-
-原生依赖、精确模型选择、构建运行命令及 ROI 结果见 [C++ 流程](runtime/cpp/README_cn.md)；下面的快速启动使用 Python。
+- Python 端按 SDK SCALE 参数反量化 S11 混合输出中的整数头及 S26 `int32/int8` 输出；C++ 端支持 S100/S100P E26 对称 SCALE 输出。
+- 本地 FLOAT32 NHWC 模型需指定文件路径与摘要；S600 规格与 X5 INT16 详情见[模型准备](model/README_cn.md)。
 
 <a id="prerequisites"></a>
-## 环境与前提
+## 环境前提
 
-Python 3.10+，NumPy、OpenCV、SciPy、PyYAML；实际推理由匹配板卡系统提供 `hbm_runtime`。主机可运行帮助、列表、dry-run 和合成张量测试。
-
-X5 使用提供 `hbm_runtime` 的系统镜像即可，本示例不固定最低镜像版本。S26 参考记录使用 RDK OS 4.0.5-Beta、UCP 3.13.6、HBRT 4.7.5、OE 3.7.0。每张图分类头共约 154 MB float32，另有中间张量和掩码；板端内存预算以目标板实际运行为准。
+- **主机环境**：Python 3.10+、NumPy、OpenCV、SciPy 与 PyYAML（用于模型预览、列表查看与合成张量测试）。
+- **板端环境**：匹配目标板卡且含 `hbm_runtime` 的 RDK OS 镜像（S26 参考环境：RDK OS 4.0.5-Beta、UCP 3.13.6、HBRT 4.7.5、OE 3.7.0）。
+- **内存预算**：单帧 float32 分类头约占 154 MB，另需预留中间张量与掩码缓冲；多路部署前请先查看 [X5 内存预算](evaluator/README_cn.md#reference-results)。
 
 <a id="quickstart"></a>
-## 快速开始
+## 快速体验
+
+在 RDK X5 的仓库根目录下载发布模型并运行内置办公桌样图 `office_desk.jpg`：
 
 ```bash
-# cwd: repository root
+# 1. 下载模型至 model/x5/ 并校验 SHA-256
 bash samples/vision/yoloe/model/download.sh --target x5 --variant 11s
+
+# 2. 运行 Python 推理（也可用 runtime/python/run.sh 透传相同参数）
 python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s
 ```
 
-在 X5 上执行。下载命令将原制品保存到 `model/x5/` 并校验发布 SHA-256；推理使用随附 `office_desk.jpg`，成功退出为 0，输出 JSON 计数/分数/类别并写入 `test_data/result.jpg`。默认运行不下载。可用 `runtime/python/run.sh` 转发相同参数。
-
-主机检查：
+在无板卡的开发机上可查看发布清单或使用 `--dry-run` 预览 JSON 配置：
 
 ```bash
-# cwd: repository root
 python3 samples/vision/yoloe/runtime/python/main.py --list-models
-python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 26n --dry-run
+python3 samples/vision/yoloe/runtime/python/main.py --target s100 --variant 11s --dry-run
 ```
 
-dry-run 解析选择并以 JSON 预览显示，不加载模型、不连接板卡。X5 与 S 发布模型按各自原生运行时张量契约执行。
+如需在 X5 上体验混合精度模型，可显式指定 `11m-int16`：
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```
 
 <a id="expected-results"></a>
 ## 预期结果
 
-输出为原图 xyxy float32 框、sigmoid float32 概率和 int64 PF 类别 ID。X5 11 保留 `[N,H,W]` bool 整图掩码；S 返回逐检测 ROI 掩码，由 `mask_layout` 区分：S11 为 uint8（Lanczos 原样输出，个别像素可能为 2，非零即前景），S26 为 bool。空输出框形状为 `[0,4]`，分数和 ID 为 `[0]`。
+运行成功后退出码为 0，终端打印含目标数量、置信度与 PF 类别 ID 的 JSON，并在 `samples/vision/yoloe/outputs/result.jpg` 生成检测框与实例掩码叠加图；[Python 接口](runtime/python/README_cn.md#results)同时返回原图坐标框与掩码数组。
 
-下表为 Runtime 性能（不含前后处理）；端到端性能另含各阶段主机侧开销：
+以下为 S100 量化模型在 `office_desk.jpg` 上的实测效果图：
 
-| 模型（参考记录） | 目标 | Runtime 延迟 / FPS |
-| --- | --- | --- |
-| YOLOE-11s PF | X5 | 146.16 ms / 6.84 |
-| YOLOE-11m PF | X5 | 177.14 ms / 5.65 |
-| YOLOE-11l PF | X5 | 189.97 ms / 5.26 |
-| YOLOE-26n PF | S100 | 4.943 ms / 200.74 |
-| YOLOE-26s PF | S100 | 9.944 ms / 100.08 |
-| YOLOE-26m PF | S100 | 11.765 ms / 84.55 |
-| YOLOE-26l PF | S100 | 13.417 ms / 74.18 |
-| YOLOE-26x PF | S100 | 22.013 ms / 45.31 |
+![S100 上的 YOLOE-11s PF](test_data/source_s11_result_figure.jpg)
 
-X5 为源单线程 libdnn Runtime 记录。S100 为源 2026-09-08、200 帧、warmup、thread_num=1/core_id=0 记录，不含前后处理。S100P 无已发布的 Runtime 测量记录。完整条件与精度边界见[评估说明](evaluator/README_cn.md)。
+![S100 上的 YOLOE-26n PF](test_data/source_s26_result_figure.jpg)
 
-基于随附 `office_desk.jpg` 的示例结果图：
-
-![YOLOE-11s PF 结果插图](test_data/source_s11_result_figure.jpg)
-
-S100 量化 YOLOE-11s PF 模型在 `office_desk.jpg` 上的示例结果。
-
-![YOLOE-26n PF 结果插图](test_data/source_s26_result_figure.jpg)
-
-S100 量化 YOLOE-26n PF 模型在 `office_desk.jpg` 上的示例结果。
-
-运行本示例会写入 `test_data/result.jpg`；精度指标来自[评估器](evaluator/README_cn.md)。
+X5 与 S100 的 [Runtime 延迟、FPS、内存预算与测量条件](evaluator/README_cn.md#reference-results) 见评测说明。
 
 <a id="entry-points"></a>
-## 入口
+## 入口索引
 
-- [Model](model/README_cn.md) — 制品身份、下载、哈希。
-- [转换](conversion/README_cn.md) — 权重导出、浮点输出检查、各平台校准、编译命令与制品记录；包含原始 X5 E11、S E11、S E26 配方——S 源配方产生量化输出，本准备入口保留浮点输出节点，实际编译精度以编译产物元数据为准。
-- [评估](evaluator/README_cn.md) — 显式 PF 映射、CPU/板端后端、COCO 指标、来源与历史性能。
-- [Python](runtime/python/README_cn.md) — 参数、协议、库接口与排障。
-- [C++ 运行时](runtime/cpp/README_cn.md) — 可复用三阶段 C++ 库，包含独立持有的 NV12 输入、浮点绑定和 E11/E26 解码与掩码；SDK 适配器、板卡/模型/词表核验、发布制品选择、CLI 及结果记录一并提供；SDK 构建与板端运行按 C++ 流程指南执行。
-- [Test data](test_data/README_cn.md) — 示例图片、类别词表与结果插图。
+- [模型准备](model/README_cn.md) —— 制品清单、下载脚本与 SHA-256 校验值。
+- [Python 推理](runtime/python/README_cn.md) —— CLI 参数、输出协议、库接口与排障指南。
+- [C++ 推理](runtime/cpp/README_cn.md) —— 板端程序构建与三阶段 SDK 库集成。
+- [模型转换](conversion/README_cn.md) —— X5 E11、S E11 与 S E26 导出、校准与编译配方。
+- [评测](evaluator/README_cn.md) —— 显式 PF→COCO 映射、CPU/板端精度评测与参考性能表。
+- [示例输入](test_data/README_cn.md) —— 样图、4,585 类词表与结果插图。
 
 <a id="license"></a>
-## 许可
+## 许可说明
 
-样例代码沿用源文件 Apache-2.0 声明和仓库 [LICENSE](../../../LICENSE)。权重与上游 YOLOE/Ultralytics 软件遵循其各自许可，仓库代码许可不自动覆盖模型权重；版本来源见概述中的源说明。
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-本轮新增的独立规格和显式命令见 [模型准备](model/README_cn.md)。板端精度与性能尚未实测。
-
-<!-- BEGIN CPU S CONVERSIONS 20261104 -->
-
-## Additional CPU PTQ S profiles (2026-11-04)
-
-These exact trained-checkpoint exports passed the source host gate and the full-output CPU source/CPU SDK gate (three frozen images plus deterministic random input, atol=1e-4, rtol=1e-3). Each target has its own INT16 PTQ, compiler metadata, OE report and checksum in `converted_targets_20261103.json`. Compiler estimates describe conversion; board accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain not run.
-
-Models and intermediate outputs stay on dev-server. The Mac holds code and metadata only; Archive uploads stream from server files without a local model copy.
-
-| Target | Native variant | Manifest filename | SHA-256 | Bytes |
-|---|---|---|---|---:|
-| s100 | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `6582c867d89472f3b5c6aed29944fb15768fcc07adb376965dd831c617a0ed30` | 167799968 |
-| s100p | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-m/yoloe_26n_seg_pf_nashm_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `9358de5bc440818e81cd51fbdf669e68b65dbc32060b95fabc7304e5238ad0f2` | 174226456 |
-| s600 | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-p/yoloe_26n_seg_pf_nashp_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `bd831c5607a7091c19d63ba4e8ffa0db41d9b818f3a65139550fb19010253efd` | 12553336 |
-| s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
-
-<!-- END CPU S CONVERSIONS 20261104 -->
+示例代码遵循仓库 [Apache-2.0 许可](../../../LICENSE)。YOLOE、Ultralytics 及模型权重条款见[上游声明](conversion/UPSTREAM_NOTICE.md)。

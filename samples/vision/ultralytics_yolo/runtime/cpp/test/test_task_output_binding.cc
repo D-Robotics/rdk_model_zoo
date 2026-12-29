@@ -10,6 +10,7 @@
   } while (0)
 std::vector<hbDNNTensorProperties> metadata;
 int allocated = 0, freed = 0, fail_alloc = -1, fail_flush = 0, fail_query = -1;
+bool partial_failure = false, null_success = false;
 int hbDNNGetOutputCount(int32_t* n, hbDNNHandle_t) {
   *n = metadata.size();
   return 0;
@@ -21,10 +22,12 @@ int hbDNNGetOutputTensorProperties(hbDNNTensorProperties* p, hbDNNHandle_t,
   return 0;
 }
 int test_allocate(TestMemory* m, int n) {
-  if (allocated == fail_alloc) return -1;
+  const bool fail = allocated == fail_alloc;
+  if (fail && null_success) return 0;
+  if (fail && !partial_failure) return -1;
   m->virAddr = std::calloc(1, n);
   ++allocated;
-  return m->virAddr ? 0 : -1;
+  return m->virAddr && !fail ? 0 : -1;
 }
 int test_free(TestMemory* m) {
   std::free(m->virAddr);
@@ -60,6 +63,7 @@ void setup(bool segment) {
   metadata.clear();
   allocated = freed = 0;
   fail_alloc = -1;
+  partial_failure = null_success = false;
   fail_query = -1;
   fail_flush = 0;
   for (int stride : {8, 16, 32})
@@ -102,6 +106,24 @@ int main() {
            freed == allocated);
     setup(segment);
     fail_alloc = 3;
+    rejects([&] {
+      yolo::TaskOutputs outputs;
+      outputs.bind(nullptr, 64, 64, segment);
+      outputs.allocate();
+    });
+    expect(allocated == 3 && freed == 3);
+    setup(segment);
+    fail_alloc = 3;
+    partial_failure = true;
+    rejects([&] {
+      yolo::TaskOutputs outputs;
+      outputs.bind(nullptr, 64, 64, segment);
+      outputs.allocate();
+    });
+    expect(allocated == 4 && freed == 4);
+    setup(segment);
+    fail_alloc = 3;
+    null_success = true;
     rejects([&] {
       yolo::TaskOutputs outputs;
       outputs.bind(nullptr, 64, 64, segment);

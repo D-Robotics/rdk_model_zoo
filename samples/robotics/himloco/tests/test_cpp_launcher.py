@@ -28,6 +28,7 @@ class NativeLauncherTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr)
             preview = json.loads(run.stdout)
             self.assertEqual(preview["target"], "x5")
+            self.assertIn("-DRDK_TARGET=x5", preview["configure_argv"])
             self.assertFalse(preview["built"])
             self.assertEqual(preview["native_argv"][1:3], ["--target", "x5"])
             for args in [

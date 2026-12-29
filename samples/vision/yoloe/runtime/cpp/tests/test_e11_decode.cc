@@ -52,6 +52,27 @@ int main() {
   tied = yoloe::detail::nms_e11({a, b}, 0.7f);
   EXPECT(tied.size() == 1);
   EXPECT(tied[0].coefficients[0] == 17);
+  std::vector<yoloe::RawDetection> many(301, a);
+  for (int i = 0; i < 301; ++i) {
+    many[i].label = i;
+    many[i].score = i / 301.f;
+  }
+  auto limited = yoloe::detail::nms_e11(many, .7f);
+  EXPECT(limited.size() == 300 && limited.front().label == 300 && limited.back().label == 1);
+  a.box = {0, 0, 3, 2};
+  b.box = {1, 0, 4, 2};
+  auto duplicate = a;
+  duplicate.coefficients[0] = 42;
+  tied = yoloe::detail::nms_e11({a, duplicate, b}, .5f);
+  EXPECT(tied.size() == 2);
+  EXPECT(tied[0].coefficients[0] == 17 && tied[1].coefficients[0] == 99);
+  many.assign(301, a);
+  for (int i = 0; i < 301; ++i)
+    many[i].coefficients[0] = i;
+  limited = yoloe::detail::nms_e11(many, 1.f);
+  EXPECT(limited.size() == 300);
+  for (int i = 0; i < 300; ++i)
+    EXPECT(limited[i].coefficients[0] == i);
   b.box = {100, 100, 110, 110};
   EXPECT(yoloe::detail::nms_e11({a, b}, 0.f).size() == 2);
   rejects([&] { yoloe::decode_e11(outputs, 0.f, 0.7f); });
@@ -62,6 +83,12 @@ int main() {
   outputs[9][0] = std::numeric_limits<float>::infinity();
   rejects([&] { yoloe::decode_e11(outputs); });
   outputs[9][0] = 0;
+  // NumPy float32 softmax followed by sum(probability * bin) for X5.
+  for (int bin = 0; bin < 16; ++bin)
+    outputs[1][bin] = bin == 2 ? 0.f : -15.f;
+  result = yoloe::decode_e11(outputs, 0.5f, 0.7f, true);
+  EXPECT(result.size() == 1);
+  EXPECT(std::abs(result[0].box[0] + 12.000216f) < 3e-6f);
   // Extreme finite logits must not destabilize the shared softmax.
   for (int side = 0; side < 4; ++side) {
     for (int bin = 0; bin < 16; ++bin)

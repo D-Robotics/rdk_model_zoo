@@ -1,15 +1,9 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Three-model Paraformer composition: stages, binding, runners and decode.
+"""Bind and run Paraformer stages, integrating predictor weights on CPU.
 
-``pipeline.py`` owns the model side end to end: the per-model stages
-(``EncoderStage``/``PredictorStage``/``DecoderStage`` with the canonical
-``preprocess``/``infer``/``postprocess`` spellings), the published tensor
-contracts and stage-IO binding, the three lazy raw runners, the greedy
-decoder/vocabulary validation and the application-level
-:class:`ParaformerPipeline` with its explicit CPU CIF bridge. Audio/file
-I/O, published selection and reporting live in ``cli.py``; feature
-preparation lives in ``frontend.py`` and the CIF algorithm in ``cif.py``.
+Each model consumes and returns named arrays. The pipeline connects encoder,
+predictor, CIF and decoder, then converts decoder logits to text.
 """
 
 from collections.abc import Mapping
@@ -23,7 +17,7 @@ import numpy as np
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import NamedArrayRunner
 from samples.speech.paraformer.runtime.python.cif import cif_numpy
-from samples.speech.paraformer.runtime.python.cli import (
+from samples.speech.paraformer.runtime.python.spec import (
     CONTEXT,
     STAGES,
     Selection,
@@ -60,6 +54,15 @@ OUTPUTS = {
 
 @dataclass(frozen=True)
 class Binding:
+    """Validated publication and physical tensor bindings for one stage.
+
+    Attributes:
+        selection: Stage identity and HBM path.
+        metadata: Names, shapes and dtypes observed by the runner.
+        inputs: Input role to physical tensor name.
+        outputs: Output role to physical tensor name.
+    """
+
     selection: Selection
     metadata: RuntimeMetadata
     inputs: Mapping[str, str]
@@ -67,6 +70,7 @@ class Binding:
 
     @property
     def model_name(self):
+        """Return the single model name exposed by the selected artifact."""
         return self.metadata.model_name
 
 
@@ -88,11 +92,21 @@ def _roles(names, shapes, dtypes, contracts):
 
 
 def validate_selection(selection):
-    """Reject stage/asset/path mismatches before SDK construction."""
+    """Check the stage against its publication before loading the SDK.
+
+    Args:
+        selection: Stage, asset and local path to check.
+
+    Raises:
+        ValueError: The stage, asset or default path disagrees with the manifest.
+    """
     if selection.stage not in STAGES:
         raise ValueError("Unknown Paraformer stage")
-    variant = variant_for_asset(selection.target, selection.stage, selection.asset.reference)
-    expected = resolve_selections(selection.target, variant=variant)[STAGES.index(selection.stage)]
+    variant = variant_for_asset(
+        selection.target, selection.stage, selection.asset.reference
+    )
+    group = resolve_selections(selection.target, variant=variant)
+    expected = group[STAGES.index(selection.stage)]
     if selection.asset != expected.asset or (
         not selection.explicit_model_path
         and selection.model_path != expected.model_path
@@ -101,7 +115,18 @@ def validate_selection(selection):
 
 
 def bind_model(selection, metadata):
-    """Validate publication identity, one model and every exposed I/O tensor."""
+    """Match one published stage to its physical tensors.
+
+    Args:
+        selection: Stage publication and HBM path.
+        metadata: RuntimeMetadata or an equivalent mapping for one model.
+
+    Returns:
+        Binding containing the validated metadata and semantic role maps.
+
+    Raises:
+        ValueError: Model identity, count or tensors violate the stage contract.
+    """
     validate_selection(selection)
     meta = (
         metadata
@@ -117,7 +142,18 @@ def bind_model(selection, metadata):
 
 
 def bind_stage_io(stage, metadata):
-    """Bind physical stage tensors without claiming a published HBM identity."""
+    """Bind named stage I/O independently of the HBM publication.
+
+    Args:
+        stage: Encoder, predictor or decoder stage key.
+        metadata: RuntimeMetadata or an equivalent physical tensor mapping.
+
+    Returns:
+        Input and output dictionaries mapping roles to exact tensor names.
+
+    Raises:
+        ValueError: The stage, names, shapes or dtypes are incompatible.
+    """
     if stage not in STAGES:
         raise ValueError("Unknown Paraformer stage")
     meta = (
@@ -140,6 +176,14 @@ def bind_stage_io(stage, metadata):
 
 
 def physical_inputs(binding):
+    """Describe required runner inputs in physical model order.
+
+    Args:
+        binding: Validated stage binding.
+
+    Returns:
+        Mapping from physical names to (shape, dtype) pairs.
+    """
     return {
         name: (binding.metadata.input_shapes[name], binding.metadata.input_dtypes[name])
         for name in binding.metadata.input_names
@@ -150,7 +194,17 @@ def physical_inputs(binding):
 # ======================================================================
 
 def validate_vocabulary(vocabulary):
-    """Freeze the ordered vocabulary required by the 8404-class decoder."""
+    """Freeze the vocabulary in decoder class order.
+
+    Args:
+        vocabulary: List or tuple of token strings.
+
+    Returns:
+        Tuple of 8404 unique nonempty tokens.
+
+    Raises:
+        ValueError: The vocabulary violates the decoder class contract.
+    """
     if (
         not isinstance(vocabulary, (list, tuple))
         or len(vocabulary) != 8404
@@ -162,7 +216,20 @@ def validate_vocabulary(vocabulary):
 
 
 def decode_logits(logits, token_count, vocabulary):
-    """Return text and all selected IDs, including filtered special-token IDs."""
+    """Select the highest-scoring class at each valid decoder position.
+
+    Args:
+        logits: Finite float32 [1,100,8404] scores in batch/time/class order.
+        token_count: Number of valid positions, from 0 through 100.
+        vocabulary: Token strings in decoder class order.
+
+    Returns:
+        Text without special or BPE markers and all selected token IDs.
+        Repeated IDs remain separate.
+
+    Raises:
+        ValueError: Scores, token count or vocabulary are invalid.
+    """
     tokens = validate_vocabulary(vocabulary)
     if (
         not isinstance(logits, np.ndarray)
@@ -190,27 +257,52 @@ class StageError(ValueError):
     """Stage/operation attribution with the original exception chained as cause."""
 
     def __init__(self, stage, operation, error):
+        """Describe a failed stage operation.
+
+        Args:
+            stage: Name of the model or CPU bridge.
+            operation: Method or integration step that failed.
+            error: Original exception supplied by the caller.
+        """
         self.stage, self.operation = stage, operation
         super().__init__(f"{stage} {operation} failed: {error}")
 
 
-def attributed(label):
-    """Decorate one stage operation; ``label`` pins the established error wording."""
+def attributed(operation):
+    """Attach the model stage and method name to failures.
 
-    def decorate(operation):
-        @wraps(operation)
-        def execute(self, *args, **kwargs):
-            try:
-                return operation(self, *args, **kwargs)
-            except Exception as error:
-                raise StageError(self.stage, label, error) from error
+    Args:
+        operation: An unbound stage method.
 
-        return execute
+    Returns:
+        A wrapped method that raises StageError with the original cause.
+    """
 
-    return decorate
+    @wraps(operation)
+    def execute(self, *args, **kwargs):
+        try:
+            return operation(self, *args, **kwargs)
+        except Exception as error:
+            raise StageError(self.stage, operation.__name__, error) from error
+
+    return execute
 
 
 def tensor(value, shape, name, dtype="float32"):
+    """Validate one tensor without casting or reshaping it.
+
+    Args:
+        value: Array supplied by the caller or runner.
+        shape: Required axis lengths.
+        name: Tensor name for error reporting.
+        dtype: Required NumPy element type.
+
+    Returns:
+        An owned C-contiguous copy with the requested shape and dtype.
+
+    Raises:
+        ValueError: Type, shape or finiteness checks fail.
+    """
     if (
         not isinstance(value, np.ndarray)
         or value.shape != shape
@@ -223,12 +315,21 @@ def tensor(value, shape, name, dtype="float32"):
 
 @dataclass(frozen=True)
 class PreparedInput:
+    """Inputs for one model call.
+
+    Attributes:
+        tensors: Owned arrays keyed by physical input name.
+        context: Decoder token count in [0,100], or None for other stages.
+    """
+
     tensors: dict[str, np.ndarray]
     context: int | None = None
 
 
 @dataclass(frozen=True)
 class Decoded:
+    """Greedy text, unfiltered class IDs and the valid decoder position count."""
+
     text: str
     token_ids: tuple[int, ...]
     token_count: int
@@ -238,6 +339,17 @@ class RawStage:
     """One raw model call, owned array adaptation and exact required I/O checks."""
 
     def __init__(self, runner, inputs, outputs):
+        """Bind a callable to one stage's named tensor contracts.
+
+        Args:
+            runner: Callable accepting and returning mappings of named arrays.
+            inputs: Required input names mapped to (shape, dtype) pairs.
+            outputs: Required output names mapped to (shape, dtype) pairs.
+
+        Raises:
+            TypeError: The runner is not callable.
+            ValueError: Tensor names or role counts are invalid.
+        """
         if not callable(runner):
             raise TypeError("runner must be callable")
         expected = {"encoder": (1, 1), "predictor": (1, 2), "decoder": (4, 1)}
@@ -262,13 +374,20 @@ class RawStage:
             for name, (shape, dtype) in accepted.items()
         }
 
-    @attributed(label="forward")
+    @attributed
     def infer(self, tensors):
-        """Validate physical inputs, call only this model, return owned raw values.
+        """Execute one model and copy its raw outputs before buffer reuse.
 
-        No activation, CIF, greedy decoding or file access occurs. Float tensors
-        must be finite float32; token count is int32 [1]. Metadata contracts are
-        bound by the SDK/ONNX adapter before construction of the pipeline.
+        Args:
+            tensors: Physical inputs from preprocess, finite float32 arrays
+                except for the decoder's int32 [1] count in [0,100].
+
+        Returns:
+            Named, owned arrays matching the bound output shapes and dtypes.
+            The decoder may also return an int32 [1] token count.
+
+        Raises:
+            StageError: Input validation, runner execution or output checks fail.
         """
         feed = self._validate(tensors, self.inputs)
         if self.stage == "decoder" and not 0 <= int(feed[self.count_name][0]) <= 100:
@@ -277,15 +396,24 @@ class RawStage:
             self.runner(feed), self.outputs, optional_count=self.stage == "decoder"
         )
 
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer` (error wording unchanged)."""
-        return self.infer(tensors)
-
 
 class EncoderStage(RawStage):
+    """Map normalized speech frames to contextual encoder states."""
+
     stage = "encoder"
 
     def __init__(self, runner, input_name, output_name):
+        """Bind the encoder to its feature and context tensors.
+
+        Args:
+            runner: Named-array encoder callable.
+            input_name: Physical speech feature input.
+            output_name: Physical encoder context output.
+
+        Raises:
+            TypeError: The runner is not callable.
+            ValueError: A tensor name is invalid.
+        """
         self.input_name, self.output_name = input_name, output_name
         super().__init__(
             runner,
@@ -293,31 +421,57 @@ class EncoderStage(RawStage):
             {output_name: ((1, 400, 512), "float32")},
         )
 
-    @attributed(label="pre_process")
+    @attributed
     def preprocess(self, features):
-        """Own prepared finite float32 [1,400,560] LFR/CMVN features; no audio I/O."""
+        """Bind one utterance to the encoder input.
+
+        Args:
+            features: Float32 [1,400,560] batch/time/feature array after CMVN.
+
+        Returns:
+            PreparedInput owning a contiguous copy of the features.
+
+        Raises:
+            StageError: Features have invalid shape, dtype or values.
+        """
         return PreparedInput(
             {self.input_name: tensor(features, (1, 400, 560), "features")}
         )
 
-    @attributed(label="post_process")
+    @attributed
     def postprocess(self, outputs):
-        """Return owned float32 context [1,400,512]; no predictor execution."""
+        """Extract context shared by the predictor and decoder.
+
+        Args:
+            outputs: Named raw encoder arrays.
+
+        Returns:
+            Owned float32 [1,400,512] batch/time/channel context.
+
+        Raises:
+            StageError: The context tensor is missing or malformed.
+        """
         return self._validate(outputs, self.outputs)[self.output_name]
-
-    def pre_process(self, features):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(features)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
 
 
 class PredictorStage(RawStage):
+    """Predict frame weights and hidden states for CPU CIF integration."""
+
     stage = "predictor"
 
     def __init__(self, runner, input_name, alphas_name, hidden_name):
+        """Bind predictor input and output names.
+
+        Args:
+            runner: Named-array predictor callable.
+            input_name: Physical encoder context input.
+            alphas_name: Physical frame weight output.
+            hidden_name: Physical hidden state output.
+
+        Raises:
+            TypeError: The runner is not callable.
+            ValueError: Names are invalid or outputs coincide.
+        """
         self.input_name, self.alphas_name, self.hidden_name = (
             input_name,
             alphas_name,
@@ -332,29 +486,43 @@ class PredictorStage(RawStage):
             },
         )
 
-    @attributed(label="pre_process")
+    @attributed
     def preprocess(self, context):
-        """Own encoder context float32 [1,400,512]; no normalization or casting."""
+        """Prepare a separate predictor input buffer.
+
+        Args:
+            context: Float32 [1,400,512] batch/time/channel encoder states.
+
+        Returns:
+            PreparedInput owning the named context copy.
+
+        Raises:
+            StageError: Context shape, dtype or values are invalid.
+        """
         return PreparedInput(
             {self.input_name: tensor(context, (1, 400, 512), "context")}
         )
 
-    @attributed(label="post_process")
+    @attributed
     def postprocess(self, outputs):
-        """Return owned (alphas [1,401], hidden [1,401,512]); CIF is a separate step."""
+        """Extract the two arrays needed for CIF.
+
+        Args:
+            outputs: Named raw predictor arrays.
+
+        Returns:
+            Owned float32 weights [1,401] and hidden states [1,401,512].
+
+        Raises:
+            StageError: Predictor outputs are missing or malformed.
+        """
         raw = self._validate(outputs, self.outputs)
         return raw[self.alphas_name], raw[self.hidden_name]
 
-    def pre_process(self, context):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(context)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
-
 
 class DecoderStage(RawStage):
+    """Bind CIF embeddings and decode the valid prefix of token logits."""
+
     stage = "decoder"
 
     def __init__(
@@ -367,6 +535,21 @@ class DecoderStage(RawStage):
         logits_name,
         vocabulary,
     ):
+        """Bind the four decoder inputs, scores and class vocabulary.
+
+        Args:
+            runner: Named-array decoder callable.
+            context_name: Encoder context input.
+            count_name: CIF token count input.
+            bias_name: Zero bias embedding input.
+            acoustic_name: CIF acoustic embedding input.
+            logits_name: Decoder class score output.
+            vocabulary: Ordered list or tuple of 8404 tokens.
+
+        Raises:
+            TypeError: The runner is not callable.
+            ValueError: Names or vocabulary violate the decoder contract.
+        """
         (
             self.context_name,
             self.count_name,
@@ -386,13 +569,21 @@ class DecoderStage(RawStage):
             {logits_name: ((1, 100, 8404), "float32")},
         )
 
-    @attributed(label="pre_process")
+    @attributed
     def preprocess(self, context, count, acoustic):
-        """Own decoder inputs and snapshot count 0..100 as per-call context.
+        """Snapshot the valid token count with the decoder inputs.
 
-        Inputs: context float32 [1,400,512], count int32 [1], acoustic float32
-        [1,100,512]. Bias is source-compatible zeros float32 [1,1,512].
-        Zero-count bypass belongs to pipeline.predict, not this stage's infer.
+        Args:
+            context: Float32 [1,400,512] encoder states.
+            count: Int32 [1] CIF token count in [0,100].
+            acoustic: Float32 [1,100,512] CIF embeddings in token order.
+
+        Returns:
+            PreparedInput owning all arrays, including a zero float32
+            [1,1,512] bias, with the Python integer count as context.
+
+        Raises:
+            StageError: The arrays or token count are invalid.
         """
         values = {
             self.context_name: context,
@@ -406,24 +597,24 @@ class DecoderStage(RawStage):
             raise ValueError("token count must be in [0,100]")
         return PreparedInput(values, length)
 
-    @attributed(label="post_process")
+    @attributed
     def postprocess(self, outputs, context):
-        """Greedy decode logits [1,100,8404] using this call's integer count.
+        """Decode the positions selected by this call's CIF count.
 
-        Returns Decoded with special/BPE markers removed, no CTC repeat collapse.
-        Raw outputs remain unchanged; no other model is called.
+        Args:
+            outputs: Named float32 [1,100,8404] logits and optional int32
+                [1] count from the same decoder execution.
+            context: Integer token count saved by preprocess.
+
+        Returns:
+            Decoded text, IDs including special tokens and valid count.
+
+        Raises:
+            StageError: Output tensors or the supplied count are invalid.
         """
         raw = self._validate(outputs, self.outputs, optional_count=True)
         text, ids = decode_logits(raw[self.logits_name], context, self.vocabulary)
         return Decoded(text, ids, context)
-
-    def pre_process(self, context, count, acoustic):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(context, count, acoustic)
-
-    def post_process(self, outputs, context):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs, context)
 
 # ======================================================================
 # Three shared raw runners with explicit model binding.
@@ -445,12 +636,15 @@ def load_model_runners(selections, vocabulary, *, runtime_factory=None):
         RuntimeError: Board SDK loading fails. Normal loading checks board
             identity and asset files before constructing the SDK.
     """
-    vocabulary = validate_vocabulary(vocabulary)
+    validate_vocabulary(vocabulary)
     if tuple(s.stage for s in selections) != STAGES:
         raise ValueError("Expected ordered encoder, predictor and decoder selections")
     if any(s.target != "s100" for s in selections):
         raise ValueError("All three models must target s100")
-    if len({variant_for_asset(s.target, s.stage, s.asset.reference) for s in selections}) != 1:
+    variants = {
+        variant_for_asset(s.target, s.stage, s.asset.reference) for s in selections
+    }
+    if len(variants) != 1:
         raise ValueError("Paraformer stages must belong to one complete publication profile")
     for selection in selections:
         validate_selection(selection)
@@ -465,7 +659,6 @@ def load_model_runners(selections, vocabulary, *, runtime_factory=None):
         for selection in selections
     )
     encoder, predictor, decoder = (runner.load() for runner in runners)
-    from samples.speech.paraformer.runtime.python.pipeline import TensorNames
 
     names = TensorNames(
         encoder_input=encoder.inputs["features"],
@@ -485,21 +678,6 @@ def load_model_runners(selections, vocabulary, *, runtime_factory=None):
 # Application-level three-model composition, with an explicit CPU CIF
 # bridge.
 # ======================================================================
-
-"""Application-level three-model composition, with an explicit CPU CIF bridge.
-
-Each injected callable performs one raw model execution with named tensors.
-The pipeline initializes the three model runtimes through its loader and owns
-scheduling. Audio/file I/O and reporting belong to the CLI and frontend modules.
-"""
-
-from dataclasses import dataclass, fields
-from numbers import Integral
-from time import perf_counter
-
-import numpy as np
-
-
 
 @dataclass(frozen=True)
 class TensorNames:
@@ -540,6 +718,17 @@ class TensorNames:
 
 @dataclass(frozen=True)
 class Prediction:
+    """Transcription and stage timings for one utterance.
+
+    Attributes:
+        text: Decoded text with special and BPE markers removed.
+        token_ids: Selected class IDs before marker removal.
+        token_count: Valid CIF positions, capped at 100.
+        timings_ms: Model inference and CIF times in milliseconds. Decoder
+            time is None when CIF emitted no tokens.
+        decoder_executed: Whether the decoder was called.
+    """
+
     text: str
     token_ids: tuple[int, ...]
     token_count: int
@@ -561,6 +750,19 @@ class ParaformerPipeline:
     """
 
     def __init__(self, encoder, predictor, decoder, names, vocabulary):
+        """Compose three reusable model runners around the CPU CIF bridge.
+
+        Args:
+            encoder: Named-array feature-to-context callable.
+            predictor: Named-array context-to-weights and hidden states callable.
+            decoder: Named-array embedding-to-logits callable.
+            names: TensorNames bound to these three models.
+            vocabulary: Ordered sequence of 8404 decoder token strings.
+
+        Raises:
+            TypeError: Runners are not callable or names are not TensorNames.
+            ValueError: Vocabulary or stage bindings are invalid.
+        """
         if not all(callable(runner) for runner in (encoder, predictor, decoder)):
             raise TypeError("Each model requires its own callable runner")
         if not isinstance(names, TensorNames):
@@ -595,7 +797,7 @@ class ParaformerPipeline:
         """Load and bind the encoder, predictor and decoder for inference.
 
         Args:
-            selections: Ordered encoder, predictor and decoder ModelSelections
+            selections: Ordered encoder, predictor and decoder selections
                 targeting S100. Normal loading checks board and model identity.
             vocabulary: Ordered sequence of 8404 decoder token strings.
             runtime_factory: Optional SDK factory used for injected runtimes.
@@ -637,12 +839,19 @@ class ParaformerPipeline:
             runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
 
     def predict(self, features, feature_length):
-        """Consume prepared features; report only execution/CPU bridge timings.
+        """Transcribe one prepared utterance in encoder, predictor, CIF and decoder order.
 
-        Zero CIF tokens bypass decoder and produce empty text. Its timing is
-        None, not a measured zero. No frontend, loading or file-I/O latency is
-        included. StageError identifies the failing stage/operation and chains its
-        original exception; no successful result is produced on failure.
+        Args:
+            features: Finite float32 [1,400,560] batch/time/feature array.
+            feature_length: Valid frames in [1,400] before zero padding.
+
+        Returns:
+            Prediction with text, token IDs and stage timings excluding file
+            I/O and frontend work. Zero tokens skip decoding and yield empty text.
+
+        Raises:
+            ValueError: The valid frame count is out of range or not integral.
+            StageError: A model stage or CIF fails, with the original cause chained.
         """
         if (
             isinstance(feature_length, (bool, np.bool_))
@@ -651,6 +860,7 @@ class ParaformerPipeline:
         ):
             raise ValueError("feature_length must be an integer in [1,400]")
         timings = {}
+        # Keep the encoder context for both the predictor and decoder.
         prepared = self.encoder_stage.preprocess(features)
         start = perf_counter()
         raw = self.encoder_stage.infer(prepared.tensors)
@@ -670,6 +880,7 @@ class ParaformerPipeline:
             raise StageError("cif", "integrate", error) from error
         timings["cif"] = (perf_counter() - start) * 1000
         token_count = int(count[0])
+        # A silent utterance has no decoder positions or decoder timing.
         if token_count == 0:
             timings["decoder"] = None
             return Prediction("", (), 0, timings, False)

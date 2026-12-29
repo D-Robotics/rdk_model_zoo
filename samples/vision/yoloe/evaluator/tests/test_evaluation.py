@@ -22,6 +22,21 @@ NAMES = (ROOT / "samples/vision/yoloe/test_data/classes.names").read_text().spli
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_partial_predictions_track_published_path(self):
+        from samples.vision.yoloe.evaluator.engine import _Predictions
+
+        for stream in (True, False):
+            with self.subTest(stream=stream), tempfile.TemporaryDirectory() as tmp:
+                writer = _Predictions(Path(tmp), "bbox", stream)
+                original = writer.path
+                rows = [{"image_id": 1}]
+                writer.extend(rows)
+                result = writer.finish(partial=True)
+                self.assertFalse(original.exists())
+                self.assertEqual(writer.path, Path(tmp) / "bbox-predictions.partial.json")
+                self.assertEqual(json.loads(writer.path.read_text()), rows)
+                self.assertEqual(result, writer.path if stream else rows)
+
     def test_help_without_packages_and_documented_parser_options(self):
         from samples.vision.yoloe.evaluator.evaluate import build_parser
 
@@ -145,6 +160,12 @@ class EvaluationTests(unittest.TestCase):
         result = evaluate_dataset(
             dataset, mapping, fixture, self.root / "predictions", predictions_only=True
         )
+        streamed = self.root / "streamed"
+        evaluate_dataset(dataset, mapping, fixture, streamed, predictions_only=True, low_memory=True)
+        for task in ("bbox", "segm"):
+            self.assertEqual(json.loads((streamed / f"{task}-predictions.json").read_text()), [])
+        with self.assertRaises(OSError):
+            evaluate_dataset(dataset, mapping, fixture, self.ann / "bad", low_memory=True)
         self.assertEqual(result["status"], "predictions-only")
         self.assertIsNone(result["metrics"])
         with self.assertRaisesRegex(ValueError, "no non-crowd"):
@@ -233,6 +254,61 @@ class EvaluationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_dataset(self.ann, self.root, limit=0)
 
+    def test_coco80_vocabulary_binding(self):
+        path = Path(__file__).parents[1] / "mapping.coco80.json"
+        rows = json.loads(path.read_text())["mapping"]
+        categories = {r["category_id"]: r["category_name"] for r in rows}
+        excluded = {12, 26, 29, 30, 45, 66, 68, 69, 71, 83}
+        self.assertEqual(set(categories), set(range(1, 91)) - excluded)
+        mapping = load_category_map(path, categories, NAMES)
+        self.assertEqual(len(mapping.ids), 80)
+        self.assertEqual(mapping.ids[2163], 1)
+        self.assertEqual(mapping.ids[821], 62)
+        self.assertEqual(sum(r["pf_name"] != r["category_name"] for r in rows), 11)
+
+    def test_board_output_contract_follows_verified_catalog_digest(self):
+        from unittest.mock import patch
+        from samples.vision.yoloe.evaluator import backends
+        from samples.vision.yoloe.runtime.python.cli import Config, resolve_selection
+
+        for target in ("s100", "s100p"):
+            asset = resolve_selection(target, variant="26n").asset
+            for digest in (asset.sha256, "f" * 64):
+                with self.subTest(target=target, digest=digest), patch.object(
+                    backends, "sha256_file", return_value=digest
+                ), patch.object(backends, "YOLOE"):
+                    predictor = backends.create_predictor(
+                        "board", target, "26n", "custom.hbm", digest, Config()
+                    )
+                    self.assertEqual(predictor.identity["model_sha256"], digest)
+                    self.assertEqual(predictor.selection.local_float, digest != asset.sha256)
+                    self.assertEqual(predictor.selection.source_asset_id, asset.reference)
+                    with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                        backends.create_predictor(
+                            "board", target, "26n", "custom.hbm", "0" * 64, Config()
+                        )
+
+    def test_visible_s11_masks(self):
+        from pycocotools import mask as mask_utils
+        from samples.vision.yoloe.evaluator.backends import visible_s11_masks
+
+        boxes = np.array([[2, 8, 5, 8], [1.1, 2, 1.7, 4], [0, 0, 2, 1]], np.float32)
+        raw = [np.ones((1, 3), np.uint8), np.ones((2, 1), np.uint8), np.array([[0, 2]], np.uint8)]
+        visible = visible_s11_masks(boxes, raw)
+        binary = [np.empty((0, 3), np.uint8), np.empty((2, 0), np.uint8), np.array([[0, 1]], np.uint8)]
+        for actual, expected in zip(visible_s11_masks(boxes, binary), visible, strict=True):
+            np.testing.assert_array_equal(actual, expected)
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes[:1], [np.empty((0, 4), np.uint8)])
+        result = Result(boxes, np.full(3, .8), np.full(3, 2163), visible, "roi")
+        b, masks, dropped = serialize_predictions(result, 7, (8, 10), {2163: 1})
+        self.assertEqual((len(b), dropped), (3, 0))
+        self.assertEqual([mask_utils.area(m["segmentation"]) for m in masks], [0, 0, 1])
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes, raw[:2] + [np.ones((2, 2), np.uint8)])
+        with self.assertRaises(ValueError):
+            visible_s11_masks(boxes, raw[:2] + [np.array([[0, 255]], np.uint8)])
+
     def test_full_and_roi_masks_encode_identical_pixels_without_resizing(self):
         from pycocotools import mask as mask_utils
 
@@ -312,6 +388,8 @@ class EvaluationTests(unittest.TestCase):
         )
         out = self.root / "scored-engine"
         evaluate_dataset(dataset, mapping, fixture, out)
+        streamed = evaluate_dataset(dataset, mapping, fixture, self.root / "stream", low_memory=True)
+        self.assertEqual(streamed["metrics"], scored)
         persisted = json.loads((out / "evaluation.json").read_text())
         self.assertEqual(persisted["status"], "evaluated")
         self.assertEqual(persisted["metric_scope"], "all-annotation-images")

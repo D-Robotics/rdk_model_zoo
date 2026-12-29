@@ -63,19 +63,19 @@ class EntryTests(unittest.TestCase):
     def test_invalid_values_and_changed_native_outputs_are_rejected(self):
         task, runner, image, text = fixture()
         for bad in [np.empty((0,10,3),np.uint8),np.zeros((10,10),np.uint8),np.zeros((10,10,3),np.float32)]:
-            with self.assertRaises(ValueError): task.pre_process(bad,['a dog'])
-        prepared = task.pre_process(np.zeros((10,10,3),np.uint8),['a dog'])
+            with self.assertRaises(ValueError): task.preprocess(bad,['a dog'])
+        prepared = task.preprocess(np.zeros((10,10,3),np.uint8),['a dog'])
         for values in [np.full((1,3,224,224),np.nan,np.float32),np.full((1,3,224,224),2,np.float32)]:
             with self.assertRaises(ValueError):runner({'image':values,'texts':prepared.tensors['texts']})
         self.assertFalse(image.calls)
         image.raw=np.zeros((1,768),np.float32)
         with self.assertRaises(ValueError):runner(prepared.tensors)
         self.assertFalse(text.calls)
-        with self.assertRaises(ValueError): task.post_process({'image_feature':np.full((1,512),np.nan,np.float32),'text_features':np.ones((1,512),np.float32)})
+        with self.assertRaises(ValueError): task.postprocess({'image_feature':np.full((1,512),np.nan,np.float32),'text_features':np.ones((1,512),np.float32)})
 
     def test_zero_feature_norm_preserves_source_zero_scores(self):
         task, _, _, _ = fixture()
-        result=task.post_process({'image_feature':np.zeros((1,512),np.float32),'text_features':np.zeros((2,512),np.float32)})
+        result=task.postprocess({'image_feature':np.zeros((1,512),np.float32),'text_features':np.zeros((2,512),np.float32)})
         np.testing.assert_array_equal(result.scores,np.zeros(2,np.float32))
         np.testing.assert_array_equal(result.order,np.argsort(result.scores)[::-1])
 

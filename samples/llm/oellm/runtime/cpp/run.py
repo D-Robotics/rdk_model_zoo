@@ -24,6 +24,7 @@ def build_parser():
 
 
 def native_command(args, runtime_root):
+    # Verify the prepared config and manifest match the registered official S600 profile.
     config_path = args.config_path.resolve()
     config = json.loads(config_path.read_text(encoding='utf-8'))
     directory = Path(config['work_dir'])
@@ -43,6 +44,7 @@ def native_command(args, runtime_root):
         raise ValueError('Image input requires a vision-language profile')
     if args.audio_path and manifest['scope'] != 'asr':
         raise ValueError('Audio input requires an ASR profile')
+    # Route ASR profiles to asr_demo and text/VLM profiles to synchronous basic_sample.
     asr = manifest['scope'] == 'asr'
     if asr and not args.audio_path:
         raise ValueError('ASR requires --audio_path')
@@ -68,6 +70,7 @@ def main(argv=None):
     if args.dry_run:
         print(shlex.join(command))
         return 0
+    # Verify S600 hardware identity and SDK layout before optional build or exec.
     identity = Path('/sys/class/boardinfo/soc_name')
     if not identity.is_file() or identity.read_text().strip().upper() != 'S600':
         raise ValueError('Execution requires an identified S600 board')

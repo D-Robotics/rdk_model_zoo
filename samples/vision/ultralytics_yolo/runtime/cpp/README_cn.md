@@ -16,16 +16,16 @@
 
 ```text
 cpp/
-├── CMakeLists.txt  # 板端构建（C++17，YOLO_TARGET=auto|x5|s100|s100p|s600）
+├── CMakeLists.txt  # 板端构建（C++17，RDK_TARGET=x5|s100|s100p|s600）
 ├── run.sh          # 树外构建并启动，转发全部参数
 ├── inc/
 │   ├── yolo.hpp            # 纯解码数学、计划与任务类型（不依赖 SDK）
-│   ├── backend.hpp         # 共享 DNN 后端：栈探测、推理、RAII 所有者
 │   ├── cli.hpp             # 内联选项解析、benchmark 数学与入口
 │   └── imagenet_labels.hpp # 1000 项 ImageNet 标签顺序（分类）
 └── src/
 │   ├── main.cpp     # 构造任务模型、调用 predict、交给报告层
 │   ├── cli.cpp      # 图片加载、渲染、benchmark 驱动
+│   ├── backend.hpp  # 共享 DNN 后端：栈探测、推理、RAII 所有者
 │   ├── backend.cpp  # SDK 生命周期：infer_sync、输入探测、NV12 上传
 │   ├── detect.cpp   # YoloDetect 模型（LTRB + DFL 头）
 │   ├── segment.cpp  # YoloSegment 模型（mask、原型）
@@ -59,14 +59,15 @@ S100/S100P/S600 使用 split Y/UV `.hbm` 输入。每个板端目标构建一次
 | pose | 不兼容（见说明） | 支持：YOLOv8 / YOLO11 / YOLO26 n/s/m/l/x |
 | obb | 不兼容（见说明） | 支持：YOLO26 n/s/m/l/x |
 
-在 X5 上，已发布的分割、姿态和旋转框 `.bin` 制品——分割 YOLOv8 /
-YOLO11 / YOLO26 n/s/m/l/x 与 YOLOv9c/e、姿态 YOLOv8 / YOLO11 / YOLO26
-n/s/m/l/x、旋转框 YOLO26 n/s/m/l/x——无法通过本运行时的输出绑定：其
-任务输出不满足读取端要求的静态四维未量化 FLOAT32 NHWC 几何，程序以
-`Task output requires NHWC aligned geometry.` 退出。detect 与 classify
-制品不受影响。X5 的分割、姿态和 OBB 请通过
-[Python 运行时](../python/README_cn.md)运行，或绑定保留未量化 FLOAT32 NHWC
-任务输出的本地导出模型（要求见下方输出契约）。
+- X5 上受影响的已发布 `.bin` 制品包括分割 YOLOv8 /
+  YOLO11 / YOLO26 n/s/m/l/x 与 YOLOv9c/e、姿态 YOLOv8 / YOLO11 / YOLO26
+  n/s/m/l/x、旋转框 YOLO26 n/s/m/l/x。
+- 这些制品的任务输出不满足读取端要求的静态四维未量化 FLOAT32 NHWC 几何，程序以
+  `Task output requires NHWC aligned geometry.` 退出。detect 与 classify
+  制品不受影响。
+- X5 的分割、姿态和 OBB 请通过
+  [Python 运行时](../python/README_cn.md)运行，或绑定保留未量化 FLOAT32 NHWC
+  任务输出的本地导出模型（要求见下方输出契约）。
 
 自定义类别/模型布局必须与所选任务的标签和维度匹配。YOLOv10 无 NMS 任务
 接口请使用链接的 Python 入口。
@@ -74,12 +75,11 @@ n/s/m/l/x、旋转框 YOLO26 n/s/m/l/x——无法通过本运行时的输出绑
 <a id="dependencies"></a>
 ## 依赖
 
-板端构建需要 CMake ≥3.16、C++17 编译器、OpenCV 开发文件和匹配的板端
-DNN SDK。`YOLO_TARGET=auto`（默认）先检查 `/usr/include/dnn/hb_dnn.h` 与
-`/usr/lib`；否则使用 `/usr/include/hobot`、`/usr/include/hobot/dnn`、
-`/usr/hobot/include`、`/usr/hobot/lib` 并链接 `hbucp`。可用
-`-DYOLO_TARGET=x5|s100|s100p|s600` 显式指定；构建过程绝不读取主机 SoC。
-这些文件来自匹配的板端镜像/SDK，请使用目标镜像对应的 SDK 版本。
+板端构建需要 CMake ≥3.16、C++17 编译器、OpenCV 开发文件和目标板镜像配套的 DNN SDK。
+
+- 运行 `run.sh` 时设置环境变量 `RDK_TARGET`，手动构建时传入 `-DRDK_TARGET=板卡名`。可选值为 `x5`、`s100`、`s100p`、`s600`。若未指定，构建脚本会读取原有的 `YOLO_TARGET`。缺少有效板卡名或传入 `auto` 时，配置会失败。
+- X5 使用 `/usr/include/dnn/hb_dnn.h` 与 `/usr/lib`。
+- S 系列使用 `/usr/include/hobot`、`/usr/include/hobot/dnn`、`/usr/hobot/include`、`/usr/hobot/lib` 并链接 `hbucp`。
 
 <a id="build"></a>
 ## 构建
@@ -89,14 +89,14 @@ DNN SDK。`YOLO_TARGET=auto`（默认）先检查 `/usr/include/dnn/hb_dnn.h` �
 所有参数原样转发：
 
 ```bash
-bash runtime/cpp/run.sh --task detect model/yolo26n_detect_bayese_640x640_nv12.bin \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect model/yolo26n_detect_bayese_640x640_nv12.bin \
   test_data/bus.jpg /tmp/cpp-result.jpg
 ```
 
 等价的手动构建：
 
 ```bash
-cmake -S runtime/cpp -B /tmp/ultralytics-cpp -DCMAKE_BUILD_TYPE=Release
+cmake -S runtime/cpp -B /tmp/ultralytics-cpp -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/ultralytics-cpp -j2
 /tmp/ultralytics-cpp/ultralytics_yolo_cpp --task detect ...
 ```
@@ -109,7 +109,7 @@ cmake --build /tmp/ultralytics-cpp -j2
 
 ```bash
 bash model/download_model.sh --platform x5 --family yolo26 --task detect --model-size n
-bash runtime/cpp/run.sh --task detect \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect \
   model/yolo26n_detect_bayese_640x640_nv12.bin \
   test_data/bus.jpg /tmp/cpp-result.jpg
 ```
@@ -120,10 +120,10 @@ bash runtime/cpp/run.sh --task detect \
 （见[支持的协议](#supported-boards)）。
 
 ```bash
-runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
-runtime/cpp/run.sh --task pose /models/pose.bin test_data/bus.jpg /tmp/cpp-pose.jpg
-runtime/cpp/run.sh --task segment /models/segmentation.bin test_data/bus.jpg /tmp/cpp-segment.jpg
-runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jpg
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task classify /models/classification.bin test_data/zebra_cls.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task pose /models/pose.hbm test_data/bus.jpg /tmp/cpp-pose.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task segment /models/segmentation.hbm test_data/bus.jpg /tmp/cpp-segment.jpg
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task obb /models/obb.hbm test_data/dota.jpg /tmp/cpp-obb.jpg
 ```
 
 <a id="parameters"></a>
@@ -139,6 +139,7 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 | `--head` | `auto` | auto/dfl/ltrb，仅 detect |
 | `--score-thres` | `0.25` | 分数阈值（内部按原始 logit 比较） |
 | `--nms-thres` | detect `0.7`，segment/pose `0.45`，obb `0.2` | NMS IoU 阈值 |
+| `--max-det` | 不限 | 检测、旋转框与分割在 NMS 后的全图输出上限（例如标准 COCO 或测速常用 `100`），JSON 中以 `max_det` 记录显式上限。 |
 | `--kpt-conf-thres` | `0.5` | 姿态关键点置信度 |
 | `--topk` | `5` | 分类 Top-K |
 | `--classes` | `15` | OBB 类别通道数 |
@@ -153,38 +154,42 @@ runtime/cpp/run.sh --task obb /models/obb.bin test_data/dota.jpg /tmp/cpp-obb.jp
 | `--rounds` | `3` | 轮次数 |
 | `--pipeline-streams` | `1` | 1 或 2 条独立的完整并发流水线 |
 | `--json` | `empty` | 汇总 benchmark JSON 路径 |
-| `--runtime-source-sha256` | `empty` | 记入 benchmark JSON 的来源哈希 |
-| `--executable-sha256` | `empty` | 记入 benchmark JSON 的可执行文件哈希 |
 | `--no-save` | `false` | 跳过验证结果绘制与保存 |
 | `--help / -h` | `false` | 打印 CLI 帮助 |
 
-省略位置参数时的各任务默认值：detect 使用
-`model/yolo26n_detect_bayese_640x640_nv12.bin`、`test_data/bus.jpg` 和
-`cpp_result.jpg`；segment 与 pose 使用对应的
-`source/reference_bin_models/{seg,pose}/yolo11n_*_bayese_640x640_nv12.bin`，
-输出分别为 `segment_result.jpg`/`pose_result.jpg`；classify 使用
-`source/reference_bin_models/cls/yolo11n_cls_bayese_224x224_nv12.bin` 和
-`test_data/zebra_cls.jpg`；obb 使用 `yolo26n_obb_640x640_nv12.bin`、
-`test_data/dota.jpg` 和 `obb_result.jpg`。路径相对调用目录解析。
+省略位置参数时，程序按调用目录解析以下默认路径。
+
+- detect 使用
+  `model/yolo26n_detect_bayese_640x640_nv12.bin`、`test_data/bus.jpg` 和
+  `cpp_result.jpg`。
+- segment 与 pose 使用对应的
+  `source/reference_bin_models/{seg,pose}/yolo11n_*_bayese_640x640_nv12.bin`，
+  输出分别为 `segment_result.jpg`/`pose_result.jpg`。
+- classify 使用
+  `source/reference_bin_models/cls/yolo11n_cls_bayese_224x224_nv12.bin` 和
+  `test_data/zebra_cls.jpg`。
+- obb 使用 `yolo26n_obb_640x640_nv12.bin`、
+  `test_data/dota.jpg` 和 `obb_result.jpg`。
 
 <a id="interface-lifecycle"></a>
 ## 接口与资源生命周期
 
-`main.cpp` 用 `Config` 构造具名模型（`yolo::YoloDetect`、`YoloSegment`、
-`YoloPose`、`YoloClassify`、`YoloObb`），填充调用方拥有的 `Input`（原始 BGR 像素及
-源图几何），调用 `predict`，再把返回的 `Prediction` 交给 CLI 报告层。每个
-模型自持生命周期：构造函数加载运行时（模型句柄、输入协议探测、输出绑定），
-`preprocess → infer → postprocess` 是模型自身的阶段，每次调用拥有自己的
-输入/输出缓冲区——没有隐藏的"上次调用"状态。CLI 负责选项、图片加载、渲染
-和 benchmark。
+- `main.cpp` 用 `Config` 构造具名模型（`yolo::YoloDetect`、`YoloSegment`、
+  `YoloPose`、`YoloClassify`、`YoloObb`），填充调用方拥有的 `Input`（原始 BGR 像素及
+  源图几何），调用 `predict`，再把返回的 `Prediction` 交给 CLI 报告层。
+- 模型构造函数加载运行时，获取模型句柄、探测输入协议并绑定输出。
+  `preprocess → infer → postprocess` 是模型自身的阶段，每次调用拥有自己的
+  输入/输出缓冲区。CLI 负责选项、图片加载、渲染
+  和 benchmark。
 
-每个并发 benchmark stream 使用独立运行上下文和张量，不能跨未完成请求复用
-缓冲区。共享 DNN 后端（`inc/backend.hpp` + `src/backend.cpp`）拥有 SDK 接口
-面：X5/UCP 栈探测、`infer_sync`、NV12 输入所有者、`PackedModelOwner`/
-`OutputTensorOwner` 以及按步长校验的输出读取器。它同时向样本外消费者
-（ASR/Paraformer）暴露 `infer_tensors_sync`，用于超过两个已校验输入张量的
-场景；面向图像的 `infer_sync` 保持一/二输入限制。集成时核对所有 SDK 返回码、
-stride 和有效形状，不要只抽取一次推理调用。
+- 每个并发 benchmark stream 使用独立运行上下文和张量，不能跨未完成请求复用
+  缓冲区。
+- 共享 DNN 后端（`src/backend.hpp` + `src/backend.cpp`）负责 X5/UCP 栈探测、`infer_sync`、NV12 输入所有者、`PackedModelOwner`/
+  `OutputTensorOwner` 以及按步长校验的输出读取器。
+- 它同时向样本外消费者
+  （ASR/Paraformer）暴露 `infer_tensors_sync`，用于超过两个已校验输入张量的
+  场景；面向图像的 `infer_sync` 保持一/二输入限制。集成时核对所有 SDK 返回码、
+  stride 和有效形状。
 
 <a id="classification-contract"></a>
 ## 分类输出契约
@@ -212,13 +217,13 @@ Python 分类默认 stretch。C++ 侧传 `--resize-type 0` 即可切换为 stret
 <a id="pose-segment-output-contract"></a>
 ## 姿态与分割输出契约
 
-两者要求输入为边长可被 32 整除的方形、batch=1、未量化 FLOAT32 NHWC 输出。
-按空间形状和通道数匹配角色，不依赖 SDK 输出顺序：stride 8/16/32 各有分类
-（姿态 1 类、分割 80 类）、框（4 通道直接 LTRB 或 64 通道 DFL）、附加信息
-（姿态 51 个关键点值、分割 32 个掩码系数）。三个尺度必须使用同一框编码。
-分割还需要唯一的 stride-4、32 通道 NHWC 原型。缺失/重复角色、混合编码、
-整数或 SCALE 张量、不支持的布局和非有限值均明确拒绝。C++ 原型路径**不支持**
-Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python 入口。
+- 两者要求输入为边长可被 32 整除的方形、batch=1、未量化 FLOAT32 NHWC 输出。按空间形状和通道数匹配角色，不依赖 SDK 输出顺序：stride 8/16/32 各有分类
+  （姿态 1 类、分割 80 类）、框（4 通道直接 LTRB 或 64 通道 DFL）、附加信息
+  （姿态 51 个关键点值、分割 32 个掩码系数）。
+- 三个尺度必须使用同一框编码。分割还需要唯一的 stride-4、32 通道 NHWC 原型。
+- 缺失/重复角色、混合编码、
+  整数或 SCALE 张量、不支持的布局和非有限值均明确拒绝。C++ 原型路径**不支持**
+  Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python 入口。
 
 按 X5 aligned 形状或 S 字节 stride 读取。缓存失效操作成功后，将有效值
 复制到独立拥有内存的紧凑 NHWC 向量，跳过填充；这会增加一份有效输出的临时
@@ -226,7 +231,7 @@ Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python
 资源。DFL 和直接距离数学位于 `inc/yolo.hpp`（`decode_box_dfl`、
 `decode_box_ltrb`）；关键点公式、NMS 和绘图策略与上文描述一致。
 
-分割和姿态会丢弃越过模型输入边界的框。分割采用不区分类别的 NMS，输出的是
+姿态估计丢弃越过输入边界的框。分割按类别执行 NMS，再将部分可见框裁剪到输入图内，输出的是
 **模型输入尺寸**的三联图（框、
 彩色掩码、叠加图），总宽为 `3 * input_width`。姿态按其缩放/填充运算
 在原图绘制。结果图保存失败会非零退出。
@@ -234,14 +239,15 @@ Python 可接受的 NCHW 原型；请选择对应 NHWC 导出，或使用 Python
 <a id="obb-output-contract"></a>
 ## 旋转框输出契约
 
-旋转框运行时（`--task obb`）要求输入为边长可被 32 整除的方形、batch=1，
-并恰好有九个未量化 FLOAT32 NHWC 输出：stride 8/16/32 各有分类图
-（`--classes`，默认 15 个 DOTA 类别）、4 通道直接 LTRB 框图和 1 通道角度图。
-按空间形状和通道数匹配角色；类别数为 1 或 4 会与角度/框角色冲突而被拒绝，
-此类布局请显式传 `--classes`。解码遵循 `runtime/python/obb.py`：
-以单元中心为基准的 LTRB 距离乘 stride，角度按 `--angle-sign` 缩放并按
-`--angle-offset`（度）平移。默认对框做正则化（宽 ≥ 高、角度回绕）；
-`--no-regularize` 保留原始几何。
+- 旋转框运行时（`--task obb`）要求输入为边长可被 32 整除的方形、batch=1，
+  并恰好有九个未量化 FLOAT32 NHWC 输出：stride 8/16/32 各有分类图
+  （`--classes`，默认 15 个 DOTA 类别）、4 通道直接 LTRB 框图和 1 通道角度图。
+- 按空间形状和通道数匹配角色；类别数为 1 或 4 会与角度/框角色冲突而被拒绝，
+  此类布局请显式传 `--classes`。
+- 解码遵循 `runtime/python/obb.py`：
+  以单元中心为基准的 LTRB 距离乘 stride，角度按 `--angle-sign` 缩放并按
+  `--angle-offset`（度）平移。默认对框做正则化（宽 ≥ 高、角度回绕）；
+  `--no-regularize` 保留原始几何。
 
 平台策略同样与 Python 入口一致：X5 将角度回绕到 [-π/2, π/2)，执行逐类别
 贪心旋转 NMS（`--nms-thres`，默认 0.2），并把还原后的框裁剪到源图内；
@@ -258,7 +264,7 @@ S 系列执行不区分类别的旋转 NMS，保留未裁剪几何。letterbox �
 有限轮次 benchmark，所有任务可用：
 
 ```bash
-runtime/cpp/run.sh --task detect \
+RDK_TARGET=x5 bash runtime/cpp/run.sh --task detect \
   model/yolo26n_detect_bayese_640x640_nv12.bin test_data/bus.jpg /tmp/cpp-result.jpg \
   --benchmark --warmup 20 --runs 200 --rounds 3 \
   --pipeline-streams 1 --opencv-threads all \
@@ -271,21 +277,22 @@ resize/letterbox、NV12 转换、拷贝/缓存操作、BPU 和解码/NMS；不�
 stream 数无关，不做 CPU 亲和绑定。C++/Python、runtime-only/端到端、单/多
 stream 的测量请分开记录。
 
-进程只执行一次验证 predict，且每条 stream 恰好持有一个运行上下文
-（stream 0 复用为验证构造的模型）。JSON 记录按任务报告 `output_kind`
-（`detections`、`instance_masks`、`pose_instances`、`topk_predictions`、
-`rotated_boxes`）及 `outputs_per_frame`，在适用时记录 `resize_type`，
-旋转框记录角度选项，检测类任务记录 score/NMS。
-`--runtime-source-sha256`/`--executable-sha256`（64 位十六进制）将可选的
-来源信息写入同一记录。
+- 进程只执行一次验证 predict，且每条 stream 恰好持有一个运行上下文
+  （stream 0 复用为验证构造的模型）。
+- JSON 记录按任务报告 `output_kind`
+  （`detections`、`instance_masks`、`pose_instances`、`topk_predictions`、
+  `rotated_boxes`）及 `outputs_per_frame`，在适用时记录 `resize_type`。
+  旋转框记录角度选项，检测类任务记录 score/NMS。
 
-共享输入所有者在分配前先校验元数据。X5 packed NV12 仅接受物理形状紧凑的
-RGB 形 NCHW/NHWC 描述符，显式拒绝带填充的 packed 存储；split Y/UV 接受
-精确 batch-one 几何和未量化字节平面。动态 `-1` stride/容量按实际行距
-解析；零/重叠 stride、分配不足和溢出均被拒绝。`upload_planes` 接收精确
-长度的紧凑 Y 和交错 UV 缓冲区，写入分配的行距并 clean 两个缓存。I420
-`upload` 调用也委托到该路径。分配成功前上传或计划不匹配都会失败；部分
-分配会释放全部已取得的缓冲区。
+- 共享输入所有者在分配前先校验元数据。X5 packed NV12 仅接受物理形状紧凑的
+  RGB 形 NCHW/NHWC 描述符，显式拒绝带填充的 packed 存储；split Y/UV 接受
+  精确 batch-one 几何和未量化字节平面。
+- 动态 `-1` stride/容量按实际行距
+  解析；零/重叠 stride、分配不足和溢出均被拒绝。
+- `upload_planes` 接收精确
+  长度的紧凑 Y 和交错 UV 缓冲区，写入分配的行距并 clean 两个缓存。I420
+  `upload` 调用也委托到该路径。分配成功前上传或计划不匹配都会失败；部分
+  分配会释放全部已取得的缓冲区。
 
 同步推理要求非空任务句柄，在创建/提交/等待失败时释放已返回的任务并保留
 首个错误码。UCP 提交选择 `HB_UCP_BPU_CORE_ANY`。请在目标板上用匹配的

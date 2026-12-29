@@ -683,5 +683,163 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rules, {CHECK.RULE_LINKS})
 
 
+class GoldenRuleSetTests(unittest.TestCase):
+    def test_vision_missing_evaluator_is_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "vision" / "demo"
+            sample.mkdir(parents=True)
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_vision_evaluator_dir(report, sample)
+            self.assertEqual(len(report.findings), 1)
+            self.assertEqual(report.findings[0].rule, CHECK.RULE_DIR_EVALUATOR)
+
+    def test_readme_style_catches_wall_of_text_benchmark_table_and_ai_jargon(self):
+        content = (
+            "[English](README.md) | 简体中文\n\n"
+            "# Demo\n\n"
+            + ("这是一段很长很长的说明文字用来测试段落长度上限是否能够准确拦截超长文字墙。") * 8
+            + "\n\n"
+            "该结果不代表视频流水线吞吐，状态为 host-verified。\n\n"
+            "| 模型 | 延迟 (ms) | FPS |\n"
+            "| --- | --- | --- |\n"
+            "| v1 | 10 | 100 |\n"
+            "| v2 | 20 | 50 |\n"
+            "| v3 | 30 | 33 |\n"
+            "| v4 | 40 | 25 |\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            readme = Path(tmp) / "README_cn.md"
+            readme.write_text(content, encoding="utf-8")
+            report = CHECK.SampleReport(path=tmp)
+            CHECK.check_readme_style(report, readme, is_root=True)
+        messages = [f.message for f in report.findings]
+        self.assertTrue(any("prose paragraph" in m for m in messages))
+        self.assertTrue(any("benchmark table" in m for m in messages))
+        self.assertTrue(any("host-verified" in m for m in messages))
+        self.assertTrue(any("不代表视频流水线吞吐" in m for m in messages))
+
+    def test_code_docstring_and_comment_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "vision" / "demo"
+            py_dir = sample / "runtime" / "python"
+            cpp_dir = sample / "runtime" / "cpp" / "src"
+            py_dir.mkdir(parents=True)
+            cpp_dir.mkdir(parents=True)
+            bad_py = (
+                "# license\n" * 15
+                + "class Demo:\n"
+                + "    def preprocess(self, x):\n"
+                + "        '''One line.'''\n"
+                + "        return x\n"
+                + ("x = 1\n" * 65)
+            )
+            (py_dir / "model.py").write_text(bad_py, encoding="utf-8")
+            bad_cpp = "// license\n" * 15 + ("int a = 0;\n" * 65)
+            (cpp_dir / "model.cpp").write_text(bad_cpp, encoding="utf-8")
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_code_docstrings(report, sample)
+            CHECK.check_code_comments(report, sample)
+        rules = [f.rule for f in report.findings]
+        self.assertIn(CHECK.RULE_CODE_DOCSTRING, rules)
+        self.assertEqual(rules.count(CHECK.RULE_CODE_COMMENTS), 2)
+
+    def test_trailing_comments_cc_and_doxygen_handling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "llm" / "demo"
+            cpp_dir = sample / "runtime" / "cpp" / "src"
+            cpp_dir.mkdir(parents=True)
+            # Trailing comments count; Doxygen /** lines do not count as body comments.
+            good_cpp = (
+                "// Copyright header\n"
+                "/** @brief Doxygen doc */\n"
+                + ("int x = 1;\n" * 60)
+                + "int a = 1; // step one\n"
+                + "int b = 2; // step two\n"
+                + "int c = 3; // step three\n"
+            )
+            (cpp_dir / "good.cpp").write_text(good_cpp, encoding="utf-8")
+            bad_cc = (
+                "// Copyright header\n"
+                "/** @brief doc 1 */\n/** @brief doc 2 */\n/** @brief doc 3 */\n"
+                + ("int y = 0;\n" * 65)
+            )
+            (cpp_dir / "bad.cc").write_text(bad_cc, encoding="utf-8")
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_code_comments(report, sample)
+        self.assertEqual(len(report.findings), 1)
+        self.assertTrue(report.findings[0].path.endswith("bad.cc"))
+
+    def test_golden_arch_golf_legacy_alias_and_cpp_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "vision" / "demo"
+            py_dir = sample / "runtime" / "python"
+            cpp_inc = sample / "runtime" / "cpp" / "inc"
+            cpp_src = sample / "runtime" / "cpp" / "src"
+            for d in (py_dir, cpp_inc, cpp_src):
+                d.mkdir(parents=True)
+            (py_dir / "model.py").write_text(
+                "from .cli import resolve\n"
+                "from samples.vision.other.runtime.python.x import y\n"
+                "class Demo:\n"
+                "    def pre_process(self, x):\n"
+                "        a = 1; b = 2\n"
+                "        return a + b\n",
+                encoding="utf-8",
+            )
+            (cpp_inc / "model.hpp").write_text(
+                '#include "dnn/hb_dnn.h"\n', encoding="utf-8"
+            )
+            (cpp_src / "model.cpp").write_text(
+                '#include <iostream>\nvoid f() { std::cerr << "hi"; }\n',
+                encoding="utf-8",
+            )
+            (cpp_src / "main.cpp").write_text(
+                "auto t = std::chrono::steady_clock::now();\n",
+                encoding="utf-8",
+            )
+            (sample / "runtime" / "cpp" / "CMakeLists.txt").write_text(
+                "add_library(x ../../../other/runtime/cpp/src/b.cpp)\n",
+                encoding="utf-8",
+            )
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_code_quality_and_arch(report, sample)
+            CHECK.check_cpp_contract(report, sample)
+        rules = {f.rule for f in report.findings}
+        self.assertIn(CHECK.RULE_NO_LEGACY_ALIAS, rules)
+        self.assertIn(CHECK.RULE_NO_GOLF, rules)
+        self.assertIn(CHECK.RULE_ARCH_BOUNDARY, rules)
+        self.assertIn(CHECK.RULE_CPP_CONTRACT, rules)
+
+    def test_llm_benchmark_table_and_non_sample_guides_skip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            llm = Path(tmp) / "llm" / "g4"
+            llm.mkdir(parents=True)
+            readme = llm / "README.md"
+            readme.write_text(
+                "English | [简体中文](README_cn.md)\n\n# G4\n\n"
+                "| Profile | TTFT (ms) | Decode (token/s) | Memory (GB) |\n"
+                "| --- | --- | --- | --- |\n"
+                "| a | 1 | 2 | 3 |\n| b | 1 | 2 | 3 |\n"
+                "| c | 1 | 2 | 3 |\n| d | 1 | 2 | 3 |\n",
+                encoding="utf-8",
+            )
+            report = CHECK.SampleReport(path=str(llm))
+            CHECK.check_readme_style(report, readme, is_root=True)
+            CHECK.check_vision_evaluator_dir(report, llm)
+            self.assertTrue(any(f.rule == CHECK.RULE_README_STYLE for f in report.findings))
+            self.assertTrue(any(f.rule == CHECK.RULE_DIR_EVALUATOR for f in report.findings))
+
+            guides = Path(tmp) / "vla" / "guides"
+            guides.mkdir(parents=True)
+            (guides / "act.md").write_text("# ACT\n", encoding="utf-8")
+            templates = CHECK.load_template_anchors(
+                CHECK.REPO_ROOT / "docs/sample-standards/templates")
+            g_report = CHECK.run_sample(guides, templates, "static",
+                                        rule_set="golden", gitmodule_paths=set())
+            self.assertEqual(g_report.findings, [])
+            self.assertEqual(len(g_report.skips), 1)
+            self.assertEqual(g_report.skips[0].rule, CHECK.RULE_SCOPE)
+
+
 if __name__ == "__main__":
     unittest.main()

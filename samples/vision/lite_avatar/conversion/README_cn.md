@@ -31,14 +31,15 @@ FP32 落在 BPU，`Pow` 方差算子在 CPU 上），主要卷积以 INT16 跑 B
 - 代码：`github.com/HumanAIGC/lite-avatar`，`main` 分支 @
   `5b7ec850945e03d56fb290b05fb68440c359fa86`
   （MIT——上游完整许可证文本以
-  [`LICENSE-LiteAvatar`](../LICENSE-LiteAvatar) 随样例分发）。上游检出提供
-  `lite_avatar.py`、`audio2mouth_cpu.py`、
+  [`LICENSE-LiteAvatar`](../LICENSE-LiteAvatar) 随样例分发）。
+- 上游源码包括 `lite_avatar.py`、`audio2mouth_cpu.py`、
   `extract_paraformer_feature.py`、内嵌的 `funasr_local/` FunASR 前端（MIT，见
-  `LICENSE-FunASR`）、`data/sample_data.zip`（sha256
-  `d1c77b2df48b7fd7f19e6eef52bc5107e3131dd9777162faf2576f9451f69d7b`）以及
-  `weights/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-pytorch/`
-  （含 `am.mvn` 和 `example/asr_example.wav`，Apache-2.0，经 ModelScope
-  paraformer 包分发）。
+  `LICENSE-FunASR`）。
+- 上游数据包 `data/sample_data.zip` 的 SHA-256 为
+  `d1c77b2df48b7fd7f19e6eef52bc5107e3131dd9777162faf2576f9451f69d7b`。
+- 上游目录 `weights/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-pytorch/`
+  包含 `am.mvn` 和 `example/asr_example.wav`，由 ModelScope Paraformer 包按
+  Apache-2.0 许可分发。
 - 权重：上游仓库的 `download_model.sh` 从上游 ModelScope 仓库
   [HumanAIGC-Engineering/LiteAvatarGallery](https://modelscope.cn/models/HumanAIGC-Engineering/LiteAvatarGallery)
   拉取 `model_1.onnx`（audio2mouth）和 `model.pb`（paraformer）。
@@ -169,17 +170,17 @@ python conversion/scripts/decompose_inorm.py --verify
 #    -> conversion/net_decode_deconv_inorm.onnx（余弦 1.000，最大|差| ~1e-6）
 ```
 
-第 5 步存在的原因（根因记录在配置头部）：`hb_compile` 在优化阶段分解
-InstanceNormalization 并把方差路径量化为 BPU INT16；复合节点上的 `run_on_cpu`
-标志在该分解中不会保留。预先分解为
-命名的普通算子后，配置的 `run_on_cpu` 列表可以把全部 21 个 norm 节点（每个
-解码器块的 mean/centered/sq/var/vareps/invstd/apply）挡在 BPU INT16 之外——
-节点报告显示 `Pow` 方差算子以 FP32 在 CPU 执行，列表中其余节点的落位由编译器
-混合（部分融合、部分以 FP32 落在 BPU——S600 上 `Sub` 即为 BPU FP32）。
-用 `Pow(x,-0.5)` 替代 `Reciprocal(Sqrt())` 以避开没有
-CPU 实现的 HzRsqrt 融合。卷积主体保持整数量化跑 BPU——主要卷积为 si16，
-个别逐点卷积的编译精度随 march 不同（S100/S100P 上为 si32，S600 上以
-FP32 落在 BPU）。
+第 5 步在编译前分解 InstanceNormalization。配置文件头部说明了原因。
+`hb_compile` 在优化时分解复合节点，原节点的 `run_on_cpu` 标志会丢失，
+导致方差路径在 BPU 上量化为 INT16。
+
+- 预先为普通算子命名后，`run_on_cpu` 可让 21 个归一化节点保留 FP32。
+  每个解码器块包含 mean、centered、sq、var、vareps、invstd 和 apply。
+- 节点报告显示，`Pow` 方差算子在 CPU 上以 FP32 执行。编译器会融合部分
+  其余节点，或将它们放到 BPU 上以 FP32 执行，例如 S600 的 `Sub`。
+- 用 `Pow(x,-0.5)` 替代 `Reciprocal(Sqrt())`，可避开没有 CPU 实现的 HzRsqrt 融合。
+- 主要卷积在 BPU 上以 si16 执行。少数逐点卷积的精度随 march 变化，
+  S100 和 S100P 使用 si32，S600 在 BPU 上使用 FP32。
 
 <a id="calibration"></a>
 ## 校准数据
@@ -262,13 +263,15 @@ compiler_parameters:
 <a id="validation"></a>
 ## 验证
 
-余弦（量化 ONNX 对比 FP32 ONNX；门槛 0.95 只作用于**主输出**，
-即运行时真正消费的输出——用 `--stage` 按本样例四个阶段的契约声明，或对其他
-图用 `--primary` 显式声明；audio2mouth 的辅助输出 `feat` 照常测量并完整报告
-统计值，但不参与门槛）。请在 **OE 3.7 工具链容器**内运行——量化图所需的
-horizon 自定义算子运行时只有该环境提供。`--n` 为必填且不得超过现有样本数
-（参考校准数据集：audio_encoder 3、audio2mouth 17、facegen_encode 30、
-facegen_decoder 30——示例即采用这些数量；重新生成的数据集数量可以不同）：
+在 **OE 3.7 工具链容器**中比较量化 ONNX 与 FP32 ONNX 输出的余弦相似度。
+量化图需要该容器提供的 Horizon 自定义算子运行时。
+
+- 仅运行时使用的主输出需要达到 0.95。用 `--stage` 指定四个阶段之一，
+  其他图用 `--primary` 指定主输出。
+- 脚本会完整报告 audio2mouth 的 `feat` 等辅助输出的统计值，这些值不参与判定。
+- 必须指定 `--n`，且不能超过可用样本数。示例采用参考校准集的数量，
+  即 audio_encoder 3、audio2mouth 17、facegen_encode 30、facegen_decoder 30。
+  重新生成数据集后，请按实际数量调整。
 
 ```bash
 python conversion/scripts/cosine_eval_ptq.py \

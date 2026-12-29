@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
   try {
     const yolo::Options options = yolo::parse_options(argc, argv);
 
+    // A zero thread request uses every online CPU reported by OpenCV.
     const int online_cpu_threads = std::max(1, cv::getNumberOfCPUs());
     const int opencv_threads =
         options.opencv_threads == 0 ? online_cpu_threads : options.opencv_threads;
@@ -60,14 +61,17 @@ int main(int argc, char** argv) {
     std::cout << "[INFO] Image: " << source.cols() << "x" << source.rows()
               << std::endl;
 
+    // Each benchmark reuses the validated model for its first stream.
     if (options.task == "detect") {
       yolo::YoloDetect::Config config;
       config.model_path = options.model_path;
       config.head = options.head;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.resize_type = options.resize_type;
       yolo::YoloDetect model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloDetect::Input input;
       input.bgr = source.bgr();
@@ -85,10 +89,12 @@ int main(int argc, char** argv) {
       yolo::YoloSegment::Config config;
       config.model_path = options.model_path;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.mask_threshold = 0.5f;
       config.resize_type = options.resize_type;
       yolo::YoloSegment model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloSegment::Input input;
       input.bgr = source.bgr();
@@ -110,6 +116,7 @@ int main(int argc, char** argv) {
       config.kpt_conf_threshold = options.kpt_conf_threshold;
       config.resize_type = options.resize_type;
       yolo::YoloPose model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloPose::Input input;
       input.bgr = source.bgr();
@@ -128,12 +135,14 @@ int main(int argc, char** argv) {
       config.model_path = options.model_path;
       config.classes = options.classes > 0 ? options.classes : 15;
       config.score_threshold = options.score_threshold;
+      config.max_det = options.max_det;
       config.nms_threshold = options.nms_threshold;
       config.angle_sign = options.angle_sign;
       config.angle_offset_degrees = options.angle_offset_degrees;
       config.regularize_obb = options.regularize_obb;
       config.resize_type = options.resize_type;
       yolo::YoloObb model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloObb::Input input;
       input.bgr = source.bgr();
@@ -152,6 +161,7 @@ int main(int argc, char** argv) {
     config.topk = options.topk;
     config.resize_type = options.resize_type;
     yolo::YoloClassify model(config);
+    yolo::report_model(model.model_info());
 
     yolo::YoloClassify::Input input;
     input.bgr = source.bgr();

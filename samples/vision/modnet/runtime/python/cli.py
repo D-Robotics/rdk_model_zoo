@@ -12,129 +12,25 @@ from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from utils.py_utils.assets import Asset, list_assets
+from samples.vision.modnet.runtime.python.spec import (
+    ASSET_ID,
+    BindingError,
+    CONVERTED_ASSET_ID,
+    ModelSelection,
+    SAMPLE_DIR,
+    SUPPORTED_TARGETS,
+    list_available_assets,
+    resolve_selection,
+)
 
-
-class BindingError(ValueError):
-    """A MODNet selection or metadata contract violation."""
-
-
-SUPPORTED_TARGETS = ("x5", "s100", "s100p", "s600")
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-ASSET_ID = "x5:modnet:modnet_512x512_rgb.bin"
-CONVERTED_ASSET_ID = "x5:modnet:modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin"
-
+# Default input and output paths anchored to the sample directory.
 DEFAULT_TEST_IMAGE = SAMPLE_DIR / "test_data" / "person.jpg"
 DEFAULT_BG_IMAGE = SAMPLE_DIR / "test_data" / "bg.jpg"
 DEFAULT_MATTE_PATH = SAMPLE_DIR / "test_data" / "matte.png"
 DEFAULT_RESULT_PATH = SAMPLE_DIR / "test_data" / "result.png"
-
-
-@dataclass(frozen=True)
-class ModelSelection:
-    """One manual manifest asset and its selected local path.
-
-    Attributes:
-        target: Concrete execution target (``x5`` for MODNet).
-        asset: Manifest asset record backing the selection.
-        model_path: Local compiled model path.
-        explicit_model_path: Whether the caller supplied the path explicitly.
-    """
-
-    target: str
-    asset: Asset
-    model_path: Path
-    explicit_model_path: bool = False
-
-
-def _assets() -> tuple[Asset, ...]:
-    rows = list_assets("x5", "modnet")
-    references = {row.reference for row in rows}
-    if ASSET_ID not in references or not references <= {ASSET_ID, CONVERTED_ASSET_ID}:
-        raise BindingError("Unknown MODNet manifest contract; review its native binding.")
-    if any(row.format != "bin" for row in rows):
-        raise BindingError("MODNet X5 artifacts must be bin models.")
-    path = SAMPLE_DIR / 'model/converted_assets.json'
-    if path.exists():
-        data = json.loads(path.read_text())
-        if data.get('sample') != 'modnet':
-            raise BindingError('Invalid converted MODNet registry.')
-        published = list_assets('s','modnet')
-        for profile in data['profiles'].values():
-            for target, expected in profile.items():
-                matches = [a for a in published if a.filename == expected['filename']
-                           and a.filename.startswith(target+'/') and a.format == 'hbm'
-                           and a.sha256 == expected['sha256'] and a.sha256 is not None]
-                if len(matches) != 1:
-                    raise BindingError('MODNet converted asset differs from its frozen target identity.')
-                rows = (*rows, matches[0])
-    return tuple(rows)
-
-
-def list_available_assets(target: Optional[str] = None) -> tuple[Asset, ...]:
-    """List the manual X5 asset without board or SDK access.
-
-    Args:
-        target: Concrete target filter; S targets publish nothing.
-
-    Returns:
-        tuple[Asset, ...]: Published assets in manifest order.
-
-    Raises:
-        BindingError: The target is unknown.
-    """
-    if target in (None, "auto"):
-        return _assets()
-    if target in SUPPORTED_TARGETS:
-        return tuple(a for a in _assets() if (a.group == 'x5' if target == 'x5' else
-                     a.group == 's' and a.filename.startswith(target+'/')))
-    raise BindingError(f"Unknown target {target!r}.")
-
-
-def resolve_selection(
-    target: str = "auto",
-    *,
-    asset_id: Optional[str] = None,
-    model_path: "str | Path | None" = None,
-) -> ModelSelection:
-    """Resolve MODNet's exact manual asset identity without loading it.
-
-    Args:
-        target: ``auto``/``x5``; other targets publish nothing.
-        asset_id: Qualified manifest reference; a ``model_path`` override
-            requires the exact reference.
-        model_path: Optional explicit local path for the selected asset.
-
-    Returns:
-        ModelSelection: Concrete target, manifest asset, and local path.
-
-    Raises:
-        BindingError: The target, asset, or path combination is invalid.
-    """
-    key = (target or "auto").lower()
-    if key == "auto":
-        key = "x5"
-    if key not in SUPPORTED_TARGETS:
-        raise BindingError(f'Unknown target {key!r}.')
-    available = list_available_assets(key)
-    reference = asset_id or (ASSET_ID if key == 'x5' else
-                            available[0].reference if len(available) == 1 else None)
-    matches = [row for row in available if row.reference == reference]
-    if len(matches) != 1:
-        raise BindingError(f"Unknown MODNet asset-id {reference!r}.")
-    asset = matches[0]
-    if model_path is not None and asset_id is None:
-        raise BindingError("An external model path requires its exact --asset-id.")
-    return ModelSelection(
-        target=key,
-        asset=asset,
-        model_path=Path(model_path).expanduser() if model_path else SAMPLE_DIR / "model" / asset.filename,
-        explicit_model_path=model_path is not None,
-    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -155,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--priority", type=int, default=0)
     parser.add_argument("--bpu-cores", nargs="+", type=int, default=[0])
     parser.add_argument("--ref-size", type=int, default=512, help="Compiled model input size; must remain 512")
+    # Enforce mutually exclusive host-only inspection flags.
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--list-models", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
@@ -292,6 +189,7 @@ def composite(image: np.ndarray, matte: np.ndarray, background: np.ndarray) -> n
 
     if image.ndim != 3 or background.ndim != 3 or matte.shape != image.shape[:2]:
         raise ValueError("Image/background must be HWC and matte must match image geometry.")
+    # Resize background to portrait dimensions and apply linear alpha blending.
     bg = cv2.resize(background, (image.shape[1], image.shape[0]))
     alpha = matte.astype(np.float32)[:, :, None] / 255.0
     return (image.astype(np.float32) * alpha + bg.astype(np.float32) * (1.0 - alpha)).astype(np.uint8)

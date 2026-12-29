@@ -1,7 +1,9 @@
 [English](README.md) | 简体中文
 
+# HobotMot 模型准备
+
 <a id="overview"></a>
-## 模型准备
+## 概述
 
 本目录提供 HobotMot 原生库的源码下载入口和跟踪配置。
 

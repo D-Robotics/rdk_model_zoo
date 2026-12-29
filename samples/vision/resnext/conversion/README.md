@@ -5,13 +5,20 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source model
 
-ResNeXt source references timm resnext50_32x4d and ONNX simplification, with the export example below. Select and record package versions, weight revisions, and checksums.
+Export `resnext50_32x4d` from timm and simplify the ONNX graph with `onnxsim`. Record package versions, weight revisions and checksums.
+
+For the timm variants, use the model cards below and verify each `model.safetensors` against [converted.json](converted.json).
+
+- [`resnext50_32x4d.a1h_in1k` · `cc736cb09401`](https://huggingface.co/timm/resnext50_32x4d.a1h_in1k/blob/cc736cb0940158d05966023116d90fca4c38dae3/README.md)
 
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 conversion/
+├── recipes/  # Target-specific YAML files
+├── converted_targets_20261103.json  # S-series models and digests
+├── converted.json  # X5 timm checkpoints
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 └── ResNeXt50_32x4d_config.yaml  # Configuration
@@ -20,16 +27,23 @@ conversion/
 <a id="toolchain-targets"></a>
 ## Toolchain and targets
 
-Use the X5 OpenExplore toolchain with march `bayes-e`.
+Use the X5 OpenExplorer toolchain with march `bayes-e`.
 
 | YAML | ONNX path (conversion cwd) | Output path |
 | --- | --- | --- |
 | `ResNeXt50_32x4d_config.yaml` | `./ResNeXt50_32x4d.onnx` | `ResNeXt50_32x4d_224x224_nv12/ResNeXt50_32x4d_224x224_nv12.bin` |
 
-
 Toolchain resources:
 
 - [OE Docker environment](https://forum.d-robotics.cc/t/topic/35229)
+
+### S-series recipes
+
+Use S SDK 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5). Select one YAML for the target and variant. The [registry](converted_targets_20261103.json) lists the weights, ONNX graphs and digests.
+
+| Variant | S100 | S100P | S600 |
+| --- | --- | --- | --- |
+| `timm-50-32x4d-a1h-in1k-s-int16-o1-20261103` | [`nash-e`](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100_model.yaml) | [`nash-m`](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100p_model.yaml) | [`nash-p`](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s600_model.yaml) |
 
 <a id="export"></a>
 ## ONNX export
@@ -40,7 +54,7 @@ Use the ONNX export example below. Prepare `ResNeXt50_32x4d.onnx` next to its YA
 
 Run this example in the x86 export environment with PyTorch installed. The simplification step also requires `onnxsim`. Match the exported filename to `onnx_model` in the selected YAML.
 
-The onnx model is transformed using models from the timm library (PyTorch Image Models). Install the required packages using the following command:
+Install timm and ONNX in the same environment.
 
 ```shell
 pip install timm onnx
@@ -81,10 +95,8 @@ if __name__ == "__main__":
     model = create_model('resnext50_32x4d', pretrained=True)
     model.eval()
 
-    # print the model structure
-
     dummy_input = torch.randn(1, 3, 224, 224, device="cpu")
-    onnx_file_path = "resnext50_32x4d.onnx"
+    onnx_file_path = "ResNeXt50_32x4d.onnx"
 
     torch.onnx.export(
         model,
@@ -101,21 +113,54 @@ if __name__ == "__main__":
 
     if check:
         print("Simplified model is valid.")
-        simplified_onnx_file_path = "resnext50_32x4d.onnx"
+        simplified_onnx_file_path = "ResNeXt50_32x4d.onnx"
         onnx.save(model_simp, simplified_onnx_file_path)
         print(f"Simplified model saved to {simplified_onnx_file_path}")
     else:
-        print("Simplified model is invalid!")
+        raise ValueError("Simplified model is invalid!")
 
     onnx_model_path = simplified_onnx_file_path  # Replace with your ONNX model path
     total_params = count_parameters(onnx_model_path)
     print(f"Total number of parameters in the model: {total_params}")
 ```
 
+### Export a pinned timm checkpoint
+
+Use PyTorch 2.8.0, timm 1.0.20, ONNX 1.17.0, ONNX Runtime 1.19.2, onnxsim 0.4.36 and safetensors. From the repository root, prepare 200 images in a fresh run directory and export the graph.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --output /path/to/run/calibration_rgb_f32
+python3 utils/tools/classification_conversion/export.py --model resnext50_32x4d.a1h_in1k \
+  --checkpoint /path/to/pinned/model.safetensors \
+  --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
+```
+
+The exporter checks the checkpoint and compares PyTorch and ONNX Runtime on a real image and a deterministic random input. Keep `model.export.json` with the graph for calibration.
+
 <a id="calibration"></a>
 ## Calibration
 
-YAML expects RGB/NCHW training input, NV12 runtime input; mean 123.675/116.28/103.53, scale 0.01712475/0.017507/0.01742919. ResNeXt uses./calibration_data_rgb_f32, float32, calibration default; no preparation/count/data are provided.
+### Original X5 configuration
+
+Place representative float32 RGB/NCHW inputs under `./calibration_data_rgb_f32`. Choose the dataset and count for your application. Check the value range against the exported graph before running the default calibration.
+
+The NV12 runtime uses mean `123.675/116.28/103.53` and scale `0.01712475/0.017507/0.01742919`.
+
+### X5 timm
+
+For X5 timm recipes, use raw RGB/NCHW float32 files from the export step. Mapper applies normalization once.
+
+### Calibration for S-series boards
+
+From the repository root, use the same 200 photographs and the normalization values from the export. Set `--target` to the intended board. The S toolchain reads normalized float32 `.npy` tensors. Keep the NV12 mean and scale in the runtime recipe.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --target s100 \
+  --normalization-json /path/to/run/model.export.json \
+  --output /path/to/run/calibration/normalized
+```
 
 <a id="compile"></a>
 ## Compile
@@ -134,8 +179,28 @@ latency/O3 is kept. Output basenames match the published filenames; treat
 a rebuilt `.bin` as equivalent only after comparing graph, bytes and
 accuracy against the published artifact.
 
+### X5 timm build
+
+From the repository root, copy the YAML for the chosen variant. Run Mapper in the X5 OE container with `/path/to/run` as the working directory. The binary appears under `compiled/`.
+
+```bash
+cp samples/vision/resnext/conversion/recipes/timm-50-32x4d-a1h-in1k_x5.yaml /path/to/run/compile.yaml
+# In the X5 OE container
+cd /path/to/run
+hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
+hb_mapper makertbin --model-type onnx --config compile.yaml
+```
+
+### S-series compilation
+
+Place the exported graph at `./export/model.onnx` and the calibrated tensors under `./calibration/normalized/` in the build directory. Use the YAML for your board with the [staged compilation instructions](../../../../utils/tools/classification_conversion/README.md).
+
+Run PTQ independently for each architecture, retain its BC and full NodeInfo, then compile the HBM and collect the OE report. Check `./compiled/model/` for the file named by `output_model_file_prefix`. INT16 quantization with O1 produces a float32 output of shape `[1,1000]`.
+
 <a id="validation"></a>
 ## Post-conversion validation
+
+### X5
 
 Verify actual metadata, 224×224 packed NV12 and one F32 output squeezing to 1000 scores. A rebuilt model can be selected with the exact contract reference and an external path.
 
@@ -145,6 +210,10 @@ bash samples/vision/resnext/model/download.sh x5 50_32x4d
 python3 samples/vision/resnext/runtime/python/main.py --target x5 --variant 50_32x4d
 ```
 
+### S-series boards
+
+Inspect the compiled HBM with `hb_model_info`. Check for uint8 Y and UV input planes and 1,000 float32 logits. Use the [Python guide](../runtime/python/README.md#usage) to check model selection.
+
 <a id="artifacts"></a>
 ## Artifacts
 
@@ -153,36 +222,4 @@ Published artifacts and landing paths: [model preparation](../model/README.md#ar
 <a id="known-gaps"></a>
 ## Additional preparation
 
-For inference, use the manifest-backed X5 artifact in [model/README.md](../model/README.md). A rebuild uses `ResNeXt50_32x4d.onnx`, RGB/NCHW 1×3×224×224 input, float32 RGB calibration data at `./calibration_data_rgb_f32`, mean `123.675/116.28/103.53`, scale `0.01712475/0.017507/0.01742919`, and the X5 `bayes-e` configuration described above. Select a matching upstream weight and OE toolchain before building.
-
-<!-- converted-batch-20261102 -->
-## Pinned converted recipes
-
-[Shared export/calibration instructions](../../../../utils/tools/classification_conversion/README.md).
-
-```bash
-python3 utils/tools/classification_conversion/export.py --model resnext50_32x4d.a1h_in1k --checkpoint /path/to/pinned/model.safetensors --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
-cp samples/vision/resnext/conversion/recipes/timm-50-32x4d-a1h-in1k_x5.yaml /path/to/run/compile.yaml
-# In the X5 OE container, cwd /path/to/run:
-hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
-hb_mapper makertbin --model-type onnx --config compile.yaml
-```
-
-Use the model/tag, pinned checkpoint and matching YAML from `converted.json`; use a fresh attempt directory. The calibration producer uses raw RGB float32 binary tensors. Do not apply normalization twice or inherit historical board metrics.
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
-
-- `s100 / timm-50-32x4d-a1h-in1k-s-int16-o1-20261103 / model`: [timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-50-32x4d-a1h-in1k-s-int16-o1-20261103 / model`: [timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-50-32x4d-a1h-in1k-s-int16-o1-20261103 / model`: [timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_50_32x4d_a1h_in1k_s_int16_o1_20261103_s600_model.yaml)
-
-S PTQ consumes normalized ONNX-domain `.npy` tensors. NV12 runtime mean/scale remain in the recipe. The shared producer reads checkpoint normalization through `--target` and `--normalization-json`.
-
-[Shared classification workflow](../../../../utils/tools/classification_conversion/README.md).
-
-The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+Prepare representative calibration images and choose a checkpoint before building. For the original X5 YAML files, place the ONNX graph beside the YAML and supply `./calibration_data_rgb_f32`. Keep each build in a separate directory.

@@ -13,9 +13,12 @@ Transcribe audio on S100/S600 in independent fixed-length windows. `ASR.from_mod
 ```text
 python/
 ├── asr.py  # Frontend, decoders, tensor binding, runner and model stages
-├── cli.py  # Published selection, arguments, audio streaming, vocabulary and reports
+├── cli.py  # Arguments, audio streaming and reports
 ├── main.py  # Command-line entry: construct the model and call predict
-└── run.sh  # Locate the Python entry and forward arguments
+├── public.py  # Masked XLSR53 entry for S100
+├── public_preprocess.py  # Waveform, mask and valid frame count
+├── spec.py  # Artifact selection and vocabulary checks
+└── run.sh  # Pass arguments to main.py
 ```
 
 <a id="environment"></a>
@@ -59,7 +62,11 @@ The audio/vocabulary defaults resolve relative to this sample, independent of th
 
 <a id="results"></a>
 ## Results
-`result.json` records target, asset ID, locally observed model/audio/vocabulary SHA-256, publisher digest if available, observed tensor metadata, frontend/config and decoder mode. Each `chunks` item includes index, source-frame offset/count/rate, valid resampled sample count and text. `text` concatenates chunk text without inserted separators. Scores and timestamps are not produced. A failure after output-directory creation writes `failed.json` with completed chunks and error details; earlier failures print an error. If the failure report cannot be written, stderr includes both the inference error and the report-write error. Errors return 2.
+`result.json` records target, asset ID, locally observed model/audio/vocabulary SHA-256, publisher digest if available, observed tensor metadata, frontend/config and decoder mode.
+
+Each `chunks` item includes index, source-frame offset/count/rate, valid resampled sample count and text. `text` concatenates chunk text without inserted separators. Scores and timestamps are not produced.
+
+A failure after output-directory creation writes `failed.json` with completed chunks and error details; earlier failures print an error. If the failure report cannot be written, stderr includes both the inference error and the report-write error. Errors return 2.
 
 <a id="integration-example"></a>
 ## Integration example
@@ -83,14 +90,22 @@ print("".join(texts))
 
 <a id="stage-io"></a>
 ## Three-stage I/O
-- `preprocess(waveform, sample_rate)` accepts finite float waveform `[frames]` or `[frames,channels]`, bounded by `ceil(30000 × source_rate / 16000)`. It averages channels, uses SciPy Fourier resampling, normalizes by `sqrt(var + 1e-5)` before zero padding, and returns `PreparedChunk.tensor` as owned float32 `[1,30000]` plus geometry.
+- `preprocess(waveform, sample_rate)` accepts finite float32 waveform `[frames]` or `[frames,channels]`, bounded by `ceil(30000 × source_rate / 16000)`. It averages channels, uses SciPy Fourier resampling, normalizes by `sqrt(var + 1e-5)` before zero padding, and returns `PreparedChunk.tensor` as owned float32 `[1,30000]` plus geometry.
 - `infer({input_name: tensor})` calls the runner once. The runner validates names/shapes/dtypes and returns independently owned raw output. No decoder or activation runs here.
 - `postprocess(raw)` checks observed `[1,T,3503]` metadata, takes argmax and returns text. FLOAT32 output is decoded directly as before; declared integer SCALE output is dequantized through the shared quantization helper at float64 comparison precision, so distinct raw integers stay ordered through argmax — float32 would round adjacent magnitudes such as `2**24` and `2**24 + 1` into an artificial tie. No softmax is required for argmax.
-- `predict(waveform, sample_rate, *, return_details=False)` composes the three stages for one chunk and returns decoded text by default. With `return_details=True` it returns `ChunkPrediction(text, prepared)`, which also carries the prepared chunk (owned tensor, valid sample count, source geometry). Each call makes one runner request and keeps no per-call state on the model. The CLI uses this form for per-chunk report records. File reading, vocabulary loading and saving belong to the caller, not `ASR`.
+- `predict(waveform, sample_rate, *, return_details=False)` composes the three stages for one chunk and returns decoded text by default. With `return_details=True` it returns `ChunkPrediction(text, prepared)`, which also carries the prepared chunk (owned tensor, valid sample count, source geometry).
 
-The established `pre_process`, `forward`, and `post_process` names remain importable aliases of `preprocess`, `infer`, and `postprocess`.
+Each call makes one runner request and keeps no per-call state on the model. The CLI uses this form for per-chunk report records. File reading, vocabulary loading and saving belong to the caller, not `ASR`.
 
-Legacy (default) concatenates per-frame argmax tokens verbatim, keeps repeats and `|`, and removes only `<pad>`. CTC collapses adjacent equal IDs before removing blank 0: `[5,5,0,5]` becomes `AA` under CTC and `AAA` under legacy. Only exactly equal scores tie, and ties go to the lowest ID: float32 output compares in float32, while integer SCALE output compares at float64 so distinct raw integers cannot round into an artificial tie. CTC renders the Wav2Vec2 word delimiter `|` as a space and trims surrounding whitespace; legacy retains it literally. Other nonblank vocabulary strings and special tokens remain unchanged. No state or duplicate suppression crosses chunk boundaries. Final padding still produces a full logit sequence, and all output frames are decoded because model metadata supplies no valid-frame count. Independent windows can split words; chunking does not add overlap-aware stitching. Python uses Fourier resampling, while the C++ runtime uses sinc resampling.
+Decoding depends on the selected mode.
+
+- `legacy` (default) concatenates per-frame argmax tokens, removing only `<pad>` and keeping repeats and `|`.
+- `ctc` collapses adjacent equal IDs before removing blank 0. It renders the Wav2Vec2 word delimiter `|` as a space and trims surrounding whitespace.
+- If ID 5 represents `A`, `[5,5,0,5]` yields `AA` in CTC and `AAA` in legacy mode. Other nonblank vocabulary strings and special tokens remain unchanged.
+
+Only equal scores tie, and ties go to the lowest ID. Float32 output compares in float32. Integer SCALE output compares in float64 to avoid ties caused by rounding.
+
+Each chunk starts with fresh decoder state. Words can split at boundaries because windows have no overlap, stitching or cross-chunk duplicate suppression. The single-input model provides no valid-frame count, so the decoder uses every frame of the padded final window. Python uses Fourier resampling and C++ uses sinc resampling.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

@@ -2,9 +2,6 @@ English | [简体中文](README_cn.md)
 
 # ASR: chunked speech recognition
 
-<!-- public-specification-20261105 -->
-The independent new S100 specification, complete source contract and Native Python commands are in [public conversion](conversion/public-20261105.md). Its board accuracy/performance remain unmeasured; legacy specifications and C++ records below retain their original scope.
-
 <a id="overview"></a>
 ## Overview
 
@@ -35,11 +32,14 @@ asr/
 | Target | Published artifact | Python runtime | C++ runtime |
 | --- | --- | --- | --- |
 | S100 | `s:asr:s100/asr.hbm` | Available | Available |
+| S100 | [Mandarin XLSR53 with mask](conversion/README.md#source-model) | `public.py` | Unavailable |
 | S600 | `s:asr:s600/asr.hbm` | Available | Available |
 | X5 / S100P | None | Not supported | Not supported |
 
 Use the artifact published for the board target. Before inference, the runtime
 checks board identity and model tensor metadata.
+
+The quick start uses the single-input `asr.hbm`. For masked XLSR53, follow the [download and Python commands](conversion/README.md#artifacts). C++ measurements apply only to the single-input model. Board accuracy and performance for masked XLSR53 remain unmeasured.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -71,7 +71,9 @@ Use `s600` in both commands for an S600; never rename the S100 HBM. `PYTHON` sel
 
 The console prints a full-file transcription and the path to `result.json`. The report binds model/audio/vocabulary hashes, model metadata, decoder mode and each chunk's source position, valid sample count and text. Errors return 2; a failure after processing starts saves `failed.json` with completed chunks.
 
-The default `legacy` decode concatenates per-frame argmax tokens verbatim (repeated IDs and `|` kept) and removes only `<pad>`. `--decode-mode ctc` additionally collapses adjacent duplicate IDs, drops blank ID 0 between repeats, renders the Wav2Vec2 word delimiter `|` as a space and trims surrounding whitespace. For IDs `[1,1,0,1,2,2]` and tokens `<pad>,a,b`, the results are `aaabb` (`legacy`, default) and `aab` (`ctc`). Each independent chunk starts with a fresh CTC state.
+The default `legacy` decode concatenates per-frame argmax tokens verbatim (repeated IDs and `|` kept) and removes only `<pad>`. `--decode-mode ctc` additionally collapses adjacent duplicate IDs, drops blank ID 0 between repeats, renders the Wav2Vec2 word delimiter `|` as a space and trims surrounding whitespace.
+
+For IDs `[1,1,0,1,2,2]` and tokens `<pad>,a,b`, the results are `aaabb` (`legacy`, default) and `aab` (`ctc`). Each independent chunk starts with a fresh CTC state.
 
 <a id="entry-points"></a>
 ## Guides

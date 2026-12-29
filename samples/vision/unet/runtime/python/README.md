@@ -14,15 +14,14 @@ Generate a 21-class VOC segmentation mask with the selected U-Net backbone.
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, model previews and result output
+├── spec.py  # Manifest selection and target support
 ├── main.py  # CLI entry: construct model and call predict
 ├── run.sh  # Run the sample
 └── unet.py  # Model initialization and inference stages
 ```
 
-`main.py` constructs the model and calls `predict`; `cli.py` handles options, model selection, and image/report output. The task file owns model stages and image loading uses `utils.py_utils.image.read_bgr_image`.
-
-Start with [main.py](main.py): it constructs `UNetSegmenter` and calls `predict`. [unet.py](unet.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `UNetSegmenter` and calls `predict`. [unet.py](unet.py) contains model initialization and inference stages; [spec.py](spec.py) resolves manifest entries and [cli.py](cli.py) handles arguments and output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
@@ -79,7 +78,7 @@ The mask is fixed 512×512 uint8, VOC IDs 0..20. Overlay uses the same size and 
 ```python
 # cwd: repository root; on X5 after explicit model preparation
 import cv2
-from samples.vision.unet.runtime.python.cli import resolve_selection, SAMPLE_DIR
+from samples.vision.unet.runtime.python.spec import resolve_selection, SAMPLE_DIR
 from samples.vision.unet.runtime.python.unet import UNetSegmenter
 
 image = cv2.imread(str(SAMPLE_DIR / "test_data/2007_000033.jpg"))
@@ -94,7 +93,7 @@ print(mask.shape, mask.dtype)  # (512, 512), uint8
 The model initializes the runtime and implements preprocessing, inference, postprocessing and `predict`. Use a separate model instance for each concurrent worker.
 
 <a id="stage-io"></a>
-## 阶段 I/O / Stage IO
+## Stage I/O
 
 Preprocess accepts nonempty BGR uint8 HWC, stretches with INTER_LINEAR to 512×512, then creates contiguous packed NV12 uint8 `(1,768,512,1)`. Metadata may describe logical NCHW `(1,3,512,512)`, NHWC `(1,512,512,3)` or physical packed shape, with NV12 dtype. Each call returns independent frozen original-size context.
 

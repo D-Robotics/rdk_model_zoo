@@ -15,6 +15,7 @@ main.py       # 运行入口
 cli.py        # 参数、模型选择与图片/视频读写
 detect.py     # 模型初始化与推理阶段
 tracking.py   # 行人跟踪
+_tracker.py   # CPU ByteTrack
 run.sh        # Shell 入口
 ```
 
@@ -33,6 +34,9 @@ python3 -m pip install --no-build-isolation --no-deps lap==0.5.12 cython-bbox==0
 ## 运行
 
 先按[模型准备说明](../../model/README_cn.md#preparation)将所选板卡的模型对下载或编译到 `model/<target>/`。默认命令使用板卡目录中的模型组合；自行编译的模型通过两个路径参数一起指定。在仓库根目录执行：
+
+视频示例使用自备的 [people.mp4](../../evaluator/README_cn.md#dataset)。
+
 ```bash
 python3 samples/vision/fasterrcnn/model/download.py --target x5
 cd samples/vision/fasterrcnn/runtime/python
@@ -44,7 +48,7 @@ python3 main.py --target x5 \
 python3 main.py --target x5 \
   --parta-path ../../model/x5/frcnn_mbv3_320_parta.bin \
   --partb-path ../../model/x5/frcnn_mbv3_320_partb.bin \
-  --video ../../../bytetrack/test_data/track_test.mp4 \
+  --video ../../test_data/people.mp4 \
   --save-path people.mp4 --records people.tsv
 ```
 `bash run.sh` 接收相同的运行参数。S 系列选择 `s100`、`s100p` 或 `s600`，并使用对应板卡的 `.hbm` 文件。
@@ -76,7 +80,9 @@ python3 main.py --target x5 \
 <a id="results"></a>
 ## 输出
 
-图片 JSON 包含 `boxes`（N×4，原图像素 xyxy）、`scores`（N）和 `labels`（N，原始 COCO ID），以及模型哈希和 `result_path`。类别文件保留 91 个编号位置，包含背景 0 和 COCO 未使用的编号。视频 JSON 输出帧数、平均推理/跟踪耗时和文件路径。TSV 列为 `frame, track_id, x1, y1, x2, y2, score`，`frame` 从 0 开始。使用 `--no-encode` 时，`result_path` 为 null。
+图片 JSON 包含 `boxes`（N×4，原图像素 xyxy）、`scores`（N）和 `labels`（N，原始 COCO ID），以及模型哈希和 `result_path`。类别文件保留 91 个编号位置，包含背景 0 和 COCO 未使用的编号。
+
+视频 JSON 输出帧数、平均推理/跟踪耗时和文件路径。TSV 列为 `frame, track_id, x1, y1, x2, y2, score`，`frame` 从 0 开始。使用 `--no-encode` 时，`result_path` 为 null。
 
 <a id="integration-example"></a>
 ## 代码调用
@@ -112,14 +118,18 @@ result = model.postprocess(outputs, prepared.context)
 | 方法 | 输入 → 输出 |
 | --- | --- |
 | `preprocess` | HWC BGR uint8 图片 → `PreparedInput`（320×320 NV12 张量和缩放信息） |
-| `infer` | 前处理结果 → PartA float32 目标分数（3375）、回归量（3375×4）、feat0（1×256×10×10） |
-| `postprocess` | PartA 输出与缩放信息 → CPU 候选区域/RoIAlign、PartB 推理、最终 `DetectionResult` |
+| `infer` | 前处理结果 → PartA、CPU 候选区域选择和 RoIAlign、PartB → `RawOutputs` |
+| `postprocess` | `RawOutputs` 和缩放信息 → CPU 解码、分类 NMS 和原图坐标映射 → `DetectionResult` |
 | `predict` | BGR 图片 → 独立保存的原图 boxes/scores/labels |
+
+PartA 输出目标分数 (3375)、回归量 (3375×4) 和 feat0 (1×256×10×10)。`RawOutputs` 保存 N 个有效候选框 (N×4)、分类分数 (N×91) 和回归量 (N×364)，均为 float32。N 为 0 时跳过 PartB。
 
 PartB 接收 float32：X5 为 `(150,256,7,7)`，S 系列为 `(1,256,1050,7)`。同一模型实例可连续处理输入。
 
 <a id="troubleshooting"></a>
 ## 模型与输入检查
 
-通过 `--list-models` 查看本地路径。缺少模型时，用[模型下载器](../../model/README_cn.md#preparation)下载所选板卡的模型对，或自行编译。出现模型哈希错误时检查文件来源，自行编译的组合通过两个路径参数一起指定。`auto` 无法识别板卡时，显式指定 `--target`。跟踪依赖无法导入时，激活安装了 `lap` 和 `cython_bbox` 的环境。
+通过 `--list-models` 查看本地路径。缺少模型时，用[模型下载器](../../model/README_cn.md#preparation)下载所选板卡的模型对，或自行编译。出现模型哈希错误时检查文件来源，自行编译的组合通过两个路径参数一起指定。
+
+未识别板卡时，`--dry-run` 默认列出可用模型对。用 `--target` 预览指定板卡。跟踪依赖无法导入时，激活安装了 `lap` 和 `cython_bbox` 的环境。
 

@@ -196,20 +196,20 @@ class TaskTests(unittest.TestCase):
         prepared = []
         for shape in ((31, 59, 3), (92, 33, 3), (31, 59, 3)):
             image = rng.integers(0, 256, shape, dtype=np.uint8)
-            got = task.pre_process(image)
+            got = task.preprocess(image)
             expected = old.pre_process(image)["dinov2"]["input"]
             np.testing.assert_array_equal(got.tensors["input"], expected)
             prepared.append(got)
         self.assertEqual(prepared[0].context, prepared[2].context)
         self.assertNotEqual(prepared[0].context, prepared[1].context)
 
-    def test_forward_is_raw_and_predict_equals_explicit_three_steps(self):
+    def test_infer_is_raw_and_predict_equals_explicit_three_steps(self):
         task, runtime = self.task()
         image = np.zeros((32, 81, 3), dtype=np.uint8)
-        prepared = task.pre_process(image)
-        raw = task.forward(prepared.tensors)
+        prepared = task.preprocess(image)
+        raw = task.infer(prepared.tensors)
         self.assertIs(raw["cls_feat"], runtime.raw["cls_feat"])
-        explicit = task.post_process(task.forward(prepared.tensors))
+        explicit = task.postprocess(task.infer(prepared.tensors))
         actual = task.predict(image)
         np.testing.assert_array_equal(actual, explicit)
         self.assertEqual(actual.dtype, np.float32)
@@ -223,7 +223,7 @@ class TaskTests(unittest.TestCase):
         expected_cls = old.post_process(
             {"dinov2": {"cls_feat": runtime.raw["cls_feat"], "patch_feat": runtime.raw["patch_feat"]}}
         )
-        actual_cls = task.post_process(task.forward(task.pre_process(np.zeros((224, 224, 3), np.uint8)).tensors))
+        actual_cls = task.postprocess(task.infer(task.preprocess(np.zeros((224, 224, 3), np.uint8)).tensors))
         np.testing.assert_array_equal(actual_cls, expected_cls)
 
         from utils.py_utils.quantization import dequantize_tensor
@@ -243,8 +243,8 @@ class TaskTests(unittest.TestCase):
                 "patch_feat": patch_runtime.raw["patch_feat"],
             }
         })
-        actual_patch = patch_task.post_process(patch_task.forward(
-            patch_task.pre_process(np.zeros((224, 224, 3), np.uint8)).tensors
+        actual_patch = patch_task.postprocess(patch_task.infer(
+            patch_task.preprocess(np.zeros((224, 224, 3), np.uint8)).tensors
         ))
         np.testing.assert_array_equal(actual_patch, expected_patch)
 
@@ -271,7 +271,7 @@ class TaskTests(unittest.TestCase):
         info = QuantInfo(0.5, 7, quant_type="NON_SCALE")
         task.binding.output_quants["cls_feat"] = info
         runtime.output_quants["cls_feat"] = info
-        out = task.post_process({"cls_feat": runtime.raw["cls_feat"], "patch_feat": runtime.raw["patch_feat"]})
+        out = task.postprocess({"cls_feat": runtime.raw["cls_feat"], "patch_feat": runtime.raw["patch_feat"]})
         self.assertEqual(out.dtype, np.float32)
         expected = legacy.postprocess.dequantize_tensor(runtime.raw["cls_feat"], info).astype(np.float32)
         np.testing.assert_array_equal(out, expected)
@@ -284,9 +284,9 @@ class TaskTests(unittest.TestCase):
             np.zeros((10, 10, 3), np.float32),
         ):
             with self.assertRaises(ValueError):
-                task.pre_process(image)
+                task.preprocess(image)
         with self.assertRaises(ValueError):
-            task.post_process({"cls_feat": np.zeros((1, 2), np.int16), "patch_feat": np.zeros((1, 256, 384), np.int16)})
+            task.postprocess({"cls_feat": np.zeros((1, 2), np.int16), "patch_feat": np.zeros((1, 256, 384), np.int16)})
 
 
 class ReadableInterfaceTests(unittest.TestCase):
@@ -295,21 +295,12 @@ class ReadableInterfaceTests(unittest.TestCase):
     def task(self, **kwargs):
         return TaskTests().task(**kwargs)
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
-        task, runtime = self.task()
+    def test_only_canonical_stages_are_public(self):
+        task, _ = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(task, name, None)), name)
-        image = np.zeros((224, 224, 3), dtype=np.uint8)
-        np.testing.assert_array_equal(
-            task.preprocess(image).tensors["input"],
-            task.pre_process(image).tensors["input"],
-        )
-        prepared = task.preprocess(image)
-        np.testing.assert_array_equal(
-            task.infer(prepared.tensors)["cls_feat"], task.forward(prepared.tensors)["cls_feat"]
-        )
-        raw = {"cls_feat": runtime.raw["cls_feat"], "patch_feat": runtime.raw["patch_feat"]}
-        np.testing.assert_array_equal(task.postprocess(raw), task.post_process(raw))
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, name), name)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, runtime = self.task()
@@ -329,21 +320,13 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(len(runtime.calls), calls_before + 1)
         self.assertEqual(result.shape, (1, 384))
 
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, runtime = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
+    def test_cli_and_model_share_the_same_selection_type(self):
+        from samples.vision.dinov2.runtime.python import cli, spec
+        from samples.vision.dinov2.runtime.python import embedding as model
 
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        image = np.zeros((224, 224, 3), dtype=np.uint8)
-        task.post_process(task.forward(task.pre_process(image).tensors))
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
-        self.assertEqual(len(runtime.calls), 1)
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(model.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
 
     def test_predict_equals_canonical_manual_composition_across_consecutive_calls(self):
         task, runtime = self.task()
@@ -511,18 +494,18 @@ class SimplifiedRuntimeTests(unittest.TestCase):
 class ConvertedSelectionTests(unittest.TestCase):
     def test_partial_publications_keep_defaults_and_require_explicit_selection(self):
         from dataclasses import replace
-        from samples.vision.dinov2.runtime.python import cli
+        from samples.vision.dinov2.runtime.python import cli, spec
         from samples.vision.dinov2.runtime.python.embedding import bind_model
         from samples.vision.dinov2.model import download
         old = tuple(a for a in cli.list_available_assets() if not a.filename.endswith('_20261102_o1.hbm'))
         new = tuple(replace(a, filename=a.filename.replace('.hbm', '_20261102_o1.hbm'), sha256='a' * 64) for a in old)
         for count in (1, 2, 3):
-            with self.subTest(published=count), patch.object(cli, 'list_assets', return_value=old + new[:count]):
+            with self.subTest(published=count), patch.object(spec, 'list_assets', return_value=old + new[:count]):
                 self.assertEqual(len(cli.list_available_assets()), 3 + count)
                 for target in cli.SUPPORTED_TARGETS:
-                    legacy = next(a for a in old if a.filename == cli._expected_filename(target))
+                    legacy = next(a for a in old if a.filename == spec._expected_filename(target))
                     self.assertEqual(cli.resolve_selection(target).asset, legacy)
-                    converted = next((a for a in new[:count] if a.filename == cli._expected_filename(target, 'vits14_224_int16_20261102_o1')), None)
+                    converted = next((a for a in new[:count] if a.filename == spec._expected_filename(target, 'vits14_224_int16_20261102_o1')), None)
                     if converted is None:
                         with self.assertRaises(ValueError):
                             cli.resolve_selection(target, variant='vits14_224_int16_20261102_o1')
@@ -538,8 +521,8 @@ class ConvertedSelectionTests(unittest.TestCase):
                         self.assertEqual(fetch.call_args.args[0], converted)
 
     def test_unpublished_variant_does_not_fall_back(self):
-        from samples.vision.dinov2.runtime.python import cli
+        from samples.vision.dinov2.runtime.python import cli, spec
         old = tuple(a for a in cli.list_available_assets() if not a.filename.endswith('_20261102_o1.hbm'))
-        with patch.object(cli, 'list_assets', return_value=old):
+        with patch.object(spec, 'list_assets', return_value=old):
             with self.assertRaises(ValueError):
                 cli.resolve_selection('s100', variant='vits14_224_int16_20261102_o1')

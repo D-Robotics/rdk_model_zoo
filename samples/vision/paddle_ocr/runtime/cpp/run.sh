@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 
 # This entrypoint only builds and runs an already-prepared sample.  Model

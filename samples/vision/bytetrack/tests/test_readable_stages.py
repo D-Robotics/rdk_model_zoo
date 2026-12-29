@@ -91,7 +91,7 @@ class SimplifiedRuntimeTests(unittest.TestCase):
     def test_from_model_owns_detector_construction_and_streams(self):
         from samples.vision.bytetrack.runtime.python.cli import resolve_selection
         from samples.vision.bytetrack.runtime.python.tracking import ByteTrackTask
-        from samples.vision.yolov5.tests.test_yolov5 import FakeRuntime
+        from samples.vision.bytetrack.tests.detector_fixture import FakeRuntime
 
         selection = resolve_selection('s100')
         task = ByteTrackTask.from_model(

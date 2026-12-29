@@ -2,8 +2,7 @@ English | [简体中文](README_cn.md)
 
 # Choose a sample by task
 
-
-Find models, conversion instructions and evaluation programs by task. There are 54 samples: 46 vision, three speech, one robotics policy and four language-model examples.
+Find models, conversion instructions, and evaluation programs by task. The tables on this page list all **65 maintained samples** (56 vision, 3 speech, 1 robotics policy, and 5 language/VLM samples); the two ACT and Pi0 VLA Git submodule integrations are linked separately below.
 
 ## Image classification
 
@@ -32,37 +31,58 @@ Find models, conversion instructions and evaluation programs by task. There are 
 | [hgnetv2](vision/hgnetv2/README.md) | [conversion](vision/hgnetv2/conversion/README.md) | [evaluator](vision/hgnetv2/evaluator/README.md) |
 | [vit](vision/vit/README.md) | [conversion](vision/vit/conversion/README.md) | [evaluator](vision/vit/evaluator/README.md) |
 
-## Detection, OCR, tracking and matting
+## Object detection and tracking
 
 | Sample | Conversion | Evaluation |
 |---|---|---|
 | [ultralytics_yolo](vision/ultralytics_yolo/README.md) | [conversion](vision/ultralytics_yolo/conversion/README.md) | [evaluator](vision/ultralytics_yolo/evaluator/README.md) |
-| [osnet](vision/osnet/README.md) | [conversion](vision/osnet/conversion/README.md) | [evaluator](vision/osnet/evaluator/README.md) |
-| [paddle_ocr](vision/paddle_ocr/README.md) | [conversion](vision/paddle_ocr/conversion/README.md) | [evaluator](vision/paddle_ocr/evaluator/README.md) |
-| [yoloe](vision/yoloe/README.md) | [conversion](vision/yoloe/conversion/README.md) | [evaluator](vision/yoloe/evaluator/README.md) |
 | [yolov5](vision/yolov5/README.md) | [conversion](vision/yolov5/conversion/README.md) | [evaluator](vision/yolov5/evaluator/README.md) |
-| [fcos](vision/fcos/README.md) | [conversion](vision/fcos/conversion/README.md) | [evaluator](vision/fcos/evaluator/README.md) |
+| [yoloe](vision/yoloe/README.md) | [conversion](vision/yoloe/conversion/README.md) | [evaluator](vision/yoloe/evaluator/README.md) |
 | [yoloworld](vision/yoloworld/README.md) | [conversion](vision/yoloworld/conversion/README.md) | [evaluator](vision/yoloworld/evaluator/README.md) |
-| [lprnet](vision/lprnet/README.md) | [conversion](vision/lprnet/conversion/README.md) | [evaluator](vision/lprnet/evaluator/README.md) |
-| [modnet](vision/modnet/README.md) | [conversion](vision/modnet/conversion/README.md) | [evaluator](vision/modnet/evaluator/README.md) |
-| [pp_liteseg](vision/pp_liteseg/README.md) | [conversion](vision/pp_liteseg/conversion/README.md) | [evaluator](vision/pp_liteseg/evaluator/README.md) |
-| [pointnet](vision/pointnet/README.md) | [conversion](vision/pointnet/conversion/README.md) | [evaluator](vision/pointnet/evaluator/README.md) |
-| [unet](vision/unet/README.md) | [conversion](vision/unet/conversion/README.md) | [evaluator](vision/unet/evaluator/README.md) |
-| [unetmobilenet](vision/unetmobilenet/README.md) | [conversion](vision/unetmobilenet/conversion/README.md) | [evaluator](vision/unetmobilenet/evaluator/README.md) |
-| [yolo26_depth](vision/yolo26_depth/README.md) | [conversion](vision/yolo26_depth/conversion/README.md) | [evaluator](vision/yolo26_depth/evaluator/README.md) |
-| [depth_anything_v2](vision/depth_anything_v2/README.md) | [conversion](vision/depth_anything_v2/conversion/README.md) | [evaluator](vision/depth_anything_v2/evaluator/README.md) |
-| [lanenet](vision/lanenet/README.md) | [conversion](vision/lanenet/conversion/README.md) | [evaluator](vision/lanenet/evaluator/README.md) |
-| [diffusiondrive](vision/diffusiondrive/README.md) | [conversion](vision/diffusiondrive/conversion/README.md) | [evaluator](vision/diffusiondrive/evaluator/README.md) |
+| [sddf](vision/sddf/README.md) | [conversion](vision/sddf/conversion/README.md) | [evaluator](vision/sddf/evaluator/README.md) |
+| [fcos](vision/fcos/README.md) | [conversion](vision/fcos/conversion/README.md) | [evaluator](vision/fcos/evaluator/README.md) |
+| [fasterrcnn](vision/fasterrcnn/README.md) | [conversion](vision/fasterrcnn/conversion/README.md) | [evaluator](vision/fasterrcnn/evaluator/README.md) |
 | [bytetrack](vision/bytetrack/README.md) | [conversion](vision/bytetrack/conversion/README.md) | [evaluator](vision/bytetrack/evaluator/README.md) |
+| [hobot_mot](vision/hobot_mot/README.md) | — | [evaluator](vision/hobot_mot/evaluator/README.md) |
 
-## Prompted segmentation
+## Semantic segmentation, prompted segmentation and matting
 
 | Sample | Conversion | Evaluation |
 |---|---|---|
+| [yolo26_semseg](vision/yolo26_semseg/README.md) | [conversion](vision/yolo26_semseg/conversion/README.md) | [evaluator](vision/yolo26_semseg/evaluator/README.md) |
+| [pp_liteseg](vision/pp_liteseg/README.md) | [conversion](vision/pp_liteseg/conversion/README.md) | [evaluator](vision/pp_liteseg/evaluator/README.md) |
+| [unet](vision/unet/README.md) | [conversion](vision/unet/conversion/README.md) | [evaluator](vision/unet/evaluator/README.md) |
+| [unetmobilenet](vision/unetmobilenet/README.md) | [conversion](vision/unetmobilenet/conversion/README.md) | [evaluator](vision/unetmobilenet/evaluator/README.md) |
+| [modnet](vision/modnet/README.md) | [conversion](vision/modnet/conversion/README.md) | [evaluator](vision/modnet/evaluator/README.md) |
 | [efficient_sam](vision/efficient_sam/README.md) | [conversion](vision/efficient_sam/conversion/README.md) | [evaluator](vision/efficient_sam/evaluator/README.md) |
 | [mobile_sam](vision/mobile_sam/README.md) | [conversion](vision/mobile_sam/conversion/README.md) | [evaluator](vision/mobile_sam/evaluator/README.md) |
 
-## Features, multimodal matching and video
+## Depth estimation, 3D and driving
+
+| Sample | Conversion | Evaluation |
+|---|---|---|
+| [dstereo](vision/dstereo/README.md) | — | [evaluator](vision/dstereo/evaluator/README.md) |
+| [depth_anything_v2](vision/depth_anything_v2/README.md) | [conversion](vision/depth_anything_v2/conversion/README.md) | [evaluator](vision/depth_anything_v2/evaluator/README.md) |
+| [yolo26_depth](vision/yolo26_depth/README.md) | [conversion](vision/yolo26_depth/conversion/README.md) | [evaluator](vision/yolo26_depth/evaluator/README.md) |
+| [pointnet](vision/pointnet/README.md) | [conversion](vision/pointnet/conversion/README.md) | [evaluator](vision/pointnet/evaluator/README.md) |
+| [lanenet](vision/lanenet/README.md) | [conversion](vision/lanenet/conversion/README.md) | [evaluator](vision/lanenet/evaluator/README.md) |
+| [diffusiondrive](vision/diffusiondrive/README.md) | [conversion](vision/diffusiondrive/conversion/README.md) | [evaluator](vision/diffusiondrive/evaluator/README.md) |
+
+DStereo delivers precompiled official models, Python/C++ runtimes, and performance evaluation; it has no conversion directory.
+
+## Pose, local features, ReID and OCR
+
+| Sample | Conversion | Evaluation |
+|---|---|---|
+| [rtmpose](vision/rtmpose/README.md) | [conversion](vision/rtmpose/conversion/README.md) | [evaluator](vision/rtmpose/evaluator/README.md) |
+| [hand_landmark](vision/hand_landmark/README.md) | [conversion](vision/hand_landmark/conversion/README.md) | [evaluator](vision/hand_landmark/evaluator/README.md) |
+| [xfeat](vision/xfeat/README.md) | [conversion](vision/xfeat/conversion/README.md) | [evaluator](vision/xfeat/evaluator/README.md) |
+| [yolo26_reid](vision/yolo26_reid/README.md) | [conversion](vision/yolo26_reid/conversion/README.md) | [evaluator](vision/yolo26_reid/evaluator/README.md) |
+| [osnet](vision/osnet/README.md) | [conversion](vision/osnet/conversion/README.md) | [evaluator](vision/osnet/evaluator/README.md) |
+| [paddle_ocr](vision/paddle_ocr/README.md) | [conversion](vision/paddle_ocr/conversion/README.md) | [evaluator](vision/paddle_ocr/evaluator/README.md) |
+| [lprnet](vision/lprnet/README.md) | [conversion](vision/lprnet/conversion/README.md) | [evaluator](vision/lprnet/evaluator/README.md) |
+
+## Multimodal matching, video and avatar
 
 | Sample | Conversion | Evaluation |
 |---|---|---|
@@ -70,6 +90,7 @@ Find models, conversion instructions and evaluation programs by task. There are 
 | [dinov2](vision/dinov2/README.md) | [conversion](vision/dinov2/conversion/README.md) | [evaluator](vision/dinov2/evaluator/README.md) |
 | [clip](vision/clip/README.md) | [conversion](vision/clip/conversion/README.md) | [evaluator](vision/clip/evaluator/README.md) |
 | [3dresnet](vision/3dresnet/README.md) | [conversion](vision/3dresnet/conversion/README.md) | [evaluator](vision/3dresnet/evaluator/README.md) |
+| [lite_avatar](vision/lite_avatar/README.md) | [conversion](vision/lite_avatar/conversion/README.md) | [evaluator](vision/lite_avatar/evaluator/README.md) |
 
 ## Speech
 
@@ -95,8 +116,9 @@ HIMLoco reads prepared six-frame observations and saves the predicted actions.
 | [gemma4](llm/gemma4/README.md) | [conversion](llm/gemma4/conversion/README.md) | [evaluator](llm/gemma4/evaluator/README.md) |
 | [gemma4-e2b](llm/gemma4-e2b/README.md) | [conversion](llm/gemma4-e2b/conversion/README.md) | [evaluator](llm/gemma4-e2b/evaluator/README.md) |
 | [minicpm5-2b](llm/minicpm5-2b/README.md) | [conversion](llm/minicpm5-2b/conversion/README.md) | [evaluator](llm/minicpm5-2b/evaluator/README.md) |
+| [qwen3_5-0_8b](llm/qwen3_5-0_8b/README.md) | [conversion](llm/qwen3_5-0_8b/conversion/README.md) | [evaluator](llm/qwen3_5-0_8b/evaluator/README.md) |
 
-Gemma4 uses the official SDK 2.0.0 Runtime for S600 E2B/E4B W4/W8 text generation; gemma4-e2b retains the native C++ implementation. The gemma4-e2b sample supports chat, HTTP serving and single-shot inference. MiniCPM5-2B provides separate S100/S100P (OELLM 1.0.0) and S600 (OELLM 2.0 beta) programs. See each sample for supported boards, model preparation and build commands.
+Gemma4 uses the official SDK 2.0.0 Runtime for S600 E2B/E4B W4/W8 text generation; gemma4-e2b retains the native C++ implementation with chat, HTTP serving, and single-shot inference. MiniCPM5-2B provides separate S100/S100P (OELLM 1.0.0) and S600 (OELLM 2.0 beta) programs. Qwen3.5-0.8B runs on the RDK X5: text on the CPU with llama.cpp, pictures on the BPU.
 
 ## ACT and Pi0
 

@@ -29,7 +29,7 @@ class EvaluatorTests(unittest.TestCase):
         self.decoded = DiffusionDrivePlanner(
             resolve_selection("s600"),
             runner=_PostOnly(bind_model(resolve_selection("s600"), metadata())),
-        ).post_process(self.reference)
+        ).postprocess(self.reference)
 
     def test_reference_self_comparison_and_semantic_metrics(self):
         report = compare(self.reference, self.decoded)

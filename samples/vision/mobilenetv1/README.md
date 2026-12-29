@@ -2,32 +2,15 @@ English | [简体中文](README_cn.md)
 
 # MobileNetV1 image classification
 
-MobileNetV1 uses depthwise separable convolution for lightweight image classification.
-
-Sources: [tensorflow/models MobileNetV1](https://github.com/tensorflow/models/blob/master/research/slim/nets/mobilenet_v1.md) · [MobileNets: Efficient Convolutional Neural Networks for Mobile Vision Applications](https://arxiv.org/abs/1704.04861)
-
 <a id="overview"></a>
-
 ## Overview
 
-From `runtime/python`, run `python3 main.py`; the classifier is `classify.py`.
-Boards and artifacts are in the support table below. Options and model selection: [runtime/python/README.md](runtime/python/README.md).
+MobileNetV1 reduces the compute and memory needed for image classification on embedded devices. Each depthwise separable convolution filters the channels independently, then mixes them with a 1×1 pointwise convolution.
 
-### Algorithm background
-
-MobileNetV1 targets efficient image classification on embedded and mobile
-devices. Its efficiency comes from the depthwise separable convolution,
-which factorizes a standard convolution into a per-channel depthwise
-filter and a 1×1 pointwise projection that combines the channel outputs
-([paper](https://arxiv.org/abs/1704.04861),
-[tensorflow/models MobileNetV1](https://github.com/tensorflow/models/blob/master/research/slim/nets/mobilenet_v1.md)).
-
-Feature summary:
-
-- **Depthwise separable convolution**: decomposes a standard convolution into depthwise convolution and a 1×1 pointwise convolution.
-- **Lightweight design**: reduces computation and parameter count for embedded deployment.
-- **Classification output**: Top-K class IDs and confidence scores for ImageNet-1k labels.
-- **Model variants**: this sample ships the MobileNetV1-100 and MobileNetV1-125 deployment models (timm checkpoints, INT8).
+- **Model variants** include MobileNetV1-100 and MobileNetV1-125 (timm checkpoints, INT8).
+- **Output** includes the Top-K ImageNet-1k class IDs, labels, and confidence scores.
+- **Python** runs on X5, S100, S100P, and S600.
+- **Sources** include [timm/models/efficientnet.py](https://github.com/huggingface/pytorch-image-models/blob/main/timm/models/efficientnet.py) · [tensorflow/models MobileNetV1](https://github.com/tensorflow/models/blob/master/research/slim/nets/mobilenet_v1.md) · [MobileNets: Efficient Convolutional Neural Networks for Mobile Vision Applications](https://arxiv.org/abs/1704.04861)
 
 ![Depthwise and pointwise convolution](./test_data/depthwise&pointwise.png)
 
@@ -66,7 +49,7 @@ Runtime coverage: the Python CLI serves every combination in the table with
 `--target auto|x5|s100|s100p|s600` and `--variant 100|125` (default 100).
 X5 publishes `mobilenetv1_<width>_bayese_224x224_nv12.bin`; the S series
 publishes `mobilenetv1_<width>_nashe/nashm/nashp_224x224_nv12.hbm` under
-`s100/`, `s100p/` and `s600/`. The sample ships no C++ runtime.
+`s100/`, `s100p/` and `s600/`.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -118,71 +101,23 @@ same root `datasets/imagenet/` labels. Full commands:
 <a id="expected-results"></a>
 ## Expected results
 
-The Python run prints a stable Top-K (default 5) of class IDs, scores, and
-labels and exits 0. Pass `--img-save-path` to save a visualization; otherwise results are printed to stdout. With the bundled `bulbul.JPEG` the Top-1 is class 16 (`bulbul`)
-and with `zebra_cls.jpg` it is class 340 (`zebra`), for both variants on X5, S100, S100P
-and S600 (checked on each board with the published builds). Select a target and variant listed in the [Support matrix](#support-matrix), prepare that exact manifest artifact with the model downloader, and run the sample on the matching board.
+A successful Python run prints the Top-K class IDs, scores, and labels (default 5) and exits with code 0. Use `--img-save-path` to save an annotated image.
 
-<a id="performance"></a>
-## Performance data
+The following Top-1 predictions apply to every board and variant in the [support matrix](#support-matrix) with a published model.
 
-All numbers were measured on real boards with the published artifacts
-(INT8, 224x224, batch 1). The models are 4.23 M parameters / 1.14 GFLOPs (100) and 6.27 M parameters / 1.76 GFLOPs (125);
-GFLOPs counts Conv and Gemm multiply-accumulates as two operations.
-
-**Accuracy.** Top-1 / Top-5 over the complete ImageNetV2 MatchedFrequency set
-(10,000 images, 1,000 classes). This is not the ILSVRC2012 validation set, so
-the values are not comparable with ImageNet-1k validation figures. "FP32" is
-the ONNX export of the same checkpoint evaluated on the same crops; "Board" is
-the compiled model on the matching board.
-
-| Model | Target | FP32 Top-1 | Board Top-1 | FP32 Top-5 | Board Top-5 |
-| --- | --- | --- | --- | --- | --- |
-| MobileNetV1-100 | X5 | 62.86% | 59.45%* | 84.37% | 81.53% |
-| MobileNetV1-100 | S100 | 62.86% | 62.00% | 84.37% | 83.51% |
-| MobileNetV1-100 | S100P | 62.86% | 62.00% | 84.37% | 83.51% |
-| MobileNetV1-100 | S600 | 62.86% | 62.04% | 84.37% | 83.66% |
-| MobileNetV1-125 | X5 | 64.25% | 63.14% | 85.23% | 84.17% |
-| MobileNetV1-125 | S100 | 64.25% | 63.19% | 85.23% | 84.27% |
-| MobileNetV1-125 | S100P | 64.25% | 63.19% | 85.23% | 84.27% |
-| MobileNetV1-125 | S600 | 64.25% | 62.95% | 85.23% | 84.12% |
-
-\* MobileNetV1-100 on X5 loses 5.4% of its FP32 Top-1 (relative). The S-series builds of
-MobileNetV1-100 use the toolchain's weight bias correction (still INT8), which brings
-their loss to 1.3-1.4%; the X5 toolchain's bias correction made the X5 build worse.
-
-**Speed.** Runtime numbers come from `hrt_model_exec perf` on BPU core 0 (the
-model only: no preprocessing or postprocessing); FPS is the total completed
-frames divided by the common wall time of 3 runs x 200 frames after a 20-frame
-warmup. The C++ pipeline column times one frame from an in-memory BGR image to
-a Top-5 list, including resize, crop, NV12 packing, input upload, inference,
-and ranking (file reading and decoding excluded), for 1 and 2 independent
-streams.
-
-| Model | Target | Runtime latency, 1 thread (ms) | Runtime FPS, 1 / 2 threads | C++ pipeline FPS, 1 / 2 streams | CPU / BPU (GHz) | CPU threads |
-| --- | --- | --- | --- | --- | --- | --- |
-| MobileNetV1-100 | X5 | 1.146 | 867 / 1,178 | 106 / 118 | 1.5 / 1.0 | 8 |
-| MobileNetV1-100 | S100 | 0.431 | 2,217 / 3,762 | 371 / 432 | 1.5 / 1.0 | 6 |
-| MobileNetV1-100 | S100P | 0.361 | 2,645 / 4,426 | 479 / 559 | 2.0 / 1.5 | 6 |
-| MobileNetV1-100 | S600 | 0.311 | 3,081 / 5,980 | 744 / 942 | 2.1 / 1.5 | 18 |
-| MobileNetV1-125 | X5 | 1.690 | 589 / 718 | 102 / 115 | 1.5 / 1.0 | 8 |
-| MobileNetV1-125 | S100 | 0.485 | 1,993 / 3,366 | 371 / 433 | 1.5 / 1.0 | 6 |
-| MobileNetV1-125 | S100P | 0.432 | 2,230 / 3,854 | 473 / 564 | 2.0 / 1.5 | 6 |
-| MobileNetV1-125 | S600 | 0.335 | 2,879 / 5,502 | 729 / 972 | 2.1 / 1.5 | 18 |
-
-The CPU governor was `performance` and the CPUs ran at the clock listed (all
-online cores) during each measurement; the boards differ in CPU and BPU clocks,
-so compare targets with care. The C++ pipeline uses a scalar, bit-exact
-reimplementation of Pillow's bicubic resize, which dominates its preprocessing
-time; the latency columns record this implementation's measured cost. To reproduce the accuracy numbers see the
-[evaluator](evaluator/README.md); the C++ timing tool is described in the
-[benchmark instructions](../../../utils/tools/classification/cpp/README.md).
+- `bulbul.JPEG` ranks class 16 (`bulbul`) first.
+- `zebra_cls.jpg` ranks class 340 (`zebra`) first.
 
 ![Inference result](./test_data/inference.png)
 
 *Reference inference result of the MobileNetV1-100 model on an RDK X5, written with
 `--img-save-path`: the bundled
 [bulbul.JPEG](test_data/bulbul.JPEG) ranks `bulbul` first (score 0.872), followed by junco, jay, robin, and water ouzel.*
+
+<a id="performance"></a>
+## Performance data
+
+See the [reference results](evaluator/README.md#reference-results) for parameter counts, ImageNetV2 Top-1 and Top-5 accuracy, inference latency, and throughput by board and variant.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -195,8 +130,4 @@ time; the latency columns record this implementation's measured cost. To reprodu
 <a id="license"></a>
 ## License
 
-Sample code follows the repository top-level LICENSE (Apache-2.0). The
-source model is the upstream MobileNetV1 distribution; upstream model/weights
-licensing is governed by that distribution (see the reference-implementation
-link above). Published artifacts follow the platform release manifests; the
-manifests carry no separate license field.
+Sample code follows the repository’s [Apache-2.0 License](../../../LICENSE). Check the [upstream license terms](#overview) before redistributing models or weights listed in the platform release manifests.

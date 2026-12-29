@@ -252,6 +252,9 @@ void run_detect() {
   yolo::YoloDetect::Config config;
   config.model_path = "detect-fixture.bin";
   yolo::YoloDetect model(config);
+  const auto info = model.model_info();
+  expect(!info.name.empty() && info.width == 640 && info.height == 640);
+  expect(info.direct_ltrb && info.output_order.size() == 6);
   expect(model.input_h() == 640 && model.input_w() == 640);
 
   yolo::YoloDetect::Input input{constant_bgr(640, 640), 640, 640};
@@ -391,6 +394,51 @@ void run_segment() {
   expect(has_zero && has_255);
   expect(mask.bytes[8 * 32 + 8] == 0);
 
+  {
+    // Suppress identical same-class boxes but retain overlapping other classes.
+    auto raw = raw_first;
+    for (int i = 1; i <= 2; ++i) {
+      const int cell = kAnchor + i;
+      raw.outputs[raw.heads.cls[0]][cell * 80 + 5 + (i == 1)] = 3.f - i;
+      float *box = raw.outputs[raw.heads.box[0]].data() + cell * 4;
+      box[0] = 2.f + i;
+      box[1] = box[3] = 2.f;
+      box[2] = 2.f - i;
+    }
+    const auto overlap = model.postprocess(raw);
+    expect(overlap.detections.size() == 2);
+    expect(overlap.detections[0].class_id != overlap.detections[1].class_id);
+
+    raw = raw_first;
+    float *edge = raw.outputs[raw.heads.box[0]].data() + kAnchor * 4;
+    edge[0] = edge[3] = 42.f;
+    const auto clipped = model.postprocess(raw);
+    expect(clipped.detections.size() == 1);
+    expect(clipped.detections[0].x1 == 0 && clipped.detections[0].y2 == 640);
+  }
+  {
+    // A constant positive prototype exposes the fractional left/top border
+    // independently of interpolation. Preserve the integer ROI dimensions.
+    auto raw = raw_first;
+    auto &proto = raw.outputs[raw.heads.prototype];
+    std::fill(proto.begin(), proto.end(), 1.f);
+    float *box = raw.outputs[raw.heads.box[0]].data() + kAnchor * 4;
+    for (int axes = 0; axes < 4; ++axes) {
+      box[0] = (axes & 1) ? 1.9375f : 2.f;  // x1 = 308.5 or 308
+      box[1] = (axes & 2) ? 1.9375f : 2.f;
+      const auto decoded = model.postprocess(raw);
+      expect(decoded.detections.size() == 1);
+      const auto &roi = decoded.detections.front().mask;
+      expect(roi.x == 308 && roi.y == 308 && roi.rows == 32 && roi.cols == 32);
+      for (int y = 0; y < roi.rows; ++y) {
+        for (int x = 0; x < roi.cols; ++x) {
+          const bool outside = ((axes & 1) && x == 0) || ((axes & 2) && y == 0);
+          expect(roi.bytes[y * roi.cols + x] == (outside ? 0 : 255));
+        }
+      }
+    }
+  }
+
   const yolo::YoloSegment::RawResult raw_second = model.infer(prepared);
   const yolo::YoloSegment::Result first_again = model.postprocess(raw_first);
   expect(first_again.detections.size() == 1);
@@ -402,6 +450,7 @@ void run_segment() {
   expect(second.detections[0].mask.bytes == mask.bytes);
 
   const yolo::YoloSegment::Prediction prediction = model.predict(input);
+  expect(prediction.result.nms.before == 1 && prediction.result.nms.after == 1);
   expect(prediction.result.detections.size() == 1);
   expect(prediction.result.detections[0].mask.bytes == mask.bytes);
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
@@ -457,6 +506,7 @@ void run_pose() {
   expect(near_value(second.detections[0].score, kSigmoid5));
 
   const yolo::YoloPose::Prediction prediction = model.predict(input);
+  expect(prediction.result.nms.before == 1 && prediction.result.nms.after == 1);
   expect(prediction.result.detections.size() == 1);
   expect(near_value(prediction.result.detections[0].score, kSigmoid5));
   expect(near_value(prediction.result.detections[0].keypoints[0].x,
@@ -486,6 +536,7 @@ void run_classify() {
   yolo::YoloClassify::Config config;
   config.model_path = "classify-fixture.bin";
   yolo::YoloClassify model(config);
+  expect(model.model_info().class_stride == sizeof(float));
   expect(model.input_h() == 224 && model.input_w() == 224);
 
   // Softmax over one 10 and 999 entries of -10: the winner is
@@ -539,7 +590,7 @@ void run_obb() {
   config.model_path = "obb-fixture.bin";
   yolo::YoloObb model(config);
   expect(model.input_h() == 640 && model.input_w() == 640);
-  expect(model.classes() == 15);
+  expect(model.classes() == 15 && model.model_info().rotated_classes == 15);
 
   yolo::YoloObb::Input input{constant_bgr(640, 640), 640, 640};
   const yolo::YoloObb::Prepared prepared = model.preprocess(input);

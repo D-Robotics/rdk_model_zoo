@@ -1,4 +1,4 @@
-"""Real runner/binding fixtures: transforms belong to post_process, never forward."""
+"""Real runner/binding fixtures: transforms belong to postprocess, never infer."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -80,7 +80,7 @@ def fixture(*, sdk=False, channels=False, ltrb=False):
 
 
 class ForwardPurity(unittest.TestCase):
-    def test_float_forward_preserves_original_arrays_and_values(self):
+    def test_float_infer_preserves_original_arrays_and_values(self):
         runner, physical, _, contract = fixture()
         task = YoloDetect(
             YoloDetectConfig(
@@ -89,7 +89,7 @@ class ForwardPurity(unittest.TestCase):
             runner=runner,
         )
         with patch.object(runner.model, "run", wraps=runner.model.run) as run:
-            outputs = task.forward(
+            outputs = task.infer(
                 {"m": {"image": np.zeros(64 * 64 * 3 // 2, np.uint8)}}
             )
         self.assertEqual(run.call_count, 1)
@@ -103,7 +103,7 @@ class ForwardPurity(unittest.TestCase):
             score_thres=0.25,
             nms_thres=0.45,
         )
-        actual = task.post_process(outputs, 64, 64)
+        actual = task.postprocess(outputs, 64, 64)
         # All selected fixture boxes are interior, so inverse mapping is identity.
         for a, b in zip(actual, expected):
             np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-5)
@@ -111,7 +111,7 @@ class ForwardPurity(unittest.TestCase):
 
     def test_sdk_none_descriptor_does_not_broaden_ltrb_quantized_contract(self):
         runner, physical, _, _ = fixture(sdk=True, ltrb=True)
-        outputs = runner({})
+        outputs = runner.infer({})
         for name, value in physical.items():
             self.assertIs(outputs[name], value)
         bad = replace(runner.metadata, output_quantization={"cls_8": {"scale": 0.25}})

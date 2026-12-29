@@ -1,20 +1,25 @@
 English | [简体中文](README_cn.md)
 
-<!-- Keep section anchors, fill ⟪…⟫ and remove guidance before publishing. Maintain the Chinese version alongside this file. -->
+<!-- Keep section anchors, fill ⟪…⟫ and remove guidance before publishing. Maintain the Chinese version alongside this file.
+Editorial style: concise, bullet-first, developer-facing; keep paragraphs short (<= 3 sentences); keep full multi-board benchmark tables in evaluator/README.md; never include PR audit tags or defensive AI disclaimers. Golden reference: samples/vision/dstereo/README.md. -->
 
 # ⟪Model Name⟫ (⟪task⟫)
 
 <a id="overview"></a>
 ## Overview
 
-> **Must answer:** what the model does (one sentence); the algorithm in one short
-> paragraph; official paper/repo links; where it sits in this repository.
+> **Must answer:** task background and typical use cases (what real problem it solves); core algorithm principle and model/variant highlights; official paper/repo links; where it sits in this repository. Keep paragraphs short (<= 3 sentences) with concise bullets, without over-compressing into a bare one-line I/O spec.
 
-⟪Introduce the model and its method in one or two sentences, e.g. “ResNet uses residual connections to train deep image classifiers.”⟫
+⟪Paragraph 1 (1–2 sentences): intuitively explain the task background and real-world use cases (e.g., detection, tracking, stereo depth, cross-camera retrieval).⟫
 
-Sources: ⟪paper/upstream repository links⟫
+⟪Paragraph 2 (1–2 sentences): summarize the core algorithm mechanism and edge-deployment strengths, linking the official paper/upstream repository.⟫
 
-⟪Put boards and variants in the support matrix; put I/O and APIs in the runtime guide. Do not explain editorial choices in the finished README.⟫
+- **Core capability**: ⟪task output and typical usage⟫
+- **Model highlights / variants**: ⟪e.g., scale tiers or weight trade-offs⟫
+- **Boards & runtimes**: ⟪supported RDK boards and Python / C++ runtimes⟫
+- **Official source**: ⟪paper/upstream repository links⟫
+
+⟪Put detailed board×variant artifacts in the support matrix; put tensor I/O and APIs in the runtime guide. Do not explain editorial choices in the finished README.⟫
 
 <a id="directory"></a>
 ## Directory structure
@@ -67,10 +72,11 @@ python3 samples/⟪domain⟫/⟪name⟫/runtime/python/main.py ⟪actual target-
 <a id="expected-results"></a>
 ## Expected Results
 
-> **Must answer:** what a correct run looks like — real output shapes/values from
-> test_data, output file paths and naming. Never invent accuracy numbers.
+> **Must answer:** what a single-image run produces — output file paths,
+> visualization image, and concrete output summary. **Do NOT** dump full
+> multi-board accuracy/latency tables here; link to `evaluator/README.md`.
 
-⟪e.g. Top-5 = […] on test_data/⟪image⟫; result image written to ⟪path⟫⟫
+⟪e.g. visual result on test_data/⟪image⟫ and output file list; see [evaluator/README.md](evaluator/README.md#reference-results) for full board benchmarks.⟫
 
 <a id="entry-points"></a>
 ## Entry Points

@@ -5,7 +5,7 @@
 <a id="dataset"></a>
 ## 数据集
 
-源提供 X5 的 `test_data/bus.jpg`、S 的 `test_data/kite.jpg` 以及 `coco_classes.names`，没有带标签的 mAP benchmark harness。评估器在相同图片、目标板卡、制品和阈值下比较两套实现的完整运行，是一致性证据工具，不是 mAP 评估器。
+源提供 X5 的 `test_data/bus.jpg`、S 的 `test_data/kite.jpg` 以及 `coco_classes.names`，检测评估器在相同图片、目标板卡、制品和阈值下比较两套实现的完整运行。实例分割评测使用 [COCO val2017](https://cocodataset.org/#download) 全部 5000 张图片和 instances_val2017.json。
 
 <a id="directory"></a>
 ## 目录结构
@@ -16,6 +16,7 @@ evaluator/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 ├── compare.py  # Python 脚本
+├── eval_v7_seg.py  # COCO 全量实例分割评测
 └── source_reference.py  # Python 脚本
 ```
 
@@ -105,16 +106,36 @@ python3 samples/vision/yolov5/evaluator/native/compare_native.py \
 
 比较要求两侧目标身份、张量数量和形状、数据类型、量化参数、阈值和原图坐标检测结果一致。输入输出、二进制程序、模型和图片按 SHA-256 记录核对。支持均匀行距和精确紧凑布局；阈值和 scale 按 float32 值比较。布局错误或捕获数据缺失会返回错误。复制结果时，完整保留双方进程记录目录、张量文件和 `instrumentation-audit.json`。
 
-比较按两侧记录的物理布局（stride/dtype）还原逻辑数组，因此 padded 布局正确
-比较，而未初始化 padding 字节保留在证据（`originals/`）中、不参与比较。固定判据、运行中不得调整：inputs 精确相等；raw 输出
-`allclose(atol=1e-5, rtol=0)`；scale/zero-point 描述符精确相等；boxes
-`atol=1e-4`、scores `atol=1e-5`、class id 精确相等，比较前做已声明的排序
-归一（按 class_id、score、x1..y2）。检测在**模型输入空间**比较，并**强制**比较最终原图坐标（双侧
-`detections_original`——捕获端与统一 dump 都会产出）；最终坐标缺失
-或单侧缺失直接判整个比较失败，而不是以免责声明放行。任何材料缺失、运行
-非零返回码、模型/图片摘要或阈值不一致都以非零返回码失败并保留已收集
-证据；原生失败绝不能以空数组通过。这些原生对照步骤在真实板卡上执行
-（构建说明见 `runtime/cpp/README_cn.md`）。
+参照[原生构建说明](../runtime/cpp/README_cn.md#build)在目标板上完成两次采集。比较工具根据记录的步长和数据类型还原逻辑数组。填充字节保存在 `originals/` 中，不参与比较。
+
+| 数据 | 固定判据 |
+| --- | --- |
+| 输入、scale 和 zero-point | 完全相同 |
+| 原始输出 | `allclose(atol=1e-5, rtol=0)` |
+| 边框与置信度 | 边框 `atol=1e-4`，分数 `atol=1e-5`，类别 ID 完全相同 |
+| 坐标 | 双方均按类别 ID、分数、x1、y1、x2、y2 排序，分别比较模型输入空间和原图空间的检测结果 |
+
+双方都必须提供 `detections_original`。材料缺失、进程异常退出、模型或图片摘要不一致、阈值不匹配时，比较工具返回非零退出码并保留采集文件。运行失败不能视为空预测。
+
+### YOLOv5 v7.0 实例分割
+
+从官方 COCO 数据集准备 `coco/val2017/` 和 `coco/annotations/instances_val2017.json`。安装 NumPy、OpenCV 和 pycocotools，浮点推理安装 ONNX Runtime，板端推理安装相应 SDK。使用[转换脚本](../conversion/README_cn.md#segment-v7)生成的清单。
+
+```bash
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend onnx --root coco --model seg-n/model.onnx \
+  --manifest seg-n/manifest.json --output fp-n
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg capture \
+  --backend s100 --root coco --model samples/vision/yolov5/model/s100/yolov5n-seg.hbm \
+  --manifest seg-n/manifest.json --output board-n --capture-only
+python3 -m samples.vision.yolov5.evaluator.eval_v7_seg score board-n --root coco
+```
+
+- 按已准备的模型制品选择 x5、s100、s100p 或 s600。S100 使用 `--capture-only`，再将采集目录复制到具备相同验证图片与标注的主机评分。
+- 采集流式写入 `records.jsonl` 和 `capture.json`，记录数据集、模型及预测 SHA-256。
+- 评分逐类别计算并合并 COCO 指标至 `metrics.json`，同时生成 `classes.csv`。
+- 全量评估使用置信度 0.001、按类别 NMS 0.6，每图最多 300 条预测；COCO AP 使用标准 100 检测上限指标。对照浮点基线时记录 OpenCV 和 ONNX Runtime 版本。
+
 
 <a id="metrics"></a>
 ## 指标

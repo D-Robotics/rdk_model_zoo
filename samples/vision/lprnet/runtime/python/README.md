@@ -15,17 +15,18 @@ python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── lprnet.py  # Model initialization and inference stages
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, previews and result output
+├── spec.py  # Manifest selection by target and asset ID
 ├── main.py  # CLI entry: construct model and call predict
 └── run.sh  # Run the sample
 ```
 
-Start with [main.py](main.py): it constructs `LPRNetRecognizer` and calls `predict`. [lprnet.py](lprnet.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `LPRNetRecognizer` and calls `predict`. [lprnet.py](lprnet.py) contains model initialization and inference stages; [spec.py](spec.py) selects the model and [cli.py](cli.py) handles arguments and results. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
 
-Use Python 3 and NumPy on an RDK X5 image with `hbm_runtime`. Use `--help`, `--list-models` and `--dry-run` to inspect command options and selections. The published `lpr.bin` takes float32 `(1,3,24,94)` input and returns float32 `(1,68,18,1)` logits. The task API also accepts `(1,68,18)` logits; each output must match its declared metadata.
+Install Python 3 and NumPy on a board with the matching `hbm_runtime`. For host inspection, use `--list-models` or pass an explicit target to `--dry-run`. The X5 `lpr.bin` takes float32 `(1,3,24,94)` input and returns float32 `(1,68,18,1)` logits. The API also accepts `(1,68,18)` when declared by the model metadata.
 
 <a id="usage"></a>
 ## Usage
@@ -43,8 +44,8 @@ Success is exit code `0` and one JSON line with `plate`. The zero-argument input
 
 | option | default | meaning |
 |---|---|---|
-| `--target` | `auto` | `auto` defaults to the historical X5 asset; explicit S100/S100P/S600 select the independently converted artifacts |
-| `--asset-id` | `null` | exact `x5:lprnet:lpr.bin`, required with external model path |
+| `--target` | `auto` | Detect X5, S100, S100P or S600. For `--list-models`, `auto` lists every target without probing the board. |
+| `--asset-id` | `null` | Exact manifest reference for the target, required with an external model path |
 | `--model-path` | `null` | existing model path; no download |
 | `--test-bin` | `samples/vision/lprnet/test_data/test_input.dat` | pre-packed float32 input |
 | `--priority` | `5` | runtime scheduling priority |
@@ -93,7 +94,7 @@ print(plate)
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-- A model path without `--asset-id x5:lprnet:lpr.bin` is rejected to prevent filename-based protocol guessing.
+- Pair `--model-path` with the matching `--asset-id` from `--list-models`. For the original X5 model, use `x5:lprnet:lpr.bin`.
 - A missing or wrongly sized `.dat` file returns an error before SDK execution.
 - Unknown input/output names, shape, or dtype fail metadata binding; runtime casts are not used to hide a mismatch.
 - An output metadata shape outside `(1,68,18,1)`/`(1,68,18)` — for example `(1,18,68,1)` or `(1,68,18,2)` — fails binding, and a runtime call whose output drifts from the bound shape fails before decoding.

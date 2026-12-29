@@ -5,7 +5,7 @@
 <a id="overview"></a>
 ## C++ 推理
 
-S100 PP-OCRv6 模型对的原生两阶段运行时：DB 文字检测、区域裁剪、
+S100 / S600 PP-OCRv6 模型对的原生两阶段运行时：DB 文字检测、区域裁剪、
 CRNN+CTC 识别，以及左右并排的 JPEG 渲染（左侧为带有序框的原图，
 右侧为识别文本）。检测器支持 S16 与 F32 输出；随仓 PP-OCRv6 制品
 使用 F32。渲染文本由 FreeType 字体参数配置。
@@ -35,13 +35,11 @@ cpp/
 | --- | --- |
 | S100 | 支持 |
 | S600 | 支持 |
-| S100P | 不支持（未发布 PaddleOCR 模型对） |
-| X5 | 不支持（未提供 X5 C++ 实现；请使用 Python 运行时） |
 
 <a id="dependencies"></a>
 ## 依赖
 
-在 RDK S 镜像上构建，需要：CMake 与 C++17 编译器；OpenCV 开发文件；
+在 RDK S 镜像上构建，需要：CMake ≥ 3.16 与 C++17 编译器；OpenCV 开发文件；
 `polyclipping` 与 FreeType 开发库；`/usr/hobot/include` 下的 Horizon
 DNN/UCP 头文件与 `/usr/hobot/lib` 下的库。Debian 系开发镜像可显式安装
 缺失头文件（较新镜像的 FreeType 包名为 `libfreetype-dev`，以镜像实际
@@ -69,10 +67,12 @@ cmake --build samples/vision/paddle_ocr/runtime/cpp/build --parallel
 `RDK_TARGET` 选择板卡（`s100` 或 `s600`）；在板卡上原生配置时可省略
 （`auto` 读取板端 SoC 标识）。交叉编译必须显式传入目标板卡。
 
+交叉编译时，可通过 `RDK_SDK_INCLUDE_DIRS` 和 `RDK_SDK_LIBRARY_DIR` 指定 SDK 头文件和库目录。
+
 <a id="run"></a>
 ## 运行
 
-在完整检出的任意目录执行（输入：S100 制品对、随仓 S100 测试图与
+在仓库根目录执行（输入：S100 制品对、随仓 S100 测试图与
 词典、S 字体；输出：每裁剪一行预测加渲染 JPEG；成功：退出码 0）：
 
 ```bash
@@ -166,10 +166,7 @@ scale 的 scale 量化 int16 图（旧版 PP-OCRv3 导出）。其他张量类�
 <a id="results-interpretation"></a>
 ## 结果解释
 
-可执行文件对每个保留裁剪打印一行预测（带原始裁剪序号），并写入
-`img_save_path`：左栏为带有序最小面积框的原图，右栏为渲染识别字符串
-的白底画布。识别失败的裁剪在 stderr 上带原始序号与原因汇报；可视化
-将幸存文本与框按紧凑方式配对。字体缺失或不可读由
-可视化工具报告——用 `--font-path` 传入已知 TTF/TTC。成功退出码为 0。
-留证时记录板卡身份、制品引用、完整构建/运行命令、打印的预测与渲染
-图像。S600 结果需在 S600 板卡上运行获取，不能用 S100 运行替代其结果。
+- 成功时退出码为 0。终端逐行显示识别文本和原始裁剪序号。
+- `--img-save-path` 指定输出图像，默认为 `result.jpg`。左侧显示原图及检测框，右侧在白底上显示识别文本。
+- 若单个区域识别失败，标准错误会显示裁剪序号和原因，其余区域继续识别。
+- 若字体无法读取，请用 `--font-path` 指定可读的 TTF 或 TTC 文件。

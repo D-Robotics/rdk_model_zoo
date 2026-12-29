@@ -12,7 +12,8 @@
 
 ```text
 python/
-├── cli.py  # 参数、模型选择与结果展示
+├── cli.py  # 参数与结果展示
+├── spec.py  # 清单制品选择与本地路径
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── policy.py  # 模型阶段与预测
 └── run.sh  # 定位 Python 入口并转发参数
@@ -86,6 +87,7 @@ python samples/robotics/himloco/runtime/python/main.py --target x5 \
 CLI 成功返回 0，生成按源索引命名的 `000000.bin` 等小端 float32 文件，每个 48 字节，
 以及 `completed` JSON 报告。报告包括模型／输入／输出摘要、清单来源、运行时元数据、
 请求的调度参数、完成的预热次数、UTC 时间，以及最小／平均／p50／p95／最大 runner 耗时。
+
 输出创建后发生异常返回 2，保留 `failed` 报告、当前源索引和已完成文件，不对部分结果
 提供汇总耗时。前置检查失败不创建输出目录，已有结果不复用、不覆盖。强制终止可能
 留下 `running` 报告，应按未完成处理。
@@ -127,7 +129,7 @@ staged_result = task.postprocess(raw)
 相对关节位置（12）、相对关节速度（12，源缩放 0.05）、上次动作（12）。
 当前帧在前，之后是五帧历史。调用前按训练策略完成缩放、历史堆叠和关节排序。
 
-`preprocess` 独立持有打包特征，`infer` 调用一次模型，`postprocess` 校验并独立持有动作数组，`predict` 串联三步。`pre_process`、`forward`、`post_process` 委托给相同的阶段实现。结果与计时记录按每次调用独立保存。
+`preprocess` 独立持有打包特征，`infer` 调用一次模型，`postprocess` 校验并独立持有动作数组，`predict` 串联三步。结果与计时记录按每次调用独立保存。
 
 <a id="troubleshooting"></a>
 ## 故障处理

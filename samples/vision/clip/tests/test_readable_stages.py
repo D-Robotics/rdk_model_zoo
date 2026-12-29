@@ -3,10 +3,9 @@
 """Canonical stage names and the thin-entry structure for the CLIP sample.
 
 The readable-runtime design requires the model file to expose
-``preprocess``/``infer``/``postprocess``/``predict`` as the primary stage
-API with ``pre_process``/``forward``/``post_process`` kept as compatibility
-delegates, and the entry to parse arguments through a local ``cli`` module
-while visibly constructing the task and calling ``predict``.
+``preprocess``/``infer``/``postprocess``/``predict`` as the stage API,
+and the entry to parse arguments through a local ``cli`` module while
+visibly constructing the task and calling ``predict``.
 """
 import contextlib
 import io
@@ -22,16 +21,14 @@ from test_clip import ImageRuntime, TextSession, fixture
 
 
 class CanonicalStageTests(unittest.TestCase):
-    def test_canonical_stage_names_exist_and_delegate(self):
+    def test_canonical_stage_names_exist(self):
         task, _, image, text = fixture()
         pic = np.zeros((31, 72, 3), np.uint8)
         prompts = ['a diagram', 'a dog']
 
         prepared = task.preprocess(pic, prompts)
-        legacy = task.pre_process(pic, prompts)
-        np.testing.assert_array_equal(prepared.tensors['image'], legacy.tensors['image'])
-        np.testing.assert_array_equal(prepared.tensors['texts'], legacy.tensors['texts'])
-        self.assertEqual(prepared.context, legacy.context)
+        self.assertEqual(prepared.tensors['image'].shape, (1, 3, 224, 224))
+        self.assertEqual(prepared.tensors['texts'].shape, (2, 77))
 
         raw = task.infer(prepared.tensors)
         self.assertIs(raw['image_feature'], image.raw)

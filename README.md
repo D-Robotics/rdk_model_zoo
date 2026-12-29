@@ -8,7 +8,7 @@
 
   <p align="center">
     <a href="https://d-robotics.github.io/rdk_model_zoo/"><img src="https://img.shields.io/badge/Web_Catalog-Explore-F05023?style=flat-square" alt="Web Model Catalog"></a>
-    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.0.1-1F2937?style=flat-square" alt="Release v2.0.1"></a>
+    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-1F2937?style=flat-square" alt="Release v2.1.0"></a>
     <a href="https://github.com/D-Robotics/rdk_model_zoo/stargazers"><img src="https://img.shields.io/github/stars/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="GitHub Stars"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="Apache-2.0 License"></a>
   </p>
@@ -85,6 +85,7 @@ Every sample follows the same four-stage workflow from upstream weights to verif
 
 - **One layout across all boards** — X5 and S-series boards share the same `samples/` directory, using `--target` / `--platform` to select hardware.
 - **Full conversion recipes included** — Each sample documents ONNX export, OpenExplorer quantization (`.bin` / `.hbm`), and calibration steps so you can deploy your own fine-tuned weights.
+- **One-step YOLO export for RDK X5** — Alongside the multi-board native conversion pipeline, RDK X5 also supports Ultralytics official [`format="rdk"` local export and Ultralytics Platform cloud export](./samples/vision/ultralytics_yolo/conversion/README.md#ultralytics-rdk-export) with direct [Python runtime support](./samples/vision/ultralytics_yolo/runtime/python/README.md#rdk-bundle).
 - **Readable Python & fast C++** — Python runtimes follow a clean `preprocess -> infer -> postprocess` pattern; C++ runtimes target peak edge throughput.
 
 ---
@@ -110,11 +111,13 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 
 | Domain | Count | Representative Models | Entry |
 | :--- | :---: | :--- | :--- |
-| **Vision** | 49 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
-| **LLM / VLM** | 4 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
+| **Vision** | 56 | Ultralytics YOLO, MobileSAM, Depth Anything V2, PaddleOCR, CLIP | [`samples/README.md`](./samples/README.md) |
+| **LLM / VLM** | 5 | OELLM S600 Suite (32 profiles), Gemma4 (E2B / E4B), MiniCPM5-2B, Qwen3.5-0.8B (X5) | [`samples/llm/`](./samples/llm) |
 | **Speech** | 3 | ASR (Wav2Vec2 / XLSR53), Paraformer, Keyword Spotting (KWS) | [`samples/speech/`](./samples/speech) |
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
 | **Robotics** | 1 | HIMLoco legged locomotion policy (Unitree Go2) | [`samples/robotics/himloco`](./samples/robotics/himloco) |
+
+For closed-set instance segmentation, see [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README.md#segment-support) and [YOLOv9 c/e with direct LTRB outputs](./samples/vision/ultralytics_yolo/README.md#v9-direct-seg) (precompiled downloads and local conversion recipes included).
 
 <details>
 <summary><b>Expand full model list (by category and platform)</b></summary>
@@ -147,6 +150,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Image Classification | VargConvNet | X5 | [`samples/vision/vargconvnet`](./samples/vision/vargconvnet) |
 | Image Classification | ViT | S100 | [`samples/vision/vit`](./samples/vision/vit) |
 | Person Re-Identification | OSNet x1.0 | X5/S100/S100P/S600 | [`samples/vision/osnet`](./samples/vision/osnet) |
+| Person Re-Identification | YOLO26 ReID | X5/S100/S100P/S600 | [`samples/vision/yolo26_reid`](./samples/vision/yolo26_reid) |
 | Multi-Object Tracking | ByteTrack | X5/S100/S100P/S600 | [`samples/vision/bytetrack`](./samples/vision/bytetrack) |
 | Multi-Object Tracking | HobotMot (IOU 2.0) | X5/S100/S100P/S600 | [`samples/vision/hobot_mot`](./samples/vision/hobot_mot) |
 | Object Detection / Tracking | Faster R-CNN MobileNetV3-Large | X5/S100/S100P/S600 | [`samples/vision/fasterrcnn`](./samples/vision/fasterrcnn) |
@@ -154,6 +158,11 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Promptable Segmentation | MobileSAM | X5/S100/S100P/S600 | [`samples/vision/mobile_sam`](./samples/vision/mobile_sam) |
 | Monocular Depth Estimation | Depth Anything V2 | S100 | [`samples/vision/depth_anything_v2`](./samples/vision/depth_anything_v2) |
 | Monocular Depth Estimation | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
+| Stereo Depth Estimation | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
+| Hand Landmarks | MediaPipe Hands | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
+| Semantic Segmentation | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
+| Top-down Pose Estimation | RTMPose (X5 build, S download) | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
+| Local Feature Extraction and Matching | XFeat | X5/S100/S100P/S600 | [`samples/vision/xfeat`](./samples/vision/xfeat) |
 | Semantic Segmentation | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | Semantic Segmentation | UNet ResNet Family | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | Semantic Segmentation | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -161,8 +170,9 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Object Detection | FCOS | X5 | [`samples/vision/fcos`](./samples/vision/fcos) |
 | Object Detection | YOLOv5 | X5/S100/S600 | [`samples/vision/yolov5`](./samples/vision/yolov5) |
 | Multi-Task Vision | Ultralytics YOLO (`YOLOv5u–YOLO26`) | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
-| Prompt-Free Segmentation | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
+| Prompt-Free Segmentation | YOLOE | X5/S100/S100P/S600 | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | Open-Vocabulary Detection | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
+| Open-Vocabulary Camouflaged Object Detection | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | Point Cloud Segmentation | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |
 | Image Matting | MODNet | X5 | [`samples/vision/modnet`](./samples/vision/modnet) |
 | OCR Detection & Recognition | PaddleOCR | X5/S100/S600 | [`samples/vision/paddle_ocr`](./samples/vision/paddle_ocr) |
@@ -180,6 +190,9 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | Text Generation | Gemma4 E2B/E4B (SDK 2.0) | S600 | [`samples/llm/gemma4`](./samples/llm/gemma4) |
 | Vision-Language Model | Gemma4-E2B (native C++) | S100/S100P/S600 | [`samples/llm/gemma4-e2b`](./samples/llm/gemma4-e2b) |
 | Text Generation | MiniCPM5-2B (native C++) | S100/S100P/S600 | [`samples/llm/minicpm5-2b`](./samples/llm/minicpm5-2b) |
+| Vision-Language Model | Qwen3.5-0.8B (llama.cpp + BPU vision encoder) | X5 | [`samples/llm/qwen3_5-0_8b`](./samples/llm/qwen3_5-0_8b) |
+| Embodied VLA | ACT (upstream LeRobot submodule) | S100/S600 | [`samples/vla/README.md`](./samples/vla/README.md) |
+| Embodied VLA | Pi0 (upstream LeRobot submodule) | S600 | [`samples/vla/README.md`](./samples/vla/README.md) |
 
 Some samples are archival or reference implementations, or require a local detector, C++ runtime, or user-supplied model files; check each sample's support table for exact requirements.
 
@@ -197,6 +210,7 @@ rdk_model_zoo/
 │   │   ├── gemma4/              # Gemma4 E2B / E4B text generation (OELLM SDK 2.0.0)
 │   │   ├── gemma4-e2b/          # Gemma4-E2B VLM chat & HTTP runtime (native C++)
 │   │   ├── minicpm5-2b/         # MiniCPM5-2B text generation (native C++)
+│   │   ├── qwen3_5-0_8b/        # Qwen3.5-0.8B VLM on X5 (llama.cpp CPU text + BPU vision encoder)
 │   │   └── oellm/               # Official OELLM SDK 2.0.0 S600 model suite
 │   ├── robotics/
 │   │   └── himloco/             # Unitree Go2 locomotion policy
@@ -205,7 +219,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # Keyword spotting
 │   │   └── paraformer/          # Paraformer speech recognition
 │   ├── vla/                     # Upstream VLA integrations (ACT / Pi0, pinned submodules)
-│   └── vision/                  # 49 computer vision & multimodal samples
+│   └── vision/                  # 56 computer vision & multimodal samples
 │       ├── 3dresnet/            # Video action classification
 │       ├── bytetrack/           # Multi-object tracking
 │       ├── clip/                # Image-text multimodal matching
@@ -213,6 +227,7 @@ rdk_model_zoo/
 │       ├── depth_anything_v2/   # Monocular depth estimation
 │       ├── diffusiondrive/      # End-to-end driving planning
 │       ├── dinov2/              # Vision feature encoder
+│       ├── dstereo/             # Stereo depth estimation
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
 │       ├── efficientformer/     # Image classification
@@ -224,6 +239,7 @@ rdk_model_zoo/
 │       ├── fastvit/             # Image classification
 │       ├── fcos/                # Object detection
 │       ├── googlenet/           # Image classification
+│       ├── hand_landmark/       # Palm detection and 21 hand landmarks
 │       ├── hgnetv2/             # Image classification
 │       ├── hobot_mot/           # Multi-object tracking (CPU IOU 2.0)
 │       ├── lanenet/             # Lane detection
@@ -242,15 +258,20 @@ rdk_model_zoo/
 │       ├── repvit/              # Image classification
 │       ├── resnet/              # Image classification
 │       ├── resnext/             # Image classification
+│       ├── rtmpose/             # Top-down pose estimation
+│       ├── sddf/                # Open-vocabulary camouflaged object detection
 │       ├── siglip/              # Vision-language encoder
 │       ├── ultralytics_yolo/    # Detect / Seg / Pose / Cls / OBB (YOLOv5u–YOLO26)
 │       ├── unet/                # Semantic segmentation
 │       ├── unetmobilenet/       # Semantic segmentation
 │       ├── vargconvnet/         # Image classification
 │       ├── vit/                 # Image classification
+│       ├── xfeat/               # Local feature extraction and matching
 │       ├── yolo26_depth/        # Monocular depth estimation
+│       ├── yolo26_reid/         # Person re-identification
+│       ├── yolo26_semseg/       # Semantic Segmentation
 │       ├── yoloe/               # Prompt-free instance segmentation
-│       ├── yolov5/              # Object detection
+│       ├── yolov5/              # Object detection and v7.0 instance segmentation
 │       └── yoloworld/           # Open-vocabulary object detection
 ├── datasets/                    # Sample datasets & download scripts
 ├── docs/                        # Standards, architecture, release manifests & user guides
@@ -268,7 +289,7 @@ rdk_model_zoo/
 | Category | Links |
 | :--- | :--- |
 | **User Manuals** | [RDK X Series](https://developer.d-robotics.cc/rdk_x_doc/RDK) · [RDK S Series](https://developer.d-robotics.cc/rdk_s_doc/RDK) · [Model Zoo Manual](https://developer.d-robotics.cc/model_zoo_doc/model_zoo_intro) |
-| **OE Toolchains** | [X5 OE](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S Series OE](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM](https://developer.d-robotics.cc/oe_llm_doc/index.html) |
+| **OE Toolchains** | [X5 OE](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S Series OE](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM](https://developer.d-robotics.cc/oe_llm_doc/index.html) · [Ultralytics RDK Export (X5)](https://docs.ultralytics.com/integrations/rdk/) |
 | **Model Discovery** | [Web Model Catalog](https://d-robotics.github.io/rdk_model_zoo/) · [Task-Indexed Guide](./samples/README.md) · [VLA Overview](./samples/vla/README.md) |
 | **Repo Standards** | [Repository Guidelines](./docs/Model_Zoo_Repository_Guidelines.md) · [Runtime Standard](./docs/sample-standards/runtime-code.md) · [README Contract](./docs/sample-standards/readme-contract.md) · [Architecture](./docs/architecture/model-examples.md) |
 | **API & Releases** | [Source Reference](./docs/source_reference/README.md) · [Python API Guide](./docs/Python_API_User_Guide.md) · [UCP Guide](./docs/UCP_User_Guide.md) · [Release Manifests](./docs/release) |

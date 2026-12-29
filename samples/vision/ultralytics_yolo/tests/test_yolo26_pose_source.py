@@ -1,4 +1,4 @@
-"""Run pinned X5/S YOLO26 pose sources and the maintained legacy adapter."""
+"""Run pinned X5/S YOLO26 pose sources and the maintained pose model."""
 
 import json, sys, types, unittest, importlib.util
 from pathlib import Path
@@ -62,7 +62,7 @@ class SourceDirectPose(unittest.TestCase):
             for mode in (0, 1):
                 model.cfg.resize_type = source.cfg.resize_type = mode
                 for w, h in ((64, 64), (128, 64)):
-                    actual = model.post_process(model.forward({}), w, h)
+                    actual = model.postprocess(model.infer({}), w, h)
                     expected = source.post_process({"m": raw}, w, h)
                     if target == "x5":
                         np.testing.assert_array_equal(
@@ -89,7 +89,7 @@ class SourceDirectPose(unittest.TestCase):
         model, raw, _, _ = fixture()
         raw["cls_8"][0, 3, 3, 0] = -14.2
         old = source.post_process({"m": raw}, 64, 64, score_thres=5e-7)
-        current = model.post_process(model.forward({}), 64, 64, score_thres=5e-7)
+        current = model.postprocess(model.infer({}), 64, 64, score_thres=5e-7)
         self.assertEqual(len(old[0]), 0)
         self.assertEqual(len(current[0]), 1)
         self.assertGreater(current[1][0], 5e-7)

@@ -20,7 +20,17 @@ import type { BenchmarkRecord, MetricRecord } from "../src/catalog/types";
 // On 2026-11-02 OSNet x1.0 joined with one X5 asset and no X5 benchmark rows: the audited
 // sample-directory count gains one, and that directory stays unpublished. Record and metric
 // totals are unchanged.
-const EXPECTED_MODEL_COUNT = 37;
+// On 2026-12-16 SDDF joined with three X5 mixed-precision BIN assets on OSS and no X5 rows in
+// docs/release/x5/benchmarks.yaml: the audited sample-directory count gains one (38) and stays
+// without published X5 benchmark rows.
+// DStereo publishes five downloadable official artifacts (one X5 BIN and four S HBMs),
+// resolving an otherwise unmeasured X5 sample directory: the audited sample-directory
+// count gains one (39) and the directory stays in the unmeasured set guarded below.
+// Hand Landmarker adds two X5 BINs in one sample directory. Its board measurements
+// are documented separately from the X5 benchmark manifest.
+// YOLO26 ReID adds ten X5 downloads without new benchmark manifest rows.
+// YOLO26 SemSeg adds five X5 downloads without new benchmark manifest rows.
+const EXPECTED_MODEL_COUNT = 43;
 const EXPECTED_BENCHMARK_RECORD_COUNT = 247;
 const EXPECTED_PERFORMANCE_METRIC_COUNT = 817;
 const EXPECTED_ACCURACY_METRIC_COUNT = 440;
@@ -30,6 +40,7 @@ const EXPECTED_ACCURACY_METRIC_COUNT = 440;
 const EXPECTED_MODEL_PATHS = new Map([
   ["clip", "samples/vision/clip"],
   ["convnext", "samples/vision/convnext"],
+  ["dstereo", "samples/vision/dstereo"],
   ["edgenext", "samples/vision/edgenext"],
   ["efficient_sam", "samples/vision/efficient_sam"],
   ["efficientformer", "samples/vision/efficientformer"],
@@ -41,6 +52,7 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["fastvit", "samples/vision/fastvit"],
   ["fcos", "samples/vision/fcos"],
   ["googlenet", "samples/vision/googlenet"],
+  ["hand_landmark", "samples/vision/hand_landmark"],
   ["hgnetv2", "samples/vision/hgnetv2"],
   ["himloco", "samples/robotics/himloco"],
   ["lprnet", "samples/vision/lprnet"],
@@ -58,19 +70,29 @@ const EXPECTED_MODEL_PATHS = new Map([
   ["repvit", "samples/vision/repvit"],
   ["resnet", "samples/vision/resnet"],
   ["resnext", "samples/vision/resnext"],
+  ["sddf", "samples/vision/sddf"],
   ["ultralytics_yolo", "samples/vision/ultralytics_yolo"],
   ["unet", "samples/vision/unet"],
   ["vargconvnet", "samples/vision/vargconvnet"],
+  ["xfeat", "samples/vision/xfeat"],
   ["yolo26_depth", "samples/vision/yolo26_depth"],
+  ["yolo26_reid", "samples/vision/yolo26_reid"],
+  ["yolo26_semseg", "samples/vision/yolo26_semseg"],
   ["yoloe", "samples/vision/yoloe"],
   ["yolov5", "samples/vision/yolov5"],
   ["yoloworld", "samples/vision/yoloworld"]
 ]);
 const EXPECTED_WITHOUT_PUBLISHED_BENCHMARKS = new Set([
   "clip",
+  "dstereo",
   "fasterrcnn",
+  "hand_landmark",
   "osnet",
+  "sddf",
   "vargconvnet",
+  "xfeat",
+  "yolo26_reid",
+  "yolo26_semseg",
   "yoloworld"
 ]);
 /**
@@ -191,6 +213,29 @@ describe("audited benchmark coverage", () => {
     );
   });
 
+  it("publishes the five downloadable dstereo variants without X5 benchmark rows", async () => {
+    const catalog = await buildRepositoryCatalog();
+    const dstereo = catalog.models.find((model) => model.id === "dstereo");
+    expect(dstereo?.availability).toBe("download");
+    expect(dstereo?.download_scripts).toEqual(["samples/vision/dstereo/model/download.sh"]);
+    expect(dstereo?.assets).toHaveLength(5);
+    expect(dstereo?.variants).toHaveLength(5);
+    expect(dstereo?.benchmarks).toEqual([]);
+    const variants = dstereo?.variants ?? [];
+    expect(variants.filter((variant) => variant.hardware === "x5")).toHaveLength(1);
+    expect(variants.filter((variant) => variant.hardware === "s100")).toHaveLength(2);
+    expect(variants.filter((variant) => variant.hardware === "s600")).toHaveLength(2);
+    expect(variants.filter((variant) => variant.hardware === "s100p")).toEqual([]);
+    expect(variants.some((variant) => /v3\.2/i.test(`${variant.id} ${variant.name}`))).toBe(false);
+    for (const asset of dstereo?.assets ?? []) {
+      expect(asset.url).toMatch(
+        /^https:\/\/model-zoo-web\.oss-cn-beijing\.aliyuncs\.com\/rdk_(x5|s100|s600)\/dstereo\//,
+      );
+      expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/);
+    }
+    expect(dstereo?.platforms?.map((platform) => platform.platform)).toEqual(["x5", "s"]);
+  });
+
   it("keeps benchmark identifiers and semantic evidence unique", async () => {
     const catalog = await buildRepositoryCatalog();
     const records = x5Records(catalog);
@@ -269,8 +314,8 @@ describe("audited benchmark coverage", () => {
     expect(records.every((record) => record.source.path.length > 0 && record.source.section.length > 0)).toBe(true);
 
     const yoloe = platformSlice(catalog, "x5", "yoloe");
-    // The 2026-11-02 float YOLOE-11s bin joined the three earlier X5 assets.
-    expect(yoloe.entry?.assets).toHaveLength(4);
+    // Four earlier X5 assets plus six mixed INT16 classification builds.
+    expect(yoloe.entry?.assets).toHaveLength(10);
     expect(yoloe.entry?.assets.every(asset => /^[a-f0-9]{64}$/.test(asset.sha256 ?? ""))).toBe(true);
     expect(yoloe.benchmarks.flatMap(record => record.performance ?? [])).toHaveLength(12);
     expect(yoloe.benchmarks.every(record => record.performance?.every(metric => metric.concurrency === 1))).toBe(true);

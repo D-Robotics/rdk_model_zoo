@@ -1,12 +1,13 @@
 English | [简体中文](README_cn.md)
 
 # EdgeNeXt evaluation
-Use the bundled image for a single-image classification. For dataset accuracy, prepare the matching validation set and per-image ground-truth class indices, then compare those indices with the runtime’s Top-1 class IDs.
 
 <a id="dataset"></a>
-
 ## Dataset
-The single-image classification uses the bundled test image. Dataset-level accuracy uses ImageNet ILSVRC2012 validation (50,000 images, 1,000 classes). Prepare a ground-truth mapping from each image to its zero-based model class index and compare it with the runtime’s Top-1 class ID. `datasets/imagenet/imagenet_classes.names` maps output indices to display names; per-image truth comes from the dataset annotations. See [ImageNet preparation](../../../../datasets/imagenet/README.md).
+
+Use the bundled image for a single prediction. For dataset accuracy, prepare the [ImageNet ILSVRC2012 validation set](../../../../datasets/imagenet/README.md) with 50,000 images across 1,000 classes.
+
+Map each image to its zero-based class index using the annotations. The file `datasets/imagenet/imagenet_classes.names` maps these indices to display names.
 
 <a id="directory"></a>
 ## Directory structure
@@ -20,7 +21,7 @@ evaluator/
 <a id="environment"></a>
 ## Environment
 
-Run on the matching board with its `hbm_runtime` image, NumPy, OpenCV-Python, PyYAML, a prepared model artifact, and the label file. See the runtime README for installation. Record the board image and toolchain versions with dataset results.
+Prepare the [model](../model/README.md#preparation) and [Python dependencies](../runtime/python/README.md#environment) for the selected board. Run the commands from the repository root and record the board image and toolchain versions.
 
 <a id="command"></a>
 ## Command
@@ -87,7 +88,8 @@ Published performance on RDK X5 and RDK X5 Module:
 | EdgeNeXt_x_small  | 224x224 | 1000 | 2.34   | 71.75 | 66.25 | 2.88        | 9.63        | 345.73 |
 | EdgeNeXt_xx_small | 224x224 | 1000 | 1.33   | 69.50 | 64.25 | 2.47        | 7.24        | 403.49 |
 
-Description:
+### Measurement conditions
+
 1. X5: CPU 8xA55@1.8G with all cores using Performance scheduling; BPU 1xBayes-e@1G, 10TOPS INT8.
 2. Single-thread latency measures one frame on one BPU core.
 3. Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
@@ -95,6 +97,8 @@ Description:
 5. Floating-point/fixed-point accuracy: Floating-point accuracy uses the Top-1 inference accuracy Level of onnx before the model is quantized, while quantized accuracy is the accuracy Level of the actual inference of the model after quantization.
 
 <a id="boundaries"></a>
-## Dataset-level evaluation
+## Dataset evaluation and timing
 
-For dataset Top-1 accuracy, pass each validation image to the runtime entry through `--test-img`, compare the returned Top-1 class ID with that image’s ground-truth model index, and divide correct predictions by the number of labeled images evaluated. Keep the artifact, resize mode, Top-K, board image and scheduling settings fixed when comparing runs. For latency or FPS, time the inference stage on the matching board and record the thread count and operating mode alongside the result.
+1. Pass each labeled validation image via `--test-img`. Divide the number of correct Top-1 predictions by the number of labeled images evaluated.
+2. Keep the model file, resize mode, Top-K, board image and scheduling settings fixed across runs.
+3. Time the inference stage on the selected board. Record the thread count and operating mode with latency and FPS.

@@ -2,39 +2,14 @@ English | [简体中文](README_cn.md)
 
 # EfficientViT image classification
 
-EfficientViT is an image classifier with efficient attention blocks.
-
-Sources: [EfficientViT: Memory Efficient Vision Transformer with Cascaded
-Group Attention](https://arxiv.org/abs/2305.07027) · [microsoft/Cream/EfficientViT](https://github.com/microsoft/Cream/tree/main/EfficientViT)
-
-[中文说明](README_cn.md)
-
 <a id="overview"></a>
-
 ## Overview
 
-Start with `runtime/python/main.py`; `classify.py` holds the model stages and `cli.py` handles options and results.
-[runtime/python/README.md](runtime/python/README.md)
+EfficientViT (MSRA) reduces memory traffic in vision Transformers. Cascaded group attention splits channels across heads and feeds each head’s output into the next. Batch normalization allows operations to be fused for inference.
 
-### Algorithm background
+Use the Python sample to tag photos. It ranks 1,000 ImageNet classes and returns the Top-K class IDs, labels and scores.
 
-EfficientViT (MSRA) attacks the memory-bound cost of standard
-self-attention: runtime profiling shows that reshape/normalization/copy
-data movement takes a large share of Swin/DeiT latency (paper Figure 2),
-and simply thinning out MHSA layers hurts accuracy (paper Figure 3).
-EfficientViT instead uses cascaded group attention — each attention head
-receives the cascaded output of the previous heads, reducing the
-per-head attention cost while improving representation — and batch
-normalization for inference-friendly fusion
-([paper](https://arxiv.org/abs/2305.07027),
-[microsoft/Cream/EfficientViT](https://github.com/microsoft/Cream/tree/main/EfficientViT)).
-
-Model features:
-
-- **Memory-efficient attention**: reduces the data-movement overhead that limits standard transformer inference efficiency.
-- **Cascaded group attention**: improves representation capability while controlling deployment cost.
-- **Deployment-friendly normalization**: batch normalization simplifies inference-side fusion.
-- **Classification output**: Top-K class IDs and confidence scores for ImageNet-1k labels.
+[Paper](https://arxiv.org/abs/2305.07027) · [microsoft/Cream/EfficientViT](https://github.com/microsoft/Cream/tree/main/EfficientViT)
 
 ![Runtime profiling](./test_data/comparison_between_transformer_and_cnn.png)
 
@@ -75,29 +50,23 @@ efficientvit/
 <a id="support-matrix"></a>
 ## Support matrix
 
-The table lists the models published for this sample; `—` marks an
-unpublished combination.
+| Target | Python `--variant` | NV12 input |
+| --- | --- | --- |
+| `x5` | `m5` | 224×224 |
+| `x5` | `timm-m5-r224-in1k` | 224×224 |
+| `s100` / `s100p` / `s600` | `timm-m5-r224-in1k-s-int16-o1-20261103` | 224×224 |
 
-| Model | Input | X5 | S100 | S100P | S600 |
-| --- | --- | --- | --- | --- | --- |
-| EfficientViT-M5 | 224x224 | ✓ | — | — | — |
+X5 defaults to `m5`. Select an S-series variant explicitly with `--variant`.
 
-Runtime coverage: the Python CLI serves the published combination with
-`--target auto|x5` and `--variant m5`. Only the X5 archive publishes
-`EfficientViT_m5_224x224_nv12.bin`; `--target s100`, `s100p` and `s600`
-resolve no asset. The sample ships no C++ runtime.
+Use the same target and variant for [download](model/README.md#preparation) and inference.
 
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Board Python execution needs the board image's matching `hbm_runtime`,
-NumPy, and OpenCV-Python; the SDK is imported only when a model executes
-(`--help`, `--list-models`, `--dry-run` need no SDK).
-Manifest reading also needs PyYAML. On a development host, install the
-user-space dependencies from `requirements-host.txt`:
+- On the board, use the Python environment with the matching `hbm_runtime`, NumPy, OpenCV and PyYAML. Install Pillow for center-crop variants.
+- For host inspection with `--list-models` or `--dry-run`, install the dependencies from the repository root.
 
 ```bash
-# cwd: repository root — output: "host dependencies: ok"
 python3 -m venv .venv-efficientvit
 source .venv-efficientvit/bin/activate
 python3 -m pip install -r samples/vision/efficientvit/requirements-host.txt
@@ -107,53 +76,27 @@ python3 -c "import cv2, numpy, yaml; print('host dependencies: ok')"
 <a id="quickstart"></a>
 ## Quick start
 
-One complete path on an X5 board, commands run from the repository root.
-Prerequisite: the board image with `hbm_runtime` and network access to the
-manifest's model server.
+On an X5 with network access, run these commands from the repository root to classify `hook.JPEG`.
 
 ```bash
-# 1. Prepare the artifact (input: manifest row x5:efficientvit:EfficientViT_m5_224x224_nv12.bin)
-#    output: samples/vision/efficientvit/model/EfficientViT_m5_224x224_nv12.bin
-#    output: downloader exits 0 and prints the observed digest
-bash samples/vision/efficientvit/model/download.sh x5
-
-# 2. Run classification (input: the artifact above plus the bundled test image)
-#    output: Top-5 class ids, scores, labels on stdout
-#    output: exit code 0 and a printed Top-5 list
-python3 samples/vision/efficientvit/runtime/python/main.py \
-  --target x5 \
-  --asset-id x5:efficientvit:EfficientViT_m5_224x224_nv12.bin \
-  --model-path samples/vision/efficientvit/model/EfficientViT_m5_224x224_nv12.bin \
-  --test-img samples/vision/efficientvit/test_data/hook.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+bash samples/vision/efficientvit/model/download.sh x5 m5
+python3 samples/vision/efficientvit/runtime/python/main.py --target x5 --variant m5 \
+  --img-save-path efficientvit-result.jpg
 ```
-
-The default variant is `m5`. Full commands:
-[runtime/python/README.md](runtime/python/README.md).
 
 <a id="expected-results"></a>
 ## Expected results
 
-The Python run prints a stable Top-K (default 5) of class IDs, scores, and
-labels and exits 0. Pass `--img-save-path` to save a visualization; otherwise results are printed to stdout. With the bundled `hook.JPEG` the Top-5 contains
-hook-related ImageNet classes. Select a target and variant listed in the [Support matrix](#support-matrix), prepare that exact manifest artifact with the model downloader, and run the sample on the matching board.
-
-<a id="performance"></a>
-## Performance data
-
-Published performance on RDK X5 (X5 release x5-v1.1.3; Float Top-1
-on the pre-quantization ONNX, Quant Top-1 on the deployment model; the
-source table does not state the latency threading conditions):
-
-| Model | Size | Classes | Params (M) | Float Top-1 | Quant Top-1 | Latency (ms) | FPS |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| EfficientViT_m5 | 224x224 | 1000 | 12.4 | 73.75% | 72.50% | 6.34 | 174.70 |
+The command exits with code 0, prints the Top-5 class IDs, scores and labels, and saves `efficientvit-result.jpg` in the current directory. Omit `--img-save-path` for text output only.
 
 ![Inference result](./test_data/inference.png)
 
 *Reference inference result from the X5 release: the bundled
 [hook.JPEG](test_data/hook.JPEG) ranks `hook` first, followed by crane,
 chain, seashore, and dock.*
+
+<a id="performance"></a>
+See [reference results](evaluator/README.md#reference-results) for published Top-1 accuracy, latency, throughput and measurement conditions.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -166,39 +109,4 @@ chain, seashore, and dock.*
 <a id="license"></a>
 ## License
 
-Sample code follows the repository top-level LICENSE (Apache-2.0). The
-source models are the upstream MSRA EfficientViT distribution
-([microsoft/Cream](https://github.com/microsoft/Cream/tree/main/EfficientViT));
-upstream model/weights licensing is governed by that distribution.
-Published artifact use follows the applicable platform release terms.
-
-<!-- converted-batch-20261102 -->
-## Converted-only additions (2026-11-02)
-
-These independently converted timm weights have passed strict checkpoint loading,
-reparameterization and two-input PyTorch/ONNX host comparison, checker and compiler.
-Board smoke, accuracy, Runtime 1/2 and C++ 1/2 are **not-run**; historical metrics
-and screenshots do not describe these artifacts. Existing defaults are retained.
-Pillow is needed for the explicit bicubic shorter-edge 256 / rounded center crop
-224 profile. Normalization is fused in Mapper from the actual checkpoint config;
-output is float32 1,000-class logits followed by native softmax.
-
-| Variant | Artifact | Checkpoint revision | Board |
-|---|---|---|---|
-| `timm-m5-r224-in1k` | `efficientvit_m5_r224_in1k_bayese_224x224_nv12.bin` | [`e45d80f65cd8`](https://huggingface.co/timm/efficientvit_m5.r224_in1k/blob/e45d80f65cd8ef0964ab526dd4f8025abbff4e19/README.md) | not-run |
-
-```bash
-python3 samples/vision/efficientvit/model/download.py --target x5 --variant timm-m5-r224-in1k
-python3 samples/vision/efficientvit/runtime/python/main.py --target x5 --variant timm-m5-r224-in1k --dry-run
-```
-
-Exact model URLs/SHA-256/size are in `docs/release/x5/models.yaml`; source and host
-receipts are in `conversion/converted.json`. Each weight retains its own model
-license in its public release manifest. No board result is implied by download.
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.
+The sample code uses the repository’s [Apache-2.0 license](../../../LICENSE). Models and weights follow the terms of their upstream projects and [individual checkpoints](conversion/README.md#source-model).

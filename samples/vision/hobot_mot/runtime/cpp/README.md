@@ -1,7 +1,9 @@
 English | [简体中文](README_cn.md)
 
+# HobotMot C++ Runtime
+
 <a id="overview"></a>
-## C++ runtime
+## Overview
 
 Track detection sequences with `HobotMotTracker`, or read a JSONL file with `hobot_mot_replay`.
 The build also produces `libhobot_mot_capi.so` for the Python runtime.

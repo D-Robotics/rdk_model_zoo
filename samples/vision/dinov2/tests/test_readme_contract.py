@@ -94,7 +94,7 @@ class ReadmeTests(unittest.TestCase):
 
     def test_migration_comparison_fixture_parity_with_host_runtime_fixtures(self):
         """Test-only source-parity check, not documented usage: execute the
-        legacy/unified comparison recipe preserved verbatim in
+        legacy/unified comparison recipe in
         tests/fixtures/migration_comparison.py (the heredoc the customer-facing
         evaluator rewrite removed) under fake SDK modules and a temporary
         repository."""

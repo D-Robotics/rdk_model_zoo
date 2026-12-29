@@ -45,7 +45,7 @@ Success means `samples/vision/lprnet/model/lpr.bin` exists and the script prints
 <a id="local-paths"></a>
 ## Local paths
 
-The default runtime path is `samples/vision/lprnet/model/lpr.bin`. An external path is allowed only with the exact `--asset-id x5:lprnet:lpr.bin`; this preserves identity even though the publisher checksum is unknown.
+X5 defaults to `samples/vision/lprnet/model/lpr.bin`. When specifying an external path, include its exact asset ID, for example `--asset-id x5:lprnet:lpr.bin`.
 
 <a id="formats-checksums"></a>
 ## Format and checksums
@@ -62,4 +62,4 @@ python3 -m samples.vision.lprnet.model.prepare_input --image /path/to/plate.jpg 
 python3 -m samples.vision.lprnet.runtime.python.main --target x5 --asset-id x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin --test-bin /path/to/plate.dat
 ```
 
-This model's board smoke, accuracy, Runtime1/2 and C++1/2 results are `not-run`.
+The published latency figures for `lpr.bin` apply only to the original X5 model.

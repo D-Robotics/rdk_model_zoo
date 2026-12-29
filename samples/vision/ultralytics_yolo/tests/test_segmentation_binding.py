@@ -95,21 +95,41 @@ class SegmentationBinding(unittest.TestCase):
         for a, b in zip(actual[3], expected[3]):
             np.testing.assert_array_equal(a, b)
 
-    def test_float_forward_preserves_outputs_both_proto_layouts(self):
+    def test_float_infer_preserves_outputs_both_proto_layouts(self):
         for target in ("x5", "s100", "s600"):
             for chw in (False, True):
                 with self.subTest(target=target, chw=chw):
                     task, raw, _ = fixture(chw=chw, target=target)
                     reference, _, _ = fixture(chw=chw, quantized=False, target=target)
-                    outputs = task.forward({})
+                    outputs = task.infer({})
                     for name, array in raw.items():
                         self.assertIs(outputs[name], array)
                         self.assertEqual(array.dtype, np.float32)
-                    actual = task.post_process(outputs, 64, 64)
+                    actual = task.postprocess(outputs, 64, 64)
                     self.assertEqual(len(actual[0]), 1)
                     self.assert_result_equal(
-                        actual, reference.post_process(reference.forward({}), 64, 64)
+                        actual, reference.postprocess(reference.infer({}), 64, 64)
                     )
+
+    def test_equal_scores_keep_first_mask_like_opencv(self):
+        task, raw, _ = fixture(quantized=False)
+        raw["protos"].fill(1)
+        raw["cls_8"].fill(-20)
+        raw["cls_8"][0, 3, 3:5, 0] = 8
+        raw["box_8"].fill(-20)
+        # Adjacent cells decode to the same box with opposite mask logits.
+        raw["box_8"][0, 3, 3, [2, 18, 34, 50]] = 20
+        raw["box_8"][0, 3, 4, [3, 18, 33, 50]] = 20
+        raw["mces_8"][0, 3, 3, :] = 1
+        raw["mces_8"][0, 3, 4, :] = -1
+        result = task.postprocess(task.infer({}), 64, 64)
+        self.assertEqual(len(result[3]), 1)
+        self.assertTrue(result[3][0].all())
+        # A strictly higher score must still override the earlier candidate.
+        raw["cls_8"][0, 3, 4, 0] = 9
+        result = task.postprocess(task.infer({}), 64, 64)
+        self.assertEqual(len(result[3]), 1)
+        self.assertFalse(result[3][0].any())
 
     def test_border_masks_follow_interpolated_probability_decode(self):
         # Masks are thresholded after the probabilities are resized and cropped
@@ -121,7 +141,7 @@ class SegmentationBinding(unittest.TestCase):
         raw["cls_8"][0, 0, 0, 0] = 8
         raw["box_8"].fill(-20)
         raw["box_8"][..., [4, 20, 36, 52]] = 20
-        actual = task.post_process(task.forward({}), 64, 64)
+        actual = task.postprocess(task.infer({}), 64, 64)
         np.testing.assert_array_equal(actual[0][0], [0, 0, 36, 36])
         self.assertEqual(actual[3][0].dtype, np.bool_)
         self.assertEqual(actual[3][0].shape, (36, 36))
@@ -131,8 +151,8 @@ class SegmentationBinding(unittest.TestCase):
         # zero while preserving the x extent ((0, 32), not a collapsed (0, 0)).
         raw["box_8"].fill(-20)
         raw["box_8"][..., [0, 16, 36, 49]] = 20
-        prepared = task.pre_process(np.zeros((8, 64, 3), np.uint8))
-        result = task.post_process(task.forward(prepared), transform=prepared.transform)
+        prepared = task.preprocess(np.zeros((8, 64, 3), np.uint8))
+        result = task.postprocess(task.infer(prepared), transform=prepared.transform)
         self.assertEqual(result[0][0, 1], result[0][0, 3])
         self.assertGreater(result[0][0, 2], result[0][0, 0])
         self.assertEqual(result[3][0].shape, (0, 32))
@@ -140,21 +160,21 @@ class SegmentationBinding(unittest.TestCase):
         # padding, degenerates in x only and the ROI is (32, 0).
         raw["box_8"].fill(-20)
         raw["box_8"][..., [0, 16, 32, 52]] = 20
-        prepared = task.pre_process(np.zeros((64, 8, 3), np.uint8))
-        result = task.post_process(task.forward(prepared), transform=prepared.transform)
+        prepared = task.preprocess(np.zeros((64, 8, 3), np.uint8))
+        result = task.postprocess(task.infer(prepared), transform=prepared.transform)
         self.assertEqual(result[0][0, 0], result[0][0, 2])
         self.assertGreater(result[0][0, 3], result[0][0, 1])
         self.assertEqual(result[3][0].shape, (32, 0))
 
     def test_empty_and_owned_results(self):
         task, raw, _ = fixture()
-        result = task.post_process(task.forward({}), 64, 64)
+        result = task.postprocess(task.infer({}), 64, 64)
         saved = [array.copy() for array in (*result[:3], *result[3])]
         for array in raw.values():
             array.fill(-24)
         for actual, expected in zip((*result[:3], *result[3]), saved):
             np.testing.assert_array_equal(actual, expected)
-        empty = task.post_process(task.forward({}), 64, 64)
+        empty = task.postprocess(task.infer({}), 64, 64)
         self.assertEqual(empty[0].shape, (0, 4))
         self.assertEqual(empty[0].dtype, np.float32)
         self.assertEqual(empty[1].shape, (0,))
@@ -166,21 +186,21 @@ class SegmentationBinding(unittest.TestCase):
         for resize in (0, 1):
             task.cfg.resize_type = resize
             a, b = np.zeros((31, 73, 3), np.uint8), np.zeros((67, 23, 3), np.uint8)
-            pa, pb = task.pre_process(a), task.pre_process(b)
+            pa, pb = task.preprocess(a), task.preprocess(b)
             self.assertEqual(pa.transform.original_size, (31, 73))
             self.assertEqual(pb.transform.original_size, (67, 23))
             self.assert_result_equal(
-                task.post_process(task.forward(pa), transform=pa.transform),
+                task.postprocess(task.infer(pa), transform=pa.transform),
                 task.predict(a),
             )
             self.assert_result_equal(
-                task.post_process(task.forward(pb), transform=pb.transform),
+                task.postprocess(task.infer(pb), transform=pb.transform),
                 task.predict(b),
             )
             with self.assertRaises(ValueError):
-                task.post_process(task.forward({}))
+                task.postprocess(task.infer({}))
             with self.assertRaises(ValueError):
-                task.post_process(task.forward({}), 999, 999, transform=pa.transform)
+                task.postprocess(task.infer({}), 999, 999, transform=pa.transform)
 
     def test_metadata_failures_are_rejected_before_execution(self):
         task, _, _ = fixture()
@@ -195,7 +215,7 @@ class SegmentationBinding(unittest.TestCase):
                 bind_model(binding.selection, replace(metadata, **changes))
         other, _, _ = fixture()
         with self.assertRaisesRegex(ValueError, "different"):
-            task.post_process(other.forward({}), 64, 64)
+            task.postprocess(other.infer({}), 64, 64)
 
     def test_ambiguous_roles_require_reviewed_names(self):
         task, _, _ = fixture(quantized=False)
@@ -218,13 +238,13 @@ class SegmentationBinding(unittest.TestCase):
     def test_bad_semantic_input_and_thresholds_fail_explicitly(self):
         task, raw, _ = fixture()
         with self.assertRaises(ValueError):
-            task.post_process({n:a.astype(np.int8) for n,a in raw.items()}, 64, 64)
+            task.postprocess({n:a.astype(np.int8) for n,a in raw.items()}, 64, 64)
         for value in (0, 1, float("nan"), float("inf")):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                task.post_process(task.forward({}), 64, 64, score_thres=value)
+                task.postprocess(task.infer({}), 64, 64, score_thres=value)
         for image in (np.zeros((0, 2, 3), np.uint8), np.zeros((2, 2, 3), np.float32)):
             with self.assertRaises(ValueError):
-                task.pre_process(image)
+                task.preprocess(image)
 
 
 if __name__ == "__main__":

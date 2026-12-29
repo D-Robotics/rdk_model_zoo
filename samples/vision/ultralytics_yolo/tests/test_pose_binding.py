@@ -87,21 +87,21 @@ class PoseBinding(unittest.TestCase):
         for left, right in zip(a, b):
             np.testing.assert_allclose(left, right, rtol=1e-6, atol=1e-5)
 
-    def test_float_forward_and_reference_decode(self):
+    def test_float_infer_and_reference_decode(self):
         for target in ("x5", "s100", "s600"):
             with self.subTest(target=target):
                 task, physical, _ = fixture(target=target)
                 reference, _, _ = fixture(target=target, quantized=False)
                 with patch.object(task.model, "run", wraps=task.model.run) as run:
-                    raw = task.forward({})
+                    raw = task.infer({})
                 self.assertEqual(run.call_count, 1)
                 for name, array in physical.items():
                     self.assertIs(raw[name], array)
-                result = task.post_process(raw, 64, 64)
+                result = task.postprocess(raw, 64, 64)
                 self.assertEqual(result[3].shape, (1, 17, 2))
                 self.assertEqual(result[4].shape, (1, 17, 1))
                 self.assert_result_equal(
-                    result, reference.post_process(reference.forward({}), 64, 64)
+                    result, reference.postprocess(reference.infer({}), 64, 64)
                 )
 
     def test_visibility_is_once_activated(self):
@@ -109,7 +109,7 @@ class PoseBinding(unittest.TestCase):
         raw["kpts_8"][0, 3, 3, 2::3] = np.array([-1000, 0, 1000] + [2] * 14, np.float32)
         with warnings.catch_warnings():
             warnings.simplefilter("error", RuntimeWarning)
-            result = task.post_process(task.forward({}), 64, 64)
+            result = task.postprocess(task.infer({}), 64, 64)
         np.testing.assert_array_equal(result[4][0, :3, 0], [0, 0.5, 1])
 
     def test_actual_integer_geometry_and_interleaved_context(self):
@@ -119,9 +119,9 @@ class PoseBinding(unittest.TestCase):
         for resize in (0, 1):
             task.cfg.resize_type = resize
             image = np.zeros((31, 73, 3), np.uint8)
-            pa = task.pre_process(image)
-            pb = task.pre_process(np.zeros((67, 23, 3), np.uint8))
-            result = task.post_process(task.forward(pa.tensors), transform=pa.transform)
+            pa = task.preprocess(image)
+            pb = task.preprocess(np.zeros((67, 23, 3), np.uint8))
+            result = task.postprocess(task.infer(pa.tensors), transform=pa.transform)
             transform = pa.transform
             expected = np.array(
                 [
@@ -136,12 +136,12 @@ class PoseBinding(unittest.TestCase):
             self.assert_result_equal(result, task.predict(image))
             self.assertEqual(pb.transform.original_size, (67, 23))
             self.assert_result_equal(
-                task.post_process(task.forward(pa), 73, 31), result
+                task.postprocess(task.infer(pa), 73, 31), result
             )
             with self.assertRaises(ValueError):
-                task.post_process(task.forward({}))
+                task.postprocess(task.infer({}))
             with self.assertRaises(ValueError):
-                task.post_process(task.forward({}), 99, 99, transform=pa.transform)
+                task.postprocess(task.infer({}), 99, 99, transform=pa.transform)
 
     def test_nms_keeps_each_skeleton_with_its_detection(self):
         task, raw, _ = fixture(quantized=False)
@@ -153,7 +153,7 @@ class PoseBinding(unittest.TestCase):
         ] = 6  # Overlapping neighbour should be suppressed at low IoU threshold.
         raw["kpts_8"][0, 3, 3, 2::3] = 3
         raw["kpts_8"][0, 3, 4, 2::3] = -3
-        result = task.post_process(task.forward({}), 64, 64, nms_thres=0.01)
+        result = task.postprocess(task.infer({}), 64, 64, nms_thres=0.01)
         self.assertEqual(len(result[0]), 1)
         np.testing.assert_array_equal(
             result[4], np.full((1, 17, 1), 1 / (1 + np.exp(-3)), np.float32)
@@ -161,13 +161,13 @@ class PoseBinding(unittest.TestCase):
 
     def test_empty_owned_results_and_strict_metadata(self):
         task, raw, _ = fixture()
-        result = task.post_process(task.forward({}), 64, 64)
+        result = task.postprocess(task.infer({}), 64, 64)
         saved = [a.copy() for a in result]
         for a in raw.values():
             a.fill(-24)
         for a, b in zip(result, saved):
             np.testing.assert_array_equal(a, b)
-        empty = task.post_process(task.forward({}), 64, 64)
+        empty = task.postprocess(task.infer({}), 64, 64)
         self.assertEqual(
             [a.shape for a in empty], [(0, 4), (0,), (0,), (0, 17, 2), (0, 17, 1)]
         )
@@ -190,16 +190,16 @@ class PoseBinding(unittest.TestCase):
                 )
         other, _, _ = fixture()
         with self.assertRaises(ValueError):
-            task.post_process(other.forward({}), 64, 64)
+            task.postprocess(other.infer({}), 64, 64)
         with self.assertRaises(ValueError):
-            task.post_process({n: a.astype(np.int8) for n, a in raw.items()}, 64, 64)
+            task.postprocess({n: a.astype(np.int8) for n, a in raw.items()}, 64, 64)
         with self.assertRaises(ValueError):
             DFLPoseContract(nkpt=16)
         with self.assertRaises(ValueError):
-            task.pre_process(np.zeros((0, 1, 3), np.uint8))
+            task.preprocess(np.zeros((0, 1, 3), np.uint8))
         for threshold in (float("nan"), 0, 1):
             with self.assertRaises(ValueError):
-                task.post_process(task.forward({}), 64, 64, score_thres=threshold)
+                task.postprocess(task.infer({}), 64, 64, score_thres=threshold)
 
 
 if __name__ == "__main__":

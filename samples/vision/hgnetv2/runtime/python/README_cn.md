@@ -26,39 +26,40 @@ python/
 <a id="environment"></a>
 ## 环境
 
-X5 需要匹配的 `hbm_runtime`、NumPy、OpenCV 与 PyYAML。主机导入/help/list/dry-run 无需板端 SDK。主机 Python 依赖见 `samples/vision/hgnetv2/requirements-host.txt`。
+在 X5、S100、S100P 或 S600 上使用系统 Python 3、板端镜像自带的 `hbm_runtime`、NumPy、OpenCV 和 PyYAML。`timm-` 规格还需安装 Pillow。
 
-[环境要求](../../README_cn.md#prerequisites)。使用包含匹配 `hbm_runtime` 的板端镜像。
+在主机的虚拟环境中，从仓库根目录安装依赖。查看帮助、列出模型和预览配置均无需板端 SDK。
+
+```bash
+python3 -m pip install -r samples/vision/hgnetv2/requirements-host.txt
+```
 
 <a id="usage"></a>
-## 用法
+## 使用方法
 
-所有命令 cwd 为仓库根。主机可执行：
+在仓库根目录执行。以下命令列出模型标识并预览所选配置，无需下载模型。
 
 ```bash
 python3 samples/vision/hgnetv2/runtime/python/main.py --list-models
 python3 samples/vision/hgnetv2/runtime/python/main.py --dry-run --target x5
 ```
 
-预期：5 个引用或默认 `b0` 契约，退出码 0。准备好的 X5 上执行：
+在 X5 上下载默认模型 `b0`，对 `sandbar.JPEG` 进行分类。
 
 ```bash
-# cwd: repository root
 bash samples/vision/hgnetv2/model/download.sh x5 b0
-python3 samples/vision/hgnetv2/runtime/python/main.py \
-  --target x5 --variant b0 \
-  --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
-```
-
-`run.sh` 原样转发运行参数；下载是单独动作。
-
-模型准备好后，X5 上也可直接运行默认入口：
-
-```bash
-# cwd: repository root
 python3 samples/vision/hgnetv2/runtime/python/main.py
 ```
+
+在 S100 上指定模型规格并保存标注图。使用 S100P 或 S600 时，同时修改两条命令的目标板卡。
+
+```bash
+python3 samples/vision/hgnetv2/model/download.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103
+python3 samples/vision/hgnetv2/runtime/python/main.py --target s100 --variant timm-b0-ssld-stage2-ft-in1k-s-int16-o1-20261103 \
+  --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG --img-save-path hgnetv2-result.jpg
+```
+
+`run.sh` 会把参数转交给 `main.py`。运行成功时默认打印前五项预测，退出码为 0。
 
 <a id="parameters"></a>
 ## 参数
@@ -67,13 +68,13 @@ python3 samples/vision/hgnetv2/runtime/python/main.py
 | --- | --- | --- | --- |
 | `--target` | choice | auto | auto/x5/s100/s100p/s600；必须匹配实际板卡，发布支持范围见根支持矩阵 |
 | `--asset-id` | string | null | 精确的发布清单制品引用 |
-| `--variant` | choice | null | b0/b1/b2/b3/b4；省略时选择 b0 |
-| `--model-path` | string | null | 已有模型路径，需配合 asset-id；省略时由清单解析 |
+| `--variant` | choice | null | X5 默认使用 `b0`。S 系列请从 `--list-models` 选择完整规格名。 |
+| `--model-path` | string | null | 本地 `.bin` 或 `.hbm` 路径，须同时指定对应的 `--asset-id`。省略时使用默认下载路径。 |
 | `--test-img` | string | samples/vision/hgnetv2/test_data/sandbar.JPEG | BGR 图像路径 |
 | `--label-file` | string | datasets/imagenet/imagenet_classes.names | ImageNet 标签，每行一项 |
 | `--top-k` | int | 5 | 输出结果数 |
 | `--topk` | int | 5 | top-k 的别名 |
-| `--resize-type` | int | null | 0 直接缩放，1 线性 letterbox；省略时默认 1 |
+| `--resize-type` | int | null | `0` 直接拉伸，`1` 等比缩放后填充。省略时按模型规格自动选择预处理方式。 |
 | `--priority` | int | 0 | 运行调度优先级 0–255 |
 | `--bpu-cores` | int list | [0] | 运行使用的 BPU 核编号 |
 | `--img-save-path` | string | null | 可选标注输出路径 |
@@ -83,13 +84,14 @@ python3 samples/vision/hgnetv2/runtime/python/main.py
 <a id="results"></a>
 ## 结果
 
-打印 Top-K 类别 ID/分数/标签；`ClassificationResult` 包含 int64 ID、float32 分数和标签 tuple。未指定 `--img-save-path` 不写文件。源声明为 logits 加 softmax，实际板端 元数据 待复验。完全平局使用 ID 升序，可能不同于旧 NumPy 的平局排序。
+终端按分数从高到低打印类别 ID、标签和 softmax 分数。同分时 ID 较小的类别排在前面。指定 `--img-save-path` 才会保存标注图。
+
+`ClassificationResult` 包含 `class_ids`（int64）、`scores`（float32）和 `labels`（字符串元组），各有 K 项。
 
 <a id="integration-example"></a>
 ## 集成示例
 
-cwd：仓库根目录。构造分类器前，先用下载器准备制品。本例省略可选标签，
-因此标签值为类别 ID 字符串。
+按[模型准备](../../model/README_cn.md#preparation)下载 X5 默认模型，在 X5 的仓库根目录运行。示例未传入类别名列表，`labels` 返回类别 ID 字符串。
 
 ```python
 from samples.vision.hgnetv2.runtime.python.classify import HGNetV2Classifier
@@ -102,33 +104,40 @@ model = HGNetV2Classifier(
     input_size=(contract.input_height, contract.input_width),
     class_count=contract.class_count, top_k=5,
     resize_type=contract.resize_type,
+    resize_shorter=contract.resize_shorter,
     resize_interpolation=contract.resize_interpolation,
     score_policy=contract.output_score_policy,
     output_transform=contract.output_transform,
 )
-result = model.predict("samples/vision/hgnetv2/test_data/sandbar.JPEG")
+source = "samples/vision/hgnetv2/test_data/sandbar.JPEG"
+result = model.predict(source)
 print(result.class_ids, result.scores, result.labels)
 ```
 
-`predict` 接受本地图像路径或 BGR `uint8` 数组，不会原地修改数组。
+如需查看中间张量，将上面的 `predict` 调用替换为以下三步。
+
+```python
+prepared = model.preprocess(source)
+outputs = model.infer(prepared)
+result = model.postprocess(outputs)
+```
 
 <a id="stage-io"></a>
 ## 阶段输入输出
 
 | 阶段 | 输入 | 输出 |
 | --- | --- | --- |
-| preprocess（pre_process） | 图像路径或 BGR uint8 H×W×3 | PreparedInput：命名的扁平 NV12 uint8 张量（75264 字节）及不可变缩放上下文 |
-| infer（forward） | PreparedInput | 原样返回 runner 原始输出，不做 softmax 或排序 |
-| postprocess（post_process） | squeeze 后为 (1000,) 的 F32 分数 | softmax 与稳定 Top-K ClassificationResult |
-| predict | 图像路径或 BGR 图像 | 串联上述三个阶段 |
+| `preprocess` | 图像路径或 BGR `uint8` 数组 `(H,W,3)` | `PreparedInput`，包含 NV12 张量和缩放参数 |
+| `infer` | `PreparedInput` 或其张量字典 | 按输出名索引的原始 float32 分数，去除单维度后形状为 `(1000,)` |
+| `postprocess` | 原始输出字典 | 包含前 K 个 softmax 分数的 `ClassificationResult` |
 
-默认前处理为线性 letterbox，填充值 BGR 127。分类后处理不消费几何上下文。runner 负责 SDK 加载、调度、元数据 检查；文件/标签读取与绘图留在 CLI 层（`cli.py`）。
+- X5 使用一个 75,264 字节的打包 `uint8` 张量。S 系列分别使用 Y `(1,224,224,1)` 和 UV `(1,112,112,2)`。
+- 不带 `timm-` 前缀的 X5 规格默认用线性插值等比缩放，空白区域各通道填充 127。
+- `timm-` 规格请省略 `--resize-type`，程序自动选择模式 2。Pillow 先用双三次插值将短边缩放到 256 像素，再将中心裁剪的起点四舍五入，裁出 224×224 图像。
 
 <a id="troubleshooting"></a>
-## 排障
+## 故障排查
 
-缺模型：先显式准备。`model_path requires --asset-id`：补全精确引用。未知板卡或目标不匹配：主机用 `--dry-run --target x5`，真实推理只在匹配 X5 上执行。S 选择失败：没有发布制品。张量不匹配：核对制品引用、目标与张量 元数据 是否符合样例契约。
-
-<!-- converted-batch-20261102 -->
-`conversion/converted.json` 中的新增规格使用模式 2：Pillow bicubic 短边 256、四舍五入居中裁剪 224。板端结果为 not-run；外部模型路径须配合精确 asset id 使用。
-<!-- /converted-batch-20261102 -->
+- 找不到模型时，用 `--dry-run` 查看路径，再[下载对应文件](../../model/README_cn.md#preparation)。
+- 使用 `--model-path` 时，从 `--list-models` 复制完整的 `--asset-id`。
+- 板卡或张量不匹配时，对照[支持矩阵](../../README_cn.md#support-matrix)核对目标、文件格式和 NV12 布局。

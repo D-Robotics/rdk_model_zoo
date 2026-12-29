@@ -35,13 +35,15 @@ transforms](#export) for why.
 - Code: `github.com/HumanAIGC/lite-avatar`, branch `main` @
   `5b7ec850945e03d56fb290b05fb68440c359fa86`
   (MIT — the complete upstream license text ships as
-  [`LICENSE-LiteAvatar`](../LICENSE-LiteAvatar)). The upstream checkout provides
-  `lite_avatar.py`, `audio2mouth_cpu.py`,
-  `extract_paraformer_feature.py`, the vendored `funasr_local/` FunASR frontend
-  (MIT, see `LICENSE-FunASR`), `data/sample_data.zip` (sha256
-  `d1c77b2df48b7fd7f19e6eef52bc5107e3131dd9777162faf2576f9451f69d7b`) and
+  [`LICENSE-LiteAvatar`](../LICENSE-LiteAvatar)).
+- The upstream checkout provides `lite_avatar.py`, `audio2mouth_cpu.py`,
+  `extract_paraformer_feature.py` and the vendored `funasr_local/` FunASR frontend
+  (MIT, see `LICENSE-FunASR`).
+- The upstream archive `data/sample_data.zip` has SHA-256
+  `d1c77b2df48b7fd7f19e6eef52bc5107e3131dd9777162faf2576f9451f69d7b`.
+- The upstream checkout includes
   `weights/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-pytorch/`
-  with `am.mvn` and the `example/asr_example.wav` (Apache-2.0 via the
+  with `am.mvn` and `example/asr_example.wav` (Apache-2.0 via the
   ModelScope paraformer package).
 - Weights: `download_model.sh` in the upstream repo fetches `model_1.onnx`
   (audio2mouth) and `model.pb` (paraformer) from the upstream ModelScope
@@ -181,20 +183,21 @@ python conversion/scripts/decompose_inorm.py --verify
 #    -> conversion/net_decode_deconv_inorm.onnx (cosine 1.000, max|diff| ~1e-6)
 ```
 
-Why step 5 exists (root cause recorded in the config header): `hb_compile`
-decomposes InstanceNormalization *during* its optimize pass and quantizes the
-resulting variance path INT16 on the BPU; a `run_on_cpu` flag on the composite
-node does not survive that decomposition. Pre-decomposing into plain named ops
-lets the config's
-`run_on_cpu` list keep all 21 norm nodes (mean/centered/sq/var/vareps/invstd/
-apply per decoder block) out of BPU INT16 — the node report shows the
-`Pow` variance ops executing FP32 on the CPU; the other listed nodes'
-placement is compiler-mixed (some fused, some FP32-on-BPU — on S600 the
-`Sub` ops compile to BPU FP32). `Pow(x,-0.5)` replaces `Reciprocal(Sqrt())`
-to avoid a HzRsqrt fuse without a CPU implementation. The convolution body
-stays integer-quantized on the BPU — si16 for the major convs, with a couple
-of pointwise convs whose compiled precision varies by march (si32 on
-S100/S100P, FP32-on-BPU on S600).
+Step 5 decomposes InstanceNormalization before compilation. As the config
+header explains, `hb_compile` otherwise splits the composite node during
+optimization, discards its `run_on_cpu` flag and quantizes the variance
+path to INT16 on the BPU.
+
+- Naming the operations first lets `run_on_cpu` keep all 21 normalization
+  nodes in FP32. Each decoder block has mean, centered, sq, var, vareps,
+  invstd and apply nodes.
+- The compiler report places the `Pow` variance operations on the CPU in
+  FP32. It fuses some other nodes and runs others in FP32 on the BPU,
+  including `Sub` on S600.
+- `Pow(x,-0.5)` replaces `Reciprocal(Sqrt())` to avoid a fused HzRsqrt
+  operation that lacks a CPU implementation.
+- The main convolutions run in si16 on the BPU. A few pointwise convolutions
+  use si32 on S100/S100P and FP32 on the S600 BPU.
 
 <a id="calibration"></a>
 ## Calibration data
@@ -286,16 +289,18 @@ Multi-input gotchas recorded in the configs: semicolon-separated `input_name`
 <a id="validation"></a>
 ## Validation
 
-Cosine (quantized ONNX vs FP32 ONNX; gate 0.95 on the primary outputs —
-the ones the runtime consumes — declared with `--stage` per the sample's
-four-stage contracts, or `--primary` explicitly for other graphs;
-auxiliary outputs such as audio2mouth's `feat` are measured and reported
-with full statistics, never gated). Run it **inside the OE 3.7 toolchain
-container** — the quantized graph needs the horizon custom-op runtime only
-that environment provides. `--n` is mandatory and must not exceed the
-available samples (reference calibration datasets: audio_encoder 3,
-audio2mouth 17, facegen_encode 30, facegen_decoder 30 — the examples use
-those counts; a regenerated dataset may hold a different count):
+Compare quantized ONNX and FP32 ONNX outputs by cosine similarity **inside
+the OE 3.7 toolchain container**. The quantized graph needs the Horizon
+custom operators provided by that environment.
+
+- Apply the 0.95 threshold to the primary outputs consumed by the runtime.
+  Select one of the four stages with `--stage` or name the primary outputs
+  of another graph with `--primary`.
+- The script reports full statistics for auxiliary outputs such as
+  audio2mouth's `feat` and excludes them from the pass/fail decision.
+- Set `--n` to at most the number of available samples. The examples use
+  the reference counts (audio_encoder 3, audio2mouth 17, facegen_encode 30,
+  facegen_decoder 30). Adjust this required argument for regenerated data.
 
 ```bash
 python conversion/scripts/cosine_eval_ptq.py \

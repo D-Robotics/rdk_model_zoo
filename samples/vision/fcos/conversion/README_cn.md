@@ -28,7 +28,9 @@ conversion/
 | x5 / B2 768 | bayes-e | 源未记录 | 源无 YAML |
 | x5 / B3 896 | bayes-e | 源未记录 | 源无 YAML |
 
-下面三张 `hb_perf` 图展示各发布变体的部署数据流。每张图记录一个已发布变体的部署数据流：packed NV12 输入先经 BPU `NV12TOYUV444` 节点转成 `YUV444, NHWC, INT8`，再以 `torch-jit-export_subgraph_0` 在 BPU 上执行，输出 15 个 INT32 张量——5 个 stride 层级 × 3 个分支（80 通道分类分数、4 通道框回归、1 通道 center-ness）。这就是源输出协议：5 路分类、5 路框回归、5 路 center-ness 输出；Python 运行时会先按固定张量形状重排这些输出，再执行解码，解码语义见 [runtime 说明](../runtime/python/README_cn.md)。
+下方三张 `hb_perf` 图分别展示三个发布变体的部署数据流。BPU 的 `NV12TOYUV444` 节点将 packed NV12 输入转换为 `YUV444, NHWC, INT8`，再由 BPU 执行 `torch-jit-export_subgraph_0`。
+
+五个 stride 层级各输出三个 INT32 张量，分别是 80 通道分类分数、4 通道框回归和 1 通道中心度。Python 运行时按固定形状重排这 15 个张量，再按[运行时说明](../runtime/python/README_cn.md)解码。
 
 参考图（逐字源快照，非本 checkout 产物）：
 

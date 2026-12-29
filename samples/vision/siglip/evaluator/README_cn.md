@@ -7,7 +7,9 @@
 <a id="dataset"></a>
 ## 数据集
 
-`evaluate.py` 直接使用仓库自带图片：anchor 与 negative 为 `samples/vision/dinov2/test_data/dog.jpg` 和 `bus.jpg`，positive 为 `samples/vision/mobile_sam/test_data/dogs.jpg`，无需下载数据集。下方参考表由发布方在 ImageNet-1k validation（50,000 张）上测零样本分类、在 COCO2014 validation（5,000 张）上测 patch 特征一致性；源侧评估实现未发布，因此这些表是参考条件，不是本地可复现的基准。
+`evaluate.py` 直接使用仓库自带图片：anchor 与 negative 为 `samples/vision/dinov2/test_data/dog.jpg` 和 `bus.jpg`，positive 为 `samples/vision/mobile_sam/test_data/dogs.jpg`，无需下载数据集。
+
+下方参考表由发布方在 ImageNet-1k validation（50,000 张）上测零样本分类、在 COCO2014 validation（5,000 张）上测 patch 特征一致性；源侧评估实现未发布，因此这些表是参考条件，不是本地可复现的基准。
 
 <a id="directory"></a>
 ## 目录结构
@@ -43,7 +45,10 @@ python3 samples/vision/siglip/evaluator/evaluate.py \
   --output-dir outputs/siglip-relations
 ```
 
-`pooler_output` 要求：重复输入 cosine ≥ 0.99999，轻度变换 cosine ≥ 0.95，正例 cosine 减负例 cosine > 0.05。`last_hidden_state` 保留 token 位置，要求展平后的重复输入 cosine ≥ 0.99999，轻度变换 cosine ≥ 0.95，轻度变换 cosine 减无关图片 cosine > 0.05。其 token 均值图像排序作为诊断数据保存。轻度变换为 `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`。`result.json` 记录阈值、逐角色检查、元数据与输入/模型哈希；逐角色 `.npz` 保存基准、重复、变换、正例和负例特征。所有角色通过时返回 0；关系检查失败或模型/数值错误时记录结果并返回 1。
+轻度变换使用 `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`。两个子模型的重复输入余弦相似度均须 ≥ 0.99999，轻度变换后的相似度均须 ≥ 0.95。
+
+- `pooler_output` 的正例相似度减去负例相似度须 > 0.05。
+- `last_hidden_state` 按 token 顺序展平后计算相似度。轻度变换相似度减去无关图片相似度须 > 0.05。评估器另存 token 均值的图像排序，供排查问题。
 
 运行时 CLI 也提供单个嵌入特征（见 [runtime/python](../runtime/python/README_cn.md)）。同板对照可在相同图片和 HBM 上重复运行运行时 CLI，并比较两次的 JSON 输出与保存的嵌入特征。
 
@@ -93,7 +98,11 @@ python3 samples/vision/siglip/evaluator/evaluate.py \
 <a id="outputs"></a>
 ## 输出
 
-评估结果写入命令中的 `--output-dir`：`result.json`（schema `rdk-model-zoo/embedding-relations/v1`）记录目标板卡、asset ID、模型/输入 SHA-256、轻度变换定义、各 role 的元数据、判定标准、cosine 数值与逐项检查；同目录下 `pooler_output.npz` 与 `last_hidden_state.npz` 分别保存该 role 的五个特征数组（`anchor`、`repeat`、`mild`、`positive`、`negative`），JSON 中另有 `feature_shape`/`feature_dtype`。全部 role 通过返回 0；关系不成立或模型/数值错误记录后返回 1。
+评估结果写入命令中的 `--output-dir`：`result.json`（schema `rdk-model-zoo/embedding-relations/v1`）记录目标板卡、asset ID、模型/输入 SHA-256、轻度变换定义、各 role 的元数据、判定标准、cosine 数值与逐项检查。
+
+同目录下 `pooler_output.npz` 与 `last_hidden_state.npz` 分别保存该 role 的五个特征数组（`anchor`、`repeat`、`mild`、`positive`、`negative`），JSON 中另有 `feature_shape`/`feature_dtype`。
+
+全部 role 通过返回 0；关系不成立或模型/数值错误记录后返回 1。
 
 <a id="reference-results"></a>
 ## 参考结果

@@ -12,7 +12,8 @@ Run FCOS object detection on X5 using EfficientNet B0, B2 or B3 models. `FCOSTas
 
 ```text
 python/
-├── cli.py  # Published selection, arguments, listing/dry-run and rendering
+├── cli.py  # Arguments, model previews and result output
+├── spec.py  # Manifest selection and target support
 ├── fcos.py  # Tensor contract, runner and model stages
 ├── main.py  # Command-line entry: construct the model and call predict
 └── run.sh  # Locate the Python entry and forward arguments
@@ -78,7 +79,7 @@ Prerequisite: prepare the exact B0 artifact with `model/download.sh`; `bus.jpg` 
 import cv2
 import numpy as np
 from samples.vision.fcos.runtime.python.fcos import FCOSTask
-from samples.vision.fcos.runtime.python.cli import resolve_selection
+from samples.vision.fcos.runtime.python.spec import resolve_selection
 
 selection = resolve_selection("x5", asset_id="x5:fcos:fcos_efficientnetb0_detect_512x512_bayese_nv12.bin")
 task = FCOSTask(selection)
@@ -95,7 +96,6 @@ print(result.boxes, result.scores, result.class_ids)
 - `postprocess`: raw mapping + context → dequantized FCOS confidence `sqrt(sigmoid(cls_max)*sigmoid(center))`, stride-scaled `xyxy`, source OpenCV NMS, and original-image result. Direct resize uses independent width/height ratios; letterbox subtracts the frozen top/left padding and divides by the effective integer resized width/height before clipping.
 - Quantization: FCOS follows the source `dequantize_outputs` path. A SCALE descriptor is applied even when the observed runtime array is F32; every output must carry an inspectable descriptor. Missing or unknown descriptors are rejected, and dtype alone never selects a raw-F32 path.
 - `predict` calls the three stages exactly once in that order for each image.
-- The established `pre_process`, `forward`, and `post_process` names remain importable thin aliases of `preprocess`, `infer`, and `postprocess` — one implementation, two names.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

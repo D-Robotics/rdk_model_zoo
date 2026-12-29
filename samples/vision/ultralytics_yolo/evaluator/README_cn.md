@@ -3,7 +3,7 @@
 # Ultralytics YOLO 模型评估
 
 
-评估器复用[Python运行时](../runtime/python/README.md)的任务实现。检测、实例分割、姿态估计使用COCO指标；分类使用ImageNet Top-1/Top-5；YOLO26旋转框只导出预测。本目录不下载模型或数据集、不编译模型，也不测量纯BPU延迟。
+评估器复用[Python运行时](../runtime/python/README.md)的任务实现。检测、实例分割、姿态估计使用COCO指标；分类使用ImageNet Top-1/Top-5；`eval_yolo_obb.py` 只导出预测。本目录不下载模型或数据集、不编译模型，也不测量纯BPU延迟。
 
 <a id="dataset"></a>
 ## 数据集准备
@@ -31,6 +31,8 @@ ImageNet的named格式每行是`<相对图像路径> <从0开始的类别索引>
 
 ```text
 evaluator/
+├── eval_v9_seg.py
+├── coco_segmentation.py
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 ├── eval_batch.py  # Python 脚本
@@ -39,7 +41,25 @@ evaluator/
 ├── eval_yolo_det.py  # Python 脚本
 ├── eval_yolo_obb.py  # Python 脚本
 ├── eval_yolo_pose.py  # Python 脚本
-└── eval_yolo_seg.py  # Python 脚本
+├── eval_yolo_seg.py  # Python 脚本
+├── eval_yolo26_coco.py
+├── eval_rotated_split.py
+└── ltrb_predictor.py
+```
+
+### 分离采集和评分
+
+从仓库根目录运行。COCO 需要完整的 val2017 和 pycocotools。ONNX 使用 CPU 版 ONNX Runtime。板端将 `--backend onnx` 换为对应平台名并使用编译模型。旋转框板端采集使用 `--backend board`，保留匹配的 `--target`。评分主机需要 PyTorch 和 Ultralytics。每次采集使用新的输出路径，跨机时复制整个目录。
+
+DOTA 输入为 `images/val` 下的 458 张 JPG 和 `labels/val` 下同名的归一化多边形 TXT。下例的 ONNX 输出以语义角色命名，若已重命名请通过 `--roles` 传入角色到张量名的 JSON 映射。分割评估代码可调用 `ltrb_predictor.predictor(args, classes=80)`，提供 model、size、backend 和可选的 roles 路径（默认传 None）。
+
+```bash
+sample=samples/vision/ultralytics_yolo
+python3 "$sample/evaluator/eval_yolo26_coco.py" capture --root /data/coco --model /models/detect.onnx --backend onnx --output-dir coco-run
+python3 "$sample/evaluator/eval_yolo26_coco.py" score coco-run --root /data/coco
+python3 "$sample/evaluator/eval_rotated_split.py" capture --dataset dota --root /data/dota --target s100 --backend onnx --model /models/obb.onnx --output obb-run
+python3 "$sample/evaluator/eval_rotated_split.py" score obb-run
+python3 -m unittest discover -s "$sample/tests/integration"
 ```
 
 <a id="environment"></a>
@@ -142,6 +162,28 @@ python3 samples/vision/ultralytics_yolo/evaluator/eval_batch.py \
 
 各脚本`--help`列出任务专有协议参数。YOLO26采用直接LTRB，其他受支持检测家族使用DFL；S YOLOv10无NMS，X5保留NMS。选择匹配的模型家族和任务；张量协议错误时先检查模型输入输出。
 
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+在仓库根目录使用完整 COCO val2017 验证集。把对应的导出清单复制到板端。采集时使用 0.001 置信度阈值、逐类 NMS IoU 0.70，每图最多 300 个候选。板端加 `--capture-only` 流式写出预测，在主机评分。浮点基线须使用同一编译输入 ONNX。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend s600 --manifest /work/v9c/manifest.json \
+  --model samples/vision/ultralytics_yolo/model/s600/yolov9c-seg.hbm \
+  --output /work/capture-v9c-s600 --capture-only
+```
+
+把完整采集目录传到评分主机。逐类计算框和掩码 AP 前会核对图片、标注和预测摘要。请一起保留 `capture.json`、`records.jsonl`、`classes.csv` 和 `metrics.json`。如输出名称有歧义，采集时用 `--roles` 指定 JSON 文件，将所有导出角色逐个映射到不同的输出名称。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score \
+  /work/capture-v9c-s600 --root /data/coco
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend onnx --manifest /work/v9c/manifest.json \
+  --model /work/v9c/model.onnx --output /work/capture-v9c-onnx
+```
+
 <a id="metrics"></a>
 ## 指标与比较条件
 
@@ -174,7 +216,10 @@ COCO通过`pycocotools.COCOeval`的bbox/segm/keypoints计算AP/AR，只评估所
 
 ## 已发布的 YOLOv8 与 YOLO11 模型
 
-下表是 2026-10-14 与 2026-10-15 发布的 140 个 YOLOv8 / YOLO11 模型在板端的实测结果（INT8，NV12 输入，max-percentile 0.99995 校准，200 张 COCO train2017 图片）。模型文件从 `https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_<board>/ultralytics_yolo/` 下载（每个目录的 SHA256SUMS 列出该目录的校验和）；每个模型的发布记录 release.json 和 OE 转换报告位于 `https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/ultralytics_yolo/<family>/<task>/<size>/<board>/`。
+下表是 2026-10-14 与 2026-10-15 发布的 140 个 YOLOv8 / YOLO11 模型在板端的实测结果（INT8，NV12 输入，max-percentile 0.99995 校准，200 张 COCO train2017 图片）。
+
+- 模型文件从 `https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_<board>/ultralytics_yolo/` 下载（每个目录的 SHA256SUMS 列出该目录的校验和）。
+- 每个模型的发布记录 release.json 和 OE 转换报告位于 `https://rdk-model-zoo.oss-cn-beijing.aliyuncs.com/models/ultralytics_yolo/<family>/<task>/<size>/<board>/`。
 
 - 精度：COCO val2017 全部 5000 张（检测框、实例分割框/掩码、关键点 mAP50-95，conf 0.001，NMS 0.7）；分类为 ImageNetV2 MatchedFrequency 10000 张（不是 ILSVRC2012 val）。FP32 参考与板端使用同一个评估脚本、同一导出版本和同一阈值。
 - 相对损失取各指标中最大的一项；⚠ 表示超过 5%。

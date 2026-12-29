@@ -108,7 +108,32 @@ mIoU 对 union>0 的类别平均；像素准确率为非 ignore 像素中预测�
 <a id="reference-results"></a>
 ## 参考结果
 
-五骨干训练/PTQ 表及 ResNet18 三后端 1449 张记录见[样例根文档](../README_cn.md)，各数值绑定其原始 checkpoint/制品条件。
+以下数据来自同一份 ResNet18 权重和 Pascal VOC 验证集的全部 1,449 张图片。已发布的 ResNet18 模型可在 RDK X5 上生成掩码与叠加图。
+
+| 后端 | mIoU | Pixel Accuracy |
+| --- | ---: | ---: |
+| PyTorch FP32 | 0.619695 | 0.911532 |
+| ONNX Runtime FP32 | 0.619694 | 0.911532 |
+| RDK X5 PTQ | 0.617198 | 0.910332 |
+
+RDK X5 上使用单线程、200 帧和真实 packed NV12 输入时，`hrt_model_exec` 实测
+平均延迟 52.72 ms、18.96 FPS。Python 端到端延迟还包含图片解码、预处理、
+输出回读和后处理，不能与纯 Runtime 指标直接等同。
+
+### ResNet34/50/101/152 发布结果
+
+四个变体使用相同的完整 1,449 张验证集。PTQ cosine 比较 `bayes-e` 量化输出
+与浮点参考。
+
+| Backbone | PyTorch FP32 mIoU | Pixel Accuracy | PTQ 输出 Cosine | 板端 Runtime |
+| --- | ---: | ---: | ---: | --- |
+| ResNet34 | 0.689319 | 0.930947 | 0.998328 | 待测 |
+| ResNet50 | 0.683826 | 0.928404 | 0.995292 | 待测 |
+| ResNet101 | 0.709437 | 0.935887 | 0.996384 | 待测 |
+| ResNet152 | 0.740002 | 0.942805 | 0.996070 | 待测 |
+
+ResNet50 相较上游权重文件的 0.661483 mIoU 有提升，但没有超过 ResNet34。
+完整系列的下载地址和 SHA256 见[模型下载说明](../model/README_cn.md)。
 
 <a id="boundaries"></a>
 ## 适用范围

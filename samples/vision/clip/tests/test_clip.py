@@ -87,20 +87,20 @@ class ClipTests(unittest.TestCase):
     def test_preprocess_actual_source_three_geometries_and_call_context(self):
         task,_,_,_=fixture();old=source_module();rng=np.random.default_rng(43)
         images=[rng.integers(0,256,s,dtype=np.uint8) for s in [(31,79,3),(81,29,3)]]
-        a=task.pre_process(images[0],['a dog']);saved=a.tensors['image'].copy()
-        b=task.pre_process(images[1],['a diagram','a dog']);again=task.pre_process(images[0],['a dog'])
+        a=task.preprocess(images[0],['a dog']);saved=a.tensors['image'].copy()
+        b=task.preprocess(images[1],['a diagram','a dog']);again=task.preprocess(images[0],['a dog'])
         for image in [*images,np.zeros((224,224,3),np.uint8)]:
-            prepared=task.pre_process(image,['a dog'])
+            prepared=task.preprocess(image,['a dog'])
             np.testing.assert_array_equal(prepared.tensors['image'],old.pre_process(image)['vision']['pixels'])
             self.assertEqual(prepared.tensors['texts'].dtype,np.int32)
         self.assertEqual(a.context,again.context);self.assertNotEqual(a.context,b.context)
         np.testing.assert_array_equal(a.tensors['image'],saved)
 
-    def test_forward_raw_postprocess_source_cosine_and_predict(self):
+    def test_infer_raw_postprocess_source_cosine_and_predict(self):
         task,_,image,text=fixture();old=source_module();pic=np.zeros((31,72,3),np.uint8)
-        prepared=task.pre_process(pic,['a diagram','a dog']);raw=task.forward(prepared.tensors)
+        prepared=task.preprocess(pic,['a diagram','a dog']);raw=task.infer(prepared.tensors)
         self.assertIs(raw['image_feature'],image.raw);self.assertIs(raw['text_features'],text.raw)
-        result=task.post_process(raw);expected=old.post_process(image.raw.reshape(-1).astype(np.float32),text.raw.astype(np.float32))
+        result=task.postprocess(raw);expected=old.post_process(image.raw.reshape(-1).astype(np.float32),text.raw.astype(np.float32))
         np.testing.assert_array_equal(result.scores,expected)
         np.testing.assert_array_equal(result.order,np.argsort(expected)[::-1])
         composed=task.predict(pic,['a diagram','a dog']);np.testing.assert_array_equal(composed.scores,result.scores)
@@ -135,7 +135,7 @@ class ClipTests(unittest.TestCase):
                 np.testing.assert_array_equal(values['image_feature'],
                                               np.arange(512, dtype=np.float32)[None])
                 task, _, _, _ = fixture()
-                result = task.post_process(values)
+                result = task.postprocess(values)
                 if baseline is None:
                     baseline = result.scores
                 np.testing.assert_array_equal(result.scores, baseline)

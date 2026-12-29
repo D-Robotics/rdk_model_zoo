@@ -19,7 +19,7 @@
 // including its platform policy: X5 wraps angles to [-pi/2, pi/2), runs
 // per-class rotated NMS and clips restored boxes; the S series runs
 // class-agnostic rotated NMS and keeps unclipped geometry. The board
-// resources live on the shared backend (inc/backend.hpp); this file owns
+// resources live on the shared backend (src/backend.hpp); this file owns
 // the task lifecycle and decode. Raw results are owned compact copies of
 // the physical outputs; the decoder validates only the score, box and
 // angle values it consumes, so unused background nonfinite values do not
@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -175,17 +174,8 @@ struct YoloObb::Impl {
                  });
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     outputs.allocate();
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
-    std::cout << "[INFO] Head: direct-LTRB + angle, classes=" << cfg.classes
-              << std::endl;
   }
 
   Config cfg;
@@ -201,6 +191,13 @@ struct YoloObb::Impl {
 YoloObb::YoloObb(const Config& config)
     : impl_(new Impl(config)) {}
 YoloObb::~YoloObb() = default;
+
+ModelInfo YoloObb::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  info.rotated_classes = classes();
+  return info;
+}
 
 int YoloObb::input_h() const { return impl_->plan.input_h; }
 int YoloObb::input_w() const { return impl_->plan.input_w; }
@@ -262,7 +259,7 @@ YoloObb::RawResult YoloObb::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   if (infer_sync(impl_->outputs.tensors(), impl_->input.tensors(),
                  impl_->input.input_count(), impl_->model_handle) != 0)
@@ -364,6 +361,7 @@ YoloObb::Result YoloObb::postprocess(const RawResult& raw) const {
           "Cannot restore rotated box to the source image.");
     result.detections.push_back(detection);
   }
+  limit_detections(result.detections, impl_->cfg.max_det);
   return result;
 }
 

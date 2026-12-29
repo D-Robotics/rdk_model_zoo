@@ -2,28 +2,35 @@ English | [简体中文](README_cn.md)
 
 # YOLOE Python runtime
 
-The converted X5 artifact is selected explicitly with `--target x5 --variant 11s-native-20261102`; it retains all ten FLOAT32 heads and uses the artifact-specific full-range NV12 input conversion. See the [exact artifact identity](../../model/README.md#converted-x5-11s-2026-11-02). Legacy defaults and measurements remain unchanged; this artifact has no board accuracy or performance measurement.
-
 <a id="overview"></a>
 ## Python inference
 
-Run YOLOE-11/26 prompt-free detection and instance segmentation. `YOLOE` initializes the selected runtime and returns boxes, scores, class IDs and masks through `predict`.
+Run YOLOE-v8/11/26 prompt-free detection and instance segmentation. `YOLOE` initializes the selected runtime and returns boxes, scores, class IDs and masks through `predict`.
 
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 python/
-├── cli.py  # Published selection, configuration, arguments and result rendering
+├── backend.py  # NV12 binding, native head validation and SDK runner
+├── cli.py  # Arguments, previews and result rendering
+├── geometry.py  # DFL image resizing and inverse box mapping
+├── spec.py  # Model selection and configuration validation
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── run.sh  # Locate the Python entry and forward arguments
-└── yoloe.py  # Model stages, tensor binding, runner and prediction
+└── yoloe.py  # Model stages, head selection and mask decoding
 ```
 
 <a id="environment"></a>
 ## Environment
 
-Python 3.10+, NumPy/OpenCV/SciPy/PyYAML. Only actual model execution imports board `hbm_runtime`. See [root prerequisites](../../README.md#prerequisites) for recorded dependency versions and boundaries. Published S100 YOLOE-11s and S100/S100P YOLOE-26 n/s/m/l/x models run with their native SCALE-quantized outputs.
+Use Python 3.10+ with NumPy, OpenCV, SciPy and PyYAML. For inference, use `hbm_runtime` from the [matching board image](../../README.md#prerequisites).
+
+```bash
+python3 -m pip install numpy opencv-python scipy pyyaml
+```
+
+For the [X5 build with ten FLOAT32 heads](../../model/README.md#converted-x5-11s-2026-11-02), select `--target x5 --variant 11s-native-20261102`. It uses full-range NV12, as do local X5 v8s/m/l and E26 models. Original 11s/m/l models use the I420 conversion.
 
 <a id="usage"></a>
 ## Usage
@@ -34,7 +41,7 @@ bash samples/vision/yoloe/model/download.sh --target x5 --variant 11s
 python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s
 ```
 
-Zero-argument execution detects the local board and derives the default variant. Download the selected published model before inference. Customized X5 example:
+Once the default model is present, `bash samples/vision/yoloe/runtime/python/run.sh` detects the board and selects its default. For a custom X5 run, prepare 11m first.
 
 ```bash
 # cwd: repository root; first prepare 11m using model/download.sh --target x5 --variant 11m
@@ -49,33 +56,44 @@ Success is rc=0 with JSON detection count/classes/scores/result path; errors ret
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `--target` | str | `auto` | Execution target; auto reads local identity |
-| `--variant` | str | `null` | 11s/m/l or 26n/s/m/l/x; target-specific default |
+| `--variant` | str | `null` | v8s/m/l, 11s/m/l or 26n/s/m/l/x; target-specific default |
 | `--asset-id` | str | `null` | Exact source publication ID |
 | `--model-path` | str | `null` | Original publication or separately converted float file |
 | `--local-float-sha256` | str | `null` | Local float conversion digest; requires model path |
 | `--test-img` | str | `samples/vision/yoloe/test_data/office_desk.jpg` | Input image decoded as BGR |
 | `--label-file` | str | `samples/vision/yoloe/test_data/classes.names` | Hash-pinned ordered 4585-class vocabulary |
-| `--img-save-path` | str | `samples/vision/yoloe/test_data/result.jpg` | Output image with boxes and masks |
-| `--score-thres` | float | `0.25` | Strict sigmoid confidence threshold |
+| `--no-save` | flag | `false` | Saving is enabled by default. This flag disables it. |
+| `--img-save-path` | str | `samples/vision/yoloe/outputs/result.jpg` | Output image with boxes and masks |
+| `--score-thres` | float | `0.25` | Sigmoid confidence threshold (E11/v8 ≥, E26 >) |
 | `--nms-thres` | float | `null` | 11 default 0.7; forbidden for 26 |
 | `--resize-type` | int | `1` | 11: 0 stretch/1 letterbox; 26 requires 1 |
 | `--no-morph` | flag | `false` | Disable S11 CLI default mask opening |
 | `--no-contour` | flag | `false` | Disable mask contour outlines |
-| `--max-det` | int | `300` | 26 Top-K count 1..8400; 11 is not truncated |
+| `--max-det` | int | `300` | 26 Top-K count 1..8400; 11/v8 keep at most 300 after NMS |
 | `--multi-label` | flag | `false` | 26 only: multiple classes per anchor |
 | `--priority` | int | `0` | Scheduling priority 0..255 |
 | `--bpu-cores` | int | `[0]` | Nonnegative core IDs; board-specific validity is checked by SDK |
 | `--list-models` | flag | `false` | List publication matrix without SDK |
 | `--dry-run` | flag | `false` | Resolve selection without loading; explicit target required |
 
-X5 11 clamps confidence to `[1e-6,1-1e-6]` before logit conversion; S11/26 use the supplied threshold directly.
+X5 11/v8 clamps confidence to `[1e-6,1-1e-6]` before logit conversion; S11/26 use the supplied threshold directly.
 
 <a id="results"></a>
 ## Results
 
-`Result.boxes` is float32 `[N,4]` continuous original-image xyxy pixels, clipped to `[0,W]/[0,H]`; `scores` is float32 `[N]` sigmoid probability and `class_ids` is int64 `[N]` fixed-vocabulary ID, not COCO category ID. X5 `masks` is bool `[N,H,W]` (`mask_layout="full"`). S returns N per-detection ROI arrays (`mask_layout="roi"`): S11 uint8 sliced by integer-truncated box bounds with a degenerate axis kept at one pixel (Lanczos output as-is, so isolated pixels can read 2; nonzero is foreground), S26 bool. Returned results own their memory.
+`predict` returns an owned `Result`. For no detections, boxes have shape `[0,4]` and scores and IDs have shape `[0]`.
 
-The CLI saves a colored overlay (default `test_data/result.jpg`) and prints a JSON report with the keys `target`, `variant`, `count`, `class_ids`, `scores`, `mask_layout` and `image_saved` (the path of the saved overlay image). `Result.boxes` is part of the Python `predict` API; the CLI JSON does not include boxes, and no separate mask image file is written. The CLI entry is organized as: `main.py` resolves the selection, builds the `Config`, constructs `YOLOE` (the model loads its own runner), calls `predict` once and renders the result; `cli.py` owns the options, published-asset selection/listing, the `--list-models`/`--dry-run` modes, input loading and the JSON report/overlay rendering. All model stages — binding, runner, decode — live in `yoloe.py`.
+| Field | Shape and meaning |
+| --- | --- |
+| `Result.boxes` | float32 `[N,4]` xyxy source pixels clipped to `[0,W]` and `[0,H]` |
+| `scores` | float32 `[N]` sigmoid probabilities |
+| `class_ids` | int64 `[N]` indices into the PF vocabulary, requiring mapping for COCO |
+| `masks` (X5 DFL) | `mask_layout="full"`, bool `[N,H,W]` |
+| `masks` (S11 and E26) | `mask_layout="roi"`, one binary `uint8 {0, 1}` ROI per integer-truncated box, possibly zero width or height |
+
+The CLI writes one overlay to `samples/vision/yoloe/outputs/result.jpg`. Use `--no-save` to skip it. Access boxes and individual masks via the Python API.
+
+The JSON summary includes `target`, `variant`, `count`, `class_ids`, `scores`, `mask_layout` and `image_saved` (overlay path or `null`).
 
 <a id="integration-example"></a>
 ## Integration Example
@@ -84,7 +102,7 @@ Prerequisites: a Python 3.10+ environment and the 11s model explicitly prepared 
 
 ```python
 # cwd: repository root; on X5 after the explicit model/download.sh step
-from samples.vision.yoloe.runtime.python.cli import resolve_selection, SAMPLE_DIR
+from samples.vision.yoloe.runtime.python.spec import resolve_selection, SAMPLE_DIR
 from samples.vision.yoloe.runtime.python.cli import load_inputs
 from samples.vision.yoloe.runtime.python.yoloe import YOLOE, Config
 selection = resolve_selection("x5", variant="11s")
@@ -94,30 +112,44 @@ result = task.predict(image)
 print(result.boxes.shape, result.mask_layout)
 ```
 
-Configuration and validation live in `cli.py`, shared with the native launcher without importing image or SDK modules. `from...yoloe import Config` is also supported.
+Configuration and validation live in `spec.py`, shared with the native launcher without importing image or SDK modules. `from samples.vision.yoloe.runtime.python.yoloe import Config` is also supported.
 
 <a id="stage-io"></a>
 ## Three-Stage I/O
 
-`YOLOE(selection, Config, runner=...)` constructs the task; Config is frozen. The stages are spelled `preprocess` / `infer` / `postprocess`, with the established `pre_process` / `forward` / `post_process` names as thin aliases (one implementation per stage). preprocess accepts nonempty uint8 BGR HWC and returns `Prepared.tensors` plus this image’s `context`. X5 sends 614400 packed NV12 bytes as a 1D array. S sends Y `[1,640,640,1]` and UV `[1,320,320,2]`. Version 11 truncates resize dimensions and pads 127 (stretch uses nearest); 26 rounds dimensions and pads 114.
+`YOLOE(selection, Config(), runner=...)` uses a frozen configuration. Call `task.close()` after the final frame, or use `with YOLOE(selection, Config()) as task:` to release the runner automatically. The model also owns a runner supplied by the caller.
 
-infer calls the runner once, preserving native output dtype. postprocess applies validated SCALE dequantization to integer heads; float32 heads pass through. Classification remains raw logits until the decoder applies sigmoid. `RawOutputs` borrows SDK arrays: consume before the next call, or copy explicitly. Each stride 8/16/32 provides cls 4585, box 64 (11) or 4 (26), and mces 32 channels, plus NHWC `[1,160,160,32]` proto. Complete shapes uniquely bind actual outputs; names/enumeration order are not assumptions.
+1. `preprocess` accepts nonempty uint8 BGR HWC and returns `Prepared.tensors` plus per-image `context`. E11/v8 truncates letterbox dimensions and pads with 127, or stretches with nearest-neighbor. E26 rounds dimensions and pads with 114.
+2. `infer` calls the runner once. Consume borrowed `RawOutputs` before the next call or copy them.
+3. `postprocess` needs the same context to undo the actual horizontal and vertical resize scales. It dequantizes integer heads using scalar or declared-axis SCALE metadata and passes float32 through. Class values remain logits until sigmoid.
 
-S26 uses split NV12 Y `[1,640,640,1]` and UV `[1,320,320,2]`, with int32 classification/box/mask coefficients and int8 prototypes. S11 uses float32 classification, int32 DFL boxes/mask coefficients and int16 prototypes. Per-channel SCALE descriptors use their declared axis; scalar SCALE descriptors apply to the whole tensor.
+| Input or output | Layout |
+| --- | --- |
+| X5 | 614400 packed uint8 NV12 bytes, one-dimensional |
+| S series | uint8 Y `[1,640,640,1]`, UV `[1,320,320,2]` |
+| Strides 8/16/32 | NHWC cls 4585, box 64 (E11/v8) or 4 (E26), mces 32 |
+| Shared prototype | NHWC `[1,160,160,32]` |
+| S11 catalog | float32 cls, int32 boxes and coefficients, int16 prototype |
+| S26 catalog | int32 cls, boxes and coefficients, int8 prototype |
 
-postprocess requires matching context. Version 11 uses DFL and NMS: X5 crops low-resolution mask probabilities before two linear resizes; S11 returns uint8 ROI masks whose nonzero pixels are foreground (Lanczos values kept unchanged, so isolated pixels can read 2). Version 26 interpolates logits at 640 before binarization, unpadding and nearest restoration, and returns bool ROI masks. Boxes use actual per-axis integer resize scales. Each `predict` call carries its own image context end to end; call it once per image.
+Full shapes determine the ten roles regardless of output order or names. E11/v8 decodes four 16-bin DFL distributions per anchor and runs classwise NMS. E26 decodes direct LTRB distances (`reg_max=1`) and keeps global Top-K without NMS.
 
-When intermediate tensors are needed, call the three stages explicitly; this is equivalent to `predict` and still runs inference exactly once:
+- **X5 DFL** — Crop sigmoid probabilities at floating box bounds on the 160×160 grid. Resize bilinearly to 640×640, remove padding, resize bilinearly to source size and keep values `> 0.5`.
+- **S11** — Clip to letterbox content, interpolate the binary crop with Lanczos4 and optionally apply opening. Set nonzero pixels to 1.
+- **E26** — Interpolate logits to 640×640 before thresholding at zero. Remove padding and restore binary masks with nearest-neighbor interpolation.
+
+To inspect intermediates, replace the `predict` call above with these steps.
 
 ```python
 prepared = task.preprocess(image)
 raw = task.infer(prepared)
 result = task.postprocess(raw, prepared.context)
+task.close()
 ```
 
-The library `Config` defaults `do_morph=False`; the CLI passes `do_morph=True` for S11 runs (use `--no-morph` to disable). Scheduling is exposed through `runner.set_scheduling_params`.
+The library `Config` defaults `do_morph=False`; the CLI passes `do_morph=True` for S11 runs (use `--no-morph` to disable). `YOLOE.set_scheduling_params` forwards scheduling options to `runner.set_scheduling_params`.
 
-X5 accepts RGB-shaped metadata layouts `[1,3,640,640]` and `[1,640,640,3]`; either still transports 614400 packed NV12 bytes. The shared binder enables NHWC RGB metadata only for the explicit YOLOE-11 contract. It does not relax the other samples’ input contracts.
+X5 DFL accepts RGB-shaped metadata layouts `[1,3,640,640]` and `[1,640,640,3]`; either still transports 614400 packed NV12 bytes. The NHWC RGB descriptor applies to DFL models only.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
@@ -132,19 +164,24 @@ X5 accepts RGB-shaped metadata layouts `[1,3,640,640]` and `[1,640,640,3]`; eith
 
 To prepare a separate float32-output model, follow the [conversion preparation guide](../../conversion/README.md) for ONNX checks, target-specific calibration and compilation.
 
-<!-- BEGIN CPU S CONVERSIONS 20261104 -->
+### Private conversions
 
-## Additional CPU PTQ S profiles (2026-11-04)
+For v8s/m/l, 11s/m/l and 26n/s/m/l/x on all four boards, use a local model with ten FLOAT32 NHWC outputs.
 
-These exact trained-checkpoint exports passed the source host gate and the full-output CPU source/CPU SDK gate (three frozen images plus deterministic random input, atol=1e-4, rtol=1e-3). Each target has its own INT16 PTQ, compiler metadata, OE report and checksum in `converted_targets_20261103.json`. Compiler estimates describe conversion; board accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain not run.
+- Python and the launcher take `--target`, `--variant`, `--model-path` and `--local-float-sha256`.
+- The native C++ binary takes `--local-float` and `--model-sha256`. Board, digest and tensor checks apply even without a catalog ID.
 
-Models and intermediate outputs stay on dev-server. The Mac holds code and metadata only; Archive uploads stream from server files without a local model copy.
+### Local X5 INT16 classification heads
 
-| Target | Native variant | Manifest filename | SHA-256 | Bytes |
-|---|---|---|---|---:|
-| s100 | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-e/yoloe_26n_seg_pf_nashe_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `6582c867d89472f3b5c6aed29944fb15768fcc07adb376965dd831c617a0ed30` | 167799968 |
-| s100p | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-m/yoloe_26n_seg_pf_nashm_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `9358de5bc440818e81cd51fbdf669e68b65dbc32060b95fabc7304e5238ad0f2` | 174226456 |
-| s600 | `26n-native-cal32-cpuptq-20261103-o1` | `s:yoloe26_seg:nash-p/yoloe_26n_seg_pf_nashp_640x640_nv12_float_cal32_20261103_o1_cpuptq.hbm` | `bd831c5607a7091c19d63ba4e8ffa0db41d9b818f3a65139550fb19010253efd` | 12553336 |
-| s600 | `11s-int16-cal32-cpuptq-s-o1-20261103` | `s:yoloe11_seg:nash-p/yoloe_11s_seg_pf_nashp_640x640_nv12_float_20261103_o1_cpuptq.hbm` | `d0f400a5e1f7d9fe59cbde4b0b0b9841c16b19588d67b660bd7305dfeb5520e5` | 54169136 |
+For mixed precision on YOLOE-11/v8 s, m and l, see the [conversion recipe](../../conversion/README.md#x5-int16). Pass the SHA-256 of `*_cls_int16.bin` with the base variant.
 
-<!-- END CPU S CONVERSIONS 20261104 -->
+The runtime expects three symmetric scalar SCALE INT16 class heads, seven FP32 heads and full-range NV12 input. It reads the physical strides and restores floating logits on the CPU.
+
+### Mixed-precision X5 downloads
+
+Run from the repository root. Choose `11s-int16`, `11m-int16`, `11l-int16`, `v8s-int16`, `v8m-int16` or `v8l-int16` for three INT16 classification heads and seven FP32 outputs.
+
+```bash
+python3 samples/vision/yoloe/model/download.py --target x5 --variant 11m-int16
+python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11m-int16
+```

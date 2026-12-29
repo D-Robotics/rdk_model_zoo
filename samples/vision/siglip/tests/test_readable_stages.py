@@ -1,10 +1,4 @@
-"""Canonical stage names and the thin-entry structure for the SigLIP sample.
-
-The readable-runtime design requires the model file to expose
-``preprocess``/``infer``/``postprocess``/``predict`` as the primary stage
-API with ``pre_process``/``forward``/``post_process`` kept as compatibility
-delegates, and the entry to parse arguments through a local ``cli`` module.
-"""
+"""Canonical stage names and the thin-entry structure for the SigLIP sample."""
 import unittest
 
 import numpy as np
@@ -30,16 +24,14 @@ def task(variant='base-patch16-224', sub='pooler_output', dtype='F32'):
 
 
 class CanonicalStageTests(unittest.TestCase):
-    def test_canonical_stage_names_exist_and_delegate(self):
+    def test_canonical_stages_preserve_native_outputs(self):
         for sub in ('pooler_output', 'last_hidden_state'):
             model, raw = task(sub=sub)
             image = np.zeros((32, 81, 3), dtype=np.uint8)
 
             prepared = model.preprocess(image)
-            legacy = model.pre_process(image)
-            np.testing.assert_array_equal(prepared.tensors['_input_0'], legacy.tensors['_input_0'])
-            self.assertEqual(prepared.context, legacy.context)
-
+            for name in ("pre_process", "forward", "post_process"):
+                self.assertFalse(hasattr(model, name), name)
             self.assertIs(model.infer(prepared.tensors), raw)
             result = model.postprocess(raw)
             np.testing.assert_array_equal(result, raw['_output_0'])
@@ -81,7 +73,10 @@ class CanonicalStageTests(unittest.TestCase):
 
 class ThinEntryTests(unittest.TestCase):
     def test_main_reexports_local_cli_parser(self):
-        from samples.vision.siglip.runtime.python import cli, main
+        from samples.vision.siglip.runtime.python import cli, main, spec
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.list_available_assets, spec.list_available_assets)
         self.assertIs(main.build_parser, cli.build_parser)
         for name in ('run_list_models', 'run_dry_run', 'print_summary'):
             self.assertTrue(hasattr(cli, name), name)

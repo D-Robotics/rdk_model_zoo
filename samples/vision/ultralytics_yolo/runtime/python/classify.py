@@ -16,8 +16,8 @@
 :class:`YoloCls` owns the readable classification stages (preprocess →
 infer → postprocess) with the validated floating logit transport; below the
 class lives the numeric Softmax/Top-K postprocess.  The shared image
-transport comes from ``detect.py``; the classification contract and runner
-come from ``backend.py``.
+transport comes from ``detect.py``. The contract lives in ``spec.py`` and the
+runner in ``backend.py``.
 """
 
 from dataclasses import dataclass
@@ -27,14 +27,14 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.special import softmax
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.ultralytics_yolo.runtime.python.backend import build_runner
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     ClassificationContract,
     ModelSelection,
-    build_runner,
+    PlatformProfile,
 )
-from samples.vision.ultralytics_yolo.runtime.python.cli import PlatformProfile
 from samples.vision.ultralytics_yolo.runtime.python.detect import (
-    _forward_runner,
+    _infer_runner,
     _prepare_image,
     _set_scheduling_params,
     _size_from_runner,
@@ -64,6 +64,12 @@ class YoloCls:
     """A single-image classifier with validated floating raw output transport."""
 
     def __init__(self, config: YoloClsConfig, runner=None):
+        """Bind a classifier with one floating-point logit vector.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         self.cfg = config
         requested = config.contract or ClassificationContract()
         if runner is None:
@@ -98,7 +104,15 @@ class YoloCls:
         )
 
     def preprocess(self, img, image_format="BGR"):
-        """Validate BGR uint8 HxWx3 and return the bound nested NV12 input map."""
+        """Validate BGR uint8 HxWx3 and return the bound nested NV12 input map.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+
+        Returns:
+            Nested NV12 tensors keyed by model and input name.
+        """
         tensors, _ = _prepare_image(
             self.runner,
             self.input_adapter,
@@ -110,39 +124,46 @@ class YoloCls:
         return tensors
 
     def infer(self, input_tensor):
-        """Execute once; return the borrowed physical floating logits unchanged."""
-        return _forward_runner(self.runner, input_tensor)
+        """Run the classifier once on its prepared inputs.
+
+        Args:
+            input_tensor: Nested NV12 input mapping from preprocess.
+
+        Returns:
+            Borrowed class logits with the original dtype and layout.
+        """
+        return _infer_runner(self.runner, input_tensor)
 
     def postprocess(self, outputs, topk=None):
-        """Validate the raw output and return independent (class ID, probability) pairs."""
+        """Validate the raw output and return independent (class ID, probability) pairs.
+
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            topk: Optional positive limit on the number of ranked classes.
+
+        Returns:
+            Ranked (class ID, probability) pairs.
+        """
         logits = self.binding.read_raw_outputs(outputs)["logits"]
         return classification_topk(logits, self.cfg.topk if topk is None else topk)
 
     def predict(self, img, image_format="BGR", topk=None):
-        """Compose the three public stages for one image."""
+        """Compose the three public stages for one image.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            topk: Optional positive limit on the number of ranked classes.
+
+        Returns:
+            Ranked (class ID, probability) pairs.
+        """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
         return self.postprocess(outputs, topk)
 
     def __call__(self, img, image_format="BGR", topk=None):
         return self.predict(img, image_format, topk)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, img, image_format="BGR"):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(img, image_format)
-
-    def forward(self, input_tensor):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(input_tensor)
-
-    def post_process(self, outputs, topk=None):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs, topk)
 
 # ====================================================================
 # Numeric decode: classification Softmax/Top-K; no SDK, labels or I/O.

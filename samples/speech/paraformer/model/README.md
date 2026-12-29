@@ -4,9 +4,7 @@ English | [简体中文](README_cn.md)
 
 [Python integration](../runtime/python/README.md)
 
-The active [S manifest](../../../../docs/release/s/models.yaml) publishes a six-file
-S100 package. This directory provides explicit preparation; inference never
-silently downloads it. X5, S100P and S600 have no published Paraformer set here.
+The [S-series manifest](../../../../docs/release/s/models.yaml) lists the six files in the S100 package. Prepare them with the downloader before running inference.
 
 <a id="artifacts"></a>
 ## Published artifacts
@@ -47,7 +45,7 @@ python3 -m samples.speech.paraformer.runtime.python.main --target s100 --variant
 This prepares exactly three new HBMs, the matching vocabulary (installed as
 `s100/tokens.json`) and the two pinned local frontend files. The Web download
 also offers a complete bundle containing those files and all three original
-conversion reports. New board accuracy and performance checks are `not-run`.
+conversion reports.
 Omitting `--variant` keeps the historical package described below.
 
 Use Python with NumPy and PyYAML; no SDK, board or publisher build is required to

@@ -49,7 +49,8 @@ cli.py 内置 Cityscapes 19 类名称和调色板，无需外部标签文件。.
 
 ## S100 / S100P / S600 logits 版本
 
-新增 `stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104` 使用 PaddleSeg 官方训练的 STDC1 Cityscapes 权重。S 系列输入为归一化 RGB float32 NCHW `(1,3,512,1024)`，处理为 RGB/255、均值 .5、标准差 .5。HBM 输出 19 类浮点 logits，Python 运行时执行一次 CPU argmax。须选择对应转换版本或精确资产 ID。现有 X5 NV12 输入、int32 类别图输出的默认行为保持不变。
+- **权重与输入**：`stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104` 基于 PaddleSeg 官方 STDC1 Cityscapes 权重，输入为归一化 RGB `float32` NCHW `(1,3,512,1024)`（`RGB/255`，均值 `0.5`，标准差 `0.5`）。
+- **输出与选择**：HBM 输出 19 类浮点 logits，Python 运行时执行一次 CPU argmax；须显式指定 `--variant` 或精确 `--asset-id`。现有 X5 默认行为保持不变。
 
 ```bash
 python3 samples/vision/pp_liteseg/model/download.py --target s100 --variant stdc1-cityscapes-1024x512-logits-int16-cpuptq-o1-20261104

@@ -65,4 +65,4 @@ Each invocation processes one request. Text/images use synchronous SDK basic mod
 <a id="results-interpretation"></a>
 ## Interpret results
 
-Output retains SDK native format. Request metrics and published references may use different inputs; see [evaluation](../../evaluator/README.md). Board build, load, generation and performance tests for this integration are `not-run`.
+Output retains SDK native format. Request metrics and published references may use different inputs; see [evaluation](../../evaluator/README.md) for benchmark conditions.

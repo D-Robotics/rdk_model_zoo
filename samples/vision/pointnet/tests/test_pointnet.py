@@ -90,27 +90,27 @@ class PointNetTests(unittest.TestCase):
         centered = p - np.mean(p, axis=0, keepdims=True)
         expected = centered / np.max(np.sqrt(np.sum(centered ** 2, axis=1)))
         before = p.copy()
-        prepared = self.task().pre_process(p)
+        prepared = self.task().preprocess(p)
         np.testing.assert_array_equal(prepared.tensors['point'], expected.T[None])
         np.testing.assert_array_equal(p, before)
         self.assertTrue(prepared.tensors['point'].flags.c_contiguous)
 
     def test_predict_equals_explicit_stages(self):
-        task = self.task(); prepared = task.pre_process(self.points())
-        explicit = task.post_process(task.forward(prepared.tensors))
+        task = self.task(); prepared = task.preprocess(self.points())
+        explicit = task.postprocess(task.infer(prepared.tensors))
         np.testing.assert_array_equal(task.predict(self.points()), explicit)
         np.testing.assert_array_equal(explicit, [0, 1, 2, 3])
         self.assertEqual(explicit.dtype, np.int32)
 
-    def test_forward_keeps_raw_scores(self):
+    def test_infer_keeps_raw_scores(self):
         raw = np.arange(16, dtype=np.float32).reshape(1, 4, 4) - 8
         task = self.task(raw)
-        np.testing.assert_array_equal(task.forward(task.pre_process(self.points()).tensors), raw)
+        np.testing.assert_array_equal(task.infer(task.preprocess(self.points()).tensors), raw)
 
     def test_context_is_per_call_and_frozen(self):
-        task = self.task(); a = task.pre_process(self.points())
-        b = task.pre_process(self.points() * 3 + 7)
-        again = task.pre_process(self.points())
+        task = self.task(); a = task.preprocess(self.points())
+        b = task.preprocess(self.points() * 3 + 7)
+        again = task.preprocess(self.points())
         self.assertEqual(a.context, again.context)
         self.assertNotEqual(a.context, b.context)
         with self.assertRaises(dataclasses.FrozenInstanceError):
@@ -120,13 +120,13 @@ class PointNetTests(unittest.TestCase):
         for p in (np.zeros((4, 3)), np.ones((3, 3)), np.ones((4, 4)),
                   np.full((4, 3), np.nan), np.ones((4, 3), dtype=complex)):
             with self.subTest(shape=p.shape), self.assertRaises(ValueError):
-                self.task().pre_process(p)
+                self.task().preprocess(p)
 
     def test_post_rejects_shape_dtype_and_nonfinite(self):
         for raw in (np.zeros((2, 4, 4), np.float32), np.zeros((1, 5, 4), np.float32),
                     np.zeros((1, 4, 4), np.int8), np.full((1, 4, 4), np.nan, np.float32)):
             with self.subTest(shape=raw.shape), self.assertRaises(ValueError):
-                self.task().post_process(raw)
+                self.task().postprocess(raw)
 
     def test_integer_logits_dequantized_only_in_post(self):
         q = types.SimpleNamespace(quant_type=types.SimpleNamespace(name='SCALE'),
@@ -134,20 +134,19 @@ class PointNetTests(unittest.TestCase):
                                   zero_point=np.array([7]), axis=2)
         raw = np.tile([2, 4, 0, 0], (1, 4, 1)).astype(np.int16)
         task = self.task(raw, bound(dtype='int16', quant=q))
-        np.testing.assert_array_equal(task.forward(task.pre_process(self.points()).tensors), raw)
+        np.testing.assert_array_equal(task.infer(task.preprocess(self.points()).tensors), raw)
         np.testing.assert_array_equal(task.predict(self.points()), [0, 0, 0, 0])
 
     def test_int32_fine_differences_survive_decode(self):
-        # POINTNET-R2: float32 spacing is 2 above 2**24, so decoding rounds
-        # 2**24+1 and -(2**24+1) onto their neighbors and manufactures ties
-        # that argmax resolves to the wrong class on both signs.
+        # Float32 spacing is 2 above 2**24, so decoding in float32 would round
+        # 2**24+1 and -(2**24+1) onto neighbors and manufacture argmax ties.
         q = types.SimpleNamespace(quant_type=types.SimpleNamespace(name='SCALE'),
                                   scale=np.array([1.0], np.float32),
                                   zero_point=np.array([0]), axis=2)
         raw = np.array([[[2 ** 24, 2 ** 24 + 1, 0, 0],
                          [-(2 ** 24 + 1), -(2 ** 24), -2 ** 25, -2 ** 25]]], np.int32)
         task = self.task(raw, bound(n=2, dtype='int32', quant=q))
-        np.testing.assert_array_equal(task.post_process(raw), [1, 1])
+        np.testing.assert_array_equal(task.postprocess(raw), [1, 1])
         np.testing.assert_array_equal(raw, [[[2 ** 24, 2 ** 24 + 1, 0, 0],
                                              [-(2 ** 24 + 1), -(2 ** 24), -2 ** 25, -2 ** 25]]])
 
@@ -161,7 +160,7 @@ class PointNetTests(unittest.TestCase):
         task = self.task(raw, bound(n=1, dtype='int32', quant=q))
         # Decoded scores [2**30, 2**30+2, 5, 3]: class 1 wins on both the
         # doubled scale and the shifted offsets despite the lowest raw value.
-        np.testing.assert_array_equal(task.post_process(raw), [1])
+        np.testing.assert_array_equal(task.postprocess(raw), [1])
 
     def test_int32_true_ties_keep_lowest_index(self):
         # 3*2 == 6*1: an exact decoded tie, not a rounding artifact.
@@ -170,7 +169,7 @@ class PointNetTests(unittest.TestCase):
                                   zero_point=np.array([0]), axis=2)
         raw = np.array([[[3, 6, 6, 0]]], np.int32)
         task = self.task(raw, bound(n=1, dtype='int32', quant=q))
-        np.testing.assert_array_equal(task.post_process(raw), [0])
+        np.testing.assert_array_equal(task.postprocess(raw), [0])
 
     def test_raw_f32_ignores_vestigial_quantization(self):
         q = types.SimpleNamespace(quant_type='SCALE', scale=[99], zero_point=[3], axis=2)
@@ -180,19 +179,16 @@ class PointNetTests(unittest.TestCase):
 class ReadableInterfaceTests(unittest.TestCase):
     """Canonical preprocess/infer/postprocess names drive predict."""
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist(self):
         base = PointNetTests()
         task = base.task()
         points = base.points()
         for name in ('preprocess', 'infer', 'postprocess', 'predict'):
             self.assertTrue(callable(getattr(task, name, None)), name)
         pn = task.preprocess(points)
-        po = task.pre_process(points)
-        self.assertEqual(pn.context, po.context)
-        np.testing.assert_array_equal(pn.tensors['point'], po.tensors['point'])
-        np.testing.assert_array_equal(task.infer(pn.tensors), task.forward(po.tensors))
         raw = task.infer(pn.tensors)
-        np.testing.assert_array_equal(task.postprocess(raw), task.post_process(raw))
+        labels = task.postprocess(raw)
+        np.testing.assert_array_equal(labels, [0, 1, 2, 3])
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         base = PointNetTests()
@@ -222,21 +218,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ['preprocess', 'infer', 'postprocess'])
         self.assertEqual(len(calls), 1)
         np.testing.assert_array_equal(labels, [0, 1, 2, 3])
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        base = PointNetTests()
-        task = base.task()
-        routed = []
-        for canonical in ('preprocess', 'infer', 'postprocess'):
-            original = getattr(task, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        task.post_process(task.forward(task.pre_process(base.points()).tensors))
-        self.assertEqual(routed, ['preprocess', 'infer', 'postprocess'])
 
     def test_predict_equals_canonical_manual_composition(self):
         base = PointNetTests()
@@ -523,9 +504,9 @@ class SourceAndEntrypointTests(unittest.TestCase):
             def __call__(self, tensors):
                 return self.raw
         task=PointNetSegmenter(resolve_selection('s100'), runner=StubRunner(bound(len(normalized)), raw))
-        prepared=task.pre_process(np.loadtxt(path).astype(np.float32))
+        prepared=task.preprocess(np.loadtxt(path).astype(np.float32))
         np.testing.assert_array_equal(prepared.tensors['point'], expected_tensor)
-        np.testing.assert_array_equal(task.post_process(raw), old.post_process({'pointnet':{'pred':raw}}))
+        np.testing.assert_array_equal(task.postprocess(raw), old.post_process({'pointnet':{'pred':raw}}))
 
     def test_readme_api_example_executes_with_real_runner_and_sdk_fixture(self):
         import re
@@ -576,11 +557,11 @@ class SourceAndEntrypointTests(unittest.TestCase):
         import ast
         tree=ast.parse((ROOT/'samples/vision/pointnet/runtime/python/pointnet.py').read_text())
         cls=next(x for x in tree.body if isinstance(x,ast.ClassDef) and x.name=='PointNetSegmenter')
-        # inference-contract §1: stages + thin legacy delegates + the allowed
-        # scheduling lifecycle interface; nothing else may hide on the class.
+        # inference-contract §1: canonical stages + the allowed scheduling
+        # lifecycle interface; nothing else may hide on the class.
         self.assertEqual({x.name for x in cls.body if isinstance(x,ast.FunctionDef)},
                          {'__init__','preprocess','infer','postprocess','predict',
-                          'pre_process','forward','post_process','set_scheduling_params'})
+                          'set_scheduling_params'})
 
 
 class SimplifiedRuntimeTests(unittest.TestCase):

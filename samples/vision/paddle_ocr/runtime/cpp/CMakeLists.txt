@@ -1,4 +1,6 @@
-cmake_minimum_required(VERSION 3.10)
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+cmake_minimum_required(VERSION 3.16)
 project(paddle_ocr)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -11,6 +13,8 @@ endif()
 # board; cross compilation must pass an explicit target and never reads the
 # build host's SoC identity. This runtime ships S100 and S600 artifacts only.
 set(RDK_TARGET "auto" CACHE STRING "Board target: s100|s600|auto (auto only for native on-board configuration)")
+string(STRIP "${RDK_TARGET}" RDK_TARGET)
+string(TOLOWER "${RDK_TARGET}" RDK_TARGET)
 if(RDK_TARGET STREQUAL "auto")
     if(CMAKE_CROSSCOMPILING)
         message(FATAL_ERROR "RDK_TARGET=auto would read the build host SoC identity while cross-compiling; pass an explicit target: -DRDK_TARGET=s100 or -DRDK_TARGET=s600")
@@ -30,17 +34,19 @@ add_definitions(-DSOC_${SOC_NAME_UPPER})
 # outside this sample because they are consumed by other S C++ samples too.
 set(RDK_S_UTILS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../utils/c_utils")
 
+set(RDK_SDK_INCLUDE_DIRS "/usr/hobot/include;/usr/include/hobot/dnn;/usr/include/hobot"
+    CACHE STRING "DNN and UCP include paths")
+set(RDK_SDK_LIBRARY_DIR "/usr/hobot/lib" CACHE PATH "DNN and UCP library directory")
+
 include_directories(
-    /usr/hobot/include
-    /usr/include/hobot/dnn
-    /usr/include/hobot
+    ${RDK_SDK_INCLUDE_DIRS}
     "${RDK_S_UTILS}/inc"
     "${CMAKE_CURRENT_SOURCE_DIR}/inc"
 )
 
-link_directories(/usr/hobot/lib)
+link_directories(${RDK_SDK_LIBRARY_DIR})
 
-# The canonical C++ implementation is the audited S100 PP-OCRv6 path.  Keep
+# The canonical C++ implementation is the S100 PP-OCRv6 path.  Keep
 # the source's S16 detector-output and F32 detector-output branches intact;
 # the runtime chooses the branch from the tensor metadata at execution time.
 add_executable(paddle_ocr
@@ -53,6 +59,7 @@ add_executable(paddle_ocr
     "${RDK_S_UTILS}/src/visualize.cpp"
 )
 
+target_compile_options(paddle_ocr PRIVATE -Wall -Wextra)
 find_package(OpenCV REQUIRED)
 find_package(PkgConfig REQUIRED)
 find_library(CLIPPER_LIBRARY NAMES polyclipping)

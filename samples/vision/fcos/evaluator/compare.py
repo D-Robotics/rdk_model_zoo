@@ -36,7 +36,7 @@ if str(ROOT) not in sys.path:
 from utils.py_utils.platforms import require_execution_target  # noqa: E402
 from utils.py_utils.runtime_meta import RuntimeMetadata, metadata_evidence  # noqa: E402
 from samples.vision.fcos.runtime.python.fcos import FCOSTask  # noqa: E402
-from samples.vision.fcos.runtime.python.cli import (  # noqa: E402
+from samples.vision.fcos.runtime.python.spec import (  # noqa: E402
     ModelSelection,
     resolve_selection,
 )
@@ -211,9 +211,9 @@ def _run_unified(
     binding = runner.load()
     runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
     task = FCOSTask(runner=runner, binding=binding, conf_thres=conf_thres, iou_thres=iou_thres, resize_type=resize_type)
-    prepared = task.pre_process(image)
-    outputs = task.forward(prepared)
-    result = task.post_process(outputs, prepared.context)
+    prepared = task.preprocess(image)
+    outputs = task.infer(prepared)
+    result = task.postprocess(outputs, prepared.context)
     return {
         "metadata": _metadata_json(runner.metadata),
         "inputs": {name: np.asarray(value).copy() for name, value in prepared.tensors.items()},

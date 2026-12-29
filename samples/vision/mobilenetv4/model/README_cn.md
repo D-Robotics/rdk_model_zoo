@@ -96,8 +96,11 @@ SHA-256 校验，原子落盘且不覆盖已有文件（校验失败时保留原
 | `s600/mobilenetv4_conv_large_nashp_256x256_nv12.hbm` | nash-p `.hbm`，split Y/UV 输入 (256x256), F32 `[1,1000]` logits 输出 | `b46b194684b9d3e91789109729077e4919883328eb54af832a274a6b7d03abd7` |
 
 所有制品都是对固定版本 [timm](https://github.com/huggingface/pytorch-image-models)
-检查点（`mobilenetv4_conv_small.e2400_r224_in1k`、`mobilenetv4_conv_medium.e500_r224_in1k`、`mobilenetv4_conv_large.e500_r256_in1k`，Apache-2.0）做训练后 INT8 量化的结果，
-并按文件名中的 march 标记编译：`bayese`（bayes-e，X5）、`nashe`（nash-e，
-S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。网络输入的归一化
+检查点（`mobilenetv4_conv_small.e2400_r224_in1k`、`mobilenetv4_conv_medium.e500_r224_in1k`、`mobilenetv4_conv_large.e500_r256_in1k`，Apache-2.0）做训练后 INT8 量化的结果。
+
+文件名中的 march 标记对应编译目标。`bayese`（bayes-e，X5）、`nashe`（nash-e，
+S100）、`nashm`（nash-m，S100P）、`nashp`（nash-p，S600）。
+
+网络输入的归一化
 已编译进模型；runtime 送入的是由模型输入尺寸的中心裁剪图转换的 NV12
 （见[转换说明](../conversion/README_cn.md#preprocessing)）。

@@ -12,7 +12,8 @@
 
 ```text
 python/
-├── cli.py  # 参数、模型选择与结果展示
+├── cli.py  # 参数与结果展示
+├── spec.py  # 清单制品选择与本地路径
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 定位 Python 入口并转发参数
 └── yoloworld.py  # 模型阶段与预测
@@ -99,9 +100,9 @@ composed_result = task.predict(image, ['dog'])
 
 | 阶段 | 输入 | 输出和职责 |
 | --- | --- | --- |
-| `preprocess` (alias `pre_process`) | BGR HxWx3 uint8/F32 图片、prompt 序列 | 不可变图片 F32[1,3,640,640]、文本 F32[1,32,512,1]、缩放/原尺寸/prompt ID 上下文 |
-| `infer` (alias `forward`) | prepared 张量 | 原生 raw F32[1,8400,32] 和 F32[1,8400,4]，不 reshape/dequant/NMS |
-| `postprocess` (alias `post_process`) | raw 张量与该次上下文 | 槽位 argmax、分数阈值、按类 NMS、坐标还原和结果数组 |
+| `preprocess` | BGR HxWx3 uint8/F32 图片、prompt 序列 | 不可变图片 F32[1,3,640,640]、文本 F32[1,32,512,1]、缩放/原尺寸/prompt ID 上下文 |
+| `infer` | prepared 张量 | 原生 raw F32[1,8400,32] 和 F32[1,8400,4]，不 reshape/dequant/NMS |
+| `postprocess` | raw 张量与该次上下文 | 槽位 argmax、分数阈值、按类 NMS、坐标还原和结果数组 |
 | `predict` | 图片和 prompts | 对一次调用严格编排上述三阶段 |
 
 推理执行器先校验实际元数据，再执行且不改变原生输出；task 负责源 F32

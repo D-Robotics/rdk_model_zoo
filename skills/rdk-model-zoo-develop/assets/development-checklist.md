@@ -14,12 +14,12 @@
 | 错误路径及资源释放 | 无输入、坏文件、空输出、异常 metadata/任务状态检查 |
 | 公共工具复用和消费者回归 | 被影响调用方列表及选择理由 |
 | Python/C++ 与任务输出符合适用合同 | 源码位置、相应测试或未运行项 |
-| 注释与文档真实完整 | 公共 API 与文档的交叉检查 |
+| 注释与代码可读性（`--rule-set golden`） | 变量名语义清晰；公开类与阶段方法具备含 `Args`/`Returns` 的 Google-style docstring；非平凡 Python/C++ 文件具备步骤型英文行内注释，通过 `R-CODE-DOCSTRING` 与 `R-CODE-COMMENTS` |
 | 模型获取、路径、参数一致 | download/main/run/README/Manifest 对照；CLI 默认值与 README 表格逐项核对 |
 | 改动后逐条文件↔检查证据关联 | 关联表引用真实命令/输出/评审来源；禁止"文档已更新"一行代替 |
 | conversion/evaluator 可复现而非占位 | 真实入口、版本/配置、边界说明 |
 | README 支持声明与全局索引、Manifest、download/CLI/构建映射一致 | 根/分类索引交叉核对结果；发布资产（task/variant/size/input/board）与运行时覆盖分开判断；variant×size 覆盖结论及来源（仅本次触及文档时） |
-| 样例文档措辞为当前事实 | 用法/准备/runtime 文档无写作意图/审计过程叙述；缺失输入、null 校验和、许可证状态、SDK 约束、编译与模型绑定事实保留；替换语句有代码或清单证据 |
+| 样例文档风格与目录归位（`--rule-set golden`） | 对标 `samples/vision/dstereo`：`## 算法与来源` 直观写清任务背景、应用场景、算法特点与官方来源；无文字墙（中文单段 ≤ 220 字 / 英文 ≤ 600 字符）、无 AI 审计腔/四态标签/PR 过程话术；vision 样例具备 `evaluator/` 且完整多板卡 benchmark 表位于 `evaluator/README*.md`，通过 `R-DIR-EVALUATOR` 与 `R-README-STYLE` |
 | 双语全文与代码块复核 | EN/CN 语义对照、无截断句、无重复段；改动前后可执行代码块比对，命令变化说明理由 |
 | 根/类别索引及双语同步 | 仅在本次影响或明确要求时更新；只使用已存在索引，不新建空文档 |
 | 数据与产物未误提交 | git diff 文件列表与 ignore 策略 |

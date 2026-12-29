@@ -32,7 +32,11 @@ cpp/
 <a id="supported-boards"></a>
 ## 适用板卡
 
-启动器在 S100、S100P 和 S600 上读取 `/sys/class/boardinfo/soc_name` 与 `/sys/class/boardinfo/board_type`，选择对应的 `nashe`、`nashm` 或 `nashp` 模型。S100P 支持两种标识：`soc_name` 为 `s100p`，或 `soc_name` 为 `s100` 且 `board_type` 为 `s100p`/`rdk s100p`。身份文件未知或不可读时，程序报错退出。板卡上使用系统身份文件，无需设置 `SOC_NAME_FILE` 或 `BOARD_TYPE_FILE`。
+启动器在 S100、S100P 和 S600 上读取 `/sys/class/boardinfo/soc_name` 与 `/sys/class/boardinfo/board_type`，选择对应的 `nashe`、`nashm` 或 `nashp` 模型。
+
+S100P 支持两种标识：`soc_name` 为 `s100p`，或 `soc_name` 为 `s100` 且 `board_type` 为 `s100p`/`rdk s100p`。
+
+身份文件未知或不可读时，程序报错退出。板卡上使用系统身份文件，无需设置 `SOC_NAME_FILE` 或 `BOARD_TYPE_FILE`。
 
 <a id="dependencies"></a>
 ## 依赖
@@ -60,7 +64,7 @@ mkdir -p build && cd build && cmake .. && make -j"$(nproc)"
 <a id="run"></a>
 ## 运行
 
-一键形式（cwd：任意；前置：按 [model/README_cn.md](../../model/README_cn.md)
+一键形式（cwd：仓库根目录；前置：按 [model/README_cn.md](../../model/README_cn.md)
 准备制品；输出：退出码 0 且打印 Top-5 列表）：
 
 ```bash
@@ -69,9 +73,14 @@ bash samples/vision/mobilenetv2/runtime/cpp/run.sh
 
 启动器构建到 `runtime/cpp/build/` 并以 `VARIANT` 对应的已准备模型（默认 `100`；
 `VARIANT=140 bash run.sh` 选择另一宽度）、`test_data/zebra_cls.jpg` 与
-`test_data/imagenet1000_labels.txt` 执行二进制。环境变量覆盖：`VARIANT`、
-`MODEL_PATH`、`TEST_IMAGE`、`LABEL_FILE`、`TOP_K`、`BUILD_DIR`、`BUILD_JOBS`。它绝不下载模型：缺制品时显式报错并给出下载
-命令。
+`test_data/imagenet1000_labels.txt` 执行二进制。
+
+可通过以下环境变量调整运行参数。
+
+- `VARIANT` 选择模型变体。`MODEL_PATH`、`TEST_IMAGE` 和 `LABEL_FILE` 分别指定模型、图片和标签文件。
+- `TOP_K` 控制显示的类别数，`BUILD_DIR` 和 `BUILD_JOBS` 控制构建目录和并行任务数。
+
+若模型缺失，请按启动器提示的命令下载后重试。
 
 <a id="parameters"></a>
 ## 参数

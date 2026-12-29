@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Implementation of the shared DNN backend declared in inc/backend.hpp:
+// Implementation of the shared DNN backend declared in src/backend.hpp:
 // the X5/S stack-portable synchronous inference and the NV12 input protocol
 // probe/allocation/upload. The pure NV12 plane packing lives inline in
 // inc/yolo.hpp with the rest of the SDK-free vocabulary.
@@ -22,19 +22,11 @@
 #include "backend.hpp"
 
 #include <cstring>
-#include <iostream>
 #include <limits>
 #include <vector>
 
 namespace yolo {
 namespace {
-bool check_ret(int ret, const char *action) {
-  if (ret == 0)
-    return true;
-  std::cerr << "[ERROR] " << action << " failed, error code: " << ret
-            << std::endl;
-  return false;
-}
 bool same_plan(const InputPlan &a, const InputPlan &b) {
   return a.protocol == b.protocol && a.input_h == b.input_h &&
          a.input_w == b.input_w && a.y_stride == b.y_stride &&
@@ -190,9 +182,11 @@ bool Nv12Input::allocate(hbDNNHandle_t model, const InputPlan &plan) {
   release();
   InputPlan actual;
   hbDNNTensorProperties properties[2]{};
-  std::string error;
-  if (!inspect(model, actual, properties, &error) || !same_plan(plan, actual)) {
-    std::cerr << "[ERROR] NV12 allocation contract: " << error << std::endl;
+  error_.clear();
+  if (!inspect(model, actual, properties, &error_))
+    return false;
+  if (!same_plan(plan, actual)) {
+    error_ = "NV12 descriptors changed after probing";
     return false;
   }
   input_count_ = actual.protocol == InputProtocol::kPackedNv12 ? 1 : 2;
@@ -202,7 +196,9 @@ bool Nv12Input::allocate(hbDNNHandle_t model, const InputPlan &plan) {
     auto *memory = YOLO_SYS_MEM(tensors_[i]);
     int rc = YOLO_SYS_ALLOC_CACHED(memory, properties[i].alignedByteSize);
     allocated_[i] = memory->virAddr != nullptr;
-    if (!check_ret(rc, "input allocation") || !memory->virAddr) {
+    if (rc != 0 || !memory->virAddr) {
+      error_ = rc ? "input allocation failed, error code: " + std::to_string(rc)
+                  : "input allocation returned a null buffer";
       release();
       return false;
     }
@@ -216,11 +212,12 @@ bool Nv12Input::allocate(hbDNNHandle_t model, const InputPlan &plan) {
 bool Nv12Input::upload_planes(const InputPlan &plan, const uint8_t *y,
                               size_t y_bytes, const uint8_t *uv,
                               size_t uv_bytes) {
-  if (!ready_ || !same_plan(plan, plan_) || !y || !uv)
-    return false;
   const size_t count = static_cast<size_t>(plan_.input_h) * plan_.input_w;
-  if (y_bytes != count || uv_bytes != count / 2)
+  if (!ready_ || !same_plan(plan, plan_) || !y || !uv ||
+      y_bytes != count || uv_bytes != count / 2) {
+    error_ = "invalid NV12 planes or input geometry";
     return false;
+  }
   if (plan_.protocol == InputProtocol::kPackedNv12) {
     auto *destination =
         static_cast<uint8_t *>(YOLO_SYS_MEM(tensors_[0])->virAddr);
@@ -239,11 +236,14 @@ bool Nv12Input::upload_planes(const InputPlan &plan, const uint8_t *y,
                     plan_.input_w);
     }
   }
-  for (int i = 0; i < input_count_; ++i)
-    if (!check_ret(
-            YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensors_[i]), HB_SYS_MEM_CACHE_CLEAN),
-            "input cache clean"))
+  for (int i = 0; i < input_count_; ++i) {
+    const int rc = YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensors_[i]), HB_SYS_MEM_CACHE_CLEAN);
+    if (rc != 0) {
+      error_ = "input cache clean failed, error code: " + std::to_string(rc);
       return false;
+    }
+  }
+  error_.clear();
   return true;
 }
 bool Nv12Input::upload(const InputPlan &plan, const uint8_t *i420) {
@@ -261,7 +261,8 @@ void Nv12Input::release() {
   ready_ = false;
   for (int i = 0; i < 2; ++i)
     if (allocated_[i]) {
-      check_ret(YOLO_SYS_FREE(YOLO_SYS_MEM(tensors_[i])), "input release");
+      // Destruction must release the remaining planes even if one free fails.
+      YOLO_SYS_FREE(YOLO_SYS_MEM(tensors_[i]));
       allocated_[i] = false;
     }
   input_count_ = 0;

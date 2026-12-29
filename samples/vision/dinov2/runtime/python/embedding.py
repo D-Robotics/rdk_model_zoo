@@ -6,7 +6,7 @@
 ``DINOv2Embedder`` owns the fixed dual-output contract end to end:
 construction loads the model through the sample's lazy runner, and each
 ``predict`` call runs preprocess -> infer -> postprocess visible in this
-file. Catalog selection and reporting live in ``cli.py``.
+file. Asset selection lives in spec.py.
 """
 
 from __future__ import annotations
@@ -25,7 +25,9 @@ from utils.py_utils.runtime_meta import (
     canonicalise_dtype,
 )
 
-from samples.vision.dinov2.runtime.python.cli import OUTPUTS, OUTPUT_SHAPES, ModelSelection
+from samples.vision.dinov2.runtime.python.spec import (
+    OUTPUTS, OUTPUT_SHAPES, ModelSelection, resolve_selection,
+)
 
 CLS_FEAT = "cls_feat"
 PATCH_FEAT = "patch_feat"
@@ -79,8 +81,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         MetadataMismatchError: Tensor names, shapes, or dtypes violate the
             contract.
     """
-    from samples.vision.dinov2.runtime.python.cli import resolve_selection
-
     expected = resolve_selection(
         selection.target,
         asset_id=selection.asset.reference,
@@ -98,6 +98,7 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
 
     dtypes: dict[str, str] = {}
     transforms: dict[str, str] = {}
+    # The CLS and patch tensors can have different quantization metadata.
     for name in OUTPUTS:
         shape = facts.output_shapes.get(name)
         if shape != OUTPUT_SHAPES[name]:
@@ -133,6 +134,13 @@ class RuntimeModelRunner:
     """
 
     def __init__(self, selection: ModelSelection, *, runtime: Any = None, runtime_factory: Any = None):
+        """Configure a runner that loads and validates the model on first use.
+
+        Args:
+            selection: Manifest entry, board target and compiled model path.
+            runtime_factory: Optional factory accepting the local path for host tests.
+            runtime: Optional existing runtime to bind without opening a model.
+        """
         self.selection = selection
         self._runtime = runtime
         self._factory = runtime_factory
@@ -272,6 +280,7 @@ def prepare_image(image: np.ndarray, binding: ModelBinding) -> PreparedInput:
 
     height, width = image.shape[:2]
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    # Match the source resize by truncating the long side before the center crop.
     if height <= width:
         resized_height = RESIZE_SIZE
         resized_width = int(RESIZE_SIZE * width / height)
@@ -289,6 +298,7 @@ def prepare_image(image: np.ndarray, binding: ModelBinding) -> PreparedInput:
     tensor = np.transpose(cropped, (2, 0, 1))[None].astype(np.float32)
     tensor = tensor / 255.0
     tensor = (tensor - IMAGENET_MEAN[None, :, None, None]) / IMAGENET_STD[None, :, None, None]
+    # The runtime consumes a dense NCHW buffer after the transpose.
     tensor = np.ascontiguousarray(tensor)
     if tensor.shape != binding.input_shape or tensor.dtype != np.float32:
         raise ValueError(f"Preprocessed input is {tensor.shape}/{tensor.dtype}, expected fixed F32 input.")
@@ -314,7 +324,7 @@ class DINOv2Embedder:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             output: Output to decode: ``cls_feat`` (default) or ``patch_feat``.
             runner: Optional injected runner (host-test seam); defaults to
                 the lazy sample runner with the board-identity gate.
@@ -441,18 +451,6 @@ class DINOv2Embedder:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray, image_format: str = "BGR") -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(image, image_format)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> Mapping[str, np.ndarray]:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(tensors)
-
-    def post_process(self, outputs: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(outputs)
 
     def __call__(self, image: np.ndarray, image_format: str = "BGR") -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

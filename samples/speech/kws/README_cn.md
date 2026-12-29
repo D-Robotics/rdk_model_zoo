@@ -11,7 +11,11 @@
 
 已发布的 S100 制品实现 PaddlePaddle + PaddleAudio 语音栈中的 MDTC（Multi-Scale Dynamic Temporal Convolution）。其公开描述采用多尺度时序卷积捕获不同时间尺度的语音特征，并通过动态卷积适配不同说话人与环境。
 
-部署流程：单声道 16 kHz float32 音频截取前 60000 个采样点（3.75 秒，短音频补零），PaddleAudio fbank 前端（25 ms 帧、10 ms 帧移、80 mel bin）生成 `[1, 373, 80]` 特征张量，BPU 上的 MDTC 模型输出关键词概率，后处理取最大值而不叠加 sigmoid。应用层判定为 `score >= threshold`（默认 `0.5`）。应使用带标签的正负音频为实际场景设定阈值。调用 `predict` 完成特征提取、推理和评分。
+部署流程：
+
+- 音频前端：单声道 16 kHz float32 音频取前 60000 点（3.75 秒，短音频补零），经 PaddleAudio fbank（25 ms 帧、10 ms 帧移、80 mel bin）生成 `[1, 373, 80]` 特征张量。
+- 推理与后处理：BPU 上的 MDTC 模型输出关键词概率，后处理取最大值而不叠加 sigmoid；应用层按 `score >= threshold`（默认 `0.5`）判定，实际场景需基于正负样本标定阈值。
+- 一键调用：通过 `predict` 依次完成特征提取、推理与评分。
 
 <a id="directory"></a>
 ## 目录结构

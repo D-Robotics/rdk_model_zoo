@@ -1,20 +1,9 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""One independent ASR chunk, with pure preprocessing and raw inference.
+"""Recognize independent audio chunks with a bound S100/S600 model.
 
-:class:`ASR` is the readable single-chunk model class: :meth:`preprocess`
-turns one waveform into the owned ``[1,30000]`` float32 tensor with this
-chunk's geometry, :meth:`infer` performs exactly one raw runner call,
-:meth:`postprocess` decodes the bound logits, and :meth:`predict` chains the
-three steps. The established ``pre_process``/``forward``/``post_process``
-names stay thin aliases of the implementations above — one implementation,
-two names. This file also holds the audio frontend (mono mix, Fourier
-resampling, z-score, padding), the greedy CTC decoders (legacy mode keeps
-repeats and ``|`` verbatim), the published tensor binding and the raw runner
-construction (:class:`RuntimeModelRunner`), so the model file is the
-complete task boundary and callers never assemble runners themselves.
-Published asset selection/listing, audio-file streaming and vocabulary
-delivery live in ``cli.py``.
+ASR.predict chains waveform preprocessing, one raw inference and greedy
+decoding. Each call owns its prepared tensor and resets decoder state.
 """
 
 from dataclasses import dataclass
@@ -29,7 +18,12 @@ from utils.py_utils.quantization import (
 )
 from utils.py_utils.runtime_meta import RuntimeMetadata, MetadataMismatchError
 from utils.py_utils.single_array_runner import SingleArrayRunner
-from samples.speech.asr.runtime.python.cli import Selection, resolve_selection
+from samples.speech.asr.runtime.python.spec import (
+    VOCABULARY_SIZE,
+    Selection,
+    resolve_selection,
+    validate_vocabulary,
+)
 
 # ======================================================================
 # Audio frontend: pure per-chunk mono mix, Fourier resampling, z-score
@@ -38,12 +32,28 @@ from samples.speech.asr.runtime.python.cli import Selection, resolve_selection
 
 @dataclass(frozen=True)
 class Config:
+    """Fixed waveform geometry for the unmasked S100 and S600 models.
+
+    Attributes:
+        audio_maxlen: Padded length in mono samples, fixed at 30000.
+        new_rate: Target sample rate in Hz, fixed at 16000.
+    """
+
     audio_maxlen: int = 30000
     new_rate: int = 16000
 
 
 @dataclass(frozen=True)
 class PreparedChunk:
+    """Normalized input and the source geometry for one prediction.
+
+    Attributes:
+        tensor: Owned float32 [1, 30000] batch with a zero-padded tail.
+        valid_samples: Resampled mono samples retained before padding.
+        source_samples: Original frame count per channel.
+        source_rate: Original sample rate in Hz.
+    """
+
     tensor: np.ndarray
     valid_samples: int
     source_samples: int
@@ -99,18 +109,6 @@ def prepare_chunk(waveform, sample_rate, config=Config()):
 # Greedy CTC decoders: float32 or exact comparison precision, plus the
 # archived concatenate-only legacy mode.
 # ======================================================================
-
-def validate_vocabulary(vocabulary):
-    if (
-        not isinstance(vocabulary, (list, tuple))
-        or not vocabulary
-        or any(not isinstance(token, str) or not token for token in vocabulary)
-        or vocabulary[0] != "<pad>"
-        or len(set(vocabulary)) != len(vocabulary)
-    ):
-        raise ValueError("Expected unique nonempty ordered tokens with <pad> at ID 0")
-    return tuple(vocabulary)
-
 
 def decode_ids(ids, vocabulary, mode="legacy"):
     tokens = validate_vocabulary(vocabulary)
@@ -175,11 +173,18 @@ def decode_exact_logits(logits, vocabulary, mode="legacy"):
 # Published SDK tensor checks; no SDK import.
 # ======================================================================
 
-VOCABULARY_SIZE = 3503
-
 
 @dataclass(frozen=True)
 class Binding:
+    """Associate one published model with its observed SDK tensors.
+
+    Attributes:
+        selection: Target, asset identity and local model path.
+        metadata: Validated model properties, including any output scales.
+        input_name: SDK name of the float32 [1, 30000] waveform.
+        output_name: SDK name of the [1, T, 3503] logits.
+    """
+
     selection: Selection
     metadata: RuntimeMetadata
     input_name: str
@@ -242,6 +247,16 @@ class RuntimeModelRunner(SingleArrayRunner):
     """ASR binding over the shared raw single-array transport."""
 
     def __init__(self, selection, *, runtime_factory=None, runtime=None):
+        """Configure the raw transport for lazy loading by load().
+
+        Args:
+            selection: Resolved model path and target identity.
+            runtime_factory: Optional callable accepting a model path string.
+            runtime: Optional existing runtime, taking precedence over the factory.
+
+        Returns:
+            None.
+        """
         super().__init__(
             selection,
             binding_loader=bind_model,
@@ -301,6 +316,21 @@ class ASR:
     def __init__(
         self, runner, binding, vocabulary, config=Config(), *, decode_mode="legacy"
     ):
+        """Bind a reusable runner to one vocabulary and decode mode.
+
+        Args:
+            runner: Callable accepting named inputs and returning raw logits.
+            binding: Validated tensor names and model metadata.
+            vocabulary: Tokens in ID order with blank at index zero.
+            config: Fixed waveform length and sample rate.
+            decode_mode: Either legacy or ctc.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: Invalid frontend, mode, tokens or vocabulary width.
+        """
         validate_config(config)
         if decode_mode not in ("ctc", "legacy"):
             raise ValueError("decode-mode must be ctc or legacy")
@@ -376,25 +406,65 @@ class ASR:
     # ------------------------------------------------------------------
 
     def preprocess(self, waveform, sample_rate):
-        """Return owned [1,30000] float32 tensor and explicit per-chunk geometry."""
+        """Mix, resample and normalize one window before zero padding.
+
+        Args:
+            waveform: Finite float32 [frames] or [frames, channels] array.
+            sample_rate: Positive source sample rate in Hz.
+
+        Returns:
+            PreparedChunk with an owned float32 [1, 30000] tensor at 16 kHz
+            and the valid sample count and source geometry.
+
+        Raises:
+            ValueError: Invalid rate, waveform, duration or normalized samples.
+        """
         return prepare_chunk(waveform, sample_rate, self.config)
 
     def infer(self, tensors):
-        """Perform exactly one raw runner call, without numeric transforms."""
+        """Submit one prepared waveform to the bound runner.
+
+        Args:
+            tensors: Mapping from the bound input name to float32 [1, 30000].
+
+        Returns:
+            Raw [1, T, 3503] logits in the bound float32 or integer dtype.
+
+        Raises:
+            MetadataMismatchError: Tensor names, shapes or dtypes differ from the binding.
+            RuntimeError: The runtime cannot execute the model.
+        """
         return self.runner(tensors)
 
     def postprocess(self, raw):
-        """Decode one bound logit tensor; no decoder state crosses chunks."""
+        """Decode a chunk from a fresh blank state.
+
+        Args:
+            raw: Finite [1, T, 3503] logits matching the bound SDK dtype.
+
+        Returns:
+            Decoded text, using float64 comparisons for integer SCALE outputs.
+
+        Raises:
+            ValueError: Logits or quantization metadata violate the binding.
+        """
         return transcribe(raw, self.binding, self.vocabulary, self.decode_mode)
 
     def predict(self, waveform, sample_rate, *, return_details=False):
         """Compose preprocessing, raw inference and decoding for one audio chunk.
 
-        The default return is the decoded text. With ``return_details=True``
-        the call returns a :class:`ChunkPrediction` holding the same text and
-        this call's prepared chunk (owned tensor, valid sample count and
-        source geometry), so per-chunk evidence comes from the single
-        execution this method performs. No state is retained on the model.
+        Args:
+            waveform: Finite float32 [frames] or [frames, channels] array.
+            sample_rate: Source sample rate in Hz.
+            return_details: Include the prepared input and geometry from this call.
+
+        Returns:
+            Decoded text by default, or a ChunkPrediction containing the text
+            and PreparedChunk when return_details is true.
+
+        Raises:
+            ValueError: Audio or model tensors violate the stage contracts.
+            RuntimeError: Model inference fails.
         """
         prepared = self.preprocess(waveform, sample_rate)
         text = self.postprocess(
@@ -403,20 +473,3 @@ class ASR:
         if return_details:
             return ChunkPrediction(text, prepared)
         return text
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, waveform, sample_rate):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(waveform, sample_rate)
-
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, raw):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(raw)

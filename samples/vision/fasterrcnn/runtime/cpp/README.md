@@ -14,6 +14,10 @@ C++ COCO detection and CPU ByteTrack person tracking using the paired board mode
 src/main.cpp  # Construct model and call predict
 src/cli.cpp   # Options and image/video IO
 src/detect.cpp # Detector, board runtime and person tracker
+src/tracking.cpp  # CPU ByteTrack
+src/lapjv.cpp     # LAP solver
+src/parallel.cpp  # CPU worker pool
+inc/tracking.hpp
 inc/cli.hpp
 inc/detect.hpp
 CMakeLists.txt
@@ -34,7 +38,7 @@ Use `.bin` on X5 and the target-specific `.hbm` pair on S boards.
 <a id="dependencies"></a>
 ## Dependencies
 
-CMake 3.16 or newer, a C++17 compiler, OpenCV development headers/libraries and the board DNN SDK. S boards also need `hbucp`. X5 uses `/usr/lib` for SDK libraries; S uses `/usr/hobot/lib`. CMake accepts `FRCNN_HOBOT_LIB_DIR`, `FRCNN_HOBOT_INCLUDE_DIR` and `FRCNN_SYSTEM_HOBOT_INCLUDE_DIR` to select an SDK location. The CPU tracker sources are in the ByteTrack Sample.
+CMake 3.16 or newer, a C++17 compiler, OpenCV development headers/libraries and the board DNN SDK. S boards also need `hbucp`. X5 uses `/usr/lib` for SDK libraries; S uses `/usr/hobot/lib`. CMake accepts `FRCNN_HOBOT_LIB_DIR`, `FRCNN_HOBOT_INCLUDE_DIR` and `FRCNN_SYSTEM_HOBOT_INCLUDE_DIR` to select an SDK location.
 
 <a id="build"></a>
 ## Build on the board
@@ -42,15 +46,18 @@ CMake 3.16 or newer, a C++17 compiler, OpenCV development headers/libraries and 
 From the repository root:
 ```bash
 cd samples/vision/fasterrcnn/runtime/cpp
-cmake -S . -B build/x5 -DFRCNN_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/x5 -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/x5 -j2
 ```
-For S100/S100P/S600, replace `x5` in the build directory and `FRCNN_TARGET` with the chosen target. This selects the matching DNN/UCP backend.
+For S100/S100P/S600, replace `x5` in the build directory and `RDK_TARGET` with the chosen target. This selects the matching DNN/UCP backend.
 
 <a id="run"></a>
 ## Run
 
 Download the X5 pair from the repository root using Python 3.10 or newer. For another board, replace `x5` with `s100`, `s100p` or `s600`.
+
+For the video example, prepare your own [people.mp4](../../evaluator/README.md#dataset).
+
 ```bash
 python3 -m venv .venv-model-download
 . .venv-model-download/bin/activate
@@ -67,7 +74,7 @@ Run on the board from `samples/vision/fasterrcnn/runtime/cpp`:
 ./build/x5/fasterrcnn --target x5 \
   --parta-path ../../model/x5/frcnn_mbv3_320_parta.bin \
   --partb-path ../../model/x5/frcnn_mbv3_320_partb.bin \
-  --video ../../../bytetrack/test_data/track_test.mp4 \
+  --video ../../test_data/people.mp4 \
   --save-path people.mp4 --records people.tsv
 ```
 The default command uses the descriptor pair. Supply both paths for your own compiled models. The shell entry combines build and run: `bash run.sh --target x5 -- --list-models`.
@@ -124,6 +131,8 @@ int main() {
   return 0;
 }
 ```
+`infer` runs PartA, CPU proposal selection, RoIAlign and PartB. It returns `RawOutputs` with only valid rows. CPU `postprocess` decodes these rows, applies NMS and restores source coordinates.
+
 Use `preprocess(input)`, `infer(prepared)` and `postprocess(outputs, prepared.context)` for staged calls. Construction loads the model pair; destruction releases runtime resources. Keep the model alive while a `PersonTracker` uses it, and process frames in order. Create one model/tracker pair per independent stream.
 
 <a id="results-interpretation"></a>

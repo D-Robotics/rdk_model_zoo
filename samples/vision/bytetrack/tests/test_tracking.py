@@ -4,17 +4,17 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 from samples.vision.bytetrack.runtime.python.tracking import ByteTrackTask,TrackingConfig
-from samples.vision.yolov5.runtime.python.detection import DetectionResult,YOLOv5Task
-from samples.vision.yolov5.runtime.python.cli import resolve_selection
-from samples.vision.yolov5.runtime.python.detection import bind_model
-from samples.vision.yolov5.tests.test_yolov5 import FakeRuntime
+from samples.vision.bytetrack.runtime.python.detection import DetectionResult,YOLOv5Task
+from samples.vision.bytetrack.runtime.python.spec import resolve_selection
+from samples.vision.bytetrack.runtime.python.detection import bind_model
+from samples.vision.bytetrack.tests.detector_fixture import FakeRuntime
 from utils.py_utils.tests.legacy_platforms import legacy_path, legacy_tree  # noqa: E402
 ROOT=Path(__file__).resolve().parents[4]
 
 
 class FakeDetector:
     def __init__(self):
-        from samples.vision.yolov5.runtime.python.detection import DetectionContext,PreparedInput
+        from samples.vision.bytetrack.runtime.python.detection import DetectionContext,PreparedInput
         self.prepared=lambda x:PreparedInput({'image':x},DetectionContext(x.shape[:2],672,1))
         self.result=DetectionResult(np.array([[1,2,11,22],[20,30,40,50]],np.float32),np.array([.9,.8],np.float32),np.array([0,1],np.int32))
     def preprocess(self,image):return self.prepared(image)
@@ -57,7 +57,7 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(task.tracker.calls[-1][0].shape,(0,5));self.assertEqual(task.frame_index,2)
 
     def test_real_detector_binding_preserves_bytetrack_s100p_identity(self):
-        runtime=FakeRuntime('s100p','int8');selection=resolve_selection('s100p',consumer='bytetrack')
+        runtime=FakeRuntime('s100p','int8');selection=resolve_selection('s100p')
         detector=YOLOv5Task(runner=lambda _:runtime.outputs,binding=bind_model(selection,runtime.facts))
         task=ByteTrackTask(detector,tracker_factory=FakeTracker);task.predict(np.zeros((97,151,3),np.uint8))
         self.assertEqual(task.frame_index,1);self.assertEqual(selection.asset.sample_id,'bytetrack')

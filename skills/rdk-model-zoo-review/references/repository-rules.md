@@ -16,13 +16,13 @@
 |---|---|---|
 | MZ-CTX-01 | 平台、模型变体、运行语言和目标 ref 相容；不将交付默认分支 `main`、集成线 `develop` 或历史交付线 `rdk_x5`/`rdk_s` 当成用户目标 | 用户约束、target 身份、README、Manifest、模型 metadata |
 | MZ-TARGET-01 | 采用共享 helper 的 sample 经 `utils/py_utils/platforms.resolve_target` 解析板卡目标（`auto|x5|s100|s100p|s600`，注册表 `docs/release/platforms.json`），未知目标抛 `ValueError`，不硬编码平台字符串；每个 sample 支持的 target 以其 parser/manifest 为准，LLM 与专用 sample 使用其他 CLI；显式 `--target` 不是本机硬件证据，执行前用 `require_execution_target` 校验 | platforms.py、CLI `--target` 参数、模型绑定表 |
-| MZ-LAYOUT-01 | 新增规范化 sample 按职责使用 conversion/evaluator/model/runtime/test_data；conversion 保存导出与编译配方，runtime 保存入口与模型实现；不无理由增加顶层目录 | 完整文件列表、目标目录规范 |
+| MZ-LAYOUT-01 | 新增规范化 sample 按职责使用 conversion/evaluator/model/runtime/test_data；`samples/vision/*` 强制要求具备 `evaluator/` 目录（即使官方预编译模型无开源数据集精度脚本，仍须在 `evaluator/` 放置性能测速说明/脚本与完整板端基准表，不得跳过目录将性能表倒灌入根 README）；conversion 保存导出与编译配方，runtime 保存入口与模型实现；不无理由增加顶层目录 | 完整文件列表、目标目录规范、`--rule-set golden` |
 | MZ-ENTRY-01 | 规范化 Python 入口为 `main.py` + `cli.py`（参数、发布模型选择、结果交付集中在 CLI），启动脚本 run.sh；模型实现按任务命名（`classify.py`、`detect.py`、`segment.py` 等）；C++ 入口 main.cc/main.cpp | 源码、脚本、CMake |
 | MZ-PY-01 | 独立 Config 与 Model，参数/模型逻辑分离；具名模型类公开 `preprocess → infer → postprocess` 三阶段并由 `predict` 串联；旧拼写（`pre_process`/`forward`/`post_process`）只作为既有样例的兼容委托存在，不是新代码契约；历史 ref 按其自身 runtime 协议判断 | 模型源码、适用 Python 规范 |
 | MZ-CLI-01 | Python argparse、kebab-case、合理默认、type/default/help；布尔 action 等语言特例按实际语义判断 | main.py、CLI 文档 |
 | MZ-CPP-01 | 适用 C++ 规范要求构造函数建立可复用 Runtime（RAII 释放句柄/缓冲），薄入口 main.cpp 解析→构造具名模型→`predict`→保存；模型 API 抛异常、入口只做顶层 catch；公开阶段名 `preprocess`/`infer`/`postprocess`（LLM 引擎按实际流程命名）；CLI 选项与同 sample Python CLI 对齐；构建显式枚举支持目标，未识别取值报错 | 头文件、实现、main/cli、CMake |
 | MZ-DET-01 | 检测 Python 返回 boxes float32 (N,4) 连续 xyxy、scores float32 (N,)、class_ids int64 (N,) 零基（空结果保持 dtype 与秩）；C++ 目标 Detection 约定；输出结构与 sample 声明的结果类型一致 | postprocess、边界测试 |
-| MZ-DOC-01 | 公共 Python module/class/function Google-style docstrings；C++ 公共接口 Doxygen；文档描述真实语义 | 变更代码与文档 |
+| MZ-DOC-01 | 公共 Python 类及 `preprocess`/`infer`/`postprocess`/`predict` 必须有结构化 Google-style docstring（含 `Args:`/`Returns:`/`Raises:` 与 shape/dtype/单位语义）；C++ 公共接口须有精炼 Doxygen；非平凡 Python/C++ 运行时文件（≥ 60 行）必须使用语义清晰变量名并包含步骤型英文行内注释（`#` / `//`），严禁零注释高度压缩代码 | 变更代码与文档、`--rule-set golden` |
 | MZ-REUSE-01 | 新增 helper 前查 utils；复用时核对行为、shape、dtype，不能以“复用”引入语义回归 | 工具定义、全部受影响调用点 |
 | MZ-ASSET-01 | 模型获取方式、默认路径、下载脚本和 Manifest 一致；manual 明确条件；可信哈希缺失如实披露 | model 文档/脚本、Manifest |
 | MZ-CONV-01 | conversion 保留可复现导出、平台配置与工具环境；训练权重/大模型/日志不随意入库 | conversion 文件与说明 |
@@ -30,7 +30,7 @@
 | MZ-INDEX-01 | sample 增删改名或平台能力变化同步目标分支已存在/明确要求的根及分类索引 | README 双语、清单、路径 |
 | MZ-DOC-02 | 双语、run.sh/main 默认参数、输出目录和目录树语义一致；没有实现的不宣称支持 | 全链交叉对照 |
 | MZ-SUP-01 | 发布资产（task/variant/size/input/board 与 Manifest 条目）与运行时覆盖分开判断：资产缺失不等于硬件或 runtime 不支持；manual/BSP/共用模型等显式路线按其条件算支持 | 完整 Manifest、download/模型准备映射、CLI 与构建守卫分支 |
-| MZ-DOC-03 | 样例用法/准备/runtime 文档只写当前事实与操作要素（前置条件、命令、输出、限制）；替换语句有代码/清单证据；双语语义一致、句子完整、段落不重复 | 改动前后全文对照、源码/Manifest 证据 |
+| MZ-DOC-03 | 样例 README 必须遵循历史 `rdk_x5`/`rdk_s` 简洁工程师风格（统一标杆 `samples/vision/dstereo`）：`## 算法与来源` 须直观讲清任务背景、应用场景、算法特点与官方来源（不写文字墙，也不得过度压缩成干瘪的一句 I/O 描述）；短句列表优先、中文单段 ≤ 220 字 / 英文 ≤ 600 字符、根 README 禁止展开大型 benchmark 表（统一放 `evaluator/README*.md`）、严禁写入 AI 审计腔/四态标签/PR 验收过程叙述/重复负向拒绝清单；双语语义一致、句子完整、段落不重复 | 改动前后全文对照、源码/Manifest 证据、`--rule-set golden` |
 
 ## 技术正确性检查（工程检查，不自动等同格式规则）
 
@@ -46,7 +46,7 @@ C++ 检查错误分支释放、等待完成前数据有效性、cache/同步操�
 
 核对范围不停在改动行：sample 主 README 与受影响子 README、EN/CN 成对全文（prose、快速上手、示例代码与表格同优先级）、根/分类索引与全局目录表中同一模型的支持行，逐条对照目标 ref 的完整 Manifest、download/模型准备映射、CLI 与构建守卫。相邻未改动语句与修正后事实矛盾时一并列入范围；只使用已存在的索引，没有分类 README 且根 README 是唯一索引时不强制新建。记录 variant×size 覆盖结论及其来源（Manifest 行、代码映射或文档出处）。
 
-措辞规则适用于样例的用法、准备与 runtime 说明文档：写当前前置/命令/输出/限制，保留真实的缺失输入、null 校验和、许可证状态、SDK 约束、编译步骤与模型绑定，不夹带写作意图或审计过程叙述（如“未虚构”“已移除”“本次审计”类）。替换语句必须有目标 ref 的证据——索引、类型、shape、stride 不能推出名称查询等未实现行为。比对改动前后的可执行代码块；命令变化要能说明理由。CHANGELOG/版本记录与明确要求的升级、兼容性指南按其自身用途评审，不套用此规则。
+措辞与风格规则适用于样例的用法、准备与 runtime 说明文档（标杆见 `samples/vision/dstereo/`）：面向板卡开发者写作，保持短段、列表和清晰表格；完整多板卡精度/性能大表统一归口到 `evaluator/README*.md`，根 README 仅做简明摘要与链接。严禁在用户 README 中夹带四态验证标签（`host-verified`/`board-verified`/`not-run`）、写作意图、PR 验收过程叙述（如“未虚构”“已移除”“新增转换已隔离”“已转换，未板测”“百图逐像素对照差异像素均为 0”“不代表视频流水线吞吐”）或跨层级重复罗列负向拒绝组合——这些内容只允许出现在 PR 描述与评审报告中。替换语句必须有目标 ref 的证据；比对改动前后的可执行代码块，命令变化要能说明理由。CHANGELOG/版本记录与明确要求的升级、兼容性指南按其自身用途评审，不套用此规则。
 
 审阅覆盖分路计数：全文语义阅读、全文静态扫描、关键词筛查分别记录数量与路径，不把筛查报成全文审阅。CI 与 pack/契约结构校验不证明语义完整，也不是已执行 Agent 评测；结论只覆盖已审范围。执行记录留在仓库外，仓库内只保留可复用清单与评测定义。
 

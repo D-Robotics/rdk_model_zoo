@@ -36,6 +36,16 @@ struct RuntimeOptions {
   std::vector<std::string> argv;
   float score_threshold = 0.25F;
   float nms_threshold = 0.45F;
+  std::string task = "detect";
+  int max_det = 100;
+  bool save_result = true;
+  bool benchmark = false;
+  int warmup = 20;
+  int runs = 200;
+  int rounds = 3;
+  int pipeline_streams = 1;
+  int opencv_threads = 0;
+  std::string json_path;
   int priority = 0;
   int bpu_core = -1;
 };

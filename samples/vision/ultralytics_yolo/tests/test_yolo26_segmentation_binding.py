@@ -69,9 +69,9 @@ class DirectSegmentation(unittest.TestCase):
         for target in ("x5", "s100", "s100p", "s600"):
             for chw in (False, True):
                 model, raw, _, _ = fixture(target, chw)
-                output = model.forward({})
+                output = model.infer({})
                 self.assertIs(output["protos"], raw["protos"])
-                result = model.post_process(output, 64, 64)
+                result = model.postprocess(output, 64, 64)
                 np.testing.assert_array_equal(result[0], [[20, 20, 36, 36]])
                 self.assertEqual(result[3][0].shape, (16, 16))
                 self.assertEqual(result[3][0].dtype, np.bool_)
@@ -84,20 +84,20 @@ class DirectSegmentation(unittest.TestCase):
                     for a, b in zip(result[:3], reference[:3]):
                         np.testing.assert_array_equal(a, b)
                     np.testing.assert_array_equal(result[3][0], reference[3][0])
-                self.assertIs(YOLO26Seg.pre_process, YoloSeg.pre_process)
+                self.assertIs(YOLO26Seg.preprocess, YoloSeg.preprocess)
 
     def test_empty_border_and_buffer_lifetime(self):
         model, raw, _, _ = fixture()
         raw["protos"].fill(1)
         raw["box_8"].fill(10)
-        result = model.post_process(model.forward({}), 64, 64)
+        result = model.postprocess(model.infer({}), 64, 64)
         np.testing.assert_array_equal(result[0], [[0, 0, 64, 64]])
         self.assertTrue(result[3][0].all())
         raw["protos"].fill(-1)
         self.assertTrue(result[3][0].all())
         for stride in (8, 16, 32):
             raw[f"cls_{stride}"].fill(-20)
-        empty = model.post_process(model.forward({}), 64, 64)
+        empty = model.postprocess(model.infer({}), 64, 64)
         self.assertEqual(empty[0].shape, (0, 4))
         self.assertEqual(empty[2].dtype, np.int64)
         self.assertEqual(empty[3], [])
@@ -109,10 +109,10 @@ class DirectSegmentation(unittest.TestCase):
         raw["box_8"].fill(3)
         raw["mces_8"][0, 3, 4, :] = -1
         image = np.zeros((37, 59, 3), np.uint8)
-        a = model.pre_process(image)
-        b = model.pre_process(np.zeros((97, 17, 3), np.uint8))
-        result = model.post_process(
-            model.forward(a), transform=a.transform, nms_thres=0.3
+        a = model.preprocess(image)
+        b = model.preprocess(np.zeros((97, 17, 3), np.uint8))
+        result = model.postprocess(
+            model.infer(a), transform=a.transform, nms_thres=0.3
         )
         self.assertEqual(len(result[3]), 1)
         self.assertFalse(result[3][0].any())
@@ -121,12 +121,12 @@ class DirectSegmentation(unittest.TestCase):
             np.testing.assert_array_equal(x, y)
         np.testing.assert_array_equal(result[3][0], predicted[3][0])
         with self.assertRaises(ValueError):
-            model.post_process(model.forward({}), 59, 37, transform=b.transform)
+            model.postprocess(model.infer({}), 59, 37, transform=b.transform)
 
     def test_saturated_class_logits_keep_correct_class(self):
         model, raw, _, _ = fixture(classes=2)
         raw["cls_8"][0, 3, 3, :] = [20, 21]
-        result = model.post_process(model.forward({}), 64, 64)
+        result = model.postprocess(model.infer({}), 64, 64)
         np.testing.assert_array_equal(result[2], [1])
 
     def test_incompatible_binding_and_metadata_rejected(self):
@@ -145,7 +145,7 @@ class DirectSegmentation(unittest.TestCase):
             YOLO26Seg(YOLO26SegConfig("stub"), runner=dfl.runner)
         raw["protos"][0, 0, 0, 0] = np.nan
         with self.assertRaises(RuntimeError):
-            model.forward({})
+            model.infer({})
 
 
 if __name__ == "__main__":

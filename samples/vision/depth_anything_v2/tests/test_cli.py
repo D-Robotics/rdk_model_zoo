@@ -125,7 +125,7 @@ class CliTests(unittest.TestCase):
         from samples.vision.depth_anything_v2.runtime.python.cli import resolve_selection, SMALL_ASSET_ID
         legacy = resolve_selection().asset
         small = replace(legacy, filename=SMALL_ASSET_ID.split(":", 2)[2], sha256="a" * 64)
-        with patch("samples.vision.depth_anything_v2.runtime.python.cli.list_assets", return_value=(legacy, small)), \
+        with patch("samples.vision.depth_anything_v2.runtime.python.spec.list_assets", return_value=(legacy, small)), \
              patch.object(download, "download_asset", return_value="a" * 64) as call, \
              contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(download.main(["--variant", "small-518x686-o1", "--output-dir", "/tmp/prepared"]), 0)

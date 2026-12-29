@@ -23,3 +23,17 @@ target_compile_definitions(test_file_io PRIVATE REPO_ROOT="${REPO_ROOT}")
 target_link_libraries(test_file_io PRIVATE ${OpenCV_LIBS})
 target_compile_options(test_file_io PRIVATE -Wall -Wextra -Werror)
 add_test(NAME file_io COMMAND test_file_io)
+
+add_subdirectory("${C_UTILS_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/c_utils")
+
+add_executable(test_dnn_raii_x5 test_dnn_raii.cc)
+target_link_libraries(test_dnn_raii_x5 PRIVATE rdk_c_utils_headers)
+target_compile_definitions(test_dnn_raii_x5 PRIVATE TEST_DNN_X5=1)
+target_compile_options(test_dnn_raii_x5 PRIVATE -Wall -Wextra -Werror)
+add_test(NAME dnn_raii_x5 COMMAND test_dnn_raii_x5)
+
+add_executable(test_dnn_raii_ucp test_dnn_raii.cc)
+target_link_libraries(test_dnn_raii_ucp PRIVATE rdk_c_utils_headers)
+target_compile_definitions(test_dnn_raii_ucp PRIVATE TEST_DNN_UCP=1)
+target_compile_options(test_dnn_raii_ucp PRIVATE -Wall -Wextra -Werror)
+add_test(NAME dnn_raii_ucp COMMAND test_dnn_raii_ucp)

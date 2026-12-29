@@ -28,13 +28,13 @@ def main():
     parser.add_argument('--imgsz', type=int, default=640, help='Input image size')
     parser.add_argument('--platform', choices=['x5', 's100', 's100p', 's600'], default='x5')
     parser.add_argument('--opset', '--optse', type=int, default=None)
-    parser.add_argument('--simplify', type=int, choices=[0, 1], default=None)
+    parser.add_argument('--simplify', type=int, choices=[0, 1], default=0)
     parser.add_argument('--require-local', action='store_true',
                         help='fail unless --weights already exists locally')
     args = parser.parse_args()
     if args.require_local and not os.path.isfile(args.weights):
         parser.error(f'checkpoint does not exist locally: {args.weights}')
-    export_pose_bpu(args.weights, args.output, args.imgsz, opset=args.opset if args.opset is not None else 11 if args.platform == 'x5' else 19, simplify=bool(args.simplify) if args.simplify is not None else args.platform == 'x5')
+    export_pose_bpu(args.weights, args.output, args.imgsz, opset=args.opset if args.opset is not None else 11 if args.platform == 'x5' else 19, simplify=bool(args.simplify))
 
 def bpu_pose_forward(self, x):
     """Modified forward method for YOLO26 Pose Head (BPU-Optimized).
@@ -71,7 +71,7 @@ def bpu_pose_forward(self, x):
         res.append(kpts)
     return res
 
-def export_pose_bpu(model_path: str, output_name: str='yolo26_pose_bpu.onnx', imgsz: int=640, opset=11, simplify=True):
+def export_pose_bpu(model_path: str, output_name: str='yolo26_pose_bpu.onnx', imgsz: int=640, opset=11, simplify=False):
     """Export YOLO26 Pose model."""
     global YOLO, Pose
     from ultralytics import YOLO

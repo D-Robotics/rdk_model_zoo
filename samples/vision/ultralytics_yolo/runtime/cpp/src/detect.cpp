@@ -18,12 +18,11 @@
 // direct-LTRB and YOLO11-family DFL, auto-selected from the model's own
 // output shapes) and both input protocols (packed NV12 on X5 .bin, split
 // Y/UV NV12 on S-series .hbm). The board resources live on the shared
-// backend (inc/backend.hpp); this file owns the task lifecycle and decode.
+// backend (src/backend.hpp); this file owns the task lifecycle and decode.
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -109,23 +108,8 @@ struct YoloDetect::Impl {
                  });
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     outputs.allocate();
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
-    std::cout << "[INFO] Head: "
-              << (direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
-    std::cout << "[INFO] Output order: [";
-    for (int i = 0; i < kOutputCount; ++i) {
-      if (i) std::cout << ", ";
-      std::cout << output_order[i];
-    }
-    std::cout << "]" << std::endl;
   }
 
   void bind_outputs(const std::vector<OutputShape>& shapes) {
@@ -182,6 +166,14 @@ YoloDetect::YoloDetect(const Config& config)
     : impl_(new Impl(config)) {}
 YoloDetect::~YoloDetect() = default;
 
+ModelInfo YoloDetect::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  info.output_order.assign(impl_->output_order, impl_->output_order + kOutputCount);
+  info.direct_ltrb = direct_ltrb();
+  return info;
+}
+
 int YoloDetect::input_h() const { return impl_->plan.input_h; }
 int YoloDetect::input_w() const { return impl_->plan.input_w; }
 bool YoloDetect::direct_ltrb() const { return impl_->direct_ltrb; }
@@ -232,7 +224,7 @@ YoloDetect::RawResult YoloDetect::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   if (infer_sync(impl_->outputs.tensors(), impl_->input.tensors(),
                  impl_->input.input_count(), impl_->model_handle) != 0)
@@ -333,6 +325,7 @@ YoloDetect::Result YoloDetect::postprocess(const RawResult& raw) const {
       result.detections.push_back(detection);
     }
   }
+  limit_detections(result.detections, impl_->cfg.max_det);
   return result;
 }
 

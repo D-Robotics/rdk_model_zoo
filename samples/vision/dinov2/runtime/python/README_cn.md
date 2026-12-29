@@ -14,13 +14,14 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、预览与结果输出
+├── spec.py  # 按板卡和规格选择清单模型
 ├── embedding.py  # 模型初始化与推理阶段
 ├── main.py  # 命令行入口：构造模型并调用 predict
 └── run.sh  # 运行示例
 ```
 
-从 [main.py](main.py) 开始：入口构造 `DINOv2Embedder` 并调用 `predict`。[embedding.py](embedding.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
+从 [main.py](main.py) 开始：入口构造 `DINOv2Embedder` 并调用 `predict`。[embedding.py](embedding.py) 实现模型初始化及推理阶段；[spec.py](spec.py) 选择模型，[cli.py](cli.py) 负责参数和结果输出。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
 
 <a id="environment"></a>
 ## 环境
@@ -75,7 +76,8 @@ python3 samples/vision/dinov2/runtime/python/main.py \
 <a id="results"></a>
 ## 结果
 
-CLI 打印 JSON 字段 `output`、`shape`、`dtype`、`mean`、`std`、`min`、`max`、`l2_norm`。使用第二张图时还打印 `second_image`、`cosine_similarity`；文件缺失时状态为 `skipped_missing`。`cls_feat` 为 `(1,384)`，`patch_feat` 为 `(1,256,384)`，结果均为独立存储的 float32 数组。整数 HBM 输出依据输出的量化元数据反量化；不执行 softmax、L2 归一化、patch pooling 或其他特征变换。
+- JSON 摘要包含 `output`、`shape`、`dtype`、`mean`、`std`、`min`、`max` 和 `l2_norm`。使用第二张图时还包含 `second_image` 和 `cosine_similarity`，文件缺失时显示 `skipped_missing`。
+- `cls_feat` 为 `(1,384)`，`patch_feat` 为 `(1,256,384)`，均为独立的 float32 数组。整数输出按元数据反量化，不执行 softmax、L2 归一化或 patch 池化。
 
 入口按可读性拆分：`main.py` 解析选择、构造 `DINOv2Embedder`、逐图调用 `predict` 并输出
 JSON 摘要；参数声明、`--list-models`/`--dry-run` 模式、特征摘要/余弦相似度辅助与可选
@@ -84,7 +86,9 @@ JSON 摘要；参数声明、`--list-models`/`--dry-run` 模式、特征摘要/�
 <a id="integration-example"></a>
 ## 集成示例
 
-前置：按 [`../../model/README_cn.md`](../../model/README_cn.md) 准备 S100 制品，并在 S100 板端运行。使用其他板卡时将 `target = "s100"` 改为 `"s100p"` 或 `"s600"`，selection 会解析对应的独立 manifest HBM。示例定义全部路径、输入、target、asset identity、调度值、模型、`explicit_result`、`composed_result`。`DINOv2Embedder.postprocess` 返回所选 ndarray；将 `output="patch_feat"` 运行同一片段即可对照另一个 output key。
+按[模型准备指南](../../model/README_cn.md)准备 S100 模型并在板端运行。其他板卡将 `target = "s100"` 改为 `"s100p"` 或 `"s600"`，以选择匹配的 HBM。
+
+`DINOv2Embedder.postprocess` 返回所选的特征数组。将 `output` 改为 `"patch_feat"` 即可获取另一个输出。
 
 ```python
 from pathlib import Path
@@ -126,8 +130,6 @@ print({"output": output, "shape": composed_result.shape,
 - `postprocess`：原始双输出映射 → 所选输出的独立 float32 数组。float32 输出保持原值；整数输出依据模型的量化元数据反量化。不执行 softmax 或 L2 归一化。
 - `predict(image)` 为所选输出 串联三个阶段；不会下载、写文件或评估。
 
-既有的 `pre_process`、`forward`、`post_process` 名称保留为 `preprocess`、`infer`、`postprocess` 的可导入薄别名——同一实现，两个名字。
-
 <a id="troubleshooting"></a>
 ## 故障排查
 
@@ -139,9 +141,9 @@ print({"output": output, "shape": composed_result.shape,
 | `An external model-path requires the exact manifest asset-id.` | 传入自定义路径但没有发布身份。 | 添加匹配的 `--asset-id`。 |
 | `DINOv2... differs from bound metadata` | HBM I/O 元数据 不符合固定契约。 | 使用准确的目标制品；不要 reshape 或 cast tensor。 |
 
-## 新转换制品（2026-11-02）
+## O1 模型
 
-显式版本 `vits14_224_int16_20261102_o1` 当前提供 3 个分别编译的 O1 HBM，目标为 `s100`, `s100p`, `s600`。不传 `--variant` 或 `--asset-id` 时仍选择历史默认模型。新文件已通过浮点图对照、原装转换及 HBM 输入输出/架构静态检查；板端功能、精度、Python/C++ 性能均为 **not-run**，历史测量数据不适用于这些文件。
+`--variant vits14_224_int16_20261102_o1` 为 S100、S100P、S600 分别选择对应的 O1 HBM。省略 `--variant` 和 `--asset-id` 时使用历史默认模型。历史测量数据仅适用于默认模型。
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

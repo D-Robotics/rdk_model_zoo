@@ -27,7 +27,9 @@ conversion/
 <a id="toolchain-targets"></a>
 ## 工具链与目标
 
-以解压后的 OpenExplorer LLM 2.0.0-beta1 为准，先读包内 docs/01_环境搭建说明.md 和 docs/02_SkillShare初始化与使用.md。软件包根目录必须同时包含 llm_compression/ 与 package/；缺少 build_env.sh 或 compiler、march、hbm_infer、profiler、PyTorch plugin 五类 host whl 时停止。环境命令始终从软件包根目录执行，不将 llm_compression 本身加入 PYTHONPATH。已有可用 Python3.10 环境可复用，无须重新创建。
+- 以解压后的 OpenExplorer LLM 2.0.0-beta1 为准，先阅读包内 `docs/01_环境搭建说明.md` 与 `docs/02_SkillShare初始化与使用.md`。
+- 软件包根目录必须同时包含 `llm_compression/` 与 `package/`，且具备 `build_env.sh` 及 compiler、march、hbm_infer、profiler、PyTorch plugin 五类 host whl。
+- 所有环境命令均在软件包根目录执行，不要将 `llm_compression` 加入 `PYTHONPATH`；已有可用的 Python 3.10 环境可直接复用。
 
 ```bash
 export OELLM_SDK_ROOT=/path/to/OpenExplorer_LLM
@@ -45,9 +47,10 @@ export PYTHONNOUSERSITE=1
 export PYTHONPATH="$PWD:$PWD/llm_compression/lightcompress${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-按包内环境文档第7节进行完整验证，覆盖 torch 实际运算、plugins、compiler、hbm-infer 和 CUDA 实际计算，不能只检查 import。若有.skillshare，按包内说明安装CLI（0.20.21），补充尚不存在的 claude/cursor/opencode target，再执行 skillshare sync 和 skillshare status；量化优先使用包内 drobotics skills。保持 deps_version.conf 不变，切换镜像不能改变固定依赖版本。
-
-主机依赖版本：torch2.8.0+cu128，horizon-plugin-pytorch3.3.5+cu128.torch280，profiler3.3.5，HBDK4 compiler/march4.11.7a2.dev202607040356+dcaae33.develop，hbm-infer3.15.3。校准使用CUDA；编译是CPU任务，入口会在编译阶段隐藏CUDA。编译中间文件可能超过数十GB，应在SDK安装空间之外预留足够磁盘。
+- 环境验收：按包内环境文档第 7 节完成端到端验证（覆盖 torch、plugins、compiler、hbm-infer 与 CUDA 实际运算），不要改动 `deps_version.conf` 中的固定依赖版本。
+- Skill 配置：若存在 `.skillshare`，按包内说明安装 CLI（0.20.21），补齐所需的 target 后执行 `skillshare sync` 与 `skillshare status`。
+- 主机依赖版本：`torch 2.8.0+cu128`、`horizon-plugin-pytorch 3.3.5+cu128.torch280`、`profiler 3.3.5`、`HBDK4 compiler/march 4.11.7a2.dev202607040356+dcaae33.develop`、`hbm-infer 3.15.3`。
+- 资源需求：校准阶段使用 CUDA；编译阶段为 CPU 任务（入口会自动屏蔽 CUDA），中间产物可能达数十 GB，请预留充足磁盘空间。
 
 <a id="export"></a>
 ## 权重与配置准备
@@ -97,7 +100,9 @@ python "$SAMPLE/conversion/package_s600.py"   "$WORK/output/hbm/MiniCPM5-2B_lang
 
 TRAIN 和 TEST 分开下载并固定校验和。TRAIN 仅因SDK按 test-*.parquet 搜索而改名 test-train-source.parquet，内容仍来自TRAIN。校准使用50段256 token，完整评估使用140段2048 token。假量化配置显式加载 calibration/lm_calibration.pth.tar，入口会拒绝缺失checkpoint，不允许回退为浮点评估；未设置评估步数截断。
 
-适配器验证无bias的Llama配置，恢复Transformers配置归一化后的RoPE theta=5000000，并通过官方chat template一次完成分词。编译为Nash-p四核、opt2、jobs8、256-token prefill、4096 KV容量、FP16 embedding，并保留全部prefill logits。prepare_tokenizer固定非thinking模式并检查token一致性；package_s600将模板加入HBM元数据，不改动原始checkpoint。重新编译可能产生不同二进制摘要，必须重新评估；公开性能和精度数据只对应提供的下载包。
+- 模型适配：适配器校验无 bias 的 Llama 配置，恢复 `RoPE theta=5000000`，并通过官方 chat template 一次完成分词。
+- 编译规格：Nash-p 四核、`opt2`、`jobs8`、256-token prefill、4096 KV cache、FP16 embedding，并保留全部 prefill logits。
+- 打包校验：`prepare_tokenizer` 固定非 thinking 模式并检查 token 一致性；`package_s600` 将模板写入 HBM 元数据而不改原始权重。重新编译需重新评测后再部署。
 
 继续阅读[板端评估](../evaluator/README_cn.md)。
 

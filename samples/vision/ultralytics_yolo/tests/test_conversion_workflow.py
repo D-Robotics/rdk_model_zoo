@@ -73,6 +73,28 @@ class ConversionWorkflowTests(unittest.TestCase):
                 resize_with_transform(image, (16, 16), resize_type=1)[0], cv2.COLOR_BGR2RGB)
             np.testing.assert_array_equal(actual.astype(np.uint8), expected)
 
+    def test_v5_seg_calibration_rounds_letterbox_size_on_both_toolchains(self):
+        # 4 * 640 / 7 rounds to 366 rows in the v7 segmentation runtime.
+        image = np.arange(4 * 7 * 3, dtype=np.uint8).reshape(4, 7, 3)
+        expected = np.full((640, 640, 3), 114, dtype=np.uint8)
+        expected[137:503] = cv2.resize(image, (640, 366))
+        rgb = expected[:, :, ::-1].transpose(2, 0, 1)[None].astype(np.float32)
+        for profile in (x5_toolchain(), s_toolchain()):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                cv2.imwrite(str(root / "sample.png"), image)
+                plan = make_conversion_plan(
+                    options(onnx=str(root / "model.onnx"), cal_images=tmp,
+                            ws=str(root / "work"), calibration_resize="letterbox-round",
+                            calibration_interpolation="linear", calibration_pad=114),
+                    profile, OnnxInput("images", "tensor(float)", 640, 640),
+                )
+                path, = prepare_calibration(plan, ["sample.png"])
+                if profile.normalize_calibration:
+                    np.testing.assert_array_equal(np.load(path), rgb / 255)
+                else:
+                    np.testing.assert_array_equal(np.fromfile(path, np.float32), rgb.ravel())
+
     def test_task_calibration_matches_runtime_stretch_pixels(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

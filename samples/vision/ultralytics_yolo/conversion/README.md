@@ -3,11 +3,16 @@ English | [简体中文](README_cn.md)
 # Ultralytics YOLO conversion
 
 
-This directory turns a float Ultralytics checkpoint into the ONNX graph and
-then into the target BPU artifact used by the shared Python sample. Export and
-compilation run on a host; they are not board runtime operations. Export covers
-YOLOv8/YOLO11 DFL detection and YOLO26 direct-LTRB detection; classification,
-segmentation, pose and OBB export entries are also listed below.
+- This directory turns a float Ultralytics checkpoint into the ONNX graph and
+  then into the target BPU artifact used by the shared Python sample. Export and
+  compilation run on a host; they are not board runtime operations.
+- Export covers
+  YOLOv8/YOLO11 DFL detection and YOLO26 direct-LTRB detection; classification,
+  segmentation, pose and OBB export entries are also listed below.
+- This directory also documents Ultralytics official `format="rdk"` and
+  Ultralytics Platform cloud export (RDK X5 only). The Python runtime accepts
+  the export directory, its `metadata.yaml` or a sibling `.bin`. See
+  [export compatibility](#ultralytics-rdk-export).
 
 <a id="source-model"></a>
 
@@ -20,6 +25,12 @@ Input is a local Ultralytics PyTorch `.pt` checkpoint matching the selected task
 
 ```text
 conversion/
+├── compile_v9_seg.py
+├── export_v9_seg.py
+├── segmentation_ptq.py
+├── tests/
+├── licenses/
+├── UPSTREAM_NOTICE.md
 ├── imgs/  # Files for imgs
 ├── yolo26/  # Files for yolo26
 ├── README.md  # English instructions
@@ -29,8 +40,18 @@ conversion/
 ├── mapper.py  # Python script
 ├── mapper_s.py  # Python script
 ├── mapper_x5.py  # Python script
+├── prepare_x5_onnx.py  # X5 ONNX pre-processing helper
 ├── requirements.txt  # Source or data file
+├── verify_ltrb.py  # Direct LTRB verification
 └── workflow.py  # Python script
+```
+
+Exporters can call `verify_ltrb.verify(raw, reference, strides, classes=80)`. Pass pairs of NHWC class logits and box distances in ascending stride order. The reference is a `[1, 4+C, N]` tensor of pixel xywh coordinates and probabilities. Use `strict=True` to check every location. The default checks boxes where either probability reaches 0.001 and limits background drift to 0.5 pixels.
+
+For X5 recipes requiring headerless float32 NCHW inputs, run this command from the repository root with 100 matching `.npy` files and a new destination. Keep the manifest with both source and output SHA-256 digests.
+
+```bash
+python3 utils/py_utils/x5_calibration.py "$CALIB_NPY_DIR" "$CALIB_RAW_DIR" --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>
@@ -43,7 +64,7 @@ verify it before invoking the script. The script calls `ultralytics.YOLO`
 directly; a known bare model name may resolve to an online checkpoint. Pass an
 existing absolute `.pt` path to select the local checkpoint used for export.
 
-Use the matching D-Robotics OpenExplore environment for the second step.
+Use the matching D-Robotics OpenExplorer environment for the second step.
 For the training/export environment, Ubuntu 22.04 with Python 3.10 is
 recommended (a CUDA-capable GPU for training; verify with
 `torch.cuda.is_available()`). Source `.pt` weights should be trained with the
@@ -163,7 +184,9 @@ mapper does not guess a similar file.
 
 YOLO26 detection has a separate graph exporter because its head emits three
 NHWC classification tensors and three direct four-channel LTRB tensors. The
-platform defaults are X5 `opset=11, simplify=1` and S `opset=19, simplify=0`.
+platform defaults are X5 `opset=11, simplify=0` and S `opset=19, simplify=0`.
+
+X5 exports disable ONNX simplification by default. Folding Split/Concat with onnxslim 0.1.100 can cause the compiler to add CPU dequantization tasks for unused Split outputs. Keep the default and avoid simplifying the exported model again when using the original OE image.
 
 ```bash
 python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
@@ -201,15 +224,16 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 cls/seg/pose/obb exporters do not accept `--require-local`. Check that the absolute checkpoint paths exist before running; do not pass that flag to these four scripts.
 
-Every YOLO26 task exporter applies `yolo26/batch_flex.py` after export: internal
-attention `Reshape` targets accept batch eight for PTQ calibration, while graph
-inputs and outputs stay static batch one. The adapter rewrites only recognized
-attention `Reshape` target constants, validates the ONNX and writes it back
-atomically, and fails closed when no matching node exists or a shape constant
-is shared unsafely. It does not change the calibration image list or count;
-mapper `--jobs` is compiler parallelism, not the calibration batch. Treat an
-artifact as batch-eight calibrated only when its toolchain log shows calibration
-at batch eight without a reset to one.
+- Every YOLO26 task exporter applies `yolo26/batch_flex.py` after export: internal
+  attention `Reshape` targets accept batch eight for PTQ calibration, while graph
+  inputs and outputs stay static batch one. The adapter rewrites only recognized
+  attention `Reshape` target constants, validates the ONNX and writes it back
+  atomically, and fails closed when no matching node exists or a shape constant
+  is shared unsafely.
+- It does not change the calibration image list or count;
+  mapper `--jobs` is compiler parallelism, not the calibration batch. Treat an
+  artifact as batch-eight calibrated only when its toolchain log shows calibration
+  at batch eight without a reset to one.
 
 Pass the generated ONNX to the mapper below, adding `--family yolo26` for YOLO26. Expected input is static batch-one float32 NCHW. Detection DFL and direct-LTRB outputs are not interchangeable; segmentation includes mask coefficients/prototypes, pose keypoints, OBB angles, and classification logits with runtime Softmax. Check each exporter's output description and runtime binding rather than inferring compatibility from tensor count alone.
 
@@ -322,36 +346,28 @@ $$x_2 = (x+0.5+r)\times{Stride(i)},\quad y_2 = (y+0.5+b)\times{Stride(i)}$$
 
 The final detection results are the class (id), score, and position (xyxy).
 
-**Where these stages run in this sample.** The exported graph stops at the
-per-stride messages drawn at the top of the figure — NHWC classification
-logits (`1×80×80×80` at stride 8, `1×40×40×80` at 16, `1×20×20×80` at 32
-for an 80-class model; a custom class count changes the 80) and DFL box
-logits (`...×64`) — and the runtime performs the ReduceMax /
-threshold-filter / gather / ArgMax, DFL SoftMax-plus-expected-bin, and
-dist2bbox stages, followed by class-wise NMS where the selected binding
-requires one, in its Python post-processing (`decode_dfl` in
-`runtime/python/detect.py`; protocol in the
-[detection input/output](../runtime/python/README.md#detection-io)
-section). The S-series YOLOv10
-binding is the NMS-free exception: it reuses the same decode stages with
-`nms='none'` fixed (see the [runtime
-README](../runtime/python/README.md)). The runtime consumes
-already-dequantized floating outputs: integer tensors or SCALE quantization
-metadata fail at binding, and no manual output dequantization step exists.
+**Exported outputs and runtime decoding**
+
+- Each stride produces NHWC class logits and DFL box logits (`...×64`). For 80 classes, the class tensors at strides 8, 16 and 32 are `1×80×80×80`, `1×40×40×80` and `1×20×20×80`. The last axis follows the class count.
+- In `runtime/python/detect.py`, `decode_dfl` performs ReduceMax, threshold filtering, gather, ArgMax, DFL SoftMax and expected-bin calculation, dist2bbox and, where configured, class-wise NMS. See [detection input/output](../runtime/python/README.md#detection-io).
+- S-series YOLOv10 uses the same decoder with `nms='none'` fixed. See the [runtime
+README](../runtime/python/README.md).
+- The runtime requires dequantized floating outputs. Binding fails for integer tensors or SCALE quantization metadata.
 
 ### Instance segmentation (DFL families)
 
 ![](./imgs/ultralytics_yolo_seg_dataflow.png)
 
-Instance segmentation extends the object detection flow. After bbox results
-that meet the requirement are selected from the detection branch, two
-GatherElements operations extract that grid cell's 32 mask coefficients,
-which are linearly combined with the prototype branch output (a weighted
-sum, drawn as MatMul; prototypes are `1×160×160×32`, i.e. stride 4) to
-generate the instance masks. The ReduceMax, Threshold(TopK), GatherElements,
-DFL, and Decode optimizations of the detection branch therefore still apply.
-The runtime performs the same coefficient–prototype combination
-in post-processing on floating heads (`decode_segmentation` in `runtime/python/segment.py`).
+- Instance segmentation extends the object detection flow.
+- After bbox results
+  that meet the requirement are selected from the detection branch, two
+  GatherElements operations extract that grid cell's 32 mask coefficients,
+  which are linearly combined with the prototype branch output (a weighted
+  sum, drawn as MatMul; prototypes are `1×160×160×32`, i.e. stride 4) to
+  generate the instance masks.
+- The ReduceMax, Threshold(TopK), GatherElements,
+  DFL, and Decode optimizations of the detection branch therefore still apply. The runtime performs the same coefficient–prototype combination
+  in post-processing on floating heads (`decode_segmentation` in `runtime/python/segment.py`).
 
 ### Pose estimation (DFL families)
 
@@ -386,38 +402,42 @@ COCO_keypoint_indexes = {
 }
 ```
 
-The object detection part of the Pose model is the same as the Detect model,
-and the pose head adds one per-cell feature map. Under the published
-17-keypoint COCO contract, the binding requires one class channel plus
-`3 × 17 = 51` keypoint channels per cell: each keypoint has an x/y
-coordinate relative to that feature level's downsampling factor, plus a
-visibility score (`runtime/python/pose.py` binds `cls` with 1 channel and
-`kpts` with `3 × nkpt`; the binding fixes `nkpt = 17`). After the
-detection branch selects a cell, the DFL decode computes each keypoint's
-model-input position as `(raw_xy × 2 + anchor − 0.5) × stride`, where
-`anchor` is the cell's half-integer center (`decode_kpts` in
-`utils/py_utils/postprocess.py`); `inverse_points`, together
-with `inverse_boxes`, then restores original-image geometry from the
-model-input letterbox, and Sigmoid converts the keypoint visibility logits
-into scores (`decode_pose` in `runtime/python/pose.py`). For comparison, the YOLO26 direct-LTRB pose
-branch uses `(raw_xy + anchor) × stride`, without the DFL ×2 form. The
-runtime decodes these heads in post-processing (`decode_pose`).
+- The object detection part of the Pose model is the same as the Detect model,
+  and the pose head adds one per-cell feature map. Under the published
+  17-keypoint COCO contract, the binding requires one class channel plus
+  `3 × 17 = 51` keypoint channels per cell: each keypoint has an x/y
+  coordinate relative to that feature level's downsampling factor, plus a
+  visibility score (`runtime/python/pose.py` binds `cls` with 1 channel and
+  `kpts` with `3 × nkpt`; the binding fixes `nkpt = 17`).
+- After the
+  detection branch selects a cell, the DFL decode computes each keypoint's
+  model-input position as `(raw_xy × 2 + anchor − 0.5) × stride`, where
+  `anchor` is the cell's half-integer center (`decode_kpts` in
+  `utils/py_utils/postprocess.py`); `inverse_points`, together
+  with `inverse_boxes`, then restores original-image geometry from the
+  model-input letterbox, and Sigmoid converts the keypoint visibility logits
+  into scores (`decode_pose` in `runtime/python/pose.py`).
+- For comparison, the YOLO26 direct-LTRB pose
+  branch uses `(raw_xy + anchor) × stride`, without the DFL ×2 form. The
+  runtime decodes these heads in post-processing (`decode_pose`).
 
 ### YOLO26 direct-LTRB difference
 
-The two box diagrams above describe the **DFL protocol only**; they do not
-describe YOLO26. YOLO26 detection exports three NHWC classification tensors
-plus three **direct four-channel LTRB** tensors (`[1,Hs,Ws,4]`, not
-`[1,Hs,Ws,64]`): the four channels are already the left/top/right/bottom
-distances in cell units, so the DFL SoftMax + 16-bin expectation stage does
-not exist in that protocol. The `ltrb2xyxy.jpg` illustration belongs to the
-DFL protocol's decode. The YOLO26 decoder takes the maximum class in
-raw-logit space, applies Sigmoid to the selected class only, converts the
-four distances using the same cell-center grid geometry, and then applies
-the shared class-wise NMS (`decode_ltrb`). DFL and direct-LTRB artifacts are
-not interchangeable, as stated in the export section above and in the
-[detection input/output](../runtime/python/README.md#detection-io) section
-of the runtime guide.
+- The two box diagrams above describe the **DFL protocol only**; they do not
+  describe YOLO26.
+- YOLO26 detection exports three NHWC classification tensors
+  plus three **direct four-channel LTRB** tensors (`[1,Hs,Ws,4]`, not
+  `[1,Hs,Ws,64]`): the four channels are already the left/top/right/bottom
+  distances in cell units, so the DFL SoftMax + 16-bin expectation stage does
+  not exist in that protocol. The `ltrb2xyxy.jpg` illustration belongs to the
+  DFL protocol's decode.
+- The YOLO26 decoder takes the maximum class in
+  raw-logit space, applies Sigmoid to the selected class only, converts the
+  four distances using the same cell-center grid geometry, and then applies
+  the shared class-wise NMS (`decode_ltrb`). DFL and direct-LTRB artifacts are
+  not interchangeable, as stated in the export section above and in the
+  [detection input/output](../runtime/python/README.md#detection-io) section
+  of the runtime guide.
 
 <a id="calibration"></a>
 ## Calibration data preparation
@@ -457,6 +477,35 @@ python samples/vision/ultralytics_yolo/conversion/mapper.py \
   --cal-images /datasets/calibration \
   --output-dir /models/compiled
 ```
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+Run from the repository root. Install PyTorch, ONNX and ONNX Runtime in the export environment with Ultralytics 8.4.249 and OpenCV. Obtain `yolov9c-seg.pt` or `yolov9e-seg.pt` from [upstream](UPSTREAM_NOTICE.md). The exporter checks its pinned SHA-256 before loading. For e, change the weight and output names and pass `--disable-mkldnn`. Use a new directory per run.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
+  --weights /models/yolov9c-seg.pt --opset 17 --output "$WORK_DIR/v9c" \
+  --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --annotation "$COCO_ROOT/annotations/instances_val2017.json"
+```
+
+In the target OpenExplorer container, mount the repository, export, calibration images and validation set. Use a separate pool of training images. The compiler wrapper checks for overlap by SHA-256 and filename, then generates YAML for the selected target. It uses INT8, two jobs, linear letterboxing with truncated dimensions and padding 127. X5 uses raw float32 RGB and S targets use normalized NPY. YOLOv9e-Seg on X5 uses maximum calibration (`calibration_type: max`, `max_percentile: 1.0`). YOLOv9c-Seg on X5 and both variants on S targets use automatic calibration.
+
+| Platform | Opset | March | Compiler |
+|---|---|---|---|
+| x5 | 11 | bayes-e | hb_mapper O3 |
+| s100 | 17 | nash-e | hb_compile O2 |
+| s100p | 17 | nash-m | hb_compile O2 |
+| s600 | 17 | nash-p | hb_compile O2 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
+  --platform s600 --onnx "$WORK_DIR/v9c/model.onnx" --manifest "$WORK_DIR/v9c/manifest.json" \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" --output "$WORK_DIR/v9c-s600"
+```
+
+Check `conversion-manifest.json`, the generated YAML under `work/` and the OE report. Require ten NHWC float32 outputs, three sets of class, distance and coefficient maps (80/4/32 channels) plus a 160 × 160 × 32 prototype. Verify each compiled product on its target before use.
 
 <a id="validation"></a>
 ## Post-conversion validation
@@ -565,7 +614,7 @@ of the runtime README for the runtime detection protocol.
 ## Troubleshooting
 
 * **`hb_mapper` or `hb_compile` is unavailable:** source the matching
-  OpenExplore environment and rerun its version/help command. The board image
+  OpenExplorer environment and rerun its version/help command. The board image
   is not a compiler environment.
 * **ONNX input is dynamic, not float32, or has multiple inputs:** export a
   static batch-one NCHW graph. The mapper stops before writing
@@ -582,6 +631,97 @@ of the runtime README for the runtime detection protocol.
   `config.yaml`, calibration files, and compiler log. A failed workspace is
   retained by default for this purpose.
 
+<a id="ultralytics-rdk-export"></a>
+## Ultralytics official RDK export (format="rdk") and Ultralytics Platform
+
+### Export route comparison
+
+| Export route | Supported boards | Host environment | Output artifacts | Board dependencies | Compatibility with this repository's runtime |
+| --- | --- | --- | --- | --- | --- |
+| Model Zoo native pipeline (`export_monkey_patch.py` + `mapper.py`) | `RDK X5, S100, S100P, S600` | Training/export environment + X5/S OE Docker (or X5 `rdkx5-yolo-mapper`) | Single `.bin` (X5) or `.hbm` (S), NV12 input + NHWC raw-head output | Python uses hbm_runtime (plus runtime/python deps); C++ uses board DNN SDK / OpenCV (and hbucp on S-series); neither requires ONNX Runtime | Natively compatible with this repository's `runtime/{python,cpp}/` and `evaluator/` |
+| Ultralytics local `format="rdk"` | `RDK X5 only (bayes-e, INT8)` | x86-64 Linux + `ultralytics>=8.4.236` + isolated Python 3.10 venv (`rdkx5-yolo-mapper`) | `<model>_rdk_model/` directory (`<model>.bin` + `metadata.yaml` + optional `tail.onnx`) | `detect/segment/pose/obb` require `hbm_runtime` + `onnxruntime`; `classify/depth/semseg` have no `tail.onnx` | X5 Python accepts the directory, `metadata.yaml` or a sibling `.bin` and infers the task unless specified. Standalone `.bin` files, C++, S100/S100P/S600 and the evaluator require the native pipeline. |
+| Ultralytics Platform cloud export | `RDK X5 only (bayes-e, INT8)` | No local toolchain (browser-based cloud compilation) | Same packaged archive as above | Same as above | X5 Python accepts the directory, `metadata.yaml` or a sibling `.bin` and infers the task unless specified. Standalone `.bin` files, C++, S100/S100P/S600 and the evaluator require the native pipeline. |
+
+### 1. Local one-step export (`format="rdk"`, RDK X5 only)
+
+On x86-64 Linux, install `rdkx5-yolo-mapper` in a separate Python 3.10
+virtual environment (to avoid conflicts between its pinned older dependencies
+and the newer `ultralytics` package), and add its `bin/` directory to `PATH`;
+install `ultralytics>=8.4.236`, `onnx`, `onnxslim`, and `onnxruntime` in the
+main export environment:
+
+```bash
+python3.10 -m venv rdk-mapper
+rdk-mapper/bin/pip install rdkx5-yolo-mapper
+export PATH="$PATH:$PWD/rdk-mapper/bin"
+hb_mapper --version
+```
+
+Export command (CLI and Python):
+
+```bash
+yolo export model=yolo26n.pt format=rdk data=coco8.yaml
+```
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+model.export(format="rdk", data="coco8.yaml")
+```
+
+`format="rdk"` enables INT8 quantization automatically. `data=coco8.yaml` is
+suitable only for pipeline smoke testing; production deployment should use a
+dataset configuration with at least 300 representative images. It
+covers all seven Ultralytics vision tasks (detect, segment, semseg, depth,
+classify, pose, obb). Exported artifacts can be checked locally on x86-64
+Linux with `rdkx5-sim`.
+
+### 2. Ultralytics Platform cloud export (no local environment, RDK X5 only)
+
+No local Linux setup, Python 3.10 environment, or `hb_mapper` is required:
+open the **Export** tab of a trained or hosted model in Ultralytics Platform,
+select **D-Robotics RDK**, and let the cloud worker complete INT8 compilation
+using the task's default calibration dataset, then download the
+`<model>_rdk_model/` archive directly.
+
+### 3. Artifact layout and compatibility boundaries with this repository's runtime
+
+The exported `<model>_rdk_model/` directory contains:
+
+- `<model>.bin`: NV12 input, BPU INT8 model.
+- `metadata.yaml`: class names (`names`), `task`, `imgsz`, `stride`, and
+  export parameters.
+- `tail.onnx`: for `detect/segment/pose/obb`, box decoding and postprocessing
+  are split out and executed on CPU FP32 ONNX Runtime;
+  `classify/depth/semseg` do not generate `tail.onnx`.
+
+Important notes (to avoid pitfalls):
+
+- `format="rdk"` is an export-only integration; you cannot directly run
+  inference/validation on desktop with `YOLO("<model>_rdk_model")`.
+- **Keep the exported files together.** Without a sibling `metadata.yaml`,
+  Python uses the native NHWC binding for the `.bin` and would apply Softmax
+  twice for classification.
+  - For detection/segmentation/pose/OBB, the `.bin` outputs intermediate head
+    tensors (such as `out0..outN`) for `tail.onnx` to consume, and does not
+    satisfy this repository's NHWC DFL / direct-LTRB binding;
+  - Classification outputs class probabilities directly with shape
+    `(1, C, 1, 1)` (for example, `(1, 1000, 1, 1)` for 1000-class ImageNet
+    models), whereas this repository's native classification path expects raw
+    logits and applies Softmax at runtime.
+- On RDK X5, run `runtime/python/main.py --platform x5 --model-path <path>`.
+  Pass `<model>_rdk_model/`, its `metadata.yaml` or a sibling `.bin`.
+  Omit `--task` to infer the task from metadata. Keep `tail.onnx` in the same
+  directory for `detect/seg/pose/obb`. The `cls` task rejects it.
+  See the [Python runtime guide](../runtime/python/README.md#rdk-bundle).
+- Standalone `.bin` files without metadata, C++ Runtime, S100/S100P/S600,
+  this repository's evaluator, `semantic`/`depth`
+  tasks, INT16 quantization, or custom calibration policies still use the
+  Model Zoo native conversion flow above.
+
+Official reference: <https://docs.ultralytics.com/integrations/rdk/>.
+
 
 ## S100 YOLOv13 iMoonLab export and quantization
 
@@ -589,7 +729,7 @@ This recipe exports the iMoonLab detection head as six NHWC tensors and compiles
 
 ### Build Environment
 
-Run model conversion on an x86 Linux host inside the OpenExplore environment instead of installing the toolchain on the board.
+Run model conversion on an x86 Linux host inside the OpenExplorer environment instead of installing the toolchain on the board.
 
 - OE resource entry point (Docker + OE dev package): <https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>
 - OE toolchain online manual: <https://toolchain.d-robotics.cc/>

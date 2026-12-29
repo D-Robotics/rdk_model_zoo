@@ -28,12 +28,13 @@ modnet/
 
 | target | variant | Python | C++ | status |
 |---|---|---|---|---|
-| X5 | `modnet_512x512_rgb.bin` | supported | not-supported | the artifact is prepared manually; see [model preparation](model/README.md) |
-| S100/S100P/S600 | `photographic-portrait-512-s-o1-20261103` | native binding verified | not-supported | HBM converted; board execution/accuracy/performance `not-run` |
+| X5 | `modnet_512x512_rgb.bin` | supported | not-supported | manual artifact; see [model preparation](model/README.md) |
+| X5 | `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | supported | not-supported | published photographic checkpoint; see [model preparation](model/README.md) |
+| S100 / S100P / S600 | `photographic-portrait-512-s-o1-20261103` | supported | not-supported | published S-series HBM profiles; see [model preparation](model/README.md) |
 
-Runtime language: Python. Download an exact photographic artifact or prepare the historical manual model before inference.
+Runtime language: Python. Download a published photographic artifact or prepare the manual X5 model before inference.
 
-The public photographic model has a separate [conversion recipe](conversion/README.md). Its new filename `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` uses exact asset ID `x5:modnet:modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin`; the historical manual model remains the default. Board performance and accuracy for the new model are pending; the historical table below does not describe it.
+The photographic checkpoint uses its own [conversion recipe](conversion/README.md) and explicit asset IDs while preserving the manual X5 model as the default.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -60,30 +61,17 @@ The matte is an 8-bit grayscale PNG with the original input height and width. Th
 <a id="entry-points"></a>
 ## Entry points
 
-- [`model/README.md`](./model/README.md): manual model identity, path, and unknown checksum.
-- [`runtime/python/README.md`](./runtime/python/README.md): CLI and `MODNetTask` API.
-- [`conversion/README.md`](./conversion/README.md): source conversion capability and real gaps.
-- [`evaluator/README.md`](./evaluator/README.md): complete saved-matte comparison.
+- [`model/README.md`](./model/README.md): model identities, download commands, and checksums.
+- [`runtime/python/README.md`](./runtime/python/README.md): CLI and `MODNetMatting` API.
+- [`conversion/README.md`](./conversion/README.md): export and quantization recipes.
+- [`evaluator/README.md`](./evaluator/README.md): saved-matte comparison and benchmark tables.
 
 <a id="historical-performance"></a>
 ## Performance data
 
-The complete source table and test conditions:
-
-| Model | Size | Input format | Latency (ms) | FPS |
-|---|---|---|---:|---:|
-| MODNet | 512x512 | Float32 NCHW RGB | 89.88 | 11.12 |
-| MODNet (2 threads) | 512x512 | Float32 NCHW RGB | 130.49 | 15.27 |
-
-Conditions: RDK X5, CPU 8xA55@1.8G, BPU 1xBayes-e@1G (10TOPS INT8). Single-thread latency used one frame, one thread, and one BPU core; multi-thread FPS used two concurrent threads.
+Reference RDK X5 latency/FPS tables and test conditions live in [`evaluator/README.md`](./evaluator/README.md#environment).
 
 <a id="license"></a>
 ## License
 
 Sample code follows the repository Apache-2.0 license. Preserve MODNet copyright notices and the upstream license for operator-supplied model artifacts.
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.

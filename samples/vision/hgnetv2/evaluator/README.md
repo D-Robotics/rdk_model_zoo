@@ -1,22 +1,22 @@
 English | [简体中文](README_cn.md)
 
 # HGNetV2 evaluation
-This guide covers a one-image single-image classification and dataset-level Top-K evaluation on X5. The dataset command reads image paths and per-image ground-truth class indices from a CSV.
 
 <a id="dataset"></a>
-
 ## Dataset
 
-For ImageNet-1k dataset evaluation, prepare the validation JPEGs and a UTF-8 CSV with the header `image:file,category`. Each row pairs a path relative to `--image-path` with that image’s ground-truth model class index (0–999). The evaluator recursively scans JPEG/PNG files and preserves subdirectories when matching paths. Example layout:
+Use `sandbar.JPEG` for a single-image check. For dataset accuracy, [prepare the ImageNet ILSVRC2012 validation split](../../../../datasets/imagenet/README.md) with 50,000 images and 1,000 classes.
+
+Map each image to its zero-based class index using the validation annotations. `datasets/imagenet/imagenet_classes.names` maps indices to display names.
+
+`eval.py` recursively scans JPG, JPEG and PNG files. In a UTF-8 CSV, pair each path relative to `--image-path` with its label (0–999). The header is optional. For example, for `/data/imagenet-val/n01440764/example.JPEG`, put these lines in `/data/imagenet-labels.csv`.
 
 ```text
-/data/imagenet-val/n01440764/example.JPEG
-/data/imagenet-labels.csv:
 image:file,category
 n01440764/example.JPEG,0
 ```
 
-Replace the example with real dataset labels. Missing, invalid or conflicting CSV categories are errors; backslashes in paths are normalized to slashes. Labels absent from the CSV are counted as unmatched, not inferred from directory names.
+Use the actual labels. The reader converts backslashes to slashes and rejects missing fields, invalid categories and conflicting labels for the same path. Images missing from the CSV count as unmatched.
 
 <a id="directory"></a>
 ## Directory structure
@@ -31,34 +31,27 @@ evaluator/
 <a id="environment"></a>
 ## Environment
 
-`eval.py` uses `HGNetV2Classifier` with `RuntimeModelRunner` on X5. Prepare the matching board SDK, NumPy, OpenCV and PyYAML. `--help` runs on a host without the SDK.
+Set up the [Python runtime](../runtime/python/README.md#environment) on the target board. Run the commands below from the repository root on X5.
+
+`eval.py` uses `ClassificationTask` and `RuntimeModelRunner`. You can run `--help` on a host without the board SDK.
 
 <a id="command"></a>
 ## Commands
 
-
-Functional board run:
+Download the model and check the top five predictions for one image.
 
 ```bash
-# cwd: repository root
 bash samples/vision/hgnetv2/model/download.sh x5 b0
-python3 samples/vision/hgnetv2/runtime/python/main.py \
-  --target x5 --variant b0 \
+python3 samples/vision/hgnetv2/runtime/python/main.py --target x5 --variant b0 \
   --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+  --label-file datasets/imagenet/imagenet_classes.names --top-k 5
 ```
 
-Repeat for each published variant on the matching board. For a same-board
-comparison between runs, keep model bytes, image, resize type, Top-K and
-scheduling parameters identical and compare class IDs and raw scores before
-label formatting; expect identical IDs and scores within 1e-5. When a
-Top-K boundary is an exact tie, compare per-ID scores instead of relaxing
-the tolerance.
+To compare repeated runs, keep the board, model file, image, resize mode, K and scheduling settings fixed. Compare IDs and scores before formatting. Expect the same IDs and scores within 1e-5. For ties at the cutoff, compare scores by class ID.
 
-Dataset evaluation (cwd: repository root on X5). Prepare the validation images and CSV, then run the command below. Runtime depends on image count. The command writes the JSON report; review its coverage counts together with the accuracy fields.
+Run dataset evaluation with the same model. Runtime scales with the number of images. Set `--limit` to a small positive number for a shorter run.
 
 ```bash
-bash samples/vision/hgnetv2/model/download.sh x5 b0
 python3 samples/vision/hgnetv2/evaluator/eval.py \
   --target x5 --variant b0 \
   --image-path /data/imagenet-val --val-csv /data/imagenet-labels.csv \
@@ -68,48 +61,48 @@ python3 samples/vision/hgnetv2/evaluator/eval.py \
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--target` | auto | Execution target; only matching X5 executes |
-| `--variant` | null | b0 default; b1/b2/b3/b4 explicit |
-| `--asset-id` | null | Exact manifest reference for external model path |
-| `--model-path` | null | Prepared file; requires --asset-id, no automatic download |
-| `--image-path` | required | Validation image root, recursive |
-| `--val-csv` | required | Relative-path/category CSV |
-| `--label-file` | empty string | Optional labels for display, not ground truth |
-| `--json-save-path` | hgnetv2_cls_results.json | JSON output, overwrites named file |
-| `--limit` | 0 | First N sorted images before label matching; 0=all |
-| `--top-k / --topk` | 5 | Top-K accuracy, 1–1000 |
-| `--resize-type` | 0 | Direct resize; 1=letterbox, differs from runtime default 1 |
-| `--priority` | 0 | Scheduling priority |
-| `--bpu-cores` | [0] | BPU core indices |
+| `--target` | auto | `auto` or `x5` for X5 evaluation |
+| `--variant` | null | `b0` (default), `b1`, `b2`, `b3` or `b4` |
+| `--asset-id` | null | Exact release reference for a custom model path |
+| `--model-path` | null | Local model file, requires `--asset-id` |
+| `--image-path` | required | Recursive image root |
+| `--val-csv` | required | Relative paths and class indices |
+| `--label-file` | `""` | Optional list of display names |
+| `--json-save-path` | hgnetv2_cls_results.json | Report path, overwrites the named file |
+| `--limit` | 0 | First N sorted images before matching, 0 for all |
+| `--top-k` | 5 | K for accuracy, 1–1000 |
+| `--topk` | 5 | Alias of `--top-k` |
+| `--resize-type` | 0 | `0` direct resize, `1` letterbox. Single-image b0–b4 default to `1`. |
+| `--priority` | 0 | Scheduling priority, 0–255 |
+| `--bpu-cores` | [0] | One or more BPU core indices |
 
 <a id="metrics"></a>
 ## Metrics
 
-Top-1 = correct rank-1 / successful_inferences; Top-K = truth found in
-the K predictions / successful_inferences. The denominators count only
-successful inferences, so read the missing/failed counters alongside these
-rates. `top5_acc` is written only when K=5; `topk_acc` is the correctly
-named metric for every K. FPS measures image reads plus
-preprocessing/inference/postprocessing in the loop, excludes model load
-and CSV/directory scanning, and includes no warm-up — it is not the
-multi-thread throughput of the published table. For fixed-image
-comparisons use identical IDs and absolute score difference <1e-5; exact
-ties need per-ID evidence.
+- `top1_acc` is the fraction of successful predictions whose first class matches the label. `topk_acc` counts matches anywhere in the top K. Both divide by `successful_inferences`.
+- `top5_acc` appears only for K=5. Accuracy is `null` if no inference succeeds.
+- `fps` divides successful inferences by loop time. It includes image reads, preprocessing, inference and postprocessing, excludes model loading and directory/CSV scans, and uses no warm-up.
 
 <a id="outputs"></a>
 ## Outputs
 
-Writes `--json-save-path` and prints the report. Fields include status (complete/partial/no-results), scanned/matched/unmatched/failed/successful counts, per-image errors, accuracy_denominator, top1_acc/topk_acc (null if no successful inference), optional top5_acc, elapsed_seconds/fps, asset_id/target/model, data paths and configuration. For a full ImageNet validation run, set `--limit 0` and check that 50,000 images are scanned, matched and successful, with zero unmatched or failed images. Keep the JSON report with the model and dataset identity used for the run.
+The evaluator prints JSON and saves it at `--json-save-path`. The report includes the model, target, dataset paths, configuration, `elapsed_seconds` and per-image `errors`.
+
+`status` is `complete`, `partial` or `no-results`. A run with successful inferences and no failed images exits 0, even if some files are unmatched. A failed image or no matching CSV path gives exit code 2. If no paths match, evaluation stops before writing a report.
 
 <a id="reference-results"></a>
 ## Reference results
+
+The X5 release figures below apply to `b0`, `b1`, `b2`, `b3`, `b4`.
 
 Figures published in the X5 release (x5-v1.1.3).
 
 Conditions: X5 CPU 8×A55@1.8GHz performance mode, BPU Bayes-e@1GHz. Float
 Top-1 is pre-quantization ONNX; Quant Top-1 is deployment. Single-thread
 latency is one frame/one BPU core; multi-thread latency and FPS use
-concurrent submissions. For new comparisons, use the same dataset subset and
+concurrent submissions. The release does not specify the dataset subset, warm-up or repetition count.
+
+For new comparisons, use the same dataset subset and
 record warm-up, repetition count, board mode and concurrency settings.
 
 | Model | Input Size | Params (M) | Float Top-1 | Quantized Top-1 | Single‑thread Latency (ms) | Multi‑thread Latency (ms) | FPS |
@@ -121,6 +114,6 @@ record warm-up, repetition count, board mode and concurrency settings.
 | HGNetv2_b4 | 224x224 | 19.8 | 83.694 | 81.93 | 5.29 | 12.32 | 241.94 |
 
 <a id="boundaries"></a>
-## Dataset-level evaluation
+## Evaluation scope
 
-Use the dataset command with `--limit 0` and all 50,000 validation image paths to evaluate the complete split. Review `scanned`, `matched`, `unmatched`, `failed`, and `successful` counts with the Top-K rates; a full-set run has 50,000 successful, labeled images. Pair an external `--model-path` with its exact `--asset-id`, provide valid CSV categories, and select the result field for the requested K (`top5_acc` for K=5, `topk_acc` for other values).
+For the full validation split, use `--limit 0`. Check that `total_images_scanned`, `matched_to_gt` and `successful_inferences` are all 50,000. Both `unmatched_images` and `failed_images` should be 0. Compare the loop throughput separately from the multi-threaded FPS in the table.

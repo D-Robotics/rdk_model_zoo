@@ -152,7 +152,7 @@ class TaskTests(unittest.TestCase):
         legacy = load_legacy_source()._test_instance
         task, _ = self.make_task()
         clip = np.arange(1 * 3 * 16 * 112 * 112, dtype=np.float64).reshape(1, 3, 16, 112, 112) / 1000
-        prepared = task.pre_process(clip)
+        prepared = task.preprocess(clip)
         expected = legacy.pre_process(clip)["r3d_18"]["physical_input"]
         np.testing.assert_array_equal(prepared.tensors["physical_input"], expected)
         self.assertEqual(prepared.tensors["physical_input"].dtype, np.float32)
@@ -162,7 +162,7 @@ class TaskTests(unittest.TestCase):
         legacy = load_legacy_source()._test_instance
         task, runtime = self.make_task(top_k=5)
         source = legacy.post_process({"r3d_18": {"scores_out": runtime.raw}}, top_k=5)
-        result = task.post_process({"scores_out": runtime.raw})
+        result = task.postprocess({"scores_out": runtime.raw})
         self.assertEqual(result.as_legacy_tuple()[:2], (result.class_ids, result.scores))
         np.testing.assert_array_equal(result.class_ids, np.asarray([x[0] for x in source]))
         np.testing.assert_allclose(result.scores, np.asarray([x[1] for x in source], dtype=np.float32))
@@ -171,14 +171,14 @@ class TaskTests(unittest.TestCase):
         task, runtime = self.make_task()
         first = np.zeros((1, 3, 16, 112, 112), dtype=np.float32)
         second = np.ones_like(first)
-        a = task.pre_process(first)
-        b = task.pre_process(second)
-        c = task.pre_process(first)
+        a = task.preprocess(first)
+        b = task.preprocess(second)
+        c = task.preprocess(first)
         self.assertIsNot(a.context, b.context)
         self.assertIsNot(a.context, c.context)
-        raw = task.forward(a.tensors)
+        raw = task.infer(a.tensors)
         self.assertIs(raw["scores_out"], runtime.raw)
-        explicit = task.post_process(raw)
+        explicit = task.postprocess(raw)
         actual = task.predict(first)
         np.testing.assert_array_equal(actual.class_ids, explicit.class_ids)
         np.testing.assert_array_equal(actual.scores, explicit.scores)
@@ -187,13 +187,13 @@ class TaskTests(unittest.TestCase):
     def test_invalid_shapes_nonfinite_outputs_and_topk_metadata_reject(self):
         task, runtime = self.make_task()
         with self.assertRaises(ValueError):
-            task.pre_process(np.zeros((1, 3, 15, 112, 112), dtype=np.float32))
+            task.preprocess(np.zeros((1, 3, 15, 112, 112), dtype=np.float32))
         with self.assertRaises(ValueError):
-            task.post_process({"scores_out": np.zeros((1, 399), dtype=np.float32)})
+            task.postprocess({"scores_out": np.zeros((1, 399), dtype=np.float32)})
         bad = runtime.raw.copy()
         bad[0, 0] = np.nan
         with self.assertRaises(ValueError):
-            task.post_process({"scores_out": bad})
+            task.postprocess({"scores_out": bad})
         with self.assertRaises(ValueError):
             self.make_task(top_k=0)
         with self.assertRaises(ValueError):
@@ -206,23 +206,12 @@ class ReadableInterfaceTests(unittest.TestCase):
     def make_task(self, **kwargs):
         return TaskTests().make_task(**kwargs)
 
-    def test_canonical_stage_names_exist_and_legacy_names_delegate(self):
-        task, _ = self.make_task()
+    def test_public_stage_names(self):
+        model, _ = self.make_task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
-            self.assertTrue(callable(getattr(task, name, None)), name)
-        clip = np.zeros((1, 3, 16, 112, 112), dtype=np.float32)
-        prepared_new, prepared_old = task.preprocess(clip), task.pre_process(clip)
-        np.testing.assert_array_equal(
-            prepared_new.tensors["physical_input"], prepared_old.tensors["physical_input"]
-        )
-        self.assertIsNotNone(prepared_new.context)
-        np.testing.assert_array_equal(
-            task.infer(prepared_new)["scores_out"], task.forward(prepared_old)["scores_out"]
-        )
-        explicit_new = task.postprocess({"scores_out": np.zeros((1, 400), np.float32)})
-        explicit_old = task.post_process({"scores_out": np.zeros((1, 400), np.float32)})
-        np.testing.assert_array_equal(explicit_new.class_ids, explicit_old.class_ids)
-        np.testing.assert_array_equal(explicit_new.scores, explicit_old.scores)
+            self.assertTrue(callable(getattr(model, name, None)), name)
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(model, name), name)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, runtime = self.make_task()
@@ -241,24 +230,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
         self.assertEqual(len(runtime.calls), calls_before + 1)
         self.assertEqual(len(result.class_ids), 5)
-
-    def test_legacy_stage_names_delegate_to_canonical_implementations(self):
-        task, runtime = self.make_task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        clip = np.zeros((1, 3, 16, 112, 112), dtype=np.float32)
-        prepared = task.pre_process(clip)
-        raw = task.forward(prepared)
-        task.post_process(raw)
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
-        self.assertEqual(len(runtime.calls), 1)
 
     def test_predict_equals_canonical_manual_composition_and_per_call_state(self):
         task, runtime = self.make_task()
@@ -299,6 +270,25 @@ class LabelsAndCLITests(unittest.TestCase):
         self.assertEqual(len(labels), 400)
         self.assertEqual(labels[5], "archery")
         self.assertEqual(labels[290], "sharpening knives")
+
+    def test_cli_reexports_manifest_selection(self):
+        cli = local_module("cli")
+        spec = local_module("spec")
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
+        self.assertIs(cli.list_available_assets, spec.list_available_assets)
+
+    def test_run_script_preserves_caller_relative_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            relative_path = "custom model.hbm"
+            (Path(directory) / relative_path).touch()
+            proc = subprocess.run(
+                ["bash", str(RUNTIME / "run.sh"), "--dry-run", "--target", "s100",
+                 "--asset-id", "s:3dresnet:s100/r3d_18.hbm", "--model-path", relative_path],
+                cwd=directory, capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(json.loads(proc.stdout)["model_path_exists"])
 
     def test_cli_help_list_and_dryrun_are_sdk_free(self):
         for args in (("--help",), ("--list-models",), ("--dry-run", "--target", "s100")):
@@ -372,7 +362,7 @@ if __name__ == "__main__":
 class SimplifiedRuntimeTests(unittest.TestCase):
     """2026-10-08 runtime simplification boundary.
 
-    Selection/catalog duties live in ``cli.py``; ``classification.py`` owns the
+    Selection/catalog duties live in ``spec.py``; ``classification.py`` owns the
     named model class plus the sample runner and clip preparation; the
     per-sample ``model_binding``/``model_runner``/``tensor_io`` forwarding
     modules are gone. Kinetics-400 label decoding lives in ``cli.py``.

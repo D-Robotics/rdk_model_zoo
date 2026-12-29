@@ -28,6 +28,8 @@ class KvCacheTests(unittest.TestCase):
                 str(NATIVE / "sdk_fixtures"),
                 "-I",
                 str(CPP / "inc"),
+                "-I",
+                str(CPP / "src"),
                 str(NATIVE / "kv_cache_test.cpp"),
                 str(CPP / "src/gemma4_kv_cache.cpp"),
                 "-o",

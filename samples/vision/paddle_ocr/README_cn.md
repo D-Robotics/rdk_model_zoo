@@ -5,7 +5,10 @@
 <a id="overview"></a>
 ## 概述
 
-PaddleOCR 用于图片文字检测与识别。DB 检测器定位文字区域，再由 CRNN 识别器对裁剪区域进行 CTC 解码。本示例提供 X5 的 PP-OCRv3 英文模型对与 S100 的 PP-OCRv6 模型对。
+[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 可读取招牌、票据和文档中的文字。DB 检测器定位文字区域，流水线按检测框裁剪并校正图像，再由识别器通过 CTC 解码得到每个区域的文本。
+
+- PP-OCRv3 使用固定英文字符表。
+- PP-OCRv6 使用随仓 UTF-8 词典，支持中文识别。
 
 ![PaddleOCR detection and recognition](test_data/readme_img/paddleocr.png)
 
@@ -19,6 +22,7 @@ paddle_ocr/
 ├── model/  # 模型文件与下载脚本
 ├── runtime/  # 推理程序
 ├── test_data/  # 示例输入
+├── tests/  # 主机回归测试
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 └── __init__.py  # Python 脚本
@@ -27,25 +31,14 @@ paddle_ocr/
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-| 板卡 | Python 运行时 | C++ 运行时 |
-| --- | --- | --- |
-| X5 | supported | not-supported（未提供 X5 C++ 实现） |
-| S100 | supported | supported |
-| S100P | not-supported（未发布 OCR 模型对） | not-supported |
-| S600 | not-supported（S600 使用 C++） | supported |
-
-Python 默认与保持长宽比两条管线（含下载脚本）在 X5 与 S100 上运行，
-输出检测/识别阶段张量并解码为多边形框与识别文本；S100 C++ 构建将识别
-结果渲染到输出图像。S600 与
-S100 共享源码与 SoC 探测；S600 结果请在 S600 板卡上运行对应命令获取。
-S100P 在两侧发布清单中均无匹配的模型对，示例对其显式拒绝。
-
-模型对包含检测器、识别器与词典，须配套使用：
-
-| 板卡 | 模型对 | 检测器输入 | 识别器输出 |
+| 板卡 | Python 默认模型 | Python 可选模型 | C++ 模型 |
 | --- | --- | --- | --- |
-| RDK X5 | PP-OCRv3 英文 | 单个 packed NV12 张量（640×640） | F32 `[1,40,97,1]`：固定 96 字符字母表加 blank |
-| RDK S100 | PP-OCRv6 | split NV12 `x_y`（640×640）+ `x_uv`（320×320） | F32 `[1,40,18710]`：随仓 UTF-8 词典加 blank 与末尾空格 |
+| X5 | PP-OCRv3 | — | — |
+| S100 | PP-OCRv6 | PP-OCRv3 | PP-OCRv6 |
+| S100P | PP-OCRv3 | — | — |
+| S600 | PP-OCRv3 | — | PP-OCRv6（BSP） |
+
+S100 上使用 PP-OCRv3 时，请从 `--list-models` 中选择同一组检测和识别模型 ID。S600 的 C++ 模型来自板卡镜像或 BSP 模型包。
 
 <a id="prerequisites"></a>
 ## 环境前提
@@ -61,52 +54,16 @@ S100P 在两侧发布清单中均无匹配的模型对，示例对其显式拒�
 <a id="quickstart"></a>
 ## 快速体验
 
-1. 列出清单支撑的模型对（无需 SDK；成功：打印两行带完整引用的结果）：
+在仓库根目录下载 X5 的 PP-OCRv3 模型对，再运行随仓测试图。下载脚本会打印两个文件的路径和 SHA-256。
 
-   ```bash
-   python3 samples/vision/paddle_ocr/runtime/python/main.py \
-     --list-models --target auto
-   ```
+```bash
+bash samples/vision/paddle_ocr/model/download.sh --target x5 \
+  --det-asset-id x5:paddleocr:en_PP-OCRv3_det_640x640_nv12.bin \
+  --rec-asset-id x5:paddleocr:en_PP-OCRv3_rec_48x320_rgb.bin
+bash samples/vision/paddle_ocr/runtime/python/run.sh --target x5 --output-format json
+```
 
-2. 显式准备 X5 模型对——唯一可联网的操作（输入：清单 URL；
-   输出：`--model-dir` 下两个 `.bin`；成功：退出码 0 且打印实测
-   SHA-256）：
-
-   ```bash
-   python3 samples/vision/paddle_ocr/runtime/python/main.py --prepare \
-     --target x5 \
-     --det-asset-id x5:paddleocr:en_PP-OCRv3_det_640x640_nv12.bin \
-     --rec-asset-id x5:paddleocr:en_PP-OCRv3_rec_48x320_rgb.bin \
-     --model-dir /tmp/rdk-models
-   ```
-
-3. 运行 X5 模型对（cwd：仓库根目录；成功：退出码 0，stdout 打印识别
-   字符串与多边形框）：
-
-   ```bash
-   python3 samples/vision/paddle_ocr/runtime/python/main.py \
-     --target x5 \
-     --det-asset-id x5:paddleocr:en_PP-OCRv3_det_640x640_nv12.bin \
-     --rec-asset-id x5:paddleocr:en_PP-OCRv3_rec_48x320_rgb.bin \
-     --det-model-path /tmp/rdk-models/en_PP-OCRv3_det_640x640_nv12.bin \
-     --rec-model-path /tmp/rdk-models/en_PP-OCRv3_rec_48x320_rgb.bin \
-     --test-img samples/vision/paddle_ocr/test_data/x5/paddleocr_test.jpg \
-     --output-format json
-   ```
-
-4. S100 上整体切换目标板卡、引用、路径与测试图（下列模型对使用 S 镜像
-   `/opt/hobot/model/s100/basic` 下已有的制品）：
-
-   ```bash
-   python3 samples/vision/paddle_ocr/runtime/python/main.py \
-     --target s100 \
-     --det-asset-id s:paddle_ocr:s100/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm \
-     --rec-asset-id s:paddle_ocr:s100/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm \
-     --det-model-path /opt/hobot/model/s100/basic/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm \
-     --rec-model-path /opt/hobot/model/s100/basic/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm \
-     --test-img samples/vision/paddle_ocr/test_data/s100/gt_2322.jpg \
-     --output-format json
-   ```
+其他板卡请见[模型准备](model/README_cn.md#preparation)。在主机上可用 `bash samples/vision/paddle_ocr/runtime/python/run.sh --list-models` 查看五组模型。
 
 <a id="expected-results"></a>
 ## 预期结果
@@ -123,44 +80,27 @@ S100P 在两侧发布清单中均无匹配的模型对，示例对其显式拒�
 }
 ```
 
-框与文本保持检测器顺序；结果中的数组归结果所有。检测器输出为空时跳过
-识别并返回空列表。检测器输出按观测到的 score map 直接阈值化（`0.5`）；
-不添加未经验证的激活或精度声明。随仓测试图的具体打印内容属于模型对的
-属性——对照记录见[评估](./evaluator/README.md#reference-results)；
-数据集级精度需要标注语料，本示例未附带。
+推理成功时退出码为 0。`boxes` 中的四个顶点以原图像素为单位，`texts` 按检测框顺序排列。未检测到文字时两个列表均为空。
 
 S100 参考结果：
 
 ![Python OCR example](test_data/readme_img/python_demo.jpg)
 ![C++ OCR example](test_data/readme_img/cpp_demo.jpg)
 
-<a id="performance"></a>
-## 性能数据
-
-X5 PP-OCRv3 在 ICDAR2019-ArT 上的参考吞吐；各平台说明见[评估记录](evaluator/README_cn.md#reference-results)。
-
-| 模型 | 输入 | 参数量 | BPU 吞吐 |
-| --- | --- | ---: | ---: |
-| PP-OCRv3 det | 640x640 | 3.8 M | 158.12 FPS |
-| PP-OCRv3 rec | 48x320 | 9.6 M | 245.68 FPS |
+X5 PP-OCRv3 在 ICDAR2019-ArT 上的检测和识别吞吐量见[参考结果](evaluator/README_cn.md#reference-results)。
 
 <a id="entry-points"></a>
-## 入口
+## 入口索引
 
-- 模型：[model/README.md](./model/README.md)——四条制品引用与
-  `--prepare` 流程。
-- Python 运行时：[runtime/python/README.md](./runtime/python/README.md)——
-  完整参数表、集成示例与阶段 I/O 契约。
-- C++ 运行时：[runtime/cpp/README.md](./runtime/cpp/README.md)——S 系列
-  可执行文件的构建、运行、gflags 与生命周期。
-- 转换：[conversion/README.md](./conversion/README.md)——PP-OCRv3
-  `hb_mapper` 与 PP-OCRv6 `hb_compile` 配方。
-- 评估：[evaluator/README.md](./evaluator/README.md)——标注记录评估
-  及其边界。
+- [模型准备](model/README_cn.md)介绍下载脚本、模型路径和校验值。
+- [Python 推理](runtime/python/README_cn.md)介绍命令行参数和分阶段调用方法。
+- [C++ 推理](runtime/cpp/README_cn.md)介绍 S100 和 S600 的编译与运行方法。
+- [模型转换](conversion/README_cn.md)提供 `hb_mapper` 和 `hb_compile` 配方。
+- [评估](evaluator/README_cn.md)介绍标注格式和评估指标。
 
 <a id="license"></a>
 ## 许可
 
-Sample 代码遵循仓库许可。模型制品经平台发布清单发布；PP-OCRv3 与
+示例代码遵循仓库的 [Apache-2.0 许可](../../../LICENSE)。模型制品经平台发布清单发布；PP-OCRv3 与
 PP-OCRv6 权重为 PaddlePaddle 上游发布，其使用受对应上游许可约束。
 S100 词典与 C++ 演示字体自源交付原样携带。

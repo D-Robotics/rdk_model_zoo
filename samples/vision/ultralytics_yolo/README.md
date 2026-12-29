@@ -15,6 +15,7 @@ Python binds inputs by target and selects task protocols by family, sharing prep
 
 ```text
 ultralytics_yolo/
+├── tests/
 ├── conversion/  # Export and quantization configuration
 ├── evaluator/  # Evaluation commands and metrics
 ├── model/  # Model files and download scripts
@@ -34,7 +35,8 @@ The table lists models published for this sample. Each cell shows the available 
 | YOLOv5u | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv8 / YOLO11 | detect / seg / pose / cls | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv9 | detect | t/s/m/c/e | t/s/m/c/e | t/s/m/c/e | s/m/c/e |
-| YOLOv9 | seg | c/e | c/e | c/e | — |
+| YOLOv9 | seg (DFL) | c/e | c/e | c/e | — |
+| YOLOv9 | seg (`--direct-ltrb`) | c/e | c/e | c/e | c/e |
 | YOLOv10 | detect | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x |
 | YOLO12 | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv13 | detect | n/s/l/x | — | — | — |
@@ -90,6 +92,24 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --asset-id x5:ultralytics_yolo:yolov8n_detect_bayese_640x640_nv12.bin --dry-run
 ```
 
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+[Download the published c/e models](model/README.md#v9-direct-seg) or [compile them locally](conversion/README.md#v9-direct-seg). Run from the sample directory on S600. Add `--dry-run` to check the path on a host.
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+For C++ use the same model and input. The output shows boxes, masks and their overlay.
+
+```bash
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
+  model/s600/yolov9c-seg.hbm test_data/bus.jpg result-seg-cpp.jpg
+```
+
 <a id="expected-results"></a>
 ## Expected results
 
@@ -115,7 +135,9 @@ YOLO26 detection visualization with class IDs and scores:
 - [evaluator](evaluator/README.md) — COCO/ImageNet/DOTA task evaluation and reference measurements.
 - [test_data](test_data/README.md) — Bundled input images, display-label tables and example visualizations.
 
-In `runtime/python/`, `main.py` is the command-line entry, `cli.py` handles options, published-asset selection and result printing, `backend.py` loads the model and binds tensors, and the task files (`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`) implement each task's preprocessing, inference and postprocessing. Detection DFL and YOLO26 direct LTRB are separate protocols; see the [detection input/output](runtime/python/README.md#detection-io). Input geometry comes from model metadata or an explicit fallback. YOLO26 OBB uses radians; X5 class-aware NMS/clipping differs from S-series targets.
+- In `runtime/python/`, `main.py` is the command-line entry, `cli.py` handles options and result printing, `spec.py` selects published assets, `backend.py` loads the model and binds tensors, and the task files (`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`) implement each task's preprocessing, inference and postprocessing.
+- Detection DFL and YOLO26 direct LTRB are separate protocols; see the [detection input/output](runtime/python/README.md#detection-io). Input geometry comes from model metadata or an explicit fallback. YOLO26 OBB uses radians; X5 class-aware NMS/clipping differs from S-series targets.
+- `rdk_bundle.py` loads Ultralytics official X5 `*_rdk_model/` export directories passed through `--model-path`.
 
 <a id="license"></a>
 ## License and provenance
@@ -151,3 +173,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 - Dataset scoring goes through the [evaluator](evaluator/README.md); further
   integration examples are collected in
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md).
+- On RDK X5, run Ultralytics `format="rdk"` or Ultralytics Platform exports with
+  `runtime/python/main.py --platform x5 --model-path <path>`. Pass the export
+  directory, its `metadata.yaml` or a `.bin` beside it. Omit `--task` to infer
+  the task from metadata (`detect/seg/pose/obb` require `onnxruntime`, see
+  [runtime/python/README.md#rdk-bundle](runtime/python/README.md#rdk-bundle)
+  and
+  [conversion/README.md#ultralytics-rdk-export](conversion/README.md#ultralytics-rdk-export));
+  standalone `.bin` files, the C++ runtime, S100/S100P/S600, and this
+  repository's evaluator still use the Model Zoo native conversion flow.

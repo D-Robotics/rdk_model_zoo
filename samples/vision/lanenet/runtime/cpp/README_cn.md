@@ -100,7 +100,11 @@ python3 samples/vision/lanenet/runtime/cpp/launcher.py --target s100 --asset-id 
 
 额外图片路径必须不存在、互不相同，且不能覆盖结果文件或启动日志。启动器先解析相对路径，再从仓库根目录执行原生二进制；Shell 包装入口会先切换到仓库根目录。
 
-直接运行二进制时，`--model-path` 和 `--test-img` 必填；`--target`、`--output` 分别默认为 `s100`、`outputs/lanenet_cpp`，额外图片路径默认空。接受下划线别名（`--model_path`、`--test_img`、`--instance_save_path`、`--binary_save_path`）以及 `--key=value`。二进制自身没有清单选择、自动构建、下载或摘要记录功能；需要运行溯源请使用启动器。UCP 调度使用默认优先级与 ANY 核选择。
+直接运行二进制时：
+
+- **必填与默认参数**：`--model-path` 和 `--test-img` 必填；`--target`、`--output` 分别默认为 `s100`、`outputs/lanenet_cpp`，额外图片路径默认空。
+- **参数语法**：兼容下划线别名（`--model_path`、`--test_img`、`--instance_save_path`、`--binary_save_path`）与 `--key=value`。
+- **边界说明**：二进制本身不包含清单选择、自动构建、下载或摘要记录（需要运行溯源请使用启动器）；UCP 调度采用默认优先级与 `ANY` 核。
 
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期

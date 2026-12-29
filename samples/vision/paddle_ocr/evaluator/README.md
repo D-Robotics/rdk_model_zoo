@@ -2,23 +2,15 @@ English | [简体中文](README_cn.md)
 
 # PaddleOCR record evaluation
 
-`evaluate.py` compares saved detector/recognizer records. It does not load
-`hbm_runtime`, rerun a model, download a dataset, or define a new accuracy
-protocol — it is the tool to reach for after a board run, once the image set
-and its labels exist.
+`evaluate.py` compares saved predictions with annotations to calculate detection and recognition metrics.
 
 <a id="dataset"></a>
 ## Dataset
 
-Not applicable in the bundled form: the sample ships demonstration images,
-an example input set. Use labeled data for dataset accuracy evaluation. The
-evaluator consumes two user-supplied record files describing predictions
-and ground truth for the same images. Each input may be one JSON object, a
-JSON array, or JSONL with one object per image; `image` is the preferred
-identifier (`image_id` and `id` are accepted aliases; the line/index is
-used when none is present). Every record must contain aligned `boxes` and
-`texts` lists; a box is a polygon `[[x, y],...]`, and one extra OpenCV
-contour nesting level (`[[[x, y],...]]`) is accepted.
+Prepare one ground-truth file and one prediction file for the same images. Each file accepts a JSON object, a JSON array, or JSONL with one record per image.
+
+- Use `image` as the identifier. The evaluator also accepts `image_id` or `id` and falls back to record order.
+- Align `boxes` and `texts` by index. Polygons can use `[[x, y], ...]` or OpenCV nesting `[[[x, y], ...]]`.
 
 Ground-truth example:
 
@@ -47,7 +39,7 @@ evaluator/
 ## Environment
 
 Host Python 3 with the standard library only — no board SDK, no OpenCV,
-no model files. Run from any directory using the paths below.
+no model files. Run the following command from the repository root.
 
 <a id="command"></a>
 ## Command
@@ -74,7 +66,7 @@ above the threshold; equal-IoU candidates keep prediction-file order.
 | unmatched counts | GT and predictions left without a match | per run |
 | recognition `exact_rate` | exact string equality on IoU-matched regions | matched regions only |
 | recognition `normalized_similarity` | 1 − Levenshtein / max(len), minimum denominator 1 | matched regions only |
-| recognition status | `not_run` with zero values | when there are no matched regions |
+| recognition status | no comparable texts, zero values | when there are no matched regions |
 
 An empty GT record is valid and produces no implicit score.
 
@@ -83,19 +75,17 @@ An empty GT record is valid and produces no implicit score.
 
 A JSON report (stdout, and `--output` when given) with total
 ground-truth/prediction/match counts, unmatched counts, detection
-precision/recall/F1, and the `recognition` object described above. Retain
-both input record files and the report as evaluation evidence.
+precision/recall/F1, and the `recognition` object described above.
 
 <a id="reference-results"></a>
 ## Reference results
 
-The Python default and aspect-ratio pipelines (including the command-line
-helpers) run on X5 and S100 and are compared through their stage tensors,
-decoded into polygon boxes and recognized text; the S100 C++ build renders
-the recognized results onto the output image.
-Per-platform detector/recognizer latency and FPS are measured with the
-`hrt_model_exec perf` commands for the det/rec artifacts in the
-[conversion guide](../conversion/README.md).
+Measure detector and recognizer latency and throughput separately on the target board. Run these commands from the PP-OCRv6 [build directory](../conversion/README.md#compile).
+
+```bash
+hrt_model_exec perf --model_file model_output/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm
+hrt_model_exec perf --model_file model_output/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm
+```
 
 ### PP-OCRv3 reference throughput (ICDAR2019-ArT)
 
@@ -103,7 +93,7 @@ These measurements use ICDAR2019-ArT and describe the original published PP-OCRv
 
 #### RDK X5 and RDK X5 Module
 
-| Model(public) | size(pixels) | Parameter | BPU throughput |
+| Model | Input | Params | BPU throughput |
 | ------------ | ------- | ----- | ---------- |
 | PP-OCRv3_det | 640x640 | 3.8 M | 158.12 FPS |
 | PP-OCRv3_rec | 48x320  | 9.6 M | 245.68 FPS |
@@ -114,7 +104,7 @@ These measurements use ICDAR2019-ArT and describe the original published PP-OCRv
 
 This table describes the original X3 artifacts. See the [support matrix](../README.md#support-matrix) for the current sample’s board and model requirements.
 
-| Model(public) | size(pixels) | Parameter | BPU throughput |
+| Model | Input | Params | BPU throughput |
 | ------------ | ------- | ----- | ---------- |
 | PP-OCRv3_det | 640x640 | 3.8 M | 41.96 FPS |
 | PP-OCRv3_rec | 48x320  | 9.6 M | 78.92 FPS |
@@ -124,9 +114,4 @@ This table describes the original X3 artifacts. See the [support matrix](../READ
 <a id="boundaries"></a>
 ## Scope
 
-The evaluator measures the records supplied by the user; it never turns
-the bundled demonstration images into an accuracy claim. It performs no
-inference and validates no artifacts — runtime/board fidelity evidence is
-kept separately (see the table above). Recognition quality on a real
-corpus requires a labeled corpus and a target-specific run, both supplied
-by the user when those runs are performed.
+Metrics cover the supplied records. Use the same image set, annotations and IoU threshold when comparing models or boards.

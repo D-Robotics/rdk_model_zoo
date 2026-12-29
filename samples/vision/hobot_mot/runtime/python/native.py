@@ -37,6 +37,12 @@ class MotNativeError(RuntimeError):
     """
 
     def __init__(self, message: str, code: int | None = None):
+        """Initialize the error with a message and optional C ABI error code.
+
+        Args:
+            message: Human-readable error description returned by the C ABI.
+            code: Optional ``MOT_CAPI_*`` status code.
+        """
         super().__init__(message)
         self.code = code
 
@@ -86,6 +92,19 @@ class HobotMotNative:
 
     def __init__(self, config_path: str, frame_width: int = 960,
                  frame_height: int = 544, library: str | os.PathLike | None = None):
+        """Load the native shared library and allocate one tracker handle.
+
+        Args:
+            config_path: Path to a validated IOU 2.0 JSON configuration file.
+            frame_width: Default frame width in pixels.
+            frame_height: Default frame height in pixels.
+            library: Optional explicit path to ``libhobot_mot_capi.so``.
+
+        Raises:
+            MotNativeError: If the shared library cannot be found or handle
+                creation fails.
+        """
+        # Resolve and open the C ABI shared library before registering signatures.
         self._lib = ctypes.CDLL(str(find_native_library(library)))
         self._declare()
         self._handle = ctypes.c_void_p()
@@ -147,6 +166,7 @@ class HobotMotNative:
         n = len(scores)
         if len(class_ids) != n or len(boxes) != 4 * n:
             raise MotNativeError("boxes/scores/class_ids length mismatch")
+        # Marshal Python sequences into contiguous C arrays for one frame call.
         c_boxes = (ctypes.c_float * max(1, 4 * n))(
             *[float(v) for v in boxes]) if n else None
         c_scores = (ctypes.c_float * max(1, n))(
@@ -160,6 +180,7 @@ class HobotMotNative:
             err, _ERROR_BUFFER_SIZE)
         self._check(code, err, "mot_capi_process")
 
+        # Copy both active track assignments and expired track IDs out of native buffers.
         count = self._lib.mot_capi_result_count(self._handle)
         out_boxes = (ctypes.c_int32 * max(1, 4 * count))()
         out_ids = (ctypes.c_int32 * max(1, count))()

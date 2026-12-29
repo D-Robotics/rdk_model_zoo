@@ -18,8 +18,8 @@ postprocess) for the DFL families; :class:`YOLO26Pose` selects the
 direct-LTRB COCO-17 contract on the same stages.  Below the classes lives
 the numeric pose decode — box/keypoint decoding, visibility sigmoid and
 inverse geometry.  The shared image transport and letterbox geometry come
-from ``detect.py``; the tensor contracts and runner come from
-``backend.py``.
+from ``detect.py``. The head contracts live in ``spec.py`` and the runner
+in ``backend.py``.
 """
 
 from dataclasses import dataclass, field, replace
@@ -30,17 +30,17 @@ from utils.py_utils import (
     postprocess as post,
 )
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.ultralytics_yolo.runtime.python.backend import build_runner
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     DFLPoseContract,
     LTRBPoseContract,
     ModelSelection,
-    build_runner,
+    PlatformProfile,
 )
-from samples.vision.ultralytics_yolo.runtime.python.cli import PlatformProfile
 from samples.vision.ultralytics_yolo.runtime.python.detect import (
     ImageTransform,
     PreparedDetection,
-    _forward_runner,
+    _infer_runner,
     _normalise_grids,
     _prepare_image,
     _semantic_outputs,
@@ -94,6 +94,12 @@ class YoloPose:
     """COCO pose stages; subclasses select a reviewed box/keypoint protocol."""
 
     def __init__(self, config: YoloPoseConfig, runner=None):
+        """Bind the box and keypoint outputs of a pose model.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         self.cfg = config
         requested = config.contract or DFLPoseContract(
             reg_bins=config.reg, strides=config.strides, nkpt=config.nkpt
@@ -139,7 +145,15 @@ class YoloPose:
         )
 
     def preprocess(self, img, image_format="BGR") -> PreparedDetection:
-        """Validate BGR uint8 HxWx3 and prepare NV12 with immutable geometry."""
+        """Validate BGR uint8 HxWx3 and prepare NV12 with immutable geometry.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+
+        Returns:
+            PreparedDetection containing NV12 tensors and the resize transform.
+        """
         tensors, transform = _prepare_image(
             self.runner,
             self.input_adapter,
@@ -151,8 +165,15 @@ class YoloPose:
         return PreparedDetection(tensors, transform)
 
     def infer(self, input_tensor):
-        """Execute the runner once without changing raw output values or layout."""
-        return _forward_runner(self.runner, input_tensor)
+        """Execute the runner once without changing raw output values or layout.
+
+        Args:
+            input_tensor: Prepared image or its NV12 tensor mapping.
+
+        Returns:
+            Raw outputs in the runner's native dtype and layout.
+        """
+        return _infer_runner(self.runner, input_tensor)
 
     def postprocess(
         self,
@@ -165,7 +186,16 @@ class YoloPose:
     ):
         """Decode matching image geometry and return boxes/scores/IDs/xy/visibility.
 
-        Visibility is sigmoid probability in the maintained Ultralytics protocol.
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_img_w: Original width when no transform is supplied.
+            ori_img_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            Boxes, scores, class IDs, keypoint coordinates and visibility probabilities.
         """
         context = _transform_for_postprocess(
             transform, ori_img_w, ori_img_h, self.input_size, self.cfg.resize_type
@@ -185,7 +215,17 @@ class YoloPose:
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
-        """Compose all three public stages; keep the same visibility domain."""
+        """Estimate keypoint positions and visibility in one image.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            Boxes, scores, class IDs, keypoint coordinates and visibility probabilities.
+        """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
         return self.postprocess(
@@ -197,32 +237,6 @@ class YoloPose:
 
     def __call__(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, img, image_format="BGR") -> PreparedDetection:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(img, image_format)
-
-    def forward(self, input_tensor):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(input_tensor)
-
-    def post_process(
-        self,
-        outputs,
-        ori_img_w=None,
-        ori_img_h=None,
-        score_thres=None,
-        nms_thres=None,
-        transform=None,
-    ):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(
-            outputs, ori_img_w, ori_img_h, score_thres, nms_thres, transform)
 
 
 @dataclass
@@ -250,6 +264,12 @@ class YOLO26Pose(YoloPose):
     task = "pose"
 
     def __init__(self, config: YOLO26PoseConfig, runner=None):
+        """Configure the pose pipeline for direct YOLO26 box regression.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         requested = config.contract or LTRBPoseContract(strides=config.strides)
         effective = getattr(getattr(runner, "binding", None), "contract", requested)
         for contract in (requested, effective):

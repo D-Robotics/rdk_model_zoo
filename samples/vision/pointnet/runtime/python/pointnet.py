@@ -15,7 +15,7 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.quantization import dequantize_tensor, validate_scale_quantization
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import NamedArrayRunner
-from samples.vision.pointnet.runtime.python.cli import ModelSelection
+from samples.vision.pointnet.runtime.python.spec import BindingError, ModelSelection, resolve_selection
 
 
 @dataclass(frozen=True)
@@ -54,8 +54,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         BindingError: The selection does not match the exact manifest asset.
         MetadataMismatchError: Model, tensor, geometry, or dtype contract fails.
     """
-    from samples.vision.pointnet.runtime.python.cli import BindingError, resolve_selection
-
     # Re-resolve caller-created selections: identity and path stay inseparable.
     resolved = resolve_selection(
         selection.target,
@@ -149,6 +147,13 @@ class PointContext:
 
 @dataclass(frozen=True)
 class PreparedInput:
+    """Prepared normalized point tensor and immutable per-call context.
+
+    Attributes:
+        tensors: Mapping from bound input name to contiguous float32 ``(1,3,N)``.
+        context: Frozen centroid, radius, and point count for this call.
+    """
+
     tensors: Mapping[str, np.ndarray]
     context: PointContext
 
@@ -170,10 +175,8 @@ class PointNetPredictionDetails:
 class PointNetSegmenter:
     """Segment one chair point cloud into 4 parts with a compiled PointNet.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations. No file IO, plotting, downloads or
-    mutable context happens here.
+    ``predict`` composes ``preprocess`` -> ``infer`` -> ``postprocess``.
+    No file IO, plotting, downloads or mutable context happens here.
 
     Attributes:
         runner (PointNetRunner): Shared transport with explicit output roles.
@@ -183,7 +186,7 @@ class PointNetSegmenter:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             runner: Optional injected transport (host-test seam); defaults to
                 the shared lazy runner with the published-file hash gate.
 
@@ -205,9 +208,16 @@ class PointNetSegmenter:
     def preprocess(self, points: np.ndarray) -> PreparedInput:
         """Normalize finite real (N,3) XYZ points to centroid 0 and max radius 1.
 
-        N must equal compiled metadata. No resampling, padding or point reordering.
-        Returns owned contiguous float32 (1,3,N) and immutable normalization context.
-        ValueError rejects shape/count mismatches, zero radius and nonfinite data.
+        Args:
+            points: Real XYZ coordinates shaped ``(N, 3)`` where ``N`` matches
+                the compiled artifact metadata; no resampling or reordering.
+
+        Returns:
+            PreparedInput: Owned contiguous float32 ``(1, 3, N)`` tensor and
+            immutable normalization context.
+
+        Raises:
+            ValueError: Shape/count mismatch, zero radius, or nonfinite data.
         """
         n = self.binding.metadata.input_shapes[self.binding.input_name][2]
         if not isinstance(points, np.ndarray) or points.shape != (n, 3) or points.dtype.kind not in 'fiu':
@@ -226,19 +236,31 @@ class PointNetSegmenter:
                              PointContext(tuple(float(x) for x in centroid), radius, n))
 
     def infer(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Return raw runner-validated (1,N,4) logits, with no numerical transform."""
+        """Run one BPU inference pass and return raw validated part logits.
+
+        Args:
+            tensors: Prepared input mapping from ``preprocess(...).tensors``.
+
+        Returns:
+            np.ndarray: Owned raw ``(1, N, 4)`` logits with no numerical transform.
+        """
         return self.runner(tensors)
 
     def postprocess(self, raw: np.ndarray) -> np.ndarray:
         """Decode raw (1,N,4) logits to owned int32 (N,) IDs in input point order.
 
-        Integer outputs use validated SCALE dequantization computed in float64,
-        so distinct int8..int32 raw values keep their ordering for argmax
-        (float32 decoding rounds large integers into artificial ties; see
-        POINTNET-R2). F32 stays raw even if metadata carries a vestigial
-        descriptor. No softmax is needed for argmax. Ties choose the lowest
-        part index. Context is not consumed: no geometry restoration or point
-        reordering occurs. Invalid raw tensors raise ValueError.
+        Integer outputs use validated SCALE dequantization computed in float64
+        so distinct int8..int32 raw values preserve exact ordering for argmax.
+        F32 outputs stay raw; ties choose the lowest part index.
+
+        Args:
+            raw: Raw ``(1, N, 4)`` logits returned by ``infer``.
+
+        Returns:
+            np.ndarray: Owned int32 ``(N,)`` chair-part class IDs in ``0..3``.
+
+        Raises:
+            ValueError: Shape, dtype, quantization metadata, or values are invalid.
         """
         name = self.binding.output_name
         meta = self.binding.metadata
@@ -258,23 +280,23 @@ class PointNetSegmenter:
         return np.argmax(decoded[0], axis=1).astype(np.int32)
 
     def predict(self, points: np.ndarray, *, return_details: bool = False):
-        """Run exactly preprocess → infer → postprocess on raw XYZ points.
+        """Run exactly preprocess -> infer -> postprocess on raw XYZ points.
 
-        ``return_details=True`` wraps the usual ``(N,)`` int32 labels with
-        this call's prepared record (normalized tensor plus centroid/radius
-        context), so plotting and archiving need no second pass; the default
-        return stays the plain labels array.
+        Args:
+            points: Real XYZ coordinates shaped ``(N, 3)``.
+            return_details: When True, wrap the ``(N,)`` int32 labels with this
+                call's prepared record so callers avoid recomputing stages.
+
+        Returns:
+            np.ndarray | PointNetPredictionDetails: Predicted int32 ``(N,)``
+            part labels, or ``PointNetPredictionDetails`` when ``return_details``
+            is True.
         """
         prepared = self.preprocess(points)
         labels = self.postprocess(self.infer(prepared.tensors))
         if return_details:
             return PointNetPredictionDetails(labels, prepared)
         return labels
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
 
     def set_scheduling_params(self, *, priority=None, bpu_cores=None) -> None:
         """Apply scheduling options to the loaded board runtime.
@@ -291,15 +313,3 @@ class PointNetSegmenter:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, points: np.ndarray) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(points)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray) -> np.ndarray:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(raw)

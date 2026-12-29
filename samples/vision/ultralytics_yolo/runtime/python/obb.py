@@ -18,7 +18,7 @@ protocol-independent image transport and raw model call from
 :class:`detect.YoloDetect` and adds the OBB-specific postprocess.  Below the
 class lives the numeric rotated decode — radians, the source rotated-NMS
 policies (classwise X5 vs ``cv2.dnn.NMSBoxesRotated`` on S) and the inverse
-geometry.  The tensor contract and runner come from ``backend.py``.
+geometry. The head contract lives in ``spec.py`` and the runner in ``backend.py``.
 """
 
 import math
@@ -28,12 +28,10 @@ from typing import List, Optional
 import cv2
 import numpy as np
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.ultralytics_yolo.runtime.python.backend import build_runner
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     LTRBOBBContract,
     ModelSelection,
-    build_runner,
-)
-from samples.vision.ultralytics_yolo.runtime.python.cli import (
     PlatformProfile,
     resolve_platform,
 )
@@ -64,6 +62,7 @@ class YOLO26OBBConfig:
         regularize: Whether to regularize boxes (w > h).
         resize_type: Image resize strategy (0=stretch, 1=letterbox).
         strides: Feature map strides.
+        classwise_nms: Group S-series OpenCV rotated NMS by class. X5 always groups classes.
     """
 
     model_path: str
@@ -79,6 +78,7 @@ class YOLO26OBBConfig:
     classes_num: int = 15
 
     contract: Optional[LTRBOBBContract] = None
+    classwise_nms: bool = False
 
 
 class YOLO26OBB:
@@ -87,6 +87,12 @@ class YOLO26OBB:
     task = "obb"
 
     def __init__(self, config: YOLO26OBBConfig, runner=None):
+        """Bind the angle and distance heads for a square model input.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         self.cfg = config
         requested = config.contract or LTRBOBBContract(
             classes=config.classes_num, strides=config.strides
@@ -131,15 +137,9 @@ class YOLO26OBB:
         self.output_names = tuple(runner.output_names)
         self.input_shapes = dict(runner.input_shapes)
 
-    # Borrow the readable DFL stage implementations (this class provides the
-    # same runner/binding attributes, and image transport plus the raw model
-    # call are genuinely protocol-independent) together with their
-    # compatibility aliases; only the OBB post-processing below is
-    # protocol-specific.  The full orchestration stays visible in predict.
+    # Image preparation and runner invocation are independent of box encoding.
     preprocess = YoloDetect.preprocess
     infer = YoloDetect.infer
-    pre_process = YoloDetect.pre_process
-    forward = YoloDetect.forward
     set_scheduling_params = YoloDetect.set_scheduling_params
 
     def postprocess(
@@ -151,7 +151,19 @@ class YOLO26OBB:
         nms_thres=None,
         transform=None,
     ):
-        """Decode raw radians, apply platform rotated NMS and restore this image."""
+        """Decode raw radians, apply platform rotated NMS and restore this image.
+
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_w: Original width when no transform is supplied.
+            ori_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            Rotated boxes in source coordinates with angles, scores and class IDs.
+        """
         context = _transform_for_postprocess(
             transform, ori_w, ori_h, self.input_size, self.cfg.resize_type
         )
@@ -167,13 +179,20 @@ class YOLO26OBB:
             regularize=self.cfg.regularize,
             platform_family=self.profile.family,
             grids=self.grids,
+            classwise_nms=self.cfg.classwise_nms,
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         """Compose the three stages and return owned rotated records.
 
-        preprocess (shared image transport) → infer (one raw model call) →
-        postprocess (the OBB-specific rotated decode below).
+        Args:
+            img: Local image path or nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            Rotated boxes in source coordinates with angles, scores and class IDs.
         """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
@@ -186,19 +205,6 @@ class YOLO26OBB:
 
     def __call__(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    def post_process(
-        self,
-        outputs,
-        ori_w=None,
-        ori_h=None,
-        score_thres=None,
-        nms_thres=None,
-        transform=None,
-    ):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(
-            outputs, ori_w, ori_h, score_thres, nms_thres, transform)
 
 # ====================================================================
 # Numeric decode: pure rotated-box decoding, source NMS policies and explicit inverse geometry.
@@ -221,6 +227,21 @@ def _rotated_iou(left, right):
     intersection = cv2.contourArea(points)
     union = left[2] * left[3] + right[2] * right[3] - intersection
     return 0.0 if union <= 0 else intersection / union
+
+
+def _opencv_classwise_nms(boxes, scores, ids, score_thres, nms_thres):
+    """Return original indices, breaking equal score ties in input order."""
+    groups = {}
+    for index, label in enumerate(ids):
+        groups.setdefault(label, []).append(index)
+    keep = []
+    for indices in groups.values():
+        selected = cv2.dnn.NMSBoxesRotated(
+            [_cv_rectangle(boxes[i]) for i in indices],
+            [scores[i] for i in indices], score_thres, nms_thres,
+        )
+        keep.extend(indices[i] for i in np.asarray(selected, dtype=np.int64).reshape(-1))
+    return sorted(keep, key=lambda i: (-scores[i], i))
 
 
 def _rotated_nms(boxes, scores, ids, score_thres, nms_thres, family):
@@ -288,6 +309,7 @@ def decode_obb(
     regularize=True,
     platform_family,
     grids=None,
+    classwise_nms=False,
 ):
     """Return independent scalar records, preserving X5/S rotated NMS distinctions."""
     score_thres, nms_thres = float(score_thres), float(nms_thres)
@@ -355,7 +377,10 @@ def decode_obb(
             ids.append(int(cid))
     if not boxes:
         return []
-    keep = _rotated_nms(boxes, scores, ids, score_thres, nms_thres, platform_family)
+    if classwise_nms and platform_family == "s":
+        keep = _opencv_classwise_nms(boxes, scores, ids, score_thres, nms_thres)
+    else:
+        keep = _rotated_nms(boxes, scores, ids, score_thres, nms_thres, platform_family)
     return [
         {
             "rrect": _restore_rrect(boxes[i], transform, platform_family),

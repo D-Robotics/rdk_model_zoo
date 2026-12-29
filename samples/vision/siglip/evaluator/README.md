@@ -7,7 +7,9 @@ This guide describes image-feature comparison and the published S100/S100P accur
 <a id="dataset"></a>
 ## Dataset
 
-`evaluate.py` runs on the images bundled with this repository: the anchor and negative are `samples/vision/dinov2/test_data/dog.jpg` and `bus.jpg`, and the positive is `samples/vision/mobile_sam/test_data/dogs.jpg`; no dataset download is needed. The reference tables below were recorded by the source publisher on ImageNet-1k validation (50,000 images) for zero-shot classification and COCO2014 validation (5,000 images) for patch-feature consistency; the exact source-side evaluation implementation is not published, so treat the tables as reference conditions rather than a locally reproducible benchmark.
+`evaluate.py` runs on the images bundled with this repository: the anchor and negative are `samples/vision/dinov2/test_data/dog.jpg` and `bus.jpg`, and the positive is `samples/vision/mobile_sam/test_data/dogs.jpg`; no dataset download is needed.
+
+The reference tables below were recorded by the source publisher on ImageNet-1k validation (50,000 images) for zero-shot classification and COCO2014 validation (5,000 images) for patch-feature consistency; the exact source-side evaluation implementation is not published, so treat the tables as reference conditions rather than a locally reproducible benchmark.
 
 <a id="directory"></a>
 ## Directory structure
@@ -43,7 +45,10 @@ python3 samples/vision/siglip/evaluator/evaluate.py \
   --output-dir outputs/siglip-relations
 ```
 
-`pooler_output` requires repeat cosine ≥ 0.99999, mild-transform cosine ≥ 0.95, and positive cosine minus negative cosine > 0.05. `last_hidden_state` preserves token positions and requires flattened repeat cosine ≥ 0.99999, mild-transform cosine ≥ 0.95, and mild-transform cosine minus unrelated-image cosine > 0.05. Its mean-vector image ranking is saved as a diagnostic. The mild transform is `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`. `result.json` records criteria, per-role checks, metadata and input/model hashes; per-role `.npz` files contain anchor, repeat, mild, positive and negative features. Exit 0 means every role passes; exit 1 records a failed relation or model/numeric error.
+The mild transform is `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`. Both submodels require cosine similarity ≥ 0.99999 for repeated input and ≥ 0.95 for the mild transform.
+
+- For `pooler_output`, positive cosine minus negative cosine must exceed 0.05.
+- For `last_hidden_state`, flatten the features in token order. Mild-transform cosine minus unrelated-image cosine must exceed 0.05. The evaluator also saves image rankings based on the mean token vector for diagnostics.
 
 The runtime sample's CLI also exposes individual embeddings (see [runtime/python](../runtime/python/README.md)). For a same-board comparison, run the runtime CLI on the same image and HBM twice and compare the JSON outputs and saved embeddings.
 
@@ -93,7 +98,11 @@ Board settings:
 <a id="outputs"></a>
 ## Outputs
 
-The evaluation writes to the `--output-dir` given in the command: `result.json` (schema `rdk-model-zoo/embedding-relations/v1`) records the target, asset ID, model/input SHA-256 hashes, the mild-transform definition, per-role metadata, criteria, cosine values and individual checks; alongside it, `pooler_output.npz` and `last_hidden_state.npz` each contain the five feature arrays (`anchor`, `repeat`, `mild`, `positive`, `negative`) captured for that role, plus `feature_shape`/`feature_dtype` in the JSON. Exit 0 means every role passed; exit 1 records a failed relation or a model/numeric error.
+The evaluation writes to the `--output-dir` given in the command: `result.json` (schema `rdk-model-zoo/embedding-relations/v1`) records the target, asset ID, model/input SHA-256 hashes, the mild-transform definition, per-role metadata, criteria, cosine values and individual checks.
+
+Alongside it, `pooler_output.npz` and `last_hidden_state.npz` each contain the five feature arrays (`anchor`, `repeat`, `mild`, `positive`, `negative`) captured for that role, plus `feature_shape`/`feature_dtype` in the JSON.
+
+Exit 0 means every role passed; exit 1 records a failed relation or a model/numeric error.
 
 <a id="reference-results"></a>
 ## Reference Results

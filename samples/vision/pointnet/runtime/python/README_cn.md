@@ -121,8 +121,6 @@ prepared 记录（精确的 `(1,3,N)` 归一化张量加冻结的质心/半径�
 按名称解码 `pred`，不依赖输出顺序。也支持只输出部件分数的制品；
 其他输出职责或变换形状不满足契约。
 
-`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
-
 N 由编译模型元数据决定，输入须包含精确的 N 个点。`prepared.context` 保存该次调用的质心、半径和点数，输出标签顺序与输入点顺序一致。整数输出先按有限正 SCALE 参数以 float64 仿射解码，再取 argmax；float32 输出保持原值。解码分数相等时取最小类别 ID。
 
 <a id="troubleshooting"></a>

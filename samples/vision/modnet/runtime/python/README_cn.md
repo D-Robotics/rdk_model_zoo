@@ -14,10 +14,11 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、图像 IO 与 matte/合成图交付
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── modnet.py  # 模型初始化与推理阶段
-└── run.sh  # 运行示例
+├── run.sh  # 运行示例
+└── spec.py  # 发布资产身份与主机侧目标选择
 ```
 
 从 [main.py](main.py) 开始：入口构造 `MODNetMatting` 并调用 `predict`。[modnet.py](modnet.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
@@ -109,7 +110,6 @@ print(explicit_matte.shape, composed_result.shape)
 - `infer(tensors)` 校验绑定张量，返回独立持有的 raw float32 `(1,1,512,512)` matte。
 - `postprocess(raw, context)` 将源 `[0,1]` matte 转 uint8、去 padding 并恢复原图几何。
 - `predict(image)` 串联三个阶段；geometry 放在该次调用的冻结上下文中，不放入可变 task 字段。
-- `pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
 
 <a id="troubleshooting"></a>
 ## 故障排查

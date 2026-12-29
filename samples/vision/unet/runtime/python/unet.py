@@ -5,8 +5,7 @@
 ``UNetSegmenter`` owns the fixed 512x512 Pascal VOC contract end to end:
 construction loads the model through the shared lazy transport, and each
 ``predict`` call runs preprocess -> infer -> postprocess visible in this file.
-Catalog selection and presentation live in ``cli.py``; coloring lives in
-``cli.py``.
+Manifest selection lives in ``spec.py`` and visualization in ``cli.py``.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from utils.py_utils.quantization import apply_output_transform, validate_scale_q
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import SingleArrayRunner
 
-from samples.vision.unet.runtime.python.cli import ModelSelection
+from .spec import BindingError, ModelSelection, resolve_selection
 
 INPUT_SIZE = 512
 NUM_CLASSES = 21
@@ -68,8 +67,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
     """
 
     # Re-resolve caller-created selections: identity and path stay inseparable.
-    from samples.vision.unet.runtime.python.cli import BindingError, resolve_selection
-
     resolved = resolve_selection(
         selection.target,
         variant=selection.variant,
@@ -171,7 +168,7 @@ class UNetSegmenter:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             runner: Optional injected transport (host-test seam); defaults to
                 the shared lazy runner with the published-file hash gate.
 
@@ -207,6 +204,7 @@ class UNetSegmenter:
             raise ValueError('Expected a nonempty BGR HWC uint8 image.')
         resized = cv2.resize(image, (INPUT_SIZE, INPUT_SIZE), interpolation=cv2.INTER_LINEAR)
         y, uv = bgr_to_nv12_planes(resized)
+        # NV12 stores a full Y plane followed by half as many interleaved UV bytes.
         packed = np.concatenate((y.reshape(-1), uv.reshape(-1))).reshape(1, 768, 512, 1)
         return PreparedInput({self.binding.input_name: packed}, ImageContext(*image.shape[:2]))
 
@@ -250,10 +248,12 @@ class UNetSegmenter:
         if (not isinstance(raw, np.ndarray) or raw.shape != meta.output_shapes[name]
                 or raw.dtype != np.dtype(meta.output_dtypes[name]) or not np.isfinite(raw).all()):
             raise ValueError('UNet raw output does not match bound shape/dtype/finite values.')
+        # A float output may still carry a stale SCALE descriptor from the export.
         transform = 'raw_f32' if raw.dtype == np.float32 else 'dequant'
         scores = apply_output_transform(transform, {name: raw}, meta.output_quants)[name]
         if not np.isfinite(scores).all():
             raise ValueError('UNet dequantization produced nonfinite scores.')
+        # After dropping the batch, the class axis is first for CHW and last for HWC.
         axis = 0 if scores.shape[1] == NUM_CLASSES else -1
         return scores[0].argmax(axis=axis).astype(np.uint8)
 
@@ -289,18 +289,6 @@ class UNetSegmenter:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray) -> np.ndarray:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(raw)
 
     def __call__(self, image: np.ndarray) -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

@@ -3,9 +3,13 @@
 # Ultralytics YOLO 模型转换
 
 
-本目录把 Ultralytics 浮点模型导出为 ONNX，再编译为共用 Python Sample
-使用的目标 BPU 制品。导出和编译在主机执行，不能在板端运行。导出覆盖
-YOLOv8/YOLO11 的 DFL 检测和 YOLO26 的直接 LTRB 检测；下文同时列出分类、分割、姿态和 OBB 导出入口。
+- 本目录把 Ultralytics 浮点模型导出为 ONNX，再编译为共用 Python Sample
+  使用的目标 BPU 制品。导出和编译在主机执行，不能在板端运行。
+- 导出覆盖
+  YOLOv8/YOLO11 的 DFL 检测和 YOLO26 的直接 LTRB 检测；下文同时列出分类、分割、姿态和 OBB 导出入口。
+- 本目录同时记录 Ultralytics 官方 `format="rdk"` 与 Ultralytics Platform
+  云端导出方式（仅 RDK X5）。Python Runtime 可直接加载导出目录、其中的
+  `metadata.yaml` 或与其同级的 `.bin`，详见[导出与兼容性说明](#ultralytics-rdk-export)。
 
 <a id="source-model"></a>
 
@@ -18,6 +22,12 @@ YOLOv8/YOLO11 的 DFL 检测和 YOLO26 的直接 LTRB 检测；下文同时列�
 
 ```text
 conversion/
+├── compile_v9_seg.py
+├── export_v9_seg.py
+├── segmentation_ptq.py
+├── tests/
+├── licenses/
+├── UPSTREAM_NOTICE.md
 ├── imgs/  # imgs 相关文件
 ├── yolo26/  # yolo26 相关文件
 ├── README.md  # 英文说明
@@ -27,8 +37,18 @@ conversion/
 ├── mapper.py  # Python 脚本
 ├── mapper_s.py  # Python 脚本
 ├── mapper_x5.py  # Python 脚本
+├── prepare_x5_onnx.py  # X5 ONNX 预处理辅助脚本
 ├── requirements.txt  # 源码或数据文件
+├── verify_ltrb.py  # 直接距离输出校验
 └── workflow.py  # Python 脚本
+```
+
+导出代码可调用 `verify_ltrb.verify(raw, reference, strides, classes=80)`。按步长从小到大传入 NHWC 分类 logits 和四边距离张量对，参考输出形状为 `[1, 4+C, N]`，包含像素坐标 xywh 和概率。使用 `strict=True` 检查全部位置。默认模式检查任一侧概率达到 0.001 的位置，并限制背景坐标误差不超过 0.5 像素。
+
+若 X5 配方要求无文件头的 float32 NCHW 数据，在仓库根目录执行以下命令。输入为 100 个相同形状的 `.npy` 文件，输出目录必须尚不存在。保留包含源文件和输出 SHA-256 的清单。
+
+```bash
+python3 utils/py_utils/x5_calibration.py "$CALIB_NPY_DIR" "$CALIB_RAW_DIR" --shape 1 3 640 640 --count 100 > calibration.json
 ```
 
 <a id="toolchain-targets"></a>
@@ -40,12 +60,13 @@ conversion/
 传入已经存在的绝对 `.pt` 路径以选择本地导出权重。可以在本目录运行，
 也可以给权重和输出传绝对路径。
 
-第二步使用对应的 D-Robotics OpenExplore 工具链环境。训练/导出环境推荐
-Ubuntu 22.04 + Python 3.10（训练用 CUDA GPU，先确认
-`torch.cuda.is_available()` 为 True）。`.pt` 权重应使用
-`ultralytics/ultralytics` 仓库训练（仓库内 `pip install -e .` 安装），或直接
-采用官方发布的预训练权重；训练过程无需改动程序，且不得修改模型
-`forward` 方法。各目标编译入口：
+- 第二步使用对应的 D-Robotics OpenExplorer 工具链环境。训练/导出环境推荐
+  Ubuntu 22.04 + Python 3.10（训练用 CUDA GPU，先确认
+  `torch.cuda.is_available()` 为 True）。
+- `.pt` 权重应使用
+  `ultralytics/ultralytics` 仓库训练（仓库内 `pip install -e .` 安装），或直接
+  采用官方发布的预训练权重；训练过程无需改动程序，且不得修改模型
+  `forward` 方法。各目标编译入口：
 
 | 目标 | 工具检查 | 制品 | 标定文件 | 编译配置中的输入约定 |
 | --- | --- | --- | --- | --- |
@@ -150,8 +171,10 @@ opset=...)`。Ultralytics 通常把 ONNX 写在权重旁边；启动 Mapper 前�
 实际路径，Mapper 不会猜测或替换相似文件。
 
 YOLO26 检测器使用单独的图导出器，因为它输出三个 NHWC 分类张量和三个
-四通道直接 LTRB 张量。默认值为 X5 `opset=11, simplify=1`，S 系列
+四通道直接 LTRB 张量。默认值为 X5 `opset=11, simplify=0`，S 系列
 `opset=19, simplify=0`。
+
+X5 默认关闭 ONNX 简化。onnxslim 0.1.100 可能合并 Split/Concat，导致编译器为未使用的 Split 输出增加 CPU 反量化任务。使用原版 OE 镜像时，请保留默认值，导出后也不要再次简化模型。
 
 ```bash
 python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
@@ -188,12 +211,14 @@ python samples/vision/ultralytics_yolo/conversion/export_monkey_patch.py \
 
 YOLO26 的 cls/seg/pose/obb 导出器不支持 `--require-local`；请在运行前自行确认上述绝对路径存在，不能把该参数传给它们。
 
-所有 YOLO26 任务导出器在导出后都会调用 `yolo26/batch_flex.py`：内部 attention
-`Reshape` 目标允许 PTQ 校准以 batch 8 运行，图的输入输出仍是静态 batch 1。适配器
-只改写可识别的 attention `Reshape` 目标常量，校验 ONNX 后原子写回；没有匹配节点
-或形状常量被共享时会直接失败。它不改变校准图片列表和数量；mapper 的 `--jobs`
-是编译并行度，不是校准 batch。只有工具链日志显示校准以 batch 8 运行且未回退到
-1，才把该制品视为 batch 8 校准。
+- 所有 YOLO26 任务导出器在导出后都会调用 `yolo26/batch_flex.py`：内部 attention
+  `Reshape` 目标允许 PTQ 校准以 batch 8 运行，图的输入输出仍是静态 batch 1。适配器
+  只改写可识别的 attention `Reshape` 目标常量，校验 ONNX 后原子写回；没有匹配节点
+  或形状常量被共享时会直接失败。
+- 它不改变校准图片列表和数量；mapper 的 `--jobs`
+  是编译并行度，不是校准 batch。
+- 只有工具链日志显示校准以 batch 8 运行且未回退到
+  1，才把该制品视为 batch 8 校准。
 
 将生成的 ONNX 交给下面的 mapper，YOLO26 添加 `--family yolo26`。预期输入为静态 batch-one float32 NCHW；检测 DFL 与直接 LTRB 输出不可互换。分割附带掩码系数/prototype，姿态附带关键点，OBB 附带角度；分类输出 logits，运行端进行 Softmax。检查对应导出脚本的输出说明和运行时绑定，不要仅按输出数量判断兼容性。
 
@@ -263,11 +288,12 @@ Cell 的类别。
 
 - **Bounding Box 部分：DFL（SoftMax + Conv）**
 
-每个 Grid Cell 使用 4 个数描述 bbox 位置。DFL 结构会对某条边相对 Grid
-Cell（anchor）位置的 offset 给出 16 个估计值。对这 16 个估计值执行
-SoftMax，再通过卷积计算期望值。这是 Anchor Free 的核心设计：每个 Grid
-Cell 只负责预测一个 Bounding Box。以某条边的 offset 为例，设 16 个估计值
-为 $l_p$，其中 $p=0,1,...,15$，offset 的计算公式为：
+- 每个 Grid Cell 使用 4 个数描述 bbox 位置。DFL 结构会对某条边相对 Grid
+  Cell（anchor）位置的 offset 给出 16 个估计值。对这 16 个估计值执行
+  SoftMax，再通过卷积计算期望值。这是 Anchor Free 的核心设计：每个 Grid
+  Cell 只负责预测一个 Bounding Box。
+- 以某条边的 offset 为例，设 16 个估计值
+  为 $l_p$，其中 $p=0,1,...,15$，offset 的计算公式为：
 
 $$\hat{l} = \sum_{p=0}^{15}{\frac{p·e^{l_p}}{S}}, S =\sum_{p=0}^{15}{e^{l_p}}$$
 
@@ -278,13 +304,15 @@ $$\hat{l} = \sum_{p=0}^{15}{\frac{p·e^{l_p}}{S}}, S =\sum_{p=0}^{15}{e^{l_p}}$$
 
 ![](./imgs/ltrb2xyxy.jpg)
 
-设输入尺寸 $Size=640$，bbox 预测分支第 $i$ 个特征图（$i=1, 2, 3$）对应的
-下采样倍数为 $Stride(i)$。YOLOv8-Detect 中 $Stride(1)=8$、$Stride(2)=16$、
-$Stride(3)=32$，对应特征图尺寸 $n_i = Size/Stride(i)$，即 $n_1 = 80$、
-$n_2 = 40$、$n_3 = 20$，合计 $n_1^2+n_2^2+n_3^2=8400$ 个 Grid Cell。对
-第 $i$ 层第 $x$ 列、第 $y$ 行的 Grid Cell（$x$ 沿水平方向计数，$y$ 沿
-竖直方向计数；$x,y \in [0, n_i)\cap Z$，$Z$ 为整数集），ltrb 到 xyxy 的
-转化关系为：
+- 设输入尺寸 $Size=640$，bbox 预测分支第 $i$ 个特征图（$i=1, 2, 3$）对应的
+  下采样倍数为 $Stride(i)$。
+- YOLOv8-Detect 中 $Stride(1)=8$、$Stride(2)=16$、
+  $Stride(3)=32$，对应特征图尺寸 $n_i = Size/Stride(i)$，即 $n_1 = 80$、
+  $n_2 = 40$、$n_3 = 20$，合计 $n_1^2+n_2^2+n_3^2=8400$ 个 Grid Cell。
+- 对
+  第 $i$ 层第 $x$ 列、第 $y$ 行的 Grid Cell（$x$ 沿水平方向计数，$y$ 沿
+  竖直方向计数；$x,y \in [0, n_i)\cap Z$，$Z$ 为整数集），ltrb 到 xyxy 的
+  转化关系为：
 
 $$x_1 = (x+0.5-l)\times{Stride(i)},\quad y_1 = (y+0.5-t)\times{Stride(i)}$$
 
@@ -292,28 +320,25 @@ $$x_2 = (x+0.5+r)\times{Stride(i)},\quad y_2 = (y+0.5+b)\times{Stride(i)}$$
 
 最终的检测结果包括类别（id）、分数（score）和位置（xyxy）。
 
-**这些阶段在本 sample 中的执行位置。** 本仓库导出的图停在插图顶部绘制的
-每层 stride 消息上——NHWC 分类 logits（80 类模型在 stride 8/16/32 分别为
-`1×80×80×80`、`1×40×40×80`、`1×20×20×80`；自定义类别数改变 80）和 DFL
-box logits（`...×64`）——而 ReduceMax / 阈值筛选 / gather / ArgMax、DFL
-SoftMax 加期望 bin、dist2bbox 等阶段，以及在所选绑定需要时进行的按类别
-NMS，都由 Python 后处理（`runtime/python/detect.py` 中的 `decode_dfl`；协议见
-[检测输入/输出](../runtime/python/README_cn.md#detection-io)）完成。S 系列 YOLOv10
-绑定是 NMS-free 例外：它复用同样的解码阶段并固定 `nms='none'`
-（见[运行时 README](../runtime/python/README.md)）。运行时只接受
-已反量化的浮点输出：整数张量或 SCALE 量化元数据在绑定期直接报错，
-无需手动执行输出反量化。
+**导出图与运行时的分工**
+
+- 图中每个 stride 输出 NHWC 分类 logits 和 DFL 框 logits（`...×64`）。以 80 类为例，stride 8/16/32 的分类形状分别为 `1×80×80×80`、`1×40×40×80`、`1×20×20×80`。末维随类别数变化。
+- `runtime/python/detect.py` 的 `decode_dfl` 执行 ReduceMax、阈值筛选、gather、ArgMax、DFL SoftMax 与期望计算、dist2bbox，并按绑定配置执行分类别 NMS。详见[检测输入/输出](../runtime/python/README_cn.md#detection-io)。
+- S 系列 YOLOv10 复用上述解码过程，固定 `nms='none'`。详见[运行时 README](../runtime/python/README.md)。
+- 运行时要求已反量化的浮点输出。绑定时遇到整数张量或 SCALE 量化元数据会报错。
 
 ### 实例分割（DFL 系列任务）
 
 ![](./imgs/ultralytics_yolo_seg_dataflow.png)
 
-实例分割基于目标检测流程扩展而来。检测分支筛选出满足要求的 bbox 后，
-两次 GatherElements 取出该 Grid Cell 的 32 个掩码系数，再与 proto
-分支输出做线性组合（加权求和，图中画为 MatMul；proto 为 `1×160×160×32`，
-即 stride 4），生成实例掩码。因此检测部分的 ReduceMax、
-Threshold(TopK)、GatherElements、DFL 和 Decode 优化仍然适用。运行时
-在浮点 head 上的后处理中执行同样的系数–proto 组合（`runtime/python/segment.py` 的 `decode_segmentation`）。
+- 实例分割基于目标检测流程扩展而来。检测分支筛选出满足要求的 bbox 后，
+  两次 GatherElements 取出该 Grid Cell 的 32 个掩码系数，再与 proto
+  分支输出做线性组合（加权求和，图中画为 MatMul；proto 为 `1×160×160×32`，
+  即 stride 4），生成实例掩码。
+- 因此检测部分的 ReduceMax、
+  Threshold(TopK)、GatherElements、DFL 和 Decode 优化仍然适用。
+- 运行时
+  在浮点 head 上的后处理中执行同样的系数–proto 组合（`runtime/python/segment.py` 的 `decode_segmentation`）。
 
 ### 姿态估计（DFL 系列任务）
 
@@ -346,28 +371,26 @@ COCO_keypoint_indexes = {
 }
 ```
 
-Pose 模型的目标检测部分与 Detect 模型一致，由 pose head 额外增加一个每
-Grid Cell 的特征图。在已发布的 17 关键点 COCO 契约下，绑定要求每个
-Grid Cell 提供 1 个类别通道加 `3 × 17 = 51` 个关键点通道：每个关键点包含
-相对该层下采样倍率的 x、y 坐标以及一个可见性 score（`runtime/python/pose.py` 绑定 `cls` 为 1 通道、
-`kpts` 为 `3 × nkpt`，绑定固定 `nkpt = 17`）。检测分支确定某个 Grid Cell 合格后，DFL 解码
-按 `(raw_xy × 2 + anchor − 0.5) × stride` 计算关键点在模型输入坐标系中的
-位置，其中 `anchor` 是该 Grid Cell 的半整数中心（`utils/py_utils/postprocess.py` 的 `decode_kpts`）；随后 `inverse_points`
-连同 `inverse_boxes` 把模型输入的 letterbox 几何还原回原图，Sigmoid 把
-关键点可见性 logits 转成 score（`runtime/python/pose.py` 的 `decode_pose`）。作为对照，YOLO26
-直接 LTRB pose 分支使用 `(raw_xy + anchor) × stride`，没有 DFL 的 ×2
-形式。运行时在后处理中解码这些 head（`decode_pose`）。
+Pose 模型复用 Detect 的检测分支，并为每个 Grid Cell 增加关键点特征。
+
+- COCO 模型固定 `nkpt = 17`。`runtime/python/pose.py` 将 `cls` 绑定为 1 个通道，`kpts` 绑定为 `3 × 17 = 51` 个通道，每个关键点包含 x、y 和可见性分数。
+- DFL 分支选出 Grid Cell 后，`utils/py_utils/postprocess.py` 的 `decode_kpts` 用 `(raw_xy × 2 + anchor − 0.5) × stride` 计算模型输入坐标。`anchor` 是该格子的半整数中心。
+- YOLO26 直接 LTRB 分支用 `(raw_xy + anchor) × stride` 计算坐标。
+- 后处理函数 `decode_pose` 用 `inverse_points` 和 `inverse_boxes` 还原原图几何，并对可见性 logits 执行 Sigmoid 得到分数。
 
 ### YOLO26 直接 LTRB 的差异
 
-上面两张框图只描述 **DFL 协议**，不描述 YOLO26。YOLO26 检测导出三个
-NHWC 分类张量加三个**直接四通道 LTRB** 张量（`[1,Hs,Ws,4]`，不是
-`[1,Hs,Ws,64]`）：四个通道已经是 cell 单位的左/上/右/下距离，DFL 的
-SoftMax 加 16-bin 期望阶段在该协议中不存在。`ltrb2xyxy.jpg` 插图属于
-DFL 协议的解码。YOLO26 解码器在 raw-logit 空间取最大类别，只对选中的
-类别做 Sigmoid，用同样的 cell 中心网格几何转换四个距离，再应用共用的
-按类别 NMS（`decode_ltrb`）。DFL 与直接 LTRB 制品不可互换，见上文导出
-一节和运行时指南的[检测输入/输出](../runtime/python/README_cn.md#detection-io)一节。
+- 上面两张框图只描述 **DFL 协议**，不描述 YOLO26。
+- YOLO26 检测导出三个
+  NHWC 分类张量加三个**直接四通道 LTRB** 张量（`[1,Hs,Ws,4]`，不是
+  `[1,Hs,Ws,64]`）：四个通道已经是 cell 单位的左/上/右/下距离，DFL 的
+  SoftMax 加 16-bin 期望阶段在该协议中不存在。`ltrb2xyxy.jpg` 插图属于
+  DFL 协议的解码。
+- YOLO26 解码器在 raw-logit 空间取最大类别，只对选中的
+  类别做 Sigmoid，用同样的 cell 中心网格几何转换四个距离，再应用共用的
+  按类别 NMS（`decode_ltrb`）。
+- DFL 与直接 LTRB 制品不可互换，见上文导出
+  一节和运行时指南的[检测输入/输出](../runtime/python/README_cn.md#detection-io)一节。
 
 <a id="calibration"></a>
 ## 标定数据准备
@@ -404,6 +427,37 @@ python samples/vision/ultralytics_yolo/conversion/mapper.py \
   --cal-images /datasets/calibration \
   --output-dir /models/compiled
 ```
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+从仓库根目录运行。导出环境需安装 PyTorch、ONNX、ONNX Runtime、Ultralytics 8.4.249 与 OpenCV。从[上游](UPSTREAM_NOTICE.md)取得 `yolov9c-seg.pt` 或 `yolov9e-seg.pt`。加载前会验证固定 SHA-256。e 档替换权重和输出目录名并加 `--disable-mkldnn`。每次使用新的输出目录。
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.export_v9_seg \
+  --weights /models/yolov9c-seg.pt --opset 17 --output "$WORK_DIR/v9c" \
+  --test-image samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --annotation "$COCO_ROOT/annotations/instances_val2017.json"
+```
+
+- 在目标 OpenExplorer 容器挂载仓库、导出目录、校准图和验证集。用独立的训练集图片校准。编译入口先检查 SHA-256 及文件名是否与验证集重叠，再生成对应目标的 YAML。
+- 采用 INT8、两个编译任务，线性插值等比例缩放，尺寸向下取整，补边值 127。X5 使用原始 float32 RGB，S 系列使用归一化 NPY。
+- X5 上的 YOLOv9e-Seg 使用最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。X5 上的 YOLOv9c-Seg 及 S 系列上的两个变体均使用自动校准。
+
+| Platform | Opset | March | Compiler |
+|---|---|---|---|
+| x5 | 11 | bayes-e | hb_mapper O3 |
+| s100 | 17 | nash-e | hb_compile O2 |
+| s100p | 17 | nash-m | hb_compile O2 |
+| s600 | 17 | nash-p | hb_compile O2 |
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.conversion.compile_v9_seg \
+  --platform s600 --onnx "$WORK_DIR/v9c/model.onnx" --manifest "$WORK_DIR/v9c/manifest.json" \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" --output "$WORK_DIR/v9c-s600"
+```
+
+核对 `conversion-manifest.json`、`work/` 内的 YAML 和 OE 报告。制品应有十个 NHWC float32 输出，包含三组分类、边距和系数图（通道数为 80/4/32），以及 160 × 160 × 32 原型张量。每份制品使用前需在对应板卡验证。
 
 <a id="validation"></a>
 ## 转换后验证
@@ -501,7 +555,7 @@ YOLOv8/YOLO11 检测使用三层 DFL 输出契约；YOLO26 检测使用直接 LT
 
 ## 故障排查
 
-* **找不到 `hb_mapper` 或 `hb_compile`：** 加载对应 OpenExplore 环境，先
+* **找不到 `hb_mapper` 或 `hb_compile`：** 加载对应 OpenExplorer 环境，先
   执行表中的工具检查命令。板端镜像不是编译器环境。
 * **ONNX 是动态尺寸、非 float32 或多输入：** 重新导出静态 batch-one、
   NCHW 图。输入契约不明确时 Mapper 会在写标定前停止。
@@ -514,6 +568,86 @@ YOLOv8/YOLO11 检测使用三层 DFL 输出契约；YOLO26 检测使用直接 LT
 * **编译失败：** 使用 `--save-cache` 重跑，检查唯一工作区的 `config.yaml`、
   标定文件和编译器日志。默认失败工作区也会保留。
 
+<a id="ultralytics-rdk-export"></a>
+## Ultralytics 官方 RDK 导出（format="rdk"）与 Ultralytics Platform
+
+### 导出路线选择对比
+
+| 导出路线 | 适用板卡 | 主机环境 | 输出产物 | 板端依赖 | 与本仓 Runtime 兼容性 |
+| --- | --- | --- | --- | --- | --- |
+| Model Zoo 原生链路（`export_monkey_patch.py` + `mapper.py`） | `RDK X5, S100, S100P, S600` | 训练/导出环境 + X5/S OE Docker（或 X5 `rdkx5-yolo-mapper`） | 单个 `.bin`（X5）或 `.hbm`（S），NV12 输入 + NHWC 原始头输出 | Python 使用 hbm_runtime（及 runtime/python 依赖）；C++ 使用板端 DNN SDK / OpenCV（S 系列还需 hbucp）；两者均无需 ONNX Runtime | 原生兼容本仓 `runtime/{python,cpp}/` 与 `evaluator/` |
+| Ultralytics 本地 `format="rdk"` | `仅 RDK X5 (bayes-e, INT8)` | x86-64 Linux + `ultralytics>=8.4.236` + 独立 Python 3.10 venv（`rdkx5-yolo-mapper`） | `<model>_rdk_model/` 目录（`<model>.bin` + `metadata.yaml` + 可选 `tail.onnx`） | `detect/segment/pose/obb` 需 `hbm_runtime` + `onnxruntime`；`classify/depth/semseg` 无 `tail.onnx` | X5 Python Runtime 支持导出目录、`metadata.yaml` 或与其同级的 `.bin`，可省略 `--task` 自动推断。裸 `.bin`、C++ Runtime、S100/S100P/S600 与 Evaluator 仍需原生链路。 |
+| Ultralytics Platform 云端导出 | `仅 RDK X5 (bayes-e, INT8)` | 零本地工具链（浏览器云端编译） | 同上的打包压缩包 | 同上 | X5 Python Runtime 支持导出目录、`metadata.yaml` 或与其同级的 `.bin`，可省略 `--task` 自动推断。裸 `.bin`、C++ Runtime、S100/S100P/S600 与 Evaluator 仍需原生链路。 |
+
+### 1. 本地一键导出（`format="rdk"`，仅 RDK X5）
+
+在 x86-64 Linux 上，将 `rdkx5-yolo-mapper` 装在独立的 Python 3.10
+虚拟环境（避免其固定老版本依赖与新版 `ultralytics` 冲突），并把其 `bin/`
+加入 `PATH`；主导出环境安装 `ultralytics>=8.4.236`、`onnx`、`onnxslim`、
+`onnxruntime`：
+
+```bash
+python3.10 -m venv rdk-mapper
+rdk-mapper/bin/pip install rdkx5-yolo-mapper
+export PATH="$PATH:$PWD/rdk-mapper/bin"
+hb_mapper --version
+```
+
+导出命令（CLI 与 Python）：
+
+```bash
+yolo export model=yolo26n.pt format=rdk data=coco8.yaml
+```
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+model.export(format="rdk", data="coco8.yaml")
+```
+
+`format="rdk"` 自动启用 INT8 量化，`data=coco8.yaml` 仅适用于流程冒烟验证；
+生产部署建议使用至少 300 张代表性场景图的数据集配置。覆盖 Ultralytics
+7 类视觉任务（detect、segment、semseg、depth、classify、pose、obb）。导出
+产物可在 x86-64 Linux 上用 `rdkx5-sim` 做本地仿真检查。
+
+### 2. Ultralytics Platform 云端导出（免本地环境，仅 RDK X5）
+
+无需本地搭建 Linux、Python 3.10 或 `hb_mapper`：在 Ultralytics Platform
+中打开已训练或托管模型的 **Export** 页签，选择 **D-Robotics RDK**，由云端
+worker 使用任务默认校准数据集完成 INT8 编译，并直接下载
+`<model>_rdk_model/` 压缩包。
+
+### 3. 产物结构与本仓 Runtime 兼容性边界
+
+导出的 `<model>_rdk_model/` 目录包含：
+
+- `<model>.bin`：NV12 输入，BPU INT8 模型。
+- `metadata.yaml`：类别名（`names`）、任务（`task`）、`imgsz`、`stride`
+  及导出参数。
+- `tail.onnx`：对 `detect/segment/pose/obb`，将框解码与后处理拆分到 CPU
+  FP32 ONNX Runtime 执行；`classify/depth/semseg` 不生成 `tail.onnx`。
+
+明确提醒（防踩坑）：
+
+- `format="rdk"` 为 export-only 集成，不能在桌面直接用
+  `YOLO("<model>_rdk_model")` 推理/验证；
+- **请保留导出目录中的配套文件。** 缺少同级 `metadata.yaml` 时，Python
+  会将 `.bin` 交给原生 NHWC 绑定，分类模型会重复执行 Softmax。
+  - 检测/分割/姿态/OBB 的 `.bin` 输出中间头张量（如 `out0..outN`）供
+    `tail.onnx` 消费，不满足本仓 NHWC DFL / direct-LTRB 绑定；
+  - 分类任务直接输出形状为 `(1, C, 1, 1)` 的类别概率（例如 1000 类
+    ImageNet 模型为 `(1, 1000, 1, 1)`），而本仓原生分类路径期望 raw logits
+    并在运行时做 Softmax。
+- 在 RDK X5 上运行 `runtime/python/main.py --platform x5 --model-path <path>`。
+  可传入 `<model>_rdk_model/`、其中的 `metadata.yaml` 或与其同级的 `.bin`。
+  省略 `--task` 时自动从元数据推断任务。`detect/seg/pose/obb` 必须保留同级
+  `tail.onnx`，`cls` 禁止包含该文件。详见 [Python Runtime](../runtime/python/README_cn.md#rdk-bundle)。
+- 无同级元数据的裸 `.bin`、C++ Runtime、S100/S100P/S600、本仓 Evaluator、`semantic`/`depth` 任务、
+  INT16 量化或自定义校准策略仍使用上文 Model Zoo 原生转换流程。
+
+官方参考文档：<https://docs.ultralytics.com/integrations/rdk/>。
+
 
 ## S100 YOLOv13 iMoonLab 导出与量化
 
@@ -521,7 +655,7 @@ YOLOv8/YOLO11 检测使用三层 DFL 输出契约；YOLO26 检测使用直接 LT
 
 ### 编译环境
 
-模型转换请在 x86 Linux 主机的 OpenExplore 环境中完成，不建议在板端安装编译工具链。
+模型转换请在 x86 Linux 主机的 OpenExplorer 环境中完成，不建议在板端安装编译工具链。
 
 - OE 资源入口（docker+OE开发包）：<https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>
 - OE 工具链在线手册：<https://toolchain.d-robotics.cc/>

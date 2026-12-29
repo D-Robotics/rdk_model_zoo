@@ -1,13 +1,4 @@
-"""The readable stage surface on every non-detect YOLO task class.
-
-``detect.py`` is the accepted exemplar; these tests pin the same contract for
-the cls/seg/pose/OBB and YOLO26 task classes: the new stage names carry the
-real implementation, the established ``pre_process``/``forward``/``post_process``
-names delegate to them (no second implementation), ``predict`` equals the
-explicit three-step chain with per-call geometry, and one ``predict`` is
-exactly one model call. All runners are injected host fixtures; no board SDK
-is loaded and no board inference is claimed.
-"""
+"""Check staged prediction, single execution and per-image geometry on host fixtures."""
 
 from unittest import mock
 import unittest
@@ -95,29 +86,13 @@ class ReadableStageSurface(unittest.TestCase):
                 _assert_results_equal(self, task.predict(image),
                                       _explicit_chain(task, image))
 
-    def test_legacy_stage_names_delegate_to_the_new_methods(self):
-        image = np.zeros((37, 59, 3), np.uint8)
+    def test_only_canonical_stage_names_are_exposed(self):
         for name, build in _TASKS.items():
             with self.subTest(task=name):
                 task = build()
-                prepared = task.preprocess(image)
-                with mock.patch.object(
-                    task, "preprocess", wraps=task.preprocess
-                ) as pre, mock.patch.object(
-                    task, "infer", wraps=task.infer
-                ) as infer, mock.patch.object(
-                    task, "postprocess", wraps=task.postprocess
-                ) as post:
-                    legacy_prepared = task.pre_process(image)
-                    legacy_outputs = task.forward(legacy_prepared)
-                    transform = getattr(legacy_prepared, "transform", None)
-                    if transform is None:
-                        task.post_process(legacy_outputs)
-                    else:
-                        task.post_process(legacy_outputs, transform=transform)
-                pre.assert_called()
-                infer.assert_called()
-                post.assert_called()
+                for alias in ("pre_process", "forward", "post_process"):
+                    self.assertFalse(hasattr(task, alias))
+                self.assertFalse(hasattr(task.runner, "forward"))
 
     def test_predict_executes_the_model_exactly_once(self):
         image = np.zeros((64, 64, 3), np.uint8)

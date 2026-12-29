@@ -2,9 +2,11 @@
 
 # YOLOv5 转换
 
-## 固定版本的原生公开模型准备（2026-11-02）
+## 固定版本的原生公开模型准备
 
-`prepare_native.py` 支持官方 `s-v2.0`、`n-v7.0`，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
+- `prepare_native.py` 支持官方 `s-v2.0`、`n-v7.0`，验证源码提交和观察到的 checkpoint SHA-256。先捕获原模型三个 raw head，再仅为导出替换为 NHWC head，并断言二者逐元素相同。
+- 三张真实校准图和一份固定随机输入需通过有限值及原模型/ORT 对照（`atol=1e-4`，`rtol=1e-3`）。
+- ONNX 固定 opset 11，输入 `images` `[1,3,640,640]`，输出 `small/medium/big` 为 `[1,80,80,255]`、`[1,40,40,255]`、`[1,20,20,255]`；不包含 sigmoid、decode 或 NMS。
 
 | profile | official commit | observed checkpoint SHA-256 |
 |---|---|---|
@@ -26,7 +28,10 @@ python3 samples/vision/yolov5/conversion/prepare_native.py export \
   --variant n-v7.0 --calibration /work/v5-calibration --output /work/export-v7n
 ```
 
-每个输出目录必须全新。校准图的 `manifest.json` 包含 200 张、seed42 和 `images[].name/sha256`，每张摘要均核验。直接复用 Runtime 的 X5 `resized_image(..., resize_type=0)`（INTER_NEAREST），生成 RGB float32 NCHW 0–255；YAML 中仅执行一次 `/255`。NV12 配置使用 BT.601 video range，与 Runtime 的 OpenCV I420/NV12 转换一致。校准和导出分开执行，避免上游和仓库各自的 `utils` 包冲突。
+- 每个输出目录必须全新。校准图的 `manifest.json` 包含 200 张、seed42 和 `images[].name/sha256`，每张摘要均核验。
+- 直接复用 Runtime 的 X5 `resized_image(..., resize_type=0)`（INTER_NEAREST），生成 RGB float32 NCHW 0–255；YAML 中仅执行一次 `/255`。
+- NV12 配置使用 BT.601 video range，与 Runtime 的 OpenCV I420/NV12 转换一致。
+- 校准和导出分开执行，避免上游和仓库各自的 `utils` 包冲突。
 
 准备阶段生成 ONNX、`export-report.json` 和新的 X5 `config.yaml`，不编译、登记或发布。新输出前缀含 `native`、`20261102`，不覆盖历史制品。下方历史示例和指标保留原身份。
 
@@ -47,7 +52,10 @@ python3 samples/vision/yolov5/conversion/prepare_s.py configure \
 hb_compile -c /work/v5-s100/compile.yaml
 ```
 
-S600 单独用 `--march nash-p` 生成完整模板，再配置 `--target s600`；v2s 使用对应 ONNX 和 `--variant s-v2.0`。每项保存生成器原始模板与最终配置。使用标准 PTQ 默认精度、O2、单 BPU 核、两个编译进程。最终 HBM 必须为分离 uint8 NV12 Y `[1,640,640,1]`、UV `[1,320,320,2]`，输出为三个 NHWC float32 raw head。逐目标以 `hb_model_info` 核实架构和 IO。新 F32 输出使用 `raw_f32`，不再乘量化参数。旧 S `x-672` 和历史 C++ S32 适配保留；新 S 规格走 Python Runtime。
+- S600 单独用 `--march nash-p` 生成完整模板，再配置 `--target s600`；v2s 使用对应 ONNX 和 `--variant s-v2.0`。
+- 每项保存生成器原始模板与最终配置。使用标准 PTQ 默认精度、O2、单 BPU 核、两个编译进程。
+- 最终 HBM 必须为分离 uint8 NV12 Y `[1,640,640,1]`、UV `[1,320,320,2]`，输出为三个 NHWC float32 raw head。逐目标以 `hb_model_info` 核实架构和 IO。
+- 新 F32 输出使用 `raw_f32`，不再乘量化参数。旧 S `x-672` 和历史 C++ S32 适配保留；新 S 规格走 Python Runtime。
 
 <a id="source-model"></a>
 
@@ -67,8 +75,17 @@ X5 源转换 Ultralytics YOLOv5 `v2.0` 与 `v7.0` 分支模型及匹配的预训
 conversion/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── yolov5_detect_bayese_640x640_nchw.yaml  # 配置
-└── yolov5_detect_bayese_640x640_nv12.yaml  # 配置
+├── UPSTREAM_NOTICE.md  # 上游仓库与许可说明
+├── licenses/  # 上游许可证副本
+├── export_v7_seg.py  # YOLOv5 v7.0 分割 ONNX 导出脚本
+├── compile_v7_seg.py  # YOLOv5 v7.0 分割 PTQ 编译封装
+├── prepare_native.py  # 原生检测转换辅助脚本
+├── prepare_s.py  # S 系列检测转换辅助脚本
+├── converted_targets_20261103.json  # 已转换检测元数据
+├── recipes/  # S 系列转换配方
+├── tests/  # 主机单元测试
+├── yolov5_detect_bayese_640x640_nchw.yaml  # X5 NCHW 配置
+└── yolov5_detect_bayese_640x640_nv12.yaml  # X5 NV12 配置
 ```
 
 <a id="toolchain-targets"></a>
@@ -544,13 +561,53 @@ UNIT_CONV_FOR_/model.8/m/m.0/Add                    BPU  id(0)     Conv         
 - X5 Python 与 S 的物理张量协议、NMS 和反量化不同，不能用一段共享转换说明替代 target-specific 元数据。
 - 清单发布 SHA-256 未知。
 
-<!-- converted-all-20261103 -->
+## S100P 检测模型转换规格
 
-## 本轮 S 系列转换规格（2026-11-03）
-
-每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；本轮按已读取的 float32 输出绑定。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
+每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；运行时按模型元数据绑定 float32 输出。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
 
 - `s100p / n-v7.0-native-20261102-s100p-o1-20261103 / model`: [n_v7.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/n_v7.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 - `s100p / s-v2.0-native-20261102-s100p-o1-20261103 / model`: [s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml](recipes/s_v2.0_native_20261102_s100p_o1_20261103_s100p_model.yaml)
 
 原始浮点门禁的阈值、真实输入和 checkpoint 绑定保持不变。编译估算及首条校准输入的 NodeInfo 诊断不作为数据集精度或板端性能。
+
+<a id="segment-v7"></a>
+### YOLOv5 v7.0 实例分割
+
+从官方 [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 下载对应的 `yolov5{n,s,m,l,x}-seg.pt`，并使用提交 `915bbf294bb74c859f0b41f1c23bc395014ea679` 的干净源码。在安装上游依赖、PyTorch、ONNX 和 ONNX Runtime 的独立进程中执行。脚本在反序列化前核对权重摘要，使用实图和固定种子的输入比对四路原始输出，原子写入 `model.onnx` 和 `manifest.json`。
+
+从仓库根目录导出指定尺寸（将 n 改为 s、m、l 或 x）：
+
+```bash
+python3 -m samples.vision.yolov5.conversion.export_v7_seg --source ../yolov5 \
+  --weights yolov5n-seg.pt --image test.jpg --opset 11 --output seg-n
+```
+
+X5 使用 opset 11，S 系列新导出使用 17。此前四板配方均使用 opset 11，复现旧图时选择 11；新导出的 opset 17 需独立验证精度。
+
+ONNX 输入为 RGB float32 NCHW 640×640 除以 255。等比缩放时对尺寸四舍五入、线性插值并居中填充 114。四路输出均为 float32 NHWC，分别是 `pred_8`、`pred_16`、`pred_32`（每点 351 通道）和 `proto`（160×160×32）。
+
+在 X5 OE 1.2.8-py310 或 S OpenExplorer 3.7.0 容器中运行：
+
+```bash
+python3 -m samples.vision.yolov5.conversion.compile_v7_seg --platform x5 \
+  --onnx seg-n/model.onnx --manifest seg-n/manifest.json \
+  --cal-images "$CAL_IMAGES" --val-images "$COCO_ROOT/val2017" \
+  --output seg-n-x5
+```
+
+- 每个目标使用独立输出目录，将 `x5` 替换为 `s100`、`s100p` 或 `s600`。
+- 编译前核对 5000 张验证图片与校准训练图片的文件名及 SHA-256，确保无交集。
+- X5 编译入口根据权重 SHA-256 为 YOLOv5n-Seg 和 YOLOv5x-Seg 选择最大值校准（`calibration_type: max`、`max_percentile: 1.0`）。其余变体及平台使用自动校准。
+- 各配方均使用全部校准图片、2 个编译任务和 latency 模式，工具链参数见下表。
+
+| 目标 | March | 编译器 | 优化级别 |
+|---|---|---|---|
+| x5 | bayes-e | hb_mapper makertbin | O3 |
+| s100 | nash-e | hb_compile | O2 |
+| s100p | nash-m | hb_compile | O2 |
+| s600 | nash-p | hb_compile | O2 |
+
+- 生成的配置与中间文件保留在输出工作区。脚本写入包含制品文件名和 SHA-256 的 `conversion-manifest.json`，按[模型准备指南](../model/README_cn.md#segment-preparation)将独立制品复制至相应路径。
+- X5 校准为 RGB float32 0–255 NCHW 裸数据，scale 为 1/255；S 使用归一化 RGB float32 NCHW NPY。
+- 编译制品必须有四路 float32 NHWC 输出。使用 `hrt_model_exec model_info --model_file FILE.bin`（X5）或 `hb_model_info FILE.hbm`（S）检查单模型、四路输出及输入；X5 为打包 NV12，S 为独立 Y/UV 平面。
+- 使用[评估脚本](../evaluator/README_cn.md#command)验证框 AP 和掩码 AP。

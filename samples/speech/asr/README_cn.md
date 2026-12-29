@@ -2,13 +2,12 @@
 
 # ASR 分块语音识别
 
-<!-- public-specification-20261105 -->
-新增的独立 S100 规格、完整源模型合同、下载及 Python 运行命令见[公开转换规格](conversion/public-20261105.md)。新规格的板端精度和性能待实测；下文旧规格及 C++ 记录保留原含义。
-
 <a id="overview"></a>
 ## 概述
 
-本样例使用已发布的 S 系列 Wav2Vec2 ASR 模型和固定 3503-token 词表转写音频。WAV/FLAC 按有限大小分块读取，声道平均为单声道，重采样到 16 kHz，再逐块归一化，每次推理输入 30000 点（1.875 秒）。处理完整文件，包括最后补零块；每个窗口独立处理并重置解码状态，运行时不跨窗口保留声学状态或执行重叠拼接。
+本样例使用已发布的 S 系列 Wav2Vec2 ASR 模型和固定 3503-token 词表转写音频。WAV/FLAC 按有限大小分块读取，声道平均为单声道，重采样到 16 kHz，再逐块归一化，每次推理输入 30000 点（1.875 秒）。
+
+处理完整文件，包括最后补零块；每个窗口独立处理并重置解码状态，运行时不跨窗口保留声学状态或执行重叠拼接。
 
 提供 Python 与 C++ 运行时，均可对完整音频文件转写。Python 运行时支持 CTC 与
 legacy 解码；原生入口使用匹配板端 SDK 构建和运行。
@@ -34,11 +33,14 @@ asr/
 | 目标 | 发布制品 | Python 运行时 | C++ 运行时 |
 | --- | --- | --- | --- |
 | S100 | `s:asr:s100/asr.hbm` | 可用 | 可用 |
+| S100 | [中文 XLSR53，带掩码](conversion/README_cn.md#source-model) | `public.py` | 无 |
 | S600 | `s:asr:s600/asr.hbm` | 可用 | 可用 |
 | X5 / S100P | 无 | 不支持 | 不支持 |
 
 为板卡选择相同 target 发布的制品。运行时在推理前核对板卡身份和模型张量
 metadata。
+
+下方快速开始使用单输入 `asr.hbm`。带掩码的 XLSR53 使用[独立的下载与 Python 命令](conversion/README_cn.md#artifacts)。已有 C++ 测量仅适用于单输入模型，XLSR53 的板端精度和性能尚无实测数据。
 
 <a id="prerequisites"></a>
 ## 前提
@@ -72,12 +74,14 @@ S600 将两条命令都改为 `s600`，不能将 S100 HBM 改名使用。`PYTHON
 metadata、解码模式，以及逐块位置、有效样本数和文本。错误返回 2；处理开始后失败会
 写入带已完成块的 `failed.json`。
 
-默认 `legacy` 解码逐帧取 argmax 后按原文拼接 token（保留重复 ID 和 `|`），仅删除 `<pad>`。`--decode-mode ctc` 额外合并相邻重复 ID、按 blank ID 0 分隔重复、将 Wav2Vec2 词分隔符 `|` 转为空格并去掉首尾空白。词表 `<pad>,a,b` 下，ID `[1,1,0,1,2,2]` 的结果分别为 `aaabb`（`legacy`，默认）和 `aab`（`ctc`）。每个独立音频块重新开始 CTC 状态。
+默认 `legacy` 解码逐帧取 argmax 后按原文拼接 token（保留重复 ID 和 `|`），仅删除 `<pad>`。`--decode-mode ctc` 额外合并相邻重复 ID、按 blank ID 0 分隔重复、将 Wav2Vec2 词分隔符 `|` 转为空格并去掉首尾空白。
+
+词表 `<pad>,a,b` 下，ID `[1,1,0,1,2,2]` 的结果分别为 `aaabb`（`legacy`，默认）和 `aab`（`ctc`）。每个独立音频块重新开始 CTC 状态。
 
 <a id="entry-points"></a>
 ## 导航
 
-[Python 使用/API](runtime/python/README_cn.md) · [原生进展](runtime/cpp/README_cn.md) · [转换](conversion/README_cn.md) · [评估](evaluator/README_cn.md) · [输入身份](test_data/README_cn.md)。
+[Python 使用/API](runtime/python/README_cn.md) · [原生使用/API](runtime/cpp/README_cn.md) · [转换](conversion/README_cn.md) · [评估](evaluator/README_cn.md) · [输入身份](test_data/README_cn.md)。
 
 Python 音频前端读取 WAV/FLAC、将多声道混合为单声道并重采样到 16 kHz。
 [C++ 指南](runtime/cpp/README_cn.md)说明原生音频前处理和张量要求。

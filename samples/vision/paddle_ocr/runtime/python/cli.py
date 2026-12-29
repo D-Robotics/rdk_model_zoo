@@ -1,17 +1,5 @@
 # Copyright (c) 2026 D-Robotics Corporation
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
+# SPDX-License-Identifier: Apache-2.0
 """Command-line surface for the PaddleOCR sample.
 
 Option declarations, the model-free listing/dry-run modes, the explicit
@@ -24,22 +12,19 @@ Nothing in this module runs OCR or loads a board SDK.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-from dataclasses import dataclass
 from pathlib import Path
-import sys
-from typing import Any, Literal, Mapping, Optional, Sequence
+from typing import Any, Optional, Sequence
 
-from utils.py_utils.assets import resolve_asset
-from utils.py_utils.runtime_meta import (
-    MetadataMismatchError as _SharedMetadataMismatchError,
+from samples.vision.paddle_ocr.runtime.python.contracts import (
+    BindingError,
+    MetadataMismatchError,
+    OCRPair,
+    StageContract,
+    UnsupportedAssetError,
+    VocabularySpec,
+    X5_ALPHABET,
 )
-from utils.py_utils.runtime_meta import RuntimeMetadata, canonicalise_dtype
-
-# ======================================================================
-# Published pair identity and listing.
-# ======================================================================
 
 SUPPORTED_TARGETS = ("x5", "s100", "s100p", "s600")
 SUPPORTED_VARIANTS = ("ppocrv3", "ppocrv6")
@@ -52,123 +37,8 @@ S100_VOCABULARY_SHA256 = (
 )
 
 
-@dataclass(frozen=True)
-class StageContract:
-    """Static facts observed for one detector or recognizer artifact."""
-
-    stage: Literal["detector", "recognizer"]
-    asset_id: str
-    target: str
-    variant: str
-    model_name: str
-    input_names: tuple[str, ...]
-    input_shapes: Mapping[str, tuple[int, ...]]
-    input_dtypes: Mapping[str, str]
-    runtime_input_shapes: Mapping[str, tuple[int, ...]]
-    runtime_input_dtypes: Mapping[str, str]
-    output_name: str
-    output_shape: tuple[int, ...]
-    output_dtype: str
-    input_protocol: str
-    output_semantics: str = "unverified_score_vector"
-
-X5_ALPHABET = (
-    "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz"
-    "{|}~!\"#$%&'()*+,-./  "
-)
-
-
-class BindingError(ValueError):
-    """Base class for selection, metadata and tensor contract failures."""
-
-
-class UnsupportedAssetError(BindingError):
-    """The requested asset pair or target is outside the pilot boundary."""
-
-
-class MetadataMismatchError(BindingError, _SharedMetadataMismatchError):
-    """A loaded model or runner tensor does not satisfy its bound contract."""
-
-
-@dataclass(frozen=True)
-class VocabularySpec:
-    """Vocabulary identity and construction policy for a recognizer pair."""
-
-    kind: Literal["fixed", "utf8_lines"]
-    class_count: int
-    source_path: Optional[Path] = None
-    sha256: Optional[str] = None
-
-    def load_tokens(self, path: Optional[str | Path] = None) -> tuple[str, ...]:
-        """Load and validate the token table used by the bound recognizer."""
-
-        if self.kind == "fixed":
-            if self.class_count != len(X5_ALPHABET) + 1:
-                raise BindingError("The fixed X5 vocabulary contract is inconsistent.")
-            return ("blank",) + tuple(X5_ALPHABET)
-
-        actual_path = Path(path).expanduser() if path is not None else self.source_path
-        if actual_path is None:
-            raise BindingError("The S100 vocabulary path is required.")
-        if not actual_path.is_file():
-            raise FileNotFoundError(f"vocabulary file not found: {actual_path}")
-        raw = actual_path.read_bytes()
-        observed = hashlib.sha256(raw).hexdigest()
-        if self.sha256 is not None and observed != self.sha256.lower():
-            raise BindingError(
-                f"vocabulary SHA-256 mismatch for {actual_path}: {observed}"
-            )
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise BindingError(f"vocabulary is not valid UTF-8: {actual_path}") from exc
-        # ``splitlines`` removes line terminators while keeping each source line
-        # as one token.  The source entry prepends blank and appends one space.
-        lines = tuple(text.splitlines())
-        tokens = ("blank",) + lines + (" ",)
-        if len(tokens) != self.class_count:
-            raise BindingError(
-                f"vocabulary class count {len(tokens)} does not match the bound "
-                f"contract {self.class_count} for {actual_path}"
-            )
-        return tokens
-
-
-@dataclass(frozen=True)
-class OCRPair:
-    """One detector/recognizer pair selected from existing manifest rows."""
-
-    target: str
-    variant: str
-    detector_asset: str
-    recognizer_asset: str
-    detector: StageContract
-    recognizer: StageContract
-    detector_model_path: Path
-    recognizer_model_path: Path
-    vocabulary: VocabularySpec
-
-    @property
-    def det_model_path(self) -> Path:
-        """Compatibility spelling for callers that use detector shorthand."""
-
-        return self.detector_model_path
-
-    @property
-    def rec_model_path(self) -> Path:
-        """Compatibility spelling for callers that use recognizer shorthand."""
-
-        return self.recognizer_model_path
-
-    @property
-    def asset_ids(self) -> tuple[str, str]:
-        """Return the ordered detector and recognizer qualified references."""
-
-        return self.detector_asset, self.recognizer_asset
-
-
 def list_available_pairs(target: Optional[str] = None) -> tuple[OCRPair, ...]:
-    """List the historical pairs and separately audited converted PP-OCRv3 pairs.
+    """List the historical pairs and converted PP-OCRv3 pairs.
 
     ``auto`` is deliberately host-independent. It lists the published pairs and
     does not inspect hardware; execution target authorization belongs to the
@@ -184,37 +54,53 @@ def list_available_pairs(target: Optional[str] = None) -> tuple[OCRPair, ...]:
 
 
 def _converted_pairs() -> tuple[OCRPair, ...]:
-    path = _MODEL_DIR / 'converted_pairs.json'
+    path = _MODEL_DIR / "converted_pairs.json"
     if not path.exists():
         return ()
     registry = json.loads(path.read_text())
     records = _manifest_records()
     result = []
-    for target, entry in registry['pairs'].items():
-        if target not in ('s100', 's100p', 's600'):
-            raise BindingError('Invalid converted OCR target.')
+    # Match both stages against the manifest before accepting a board-specific pair.
+    for target, entry in registry["pairs"].items():
+        if target not in ("s100", "s100p", "s600"):
+            raise BindingError("Invalid converted OCR target.")
         stages = {}
         assets = {}
-        for role in ('detector', 'recognizer'):
+        for role in ("detector", "recognizer"):
             item = entry[role]
-            assets[role] = _find_record(records, item['asset_id'])
-            if not assets[role][1].startswith(target + '/'):
-                raise BindingError('Converted OCR asset belongs to another target.')
+            assets[role] = _find_record(records, item["asset_id"])
+            if not assets[role][1].startswith(target + "/"):
+                raise BindingError("Converted OCR asset belongs to another target.")
+            # Feature-map models use the same NCHW layout in metadata and at runtime.
+            shapes = {name: tuple(shape) for name, shape in item["input_shapes"].items()}
             stages[role] = StageContract(
-                stage=role, target=target, variant=entry['variant'],
-                asset_id=item['asset_id'], model_name=item['model_name'],
-                input_names=tuple(item['input_names']),
-                input_shapes={k: tuple(v) for k,v in item['input_shapes'].items()},
-                input_dtypes=item['input_dtypes'],
-                runtime_input_shapes={k: tuple(v) for k,v in item['input_shapes'].items()},
-                runtime_input_dtypes=item['input_dtypes'],
-                output_name=item['output_name'], output_shape=tuple(item['output_shape']),
-                output_dtype='float32', input_protocol=item['input_protocol'],
-                output_semantics=item.get('output_semantics', 'unverified_score_vector'))
-        result.append(_build_pair(target=target, variant=entry['variant'],
-            det=assets['detector'], rec=assets['recognizer'],
-            detector=stages['detector'], recognizer=stages['recognizer'],
-            vocabulary=VocabularySpec(kind='fixed', class_count=97)))
+                stage=role,
+                target=target,
+                variant=entry["variant"],
+                asset_id=item["asset_id"],
+                model_name=item["model_name"],
+                input_names=tuple(item["input_names"]),
+                input_shapes=shapes,
+                input_dtypes=item["input_dtypes"],
+                runtime_input_shapes=shapes,
+                runtime_input_dtypes=item["input_dtypes"],
+                output_name=item["output_name"],
+                output_shape=tuple(item["output_shape"]),
+                output_dtype="float32",
+                input_protocol=item["input_protocol"],
+                output_semantics=item.get("output_semantics", "unverified_score_vector"),
+            )
+        result.append(
+            _build_pair(
+                target=target,
+                variant=entry["variant"],
+                det=assets["detector"],
+                rec=assets["recognizer"],
+                detector=stages["detector"],
+                recognizer=stages["recognizer"],
+                vocabulary=VocabularySpec(kind="fixed", class_count=97),
+            )
+        )
     return tuple(result)
 
 
@@ -250,7 +136,7 @@ def resolve_pair(
     if requested == "auto":
         if det_asset_id is None or rec_asset_id is None:
             raise UnsupportedAssetError(
-                "target='auto' needs both qualified asset references; use x5 or s100 "
+                "target='auto' needs both qualified asset references; specify a target "
                 "to select the default pair."
             )
         candidates = [
@@ -260,11 +146,12 @@ def resolve_pair(
             and pair.recognizer_asset == rec_asset_id
         ]
     else:
-        if not list_available_pairs(requested):
-            raise UnsupportedAssetError(
-                f"No audited PaddleOCR pair is published for target {requested!r}."
-            )
         candidates = list(list_available_pairs(requested))
+        if not candidates:
+            raise UnsupportedAssetError(
+                f"No PaddleOCR pair is published for target {requested!r}."
+            )
+        # S100 also offers PP-OCRv3, but an unqualified request selects PP-OCRv6.
         if det_asset_id is None and requested in _SUPPORTED_PUBLISHED_TARGETS:
             candidates = [_pair_for_target(requested)]
         if det_asset_id is not None:
@@ -278,11 +165,11 @@ def resolve_pair(
     if len(candidates) != 1:
         if det_asset_id is not None or rec_asset_id is not None:
             raise UnsupportedAssetError(
-                "Detector and recognizer references are not one audited pair; "
+                "Detector and recognizer references are not one pair; "
                 "mixed target/model-family pairs are rejected."
             )
         raise UnsupportedAssetError(
-            f"No unique audited PaddleOCR pair for target={requested!r}."
+            f"No unique PaddleOCR pair for target={requested!r}."
         )
 
     selected = candidates[0]
@@ -400,7 +287,7 @@ def _pair_for_target(target: str) -> OCRPair:
                 sha256=S100_VOCABULARY_SHA256,
             ),
         )
-    raise UnsupportedAssetError(f"No audited pair for target {target!r}.")
+    raise UnsupportedAssetError(f"No pair for target {target!r}.")
 
 
 def _build_pair(
@@ -479,16 +366,11 @@ def _normalise_target(value: str, *, allow_auto: bool = False) -> str:
     return key
 
 
-
-_ROOT = Path(__file__).resolve().parents[5]
-_SAMPLE_DIR = _ROOT / "samples" / "vision" / "paddle_ocr"
-
-
 def build_parser() -> argparse.ArgumentParser:
     """Build the SDK-free parser; ``main`` returns zero or a user error code."""
 
     parser = argparse.ArgumentParser(
-        description="Audited two-stage PaddleOCR inference on RDK X5 or S100."
+        description="Two-stage PaddleOCR inference on RDK X5, S100, S100P or S600."
     )
     parser.add_argument(
         "--target",
@@ -582,7 +464,7 @@ def resolve_pair_from_args(
     ):
         # The library resolver stays host-independent and requires explicit
         # qualified refs for auto.  The native execution entrypoint may first
-        # identify this board, then select that target's default audited pair.
+        # identify this board, then select that target's default pair.
         from utils.py_utils.platforms import resolve_target
 
         target = resolve_target("auto")
@@ -603,9 +485,9 @@ def run_list_models(target: str, output_format: str) -> int:
     if output_format == "json":
         print(json.dumps(records, ensure_ascii=False, indent=2))
         return 0
-    print("Manifest-backed PaddleOCR pilot pair references:")
+    print("PaddleOCR model pairs:")
     if not records:
-        print(f"  no audited pair for target: {target}")
+        print(f"  no pair for target: {target}")
     for record in records:
         print(f"  {record['target']} / {record['variant']}")
         print(f"    detector:   {record['det_asset_id']}")
@@ -617,12 +499,13 @@ def run_list_models(target: str, output_format: str) -> int:
 def run_dry_run(args: argparse.Namespace) -> int:
     """Resolve and print one static pair contract without models or SDK."""
 
+    # Preview all candidates on a host without consulting board identity.
     if args.target == "auto" and args.det_asset_id is None and args.rec_asset_id is None:
         candidates = [pair_record(pair) for pair in list_available_pairs("auto")]
         if args.output_format == "json":
             print(json.dumps({"candidates": candidates}, ensure_ascii=False, indent=2))
         else:
-            print("Dry-run needs --target x5/s100 or both qualified asset references.")
+            print("Select a target or both asset references to preview a single pair.")
             for record in candidates:
                 print(f"  {record['target']}: {record['det_asset_id']} + {record['rec_asset_id']}")
             print("No model is downloaded and no SDK/pyclipper is loaded.")
@@ -661,6 +544,7 @@ def run_prepare(args: argparse.Namespace) -> int:
     if args.model_dir:
         root = Path(args.model_dir).expanduser()
         destinations = [root / Path(destination).name for destination in destinations]
+    # Flattening paths into a single directory can make distinct names collide.
     if destinations[0].resolve() == destinations[1].resolve():
         raise BindingError(
             "--prepare needs distinct detector and recognizer destination files."
@@ -762,7 +646,12 @@ def _contract_record(contract: Any) -> dict[str, Any]:
 
 
 __all__ = [
+    "BindingError",
+    "MetadataMismatchError",
+    "X5_ALPHABET",
     "build_parser",
+    "list_available_pairs",
+    "resolve_pair",
     "default_image",
     "pair_record",
     "print_result",

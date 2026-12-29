@@ -89,7 +89,11 @@ hb_mapper makertbin --config ptq_yamls/pp_liteseg_stdc1_cityscapes_1024x512_nv12
 bash build_bin.sh
 ```
 
-Run direct commands OR build_bin.sh, not both for a normal build. Read checker logs before accepting unsupported operators. The YAML retains source-relative ONNX/calibration paths, output prefix and working_dir. The script expects the output under ptq_yamls/..._output; confirm OE path resolution in your actual container. Missing expected BIN now fails even if makertbin returned zero. CAL_SRC optionally prepares data first, and therefore requires a fresh calibration directory. If overriding MODEL or CONFIG, keep the YAML ONNX/calibration paths consistent: MODEL alone only changes the checker input. <a id="validation"></a>
+- Run either the direct `hb_mapper` commands or `build_bin.sh`, not both, and inspect checker logs for unsupported operators.
+- The YAML keeps source-relative ONNX/calibration paths, output prefix, and `working_dir`; `build_bin.sh` expects the `.bin` under `ptq_yamls/..._output` and fails if it is missing even when `makertbin` exits 0.
+- Setting `CAL_SRC` prepares calibration data into a fresh directory first; if overriding `MODEL` or `CONFIG`, keep the YAML ONNX and calibration paths aligned (`MODEL` only affects the checker input).
+
+<a id="validation"></a>
 ## Validation
 
 Inspect runtime metadata and compare exact per-pixel class IDs for matched inputs. The source logit-cosine threshold ≥0.95 is meaningful only if both comparison graphs expose matching pre-argmax logits; it cannot be applied to integer class IDs. Dataset mIoU requires labeled validation data and an implemented dataset runner, which this sample does not ship.
@@ -114,22 +118,22 @@ Prepare the checkpoint, PaddleSeg and export packages, then record their version
 
 ## Reproduce the S float-logits export
 
-Keep the checkpoint, calibration tensors, ONNX and HBM on dev-server. Use an isolated environment from `requirements-export.txt` and PaddleSeg commit `3c4db66de1d9d59d0628ed87590b6308a2f4aa2a`. The official checkpoint URL is recorded in `source_export_20261104.json`; its observed SHA-256 is `86543ad69437495f8e7688d497a52d2472ee098efa918dcfa551803570f5edf3` (not a separately verified publisher digest).
+Use an isolated export environment from `requirements-export.txt` and PaddleSeg commit `3c4db66de1d9d59d0628ed87590b6308a2f4aa2a`. The official checkpoint URL is recorded in `source_export_20261104.json` (observed SHA-256: `86543ad69437495f8e7688d497a52d2472ee098efa918dcfa551803570f5edf3`).
 
 ```bash
-python onnx_export/export_logits.py --source /server/PaddleSeg --checkpoint /server/model.pdparams --output /server/new-export --samples /server/a.jpg /server/b.jpg /server/c.jpg
-python prepare_calibration.py --src /server/representative-road-images --out /server/calibration/normalized --num 33 --seed 42 --source-logits
+python onnx_export/export_logits.py --source /path/to/PaddleSeg --checkpoint /path/to/model.pdparams --output /path/to/new-export --samples /path/to/a.jpg /path/to/b.jpg /path/to/c.jpg
+python prepare_calibration.py --src /path/to/representative-road-images --out /path/to/calibration/normalized --num 33 --seed 42 --source-logits
 ```
 
-The exporter strictly loads every trained tensor. Three non-trainable attention scales introduced by the pinned upstream source are explicitly reconstructed as its `Constant(1)`, preserving the original `(1 - attention)` formula. Four full-logit source/ONNX checks passed, and the portable exporter reproduced the compiled ONNX byte-for-byte. Do not use the legacy raw 0..255 calibration tensors or ImageNet normalization for this S variant. The recorded run used 33 existing COCO train2017 images with traffic-category annotations, its own normalized-input manifest and a full-output source CPU/SDK CPU parity gate at atol=1e-4, rtol=1e-3 before independent target PTQ. Runtime preprocessing uses the same RGB [-1,1] tensor domain.
+- **Strict export**: the exporter loads every trained tensor strictly and reconstructs the three non-trainable upstream attention scales as `Constant(1)` to preserve `(1 - attention)`.
+- **Calibration domain**: pass `--source-logits` so calibration tensors match the RGB `[-1, 1]` runtime domain (do not reuse legacy raw `0..255` or ImageNet-normalized calibration tensors).
+- **Host parity check**: the recorded export passed full-logit source/ONNX and CPU SDK parity checks (`atol=1e-4`, `rtol=1e-3`) using 33 road-scene images prior to per-target PTQ.
 
 <!-- BEGIN CPU S CONVERSIONS 20261104 -->
 
 ## Additional CPU PTQ S profiles (2026-11-04)
 
-These exact trained-checkpoint exports passed the source host gate and the full-output CPU source/CPU SDK gate (three frozen images plus deterministic random input, atol=1e-4, rtol=1e-3). Each target has its own INT16 PTQ, compiler metadata, OE report and checksum in `converted_targets_20261103.json`. Compiler estimates describe conversion; board accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain not run.
-
-Models and intermediate outputs stay on dev-server. The Mac holds code and metadata only; Archive uploads stream from server files without a local model copy.
+Each S-series target uses an independent INT16 PTQ configuration with compiler metadata, OE reports, and checksums recorded in `converted_targets_20261103.json`. Board accuracy and throughput benchmarks for these profiles remain pending.
 
 | Target | Native variant | Manifest filename | SHA-256 | Bytes |
 |---|---|---|---|---:|

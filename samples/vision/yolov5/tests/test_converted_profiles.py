@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 import numpy as np
-from samples.vision.yolov5.runtime.python import cli, detection
+from samples.vision.yolov5.runtime.python import cli, detection, spec
 from samples.vision.yolov5.runtime.cpp import launcher
 from utils.py_utils.assets import Asset
 from utils.py_utils.quantization import apply_output_transform
@@ -15,7 +15,7 @@ from utils.py_utils.runtime_meta import MetadataMismatchError
 
 class ConvertedProfileTests(unittest.TestCase):
     def setUp(self):
-        self.original = cli.list_assets
+        self.original = spec.list_assets
 
     def rows(self, group, consumer):
         rows = list(self.original(group, consumer))
@@ -38,7 +38,7 @@ class ConvertedProfileTests(unittest.TestCase):
                     output_quants={n:types.SimpleNamespace(quant_type='SCALE',scale=np.array([0.01]),zero_point=np.array([17]),axis=3) for n in names})
 
     def test_defaults_preserved_and_each_converted_identity_is_explicit(self):
-        with patch.object(cli,'list_assets',side_effect=self.rows):
+        with patch.object(spec,'list_assets',side_effect=self.rows):
             self.assertEqual(cli.resolve_selection('x5').variant,'n-v7.0')
             for t in ('s100','s600'):
                 self.assertEqual(cli.resolve_selection(t).variant,'x-672')
@@ -60,7 +60,7 @@ class ConvertedProfileTests(unittest.TestCase):
                         cli.resolve_selection(other, variant=variant)
 
     def test_float_heads_ignore_quant_descriptors_and_reject_integer_storage(self):
-        with patch.object(cli,'list_assets',side_effect=self.rows):
+        with patch.object(spec,'list_assets',side_effect=self.rows):
             for target in ('s100','s600'):
                 selection=cli.resolve_selection(target,variant=cli.CONVERTED_VARIANTS[0])
                 metadata=self.metadata(target)
@@ -73,7 +73,7 @@ class ConvertedProfileTests(unittest.TestCase):
                 with self.assertRaises(MetadataMismatchError):detection.bind_model(selection,metadata)
 
     def test_new_s_profile_reports_640_and_does_not_enter_old_cpp_adapter(self):
-        with patch.object(cli,'list_assets',side_effect=self.rows):
+        with patch.object(spec,'list_assets',side_effect=self.rows):
             selected=cli.resolve_selection('s100',variant=cli.CONVERTED_VARIANTS[0])
             out=io.StringIO()
             with redirect_stdout(out):cli.dry_run(selected,cli.SAMPLE_DIR/'test_data/bus.jpg')

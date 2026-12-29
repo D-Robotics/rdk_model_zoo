@@ -28,7 +28,9 @@ conversion/
 | x5 / B2 768 | bayes-e | not recorded in source | no YAML in source |
 | x5 / B3 896 | bayes-e | not recorded in source | no YAML in source |
 
-The three `hb_perf` graphs below show the deployed dataflow for the published variants. Each graph records the deployed dataflow of one published variant: the packed NV12 input is converted by a BPU `NV12TOYUV444` node into `YUV444, NHWC, INT8`, executes as `torch-jit-export_subgraph_0` on BPU, and emits fifteen INT32 outputs — five stride levels × three branches (80-channel classification scores, 4-channel box regression, 1-channel center-ness). This is the source output protocol: 5 classification, 5 box-regression, and 5 center-ness outputs, which the Python runtime reorders by their fixed tensor shapes before decoding; decode semantics are documented in the [runtime guide](../runtime/python/README.md).
+The three `hb_perf` graphs below show one deployed variant each. The BPU node `NV12TOYUV444` converts packed NV12 to `YUV444, NHWC, INT8` before the BPU runs `torch-jit-export_subgraph_0`.
+
+Each of five stride levels produces three INT32 tensors with 80 classification channels, four box regression channels and one centerness channel. The Python runtime orders the 15 outputs by their fixed shapes before [decoding them](../runtime/python/README.md).
 
 Reference deployment graphs:
 

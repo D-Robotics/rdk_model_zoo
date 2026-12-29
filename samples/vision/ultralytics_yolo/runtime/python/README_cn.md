@@ -14,11 +14,13 @@
 python/
 ├── backend.py  # 共享张量绑定、Runner 与运行时 metadata
 ├── classify.py  # 分类任务与 Softmax/Top-K 解码
-├── cli.py  # 平台、发布资产、任务分发、列表与结果展示
+├── cli.py  # 参数、任务分发、列表与结果展示
+├── spec.py  # 板卡配置、发布资产选择与输出头契约
 ├── detect.py  # 检测任务（DFL / YOLOv10 / YOLO26）与解码、共享几何
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── obb.py  # 旋转框任务与旋转 NMS 解码
 ├── pose.py  # 姿态任务与关键点解码
+├── rdk_bundle.py  # X5 Ultralytics format="rdk" 导出目录加载与可选 tail.onnx 解码
 ├── run.sh  # 定位 Python 入口并转发参数
 └── segment.py  # 分割任务与掩码解码
 ```
@@ -37,7 +39,13 @@ python/
 Manifest 制品然后退出。
 
 板端系统镜像需要 Python 3、NumPy、OpenCV、SciPy 以及匹配的
-`hbm_runtime`。模型文件和测试图片必须可由当前用户读取。推理前准备与所选板卡和变体匹配的模型。
+`hbm_runtime`。解析 `metadata.yaml`（包括主机 `--dry-run` 校验与在 RDK X5
+板端运行 Ultralytics RDK bundle）需要 **PyYAML**。模型文件和测试图片必须
+可由当前用户读取。推理前准备与所选板卡和变体匹配的模型。
+
+在 RDK X5 上通过 `--model-path <model>_rdk_model/` 运行 Ultralytics 官方
+`format="rdk"` 导出目录时，`detect`/`seg`/`pose`/`obb` 另需 `onnxruntime`
+（CPU）以执行 `tail.onnx`，`cls` 无需 `onnxruntime`。
 
 <a id="usage"></a>
 ## 最短检测命令
@@ -84,10 +92,14 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 
 ## 任务和模型选择
 
-`--family`、`--model-size` 选择 Manifest 中的组合；省略尺寸使用该家族和
-平台的默认值。`--asset-id` 接受 `--list-models` 打印的精确
-`group:sample:filename` 引用。`--model-path` 直接选择本地制品且不会下载；
-自定义文件名应同时指定 `--family`，以便选择正确的解码器。
+- `--family`、`--model-size` 选择 Manifest 中的组合；省略尺寸使用该家族和
+  平台的默认值。`--asset-id` 接受 `--list-models` 打印的精确
+  `group:sample:filename` 引用。
+- `--model-path` 直接选择本地制品，不会下载。
+- 对于自定义单文件 `.bin` 或 `.hbm`，如果无法从文件名识别模型系列，默认回退至
+  `yolo11`。建议显式传入 `--family`，以选择与模型匹配的解码协议。
+- 对于 Ultralytics RDK bundle 目录（`--model-path <model>_rdk_model/`），
+  任务与解码模式由 `metadata.yaml` 决定，不依赖 `--family`。
 
 常见任务名是 `detect`、`seg`、`pose`、`cls`、`obb`，但需以所选家族是否
 发布该任务为准。YOLOv8/YOLO11 检测使用三层 DFL logits（`reg=16`）；
@@ -101,7 +113,7 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL |
+| `yolov9` | detect, seg | 分割支持 DFL 或直接 LTRB，S600 仅支持直接 LTRB |
 | `yolov10` | detect | DFL；S 系列走 NMS-free 解码 |
 | `yolo11` | detect, seg, pose, cls | DFL（默认系列） |
 | `yolo12` | detect | DFL |
@@ -115,14 +127,15 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `--platform` / `--target` | str | `null` | 自动检测；auto/x5/s100/s100p/s600。准备流程可指定目标，实际推理必须匹配本机。 |
-| `--task` | str | `detect` | detect/seg/pose/cls/obb；可用范围取决于系列。 |
-| `--family` | str | `null` | 识别本地文件名中的系列，否则 yolo11；显式系列冲突会拒绝。 |
+| `--task` | str | `detect` | detect/seg/pose/cls/obb，可用范围取决于系列。RDK bundle 省略此项时从 `metadata.yaml` 推断任务。 |
+| `--family` | str | `null` | 对于单文件 `.bin` 或 `.hbm`，从文件名推断模型系列，无法识别时默认回退至 `yolo11`。自定义模型建议显式传入 `--family`。若指定值与文件名识别结果冲突，命令会报错。RDK bundle 目录的任务与解码模式由 `metadata.yaml` 决定，不依赖 `--family`。 |
 | `--model-size` | str | `null` | 使用发布清单中的系列/任务默认尺度，见模型说明。 |
-| `--model-path` | str | `null` | 显式编译文件路径，不自动下载。 |
+| `--direct-ltrb` | flag | `false` | 适用于已发布或自行转换的 YOLOv9c/e 分割模型。 |
+| `--model-path` | str | `null` | 本地编译的 `.bin`/`.hbm`，或 RDK X5 上的 Ultralytics `format="rdk"` 导出目录、其中的 `metadata.yaml` 或与其同级的 `<model>.bin`。显式路径不会触发下载。 |
 | `--asset-id` | str | `null` | 精确 group:sample:filename 引用，约束清单选择。 |
 | `--input-shape` | HxW | `null` | 仅在缺少运行时尺寸元数据时指定 H×W。 |
 | `--test-img` | str | `samples/vision/ultralytics_yolo/test_data/bus.jpg` | 由 OpenCV 读取的 BGR 图片。 |
-| `--label-file` | str | `null` | 官方默认：detect/seg 用 COCO，pose 用单一 `person` 标签，cls 用 ImageNet，obb 用 DOTA。显式 `--model-path` 视为自定义模型：不给本项时，绘制/打印类别的路径显示类别 ID（pose 绘制仍为分数/关键点，不含类别文字）；给出时标签数必须等于已绑定模型类别数（支持 json 字典/列表与逐行格式）。 |
+| `--label-file` | str | `null` | 官方发布的默认模型使用内置默认标签：detect/seg 用 COCO，pose 用单一 `person`，cls 用 ImageNet，obb 用 DOTA。显式传入本地单文件 `.bin`/`.hbm` 自定义模型且未提供本项时仅显示类别 ID（pose 绘制仍为分数/关键点，不含类别文字）。Ultralytics RDK bundle 目录未提供本项时自动读取 `metadata.yaml` 中的 `names`；显式传入 `--label-file` 仍优先。给出时标签数必须等于已绑定模型类别数（支持 json 字典/列表与逐行格式）。 |
 | `--img-save-path` | str | `result.jpg` | detect/seg/pose/obb 绘制结果，相对调用目录；cls 不写图片。 |
 | `--score-thres` | float | `0.25` | 检测置信度过滤，分类不使用。 |
 | `--nms-thres` | float | `null` | 随目标/任务解析；X5 检测 0.70，S 检测 0.45；S YOLOv10 检测无 NMS。 |
@@ -144,6 +157,71 @@ YOLO26 检测使用 stride 8/16/32 的直接 LTRB，因此有独立绑定和解�
 | `--download` | flag | `false` | 准备所选发布模型后退出，不推理。 |
 
 非分类任务默认 letterbox。分类中，YOLO26 全目标默认拉伸；其他系列 X5 默认 letterbox，S 默认拉伸。输入尺寸、类别数及 `--reg`、`--strides`、`--mc` 须与模型输出协议一致。YOLO26 非分类任务拒绝偏离 16/17/32 的 DFL/关键点/mask 覆盖参数。YOLOv13 仅在 X5 发布。
+
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+从 Sample 根目录运行。启用 `--direct-ltrb` 后，运行时校验已发布的 c/e 模型，缺失时自动下载。自行转换的兼容模型通过 `--model-path` 指定。该选项默认关闭，沿用已发布的 DFL 解码。直接边距模型固定采用 640 × 640 等比例补边、步长 8/16/32、80 类和 32 个掩码系数。默认置信度 0.25，NMS IoU 为 0.70。主机检查路径时加 `--dry-run`。
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+<a id="rdk-bundle"></a>
+## Ultralytics format="rdk" 导出目录（RDK X5）
+
+- 在 RDK X5 上，`--model-path` 也接受 Ultralytics 官方 `format="rdk"` 或
+  Ultralytics Platform 导出目录。仅支持 `--platform x5`，S100/S100P/S600
+  会明确报错拒绝。支持 `detect`、`seg`、`pose`、`obb`、`cls` 五类任务
+  （`semantic`/`depth` 不在本 sample 范围）。
+- 同时支持原始预测 + 外部 NMS
+  （新版元数据顶层 `end2end: false` 或旧版 `args.nms: null`）与 NMS-free
+  end2end 输出（`end2end: true` 或旧版 `args.nms: false`，如 YOLO26）。
+- `cls` 直接对已 Softmax 的概率取 Top-K（不二次 Softmax），且无需
+  `onnxruntime`。
+
+解析 `metadata.yaml` 在主机 `--dry-run` 校验与 RDK X5 板端运行 bundle 时
+都需要 **PyYAML**。板端运行 bundle 时，`detect`/`seg`/`pose`/`obb` 需
+`onnxruntime`（CPU）以执行 `tail.onnx`，`cls` 无需 `onnxruntime`。
+
+将 `<model>_rdk_model/` 目录、其中的 `metadata.yaml` 或与它同级的
+`<model>.bin` 传给 `--model-path`。传目录或 `metadata.yaml` 时，目录内必须恰有
+一个 `.bin`。显式传入 `.bin` 时只加载指定文件，文件缺失会报错。
+
+省略 `--task` 时，CLI 从 `metadata.yaml` 推断任务（`segment` 对应 `seg`，
+`classify` 对应 `cls`）。显式指定的任务与元数据不符时会报错。
+单独拷出的 `.bin` 若没有同级 `metadata.yaml`，会走原生 NHWC 绑定路径，
+该路径不兼容 Ultralytics RDK 导出格式。
+
+未传 `--label-file` 时自动读取 `metadata.yaml` 中的 `names`；显式传入
+`--label-file` 仍优先并校验类别数。导出目录路径与 `--direct-ltrb`、
+`--asset-id` 互斥；`--input-shape`、`--classes-num` 若传入不得与
+`metadata.yaml` 冲突。
+
+```bash
+# 主机干跑校验（仅需 PyYAML，不依赖 hbm_runtime 或 onnxruntime）
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# 或通过 run.sh 调用（不传位置任务名即可由 metadata.yaml 自动推断 --task）
+bash samples/vision/ultralytics_yolo/runtime/python/run.sh \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# 在 RDK X5 板端推理（detect/seg/pose/obb 需要 onnxruntime 以运行 tail.onnx）
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \
+  --test-img samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --img-save-path /tmp/yolo26n-rdk-bundle.jpg
+```
+
+库调用可使用 `inspect_rdk_bundle` 在不加载任一运行时的情况下校验本地导出，
+并通过 `RdkBundleModel` 与 `RdkBundleConfig` 复用相同的
+preprocess/infer/postprocess 阶段并返回原生任务结果。
 
 <a id="results"></a>
 ## 输出结果
@@ -195,34 +273,33 @@ if bgr_image is None:
     raise FileNotFoundError("Cannot read test image")
 prepared = detector.preprocess(bgr_image)
 raw = detector.infer(prepared)
-result = detector.post_process(raw, transform=prepared.transform)
+result = detector.postprocess(raw, transform=prepared.transform)
 for staged, predicted in zip(result, detector.predict(bgr_image)):
     np.testing.assert_allclose(staged, predicted)
 ```
 
 `YoloDetect` 支持注入推理执行器，用于接入其他运行时加载器。推理执行器
 负责模型执行；图像几何、协议绑定、DFL 解码、按类别 NMS 和坐标还原由共用
-任务实现负责。`pre_process` / `forward` / `post_process` 是阶段方法的
-别名。`YOLO26Detect` 共用图片准备与 Runtime 流程，使用直接 LTRB 解码。
+任务实现负责。`YOLO26Detect` 共用图片准备与 Runtime 流程，使用直接 LTRB 解码。
 
 <a id="stage-io"></a>
 ## 代码流程
 
-`YoloDetect` 和 `YOLO26Detect` 按 `preprocess` → `infer` → `postprocess` 处理输入。保留每次 `preprocess` 返回的 `transform`，传给对应的 `postprocess`；同一模型实例串行调用。检测、分类、分割、姿态和 OBB 任务均使用这三个方法名；`pre_process`、`forward`、`post_process` 分别为它们的别名。
+`YoloDetect` 和 `YOLO26Detect` 按 `preprocess` → `infer` → `postprocess` 处理输入。保留每次 `preprocess` 返回的 `transform`，传给对应的 `postprocess`；同一模型实例串行调用。检测、分类、分割、姿态和 OBB 任务均使用这三个方法名。
 
-- `preprocess(图片或路径, image_format="BGR")`（别名 `pre_process`）要求非空 uint8 H×W×3 BGR 或可读的本地图片路径，返回 `PreparedDetection.tensors` 和冻结的 `.transform`。后者包含原图/模型/实际缩放尺寸、整数 padding 与横纵缩放比例。X5 张量为 packed NV12；S 为 Y `(1,H,W,1)` 和 UV `(1,H/2,W/2,2)`，H/W 来自模型元数据。
-- `infer(prepared)`（别名 `forward`）只调用一次推理执行器，返回以角色名索引的 `RawOutputs`。绑定的推理执行器校验物理形状、数据类型和有限值，不反量化、不激活、不解码、不改变布局。数组保留 SDK 数据类型并借用 SDK 缓冲区；生命周期规则见下文共享阶段规则。
-- `postprocess(raw, transform=prepared.transform)`（别名 `post_process`）进行 sigmoid/DFL 或 LTRB 解码、适用的 NMS 和坐标还原。检测与 DFL 分割/姿态绑定均要求模型直接提供浮点输出；整数或 SCALE 元数据在加载时拒绝，后处理不执行手动反量化。
+- `preprocess(图片或路径, image_format="BGR")` 要求非空 uint8 H×W×3 BGR 或可读的本地图片路径，返回 `PreparedDetection.tensors` 和冻结的 `.transform`。后者包含原图/模型/实际缩放尺寸、整数 padding 与横纵缩放比例。X5 张量为 packed NV12；S 为 Y `(1,H,W,1)` 和 UV `(1,H/2,W/2,2)`，H/W 来自模型元数据。
+- `infer(prepared)` 只调用一次推理执行器，返回以角色名索引的 `RawOutputs`。绑定的推理执行器校验物理形状、数据类型和有限值，不反量化、不激活、不解码、不改变布局。数组保留 SDK 数据类型并借用 SDK 缓冲区；生命周期规则见下文共享阶段规则。
+- `postprocess(raw, transform=prepared.transform)` 进行 sigmoid/DFL 或 LTRB 解码、适用的 NMS 和坐标还原。检测与 DFL 分割/姿态绑定均要求模型直接提供浮点输出；整数或 SCALE 元数据在加载时拒绝，后处理不执行手动反量化。
 - `predict(图片或路径)` 串联这些方法并返回自有结果数组。注入推理执行器返回普通语义映射时，数值须已是浮点；物理浮点输出使用绑定后的 raw 容器。
 
-prepared 支持 `[model_name]` 映射访问，`infer`/`forward(prepared)` 会取出
-`.tensors`。显式 `post_process(outputs, 原宽, 原高)` 可重建同一几何；同时给宽高和 transform
+prepared 支持 `[model_name]` 映射访问，`infer(prepared)` 会取出
+`.tensors`。显式 `postprocess(outputs, 原宽, 原高)` 可重建同一几何；同时给宽高和 transform
 时必须一致。逐图几何保存在 prepared 对象上。
 DFL 分割、姿态、分类和 YOLO26 OBB 的阶段接口与完整例子见下文。
 
 ```text
 main.py
-  -> resolve_target / 平台 Manifest 选择（cli.py 负责列表、dry-run、
+  -> resolve_platform / spec.py 选择平台 Manifest（cli.py 负责列表、dry-run、
      下载准备与结果展示）
   -> cli.prepare_runtime_model -> Model(config) -> model.predict(image)
   -> ModelRunner + ModelBinding（输入/输出契约，共享 SDK 会话）
@@ -261,7 +338,7 @@ main.py
 - **空结果是合法结果。** 零检测返回保持文档维度和类型的数组（`N=0`），
   分割返回 `masks=[]`。
 
-检测类任务接口的 `post_process` 还接受显式 `(原宽, 原高)` 参数代替
+检测类任务接口的 `postprocess` 还接受显式 `(原宽, 原高)` 参数代替
 transform。
 
 <a id="detection-io"></a>
@@ -276,7 +353,9 @@ transform。
 | `cls_<s>` | `(1,H/s,W/s,C)` 类别 logits，sigmoid 前 | 相同 |
 | `box_<s>` | `(1,H/s,W/s,4R)` DFL 分布 logits，R 为 `--reg` bin 数，默认 16 | `(1,H/s,W/s,4)` cell 单位的左/上/右/下直接距离 |
 
-DFL 解码对每条边在 R 个 bin 上做一次 softmax 并取期望 bin 序号；类别分数做一次 sigmoid，取每个格点最大的类别。YOLO26 解码不做 DFL softmax：四个通道是相对 cell 中心的直接距离，类别在 raw-logit 空间选取，只对选中类别做 sigmoid。随后两者都执行所配置的 NMS 策略（none/classwise/agnostic，默认按类别；S 系列 YOLOv10 无 NMS），并把框还原到原图坐标。
+- DFL 解码对每条边在 R 个 bin 上做一次 softmax 并取期望 bin 序号；类别分数做一次 sigmoid，取每个格点最大的类别。
+- YOLO26 解码不做 DFL softmax：四个通道是相对 cell 中心的直接距离，类别在 raw-logit 空间选取，只对选中类别做 sigmoid。
+- 随后两者都执行所配置的 NMS 策略（none/classwise/agnostic，默认按类别；S 系列 YOLOv10 无 NMS），并把框还原到原图坐标。
 
 公开结果为 `DetectionResult(boxes_xyxy, scores, class_ids)`：`(N,4)` float32 原图 xyxy 像素框、`(N,)` float32 分数、`(N,)` int64 从 0 开始的类别 ID。空检测保留这些维度和类型。
 
@@ -316,31 +395,32 @@ for staged, predicted in zip(masks, expected[3]):
 print(boxes.shape, scores.shape, ids.shape, [mask.shape for mask in masks])
 ```
 
-三个方法与检测共用显式 `PreparedDetection`/`RawOutputs` 传输接口，
-`YoloSeg(config, runner=...)` 支持注入推理执行器。工厂读取实际输入/输出元数据，
-在加载真实 SDK 前核对目标身份；推理不下载模型。`preprocess`（别名 `pre_process`）
-接收非空 BGR
-uint8 H×W×3；`postprocess`（别名 `post_process`）接收 `prepared.transform`，也支持显式传入的
-`(原宽, 原高)` 参数。缺失或冲突的几何会报错。
+- 三个方法与检测共用显式 `PreparedDetection`/`RawOutputs` 传输接口，
+  `YoloSeg(config, runner=...)` 支持注入推理执行器。工厂读取实际输入/输出元数据，
+  在加载真实 SDK 前核对目标身份；推理不下载模型。
+- `preprocess`
+  接收非空 BGR
+  uint8 H×W×3；`postprocess` 接收 `prepared.transform`，也支持显式传入的
+  `(原宽, 原高)` 参数。缺失或冲突的几何会报错。
 
-模型须直接提供浮点输出：stride 8/16/32 的 NHWC 类别 logits
-`(1,H/s,W/s,C)`、DFL 框
-logits `(1,H/s,W/s,64)`、系数 `(1,H/s,W/s,32)`，以及 stride-4 原型
-`(1,H/4,W/4,32)` 或 `(1,32,H/4,W/4)`；要求发布模型所用的方形输入。
-按形状或显式声明的 `DFLSegmentationContract(output_roles=...)` 绑定角色，
-不依赖输出枚举顺序。后处理只转换 NCHW 原型布局，不做反量化。
+- 模型须直接提供浮点输出：stride 8/16/32 的 NHWC 类别 logits
+  `(1,H/s,W/s,C)`、DFL 框
+  logits `(1,H/s,W/s,64)`、系数 `(1,H/s,W/s,32)`，以及 stride-4 原型
+  `(1,H/4,W/4,32)` 或 `(1,32,H/4,W/4)`；要求发布模型所用的方形输入。
+- 按形状或显式声明的 `DFLSegmentationContract(output_roles=...)` 绑定角色，
+  不依赖输出枚举顺序。后处理只转换 NCHW 原型布局，不做反量化。
 
-返回 `(boxes, scores, ids, masks)`：自有 float32 `(N,4)` xyxy 原图框，裁至
-`[0,width]`/`[0,height]`；float32 `(N,)` 概率；int64 `(N,)` 类别 ID；N 个
-bool **ROI 掩码**，不是全图掩码。每个掩码高宽为
-`max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`。空结果保留数组维度/类型，
-`masks=[]`；退化 ROI 保留每个为零的轴，不人为补成 1 像素，始终与对应框配对。
-掩码解码与 YOLO26 相同：系数与原型相乘，执行 sigmoid，把概率双线性
-放大到模型尺寸，按模型坐标框裁剪，去掉实际 padding，缩放到原图，再以 `>0.5`
-二值化，最后取框 ROI。先插值再二值化可保持掩码边缘平滑，不做形态学开运算。
-C++ 示例先在模型分辨率二值化并裁剪 ROI；此解码先去掉 letterbox padding，
-把概率缩放到原图后再二值化。返回的掩码是逐框 ROI。
-几何按实际整数缩放/padding 还原，letterbox padding 不会进入掩码。
+- 返回 `(boxes, scores, ids, masks)`：自有 float32 `(N,4)` xyxy 原图框，裁至
+  `[0,width]`/`[0,height]`；float32 `(N,)` 概率；int64 `(N,)` 类别 ID；N 个
+  bool **ROI 掩码**，不是全图掩码。每个掩码高宽为
+  `max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`。
+- 空结果保留数组维度/类型，
+  `masks=[]`；退化 ROI 保留每个为零的轴，不人为补成 1 像素，始终与对应框配对。
+- 掩码解码与 YOLO26 相同：系数与原型相乘，执行 sigmoid，把概率双线性
+  放大到模型尺寸，按模型坐标框裁剪，去掉实际 padding，缩放到原图，再以 `>0.5`
+  二值化，最后取框 ROI。先插值再二值化可保持掩码边缘平滑，不做形态学开运算。
+- C++ 示例先在模型分辨率二值化并裁剪 ROI；此解码先去掉 letterbox padding，
+  把概率缩放到原图后再二值化。返回的掩码是逐框 ROI。几何按实际整数缩放/padding 还原，letterbox padding 不会进入掩码。
 
 <a id="pose-api"></a>
 ## DFL 姿态库接口
@@ -374,19 +454,18 @@ visible = visibility[..., 0] >= 0.5
 print(boxes.shape, keypoints_xy.shape, visibility.shape, visible.sum())
 ```
 
-`YoloPose(config, runner=...)` 可注入运行器。输入与 raw 缓冲区生命周期遵循
-共享阶段规则；`post_process(raw, 原宽, 原高)`（`postprocess` 的别名）也可用，
-缺失或冲突的几何会报错。
-9 个模型输出为 stride 8/16/32 的 NHWC `(1,H/s,W/s,1)` 类别 logits、
-`(1,H/s,W/s,64)` DFL 框与 `(1,H/s,W/s,51)` 关键点（17 组 x/y/logit）。
-要求方形输入、16 个 DFL bin 和 17 个 COCO 点。
+- `YoloPose(config, runner=...)` 可注入运行器。输入与 raw 缓冲区生命周期遵循
+  共享阶段规则；`postprocess(raw, 原宽, 原高)` 也可用，
+  缺失或冲突的几何会报错。
+- 9 个模型输出为 stride 8/16/32 的 NHWC `(1,H/s,W/s,1)` 类别 logits、
+  `(1,H/s,W/s,64)` DFL 框与 `(1,H/s,W/s,51)` 关键点（17 组 x/y/logit）。要求方形输入、16 个 DFL bin 和 17 个 COCO 点。
 
-结果为五元组：float32 `(N,4)` 原图框、float32 `(N,)` 检测概率、int64 `(N,)`
-类别 ID（person=0）、float32 `(N,17,2)` 原图点坐标、float32 `(N,17,1)`
-关键点概率。NMS 对框和骨架使用同一索引。
-坐标按实际缩放/padding 还原并裁至 `[0,width]`/`[0,height]`。关键点置信度只做一次
-稳定 sigmoid；已经是概率，不要再次 sigmoid，也不要按 logits 的零阈值判断可见性。
-示例的 0.5 只用于调用方可见性筛选，不改变返回的坐标或删掉关键点。
+- 结果为五元组：float32 `(N,4)` 原图框、float32 `(N,)` 检测概率、int64 `(N,)`
+  类别 ID（person=0）、float32 `(N,17,2)` 原图点坐标、float32 `(N,17,1)`
+  关键点概率。NMS 对框和骨架使用同一索引。
+- 坐标按实际缩放/padding 还原并裁至 `[0,width]`/`[0,height]`。
+- 关键点置信度只做一次
+  稳定 sigmoid；已经是概率，不要再次 sigmoid，也不要按 logits 的零阈值判断可见性。示例的 0.5 只用于调用方可见性筛选，不改变返回的坐标或删掉关键点。
 
 X5 适配器返回 `(boxes, scores, keypoints)`，最后一项为 `(N,17,3)`
 x/y/概率。不提供独立的 S YOLO11Pose logits 返回接口。
@@ -422,15 +501,14 @@ assert ranked == classifier.predict(image)
 print(ranked)
 ```
 
-`preprocess`（别名 `pre_process`）返回嵌套 NV12 输入字典，分类无需携带几何还原
-信息。`infer`（别名 `forward`）只调用
-共用推理执行器一次，`raw["logits"]` 保留物理浮点数组及 SDK 缓冲区引用。
-必须恰好有一个输出：1000 类向量及可选
-单例维度，例如 `(1,1000)`、`(1,1000,1,1)`；多维输出的首维 batch 必须为 1。
-额外输出、空间特征图、批输入、缺失
-shape/dtype 元数据、整数输出和 SCALE 描述均拒绝。
+- `preprocess` 返回嵌套 NV12 输入字典，分类无需携带几何还原
+  信息。`infer` 只调用
+  共用推理执行器一次，`raw["logits"]` 保留物理浮点数组及 SDK 缓冲区引用。
+- 必须恰好有一个输出：1000 类向量及可选
+  单例维度，例如 `(1,1000)`、`(1,1000,1,1)`；多维输出的首维 batch 必须为 1。额外输出、空间特征图、批输入、缺失
+  shape/dtype 元数据、整数输出和 SCALE 描述均拒绝。
 
-`postprocess`（别名 `post_process`）执行一次 SciPy Softmax 和 NumPy 降序排序，返回独立的
+`postprocess` 执行一次 SciPy Softmax 和 NumPy 降序排序，返回独立的
 Python `(int 类别 ID, float 概率)` 列表。精确平局保持 NumPy 排序顺序。
 Top-K 必须是正整数（不能是布尔值），超过类别数则返回全部类别；零、负数和非整数
 值会报错。阶段内部不加载标签、不绘图、不写文件；
@@ -580,12 +658,13 @@ print(boxes.shape, [mask.shape for mask in masks])
 是元数据形状能证明的浮点 NHWC 或 NCHW。自定义类别数造成角色歧义时，须提供
 显式角色映射，不按枚举顺序猜测。前向推理保留原型物理布局，postprocess 才归一化布局。
 
-结果拥有独立的 float32
-`(N,4)` 框、float32 `(N,)` 分数、int64 `(N,)` 类别和**布尔** ROI 掩码列表。
-对已裁到原图的每个框取 `x1,y1,x2,y2 = box.astype(int)`，即可把对应掩码放到
-原图大小空白数组的 `[y1:y2,x1:x2]`。退化 ROI 保留每个为零的轴（`(0,w)` 或
-`(h,0)`）；无检测结果保持 `(0,4)/(0,)/(0,)/[]`。`YOLO26Seg.predict` 的结果在每个目标上均为 ROI 掩码；X5 适配器
-返回布尔 `(N,H,W)` 全图掩码堆叠，S 适配器返回逐框 ROI 掩码。
+- 结果拥有独立的 float32
+  `(N,4)` 框、float32 `(N,)` 分数、int64 `(N,)` 类别和**布尔** ROI 掩码列表。
+- 对已裁到原图的每个框取 `x1,y1,x2,y2 = box.astype(int)`，即可把对应掩码放到
+  原图大小空白数组的 `[y1:y2,x1:x2]`。退化 ROI 保留每个为零的轴（`(0,w)` 或
+  `(h,0)`）；无检测结果保持 `(0,4)/(0,)/(0,)/[]`。
+- `YOLO26Seg.predict` 的结果在每个目标上均为 ROI 掩码；X5 适配器
+  返回布尔 `(N,H,W)` 全图掩码堆叠，S 适配器返回逐框 ROI 掩码。
 
 解码器使用指定的置信度阈值，在 sigmoid 前从
 logits 选择类别；掩码依据实际取整后的缩放尺寸及 padding
@@ -626,13 +705,13 @@ for record in records:
     print(record["id"], record["score"], record["rrect"])
 ```
 
-该类复用检测类的图像传输与原始推理执行器调用（`preprocess`/`infer`，也可通过
-`pre_process`/`forward` 别名访问），自身提供旋转框解码：
-`preprocess` 返回输入张量及当前图片实际的整数缩放、填充信息。`infer`
-复用共用推理执行器，原样返回借用的 SDK 缓冲区，不解码、不反量化；下一次推理前
-完成后处理，或先复制原始输出。`postprocess`（别名 `post_process`）返回独立拥有数据的记录列表：
-`rrect=(cx,cy,width,height,angle_radians)`、浮点 `score`、整数 `id`。
-无检测时返回 `[]`。
+- 该类复用检测类的图像传输与原始推理执行器调用（`preprocess`/`infer`），自身提供旋转框解码：
+  `preprocess` 返回输入张量及当前图片实际的整数缩放、填充信息。
+- `infer`
+  复用共用推理执行器，原样返回借用的 SDK 缓冲区，不解码、不反量化；下一次推理前
+  完成后处理，或先复制原始输出。
+- `postprocess` 返回独立拥有数据的记录列表：
+  `rrect=(cx,cy,width,height,angle_radians)`、浮点 `score`、整数 `id`。无检测时返回 `[]`。
 
 方形模型需要九个浮点输出：stride 8/16/32 各自的 15 类 logits、4 个直接 LTRB
 距离和 1 个**弧度角度**。按形状与角色绑定，不依赖输出枚举顺序。LTRB 距离取绝对值。

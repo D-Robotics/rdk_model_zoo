@@ -241,15 +241,22 @@ bool run_pipeline(Model* model, const typename Model::Input& image,
   return true;
 }
 
+void report_nms(const NmsCounts& counts) {
+  std::cout << "[INFO] Detections before NMS: " << counts.before << std::endl;
+  std::cout << "[INFO] Detections after NMS: " << counts.after << std::endl;
+}
+
 // Task result counts for the benchmark determinism check: object tasks
 // report NMS-kept detections, classification reports its Top-K size.
 size_t result_output_count(const YoloDetect::Result& result) {
   return result.detections.size();
 }
 size_t result_output_count(const YoloSegment::Result& result) {
+  report_nms(result.nms);
   return result.detections.size();
 }
 size_t result_output_count(const YoloPose::Result& result) {
+  report_nms(result.nms);
   return result.detections.size();
 }
 size_t result_output_count(const YoloClassify::Result& result) {
@@ -279,6 +286,7 @@ void print_usage(const char* program) {
       << "  --angle-offset VALUE OBB angle offset in degrees (default: 0)\n"
       << "  --no-regularize      Keep OBB boxes unregularized\n"
       << "  --resize-type 0|1    0=resize, 1=letterbox (default: 1)\n"
+      << "  --max-det N          Post-NMS limit for detect, segment and obb (default: unlimited)\n"
       << "  --topk N             Classification Top-K (default: 5)\n"
       << "  --kpt-conf-thres VALUE\n"
       << "                       Pose keypoint confidence (default: 0.5)\n"
@@ -338,6 +346,9 @@ Options parse_options(int argc, char** argv) {
       options.nms_given = true;
     } else if (arg == "--kpt-conf-thres") {
       options.kpt_conf_threshold = std::stof(next_value(arg));
+    } else if (arg == "--max-det") {
+      if (!parse_int(next_value(arg), 1, &options.max_det))
+        throw std::invalid_argument("--max-det must be a positive integer");
     } else if (arg == "--topk") {
       options.topk = parse_positive(next_value(arg), arg);
     } else if (arg == "--classes") {
@@ -434,6 +445,9 @@ Options parse_options(int argc, char** argv) {
     throw std::runtime_error("--head must be auto, dfl or ltrb");
   if (options.resize_type != 0 && options.resize_type != 1)
     throw std::runtime_error("--resize-type must be 0 or 1");
+  if (options.max_det && options.task != "detect" && options.task != "segment" &&
+      options.task != "obb")
+    throw std::invalid_argument("--max-det requires detect, segment or obb");
   if (options.score_threshold < 0.0f || options.score_threshold > 1.0f)
     throw std::runtime_error("--score-thres must be in [0, 1]");
   if (options.nms_threshold < 0.0f || options.nms_threshold > 1.0f)
@@ -470,6 +484,27 @@ int SourceImage::rows() const { return state_->image.rows; }
 int SourceImage::cols() const { return state_->image.cols; }
 const std::vector<uint8_t>& SourceImage::bgr() const { return state_->bytes; }
 
+void report_model(const ModelInfo& info) {
+  if (info.class_stride)
+    std::cout << "[INFO] Output: 1000 FLOAT32 logits, class byte stride="
+              << info.class_stride << std::endl;
+  std::cout << "[INFO] Model name: " << info.name << std::endl;
+  std::cout << "[INFO] Input: " << (info.packed_nv12 ? "packed NV12 " : "split Y/UV NV12 ")
+            << info.width << "x" << info.height << std::endl;
+  if (!info.output_order.empty()) {
+    std::cout << "[INFO] Head: " << (info.direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
+    std::cout << "[INFO] Output order: [";
+    for (size_t i = 0; i < info.output_order.size(); ++i) {
+      if (i) std::cout << ", ";
+      std::cout << info.output_order[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+  if (info.rotated_classes)
+    std::cout << "[INFO] Head: direct-LTRB + angle, classes=" << info.rotated_classes
+              << std::endl;
+}
+
 void report_detect(const Options& options, const YoloDetect::Prediction& run,
                    const SourceImage& source) {
   std::cout << "[INFO] Validation detections: "
@@ -488,6 +523,15 @@ void report_detect(const Options& options, const YoloDetect::Prediction& run,
 
 void report_segment(const Options& options,
                     const YoloSegment::Prediction& run) {
+  report_nms(run.result.nms);
+  for (const YoloSegment::Detection& det : run.result.detections) {
+    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
+              << ", score=" << std::fixed << std::setprecision(3) << det.score
+              << std::endl;
+  }
+
+  if (!options.save_result) return;
+
   const int input_h = run.model_rows;
   const int input_w = run.model_cols;
   cv::Mat img_display(input_h, input_w, CV_8UC3,
@@ -495,10 +539,6 @@ void report_segment(const Options& options,
   cv::Mat mask_overlay = cv::Mat::zeros(input_h, input_w, CV_8UC3);
 
   for (const YoloSegment::Detection& det : run.result.detections) {
-    std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
-              << ", score=" << std::fixed << std::setprecision(3) << det.score
-              << std::endl;
-
     draw_segment_detection(img_display, det.class_id, det.score, det.x1,
                            det.y1, det.x2, det.y2);
 
@@ -538,6 +578,16 @@ void report_segment(const Options& options,
 
 void report_pose(const Options& options, const YoloPose::Prediction& run,
                  const SourceImage& source) {
+  report_nms(run.result.nms);
+  for (const YoloPose::Detection& det : run.result.detections) {
+    std::cout << "[INFO] Person detected: score=" << std::fixed
+              << std::setprecision(3) << det.score << ", bbox=(" << det.x1
+              << "," << det.y1 << "," << (det.x2 - det.x1) << ","
+              << (det.y2 - det.y1) << ")" << std::endl;
+  }
+
+  if (!options.save_result) return;
+
   // Keypoint scores are raw logits; threshold in logit space, which is
   // equivalent to the sigmoid-space confidence threshold.
   const float kpt_thres_raw =
@@ -593,11 +643,6 @@ void report_pose(const Options& options, const YoloPose::Prediction& run,
                     cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(0, 255, 255), 1);
       }
     }
-
-    std::cout << "[INFO] Person detected: score=" << std::fixed
-              << std::setprecision(3) << det.score << ", bbox=(" << det.x1
-              << "," << det.y1 << "," << (det.x2 - det.x1) << ","
-              << (det.y2 - det.y1) << ")" << std::endl;
   }
 
   if (!cv::imwrite(options.output_path, result_img))
@@ -669,6 +714,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   model_storage.reserve(std::max(0, options.pipeline_streams - 1));
   for (int stream = 1; stream < options.pipeline_streams; ++stream) {
     std::unique_ptr<Model> model(new Model(make_config(options)));
+    report_model(model->model_info());
     if (model->input_h() != main_model->input_h() ||
         model->input_w() != main_model->input_w()) {
       std::cerr << "[ERROR] Runtime contexts expose different inputs"
@@ -713,6 +759,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   benchmark.opencv_threads = options.opencv_threads;
   benchmark.resize_type = options.resize_type;
   benchmark.score_threshold = options.score_threshold;
+  benchmark.max_det = options.max_det;
   benchmark.nms_threshold = options.nms_threshold;
   benchmark.angle_sign = options.angle_sign;
   benchmark.angle_offset_degrees = options.angle_offset_degrees;
@@ -727,7 +774,6 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   meta.implementation = implementation;
   meta.output_kind = output_kind;
   meta.timing_scope = timing_scope;
-  meta.resize_type = options.resize_type;
   meta.cpu_thread_policy = options.opencv_threads == 0 ? "all_online" : "fixed";
   meta.online_cpu_threads = cv::getNumberOfCPUs();
   meta.opencv_threads = cv::getNumThreads();
@@ -749,6 +795,7 @@ int run_detect_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.head = parsed.head;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.resize_type = parsed.resize_type;
         return config;
@@ -767,6 +814,7 @@ int run_segment_benchmark(const Options& options, const SourceImage& source,
         YoloSegment::Config config;
         config.model_path = parsed.model_path;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.mask_threshold = 0.5f;
         config.resize_type = parsed.resize_type;
@@ -821,6 +869,7 @@ int run_obb_benchmark(const Options& options, const SourceImage& source,
         config.model_path = parsed.model_path;
         config.classes = parsed.classes > 0 ? parsed.classes : 15;
         config.score_threshold = parsed.score_threshold;
+        config.max_det = parsed.max_det;
         config.nms_threshold = parsed.nms_threshold;
         config.angle_sign = parsed.angle_sign;
         config.angle_offset_degrees = parsed.angle_offset_degrees;

@@ -6,7 +6,7 @@ import numpy as np
 from samples.vision.bytetrack.runtime.python.cli import resolve_selection
 from samples.vision.bytetrack.evaluator.capture import capture_frames
 from samples.vision.bytetrack.evaluator.compare import compare_captures
-from samples.vision.yolov5.tests.test_yolov5 import FakeRuntime
+from samples.vision.bytetrack.tests.detector_fixture import FakeRuntime
 from utils.py_utils.tests.legacy_platforms import legacy_path, legacy_tree  # noqa: E402
 ROOT=Path(__file__).resolve().parents[4]
 
@@ -33,11 +33,25 @@ class EntryEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):resolve_selection('s100',model_path='/tmp/model')
         with self.assertRaises(ValueError):resolve_selection('s100p',asset_id=resolve_selection('s100').asset.reference)
 
+    def test_detector_publications_round_trip_by_id_and_variant(self):
+        from samples.vision.bytetrack.runtime.python.cli import list_available_assets
+
+        for target, count in (("x5", 11), ("s100", 2), ("s100p", 2), ("s600", 2)):
+            rows = list_available_assets(target)
+            self.assertEqual(len(rows), count)
+            for asset in rows:
+                with self.subTest(asset=asset.reference):
+                    selected = resolve_selection(target, asset_id=asset.reference)
+                    self.assertEqual(selected.asset, asset)
+                    self.assertEqual(selected, resolve_selection(target, variant=selected.variant))
+                    self.assertEqual(selected.model_path, ROOT / "samples/vision/bytetrack/model" / asset.filename)
+
     def test_x5_selection_reuses_yolov5_identity_into_bytetrack_storage(self):
-        from samples.vision.yolov5.runtime.python.cli import X5_VARIANTS, list_available_assets as detector_assets
+        from samples.vision.bytetrack.runtime.python.spec import X5_VARIANTS
+        from utils.py_utils.assets import list_assets
         from samples.vision.bytetrack.runtime.python.cli import list_available_assets
         rows=list_available_assets('x5')
-        self.assertEqual({a.reference for a in rows}, {a.reference for a in detector_assets('x5')})
+        self.assertEqual({a.reference for a in rows}, {a.reference for a in list_assets('x5', 'yolov5') if '-seg.' not in a.filename})
         self.assertEqual({a.sample_id for a in rows},{'yolov5'})
         for variant in X5_VARIANTS:
             selected=resolve_selection('x5',variant=variant)
@@ -63,7 +77,7 @@ class EntryEvidenceTests(unittest.TestCase):
 
     def test_x5_download_binds_every_variant_to_the_yolov5_manifest_source(self):
         from samples.vision.bytetrack.model import download
-        from samples.vision.yolov5.runtime.python.cli import X5_VARIANTS,_x5_filename
+        from samples.vision.bytetrack.runtime.python.spec import X5_VARIANTS,_x5_filename
         with tempfile.TemporaryDirectory() as td,patch.object(download,'download_asset',return_value='fixture') as fetch:
             for variant in X5_VARIANTS:
                 asset,path,digest=download.download_target('x5',td,variant=variant)

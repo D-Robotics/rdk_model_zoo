@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[5]
 CPP = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from samples.robotics.himloco.runtime.python.cli import (
+from samples.robotics.himloco.runtime.python.spec import (
     resolve_selection,
     SAMPLE_DIR,
 )
@@ -52,6 +52,7 @@ def main(argv=None):
             raise ValueError("warmup must be 0..1000000; priority must be -1 or 0..255")
         if args.dry_run and args.target == "auto":
             raise ValueError("Host preview requires --target x5")
+        # Listing the sole publication never needs board discovery.
         target = "x5" if args.list_models and args.target == "auto" else args.target
         selection = resolve_selection(
             target, model_path=args.model_path, asset_id=args.asset_id
@@ -78,7 +79,7 @@ def main(argv=None):
         native = [
             str(build / "himloco_cpp"),
             "--target",
-            "x5",
+            selection.target,
             "--asset-id",
             selection.asset.reference,
             "--model-path",
@@ -94,12 +95,14 @@ def main(argv=None):
             "--priority",
             str(args.priority),
         ]
+        # Build and execute for the same manifest-resolved board.
         configure = [
             "cmake",
             "-S",
             str(CPP),
             "-B",
             str(build),
+            f"-DRDK_TARGET={selection.target}",
             "-DHIMLOCO_BUILD_SDK=ON",
             "-DHIMLOCO_BUILD_CLI=ON",
             "-DCMAKE_BUILD_TYPE=Release",
@@ -128,6 +131,7 @@ def main(argv=None):
                 )
             )
             return 0
+        # Reject mismatched hardware or model bytes before creating build outputs.
         require_execution_target(selection.target)
         verify_asset_file(selection.asset, selection.model_path)
         if (

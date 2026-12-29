@@ -1,5 +1,6 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 #include "detect.hpp"
+#include "tensor_ops.hpp"
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -19,7 +20,7 @@ template <class F> void rejects(F fn) {
 }
 int main() {
   for (int channels : {4, 64}) {
-    std::vector<yolo::OutputShape> shapes;
+    std::vector<yoloe::OutputShape> shapes;
     for (int grid : {80, 40, 20})
       for (int c : {4585, channels, 32})
         shapes.emplace_back(grid, grid, c);
@@ -42,7 +43,7 @@ int main() {
   }
   // Padded physical NHWC reads use the existing shared float boundary.
   auto plan =
-      yolo::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, true, true);
+      yoloe::detail::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, true, true);
   std::vector<float> raw(16, -999);
   raw[0] = 1;
   raw[1] = 2;
@@ -52,15 +53,15 @@ int main() {
   raw[9] = 6;
   raw[11] = 7;
   raw[12] = 8;
-  EXPECT(yolo::copy_float_output(raw.data(), 64, plan) ==
+  EXPECT(yoloe::detail::copy_float_output(raw.data(), 64, plan) ==
          std::vector<float>({1, 2, 3, 4, 5, 6, 7, 8}));
   rejects([&] {
-    yolo::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, false, true);
+    yoloe::detail::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, false, true);
   });
   rejects([&] {
-    yolo::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, true, false);
+    yoloe::detail::nhwc_float_plan({1, 2, 2, 2}, {64, 32, 12, 4}, 64, true, false);
   });
-  rejects([&] { yolo::copy_float_output(raw.data(), 48, plan); });
+  rejects([&] { yoloe::detail::copy_float_output(raw.data(), 48, plan); });
   raw[3] = std::numeric_limits<float>::infinity();
-  rejects([&] { yolo::copy_float_output(raw.data(), 64, plan); });
+  rejects([&] { yoloe::detail::copy_float_output(raw.data(), 64, plan); });
 }

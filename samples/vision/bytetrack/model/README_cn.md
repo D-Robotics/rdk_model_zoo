@@ -9,7 +9,7 @@ python3 -m samples.vision.bytetrack.model.download --target s100 --variant yolov
 python3 -m samples.vision.bytetrack.runtime.python.main --target s100 --variant yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02 --input /path/to/video.mp4 --output /path/to/result.mp4
 ```
 
-新组合使用原始 F32 检测头，板端精度、性能仍为 not-run。下列表格和默认命令保留历史交付信息。
+新组合使用原始 F32 检测头。下列表格和默认命令保留历史交付信息。
 
 <a id="artifacts"></a>
 ## 制品清单

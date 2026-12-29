@@ -3,7 +3,7 @@ English | [简体中文](README_cn.md)
 # Ultralytics YOLO evaluation
 
 
-Evaluate a compiled model using the same task implementations as [the Python runtime](../runtime/python/README.md). Detection, instance segmentation and pose use COCO metrics; classification uses ImageNet Top-1/Top-5. YOLO26 OBB exports predictions only. This directory does not download models or datasets, compile models, or measure BPU-only latency.
+Evaluate a compiled model using the same task implementations as [the Python runtime](../runtime/python/README.md). Detection, instance segmentation and pose use COCO metrics; classification uses ImageNet Top-1/Top-5. `eval_yolo_obb.py` exports predictions only. This directory does not download models or datasets, compile models, or measure BPU-only latency.
 
 <a id="dataset"></a>
 ## Prepare the dataset
@@ -31,6 +31,8 @@ ImageNet named labels use `<relative-image-path> <zero-based-class-index>` per l
 
 ```text
 evaluator/
+├── eval_v9_seg.py
+├── coco_segmentation.py
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── eval_batch.py  # Python script
@@ -39,7 +41,25 @@ evaluator/
 ├── eval_yolo_det.py  # Python script
 ├── eval_yolo_obb.py  # Python script
 ├── eval_yolo_pose.py  # Python script
-└── eval_yolo_seg.py  # Python script
+├── eval_yolo_seg.py  # Python script
+├── eval_yolo26_coco.py
+├── eval_rotated_split.py
+└── ltrb_predictor.py
+```
+
+### Separate capture and scoring
+
+Run from the repository root. COCO requires the full val2017 split and pycocotools. ONNX uses ONNX Runtime on CPU. For COCO on a board, replace `--backend onnx` with the platform name and supply the compiled model. For rotated boxes use `--backend board` with the matching `--target`. Install PyTorch and Ultralytics on the scoring host. Capture to a new directory and transfer the entire directory when moving between machines.
+
+DOTA requires 458 JPG files in `images/val` and matching normalized polygon TXT files in `labels/val`. The rotated ONNX example assumes semantic output names. For renamed outputs pass a role-to-tensor JSON file via `--roles`. Segmentation evaluators can call `ltrb_predictor.predictor(args, classes=80)` with model, size, backend and a roles path or None.
+
+```bash
+sample=samples/vision/ultralytics_yolo
+python3 "$sample/evaluator/eval_yolo26_coco.py" capture --root /data/coco --model /models/detect.onnx --backend onnx --output-dir coco-run
+python3 "$sample/evaluator/eval_yolo26_coco.py" score coco-run --root /data/coco
+python3 "$sample/evaluator/eval_rotated_split.py" capture --dataset dota --root /data/dota --target s100 --backend onnx --model /models/obb.onnx --output obb-run
+python3 "$sample/evaluator/eval_rotated_split.py" score obb-run
+python3 -m unittest discover -s "$sample/tests/integration"
 ```
 
 <a id="environment"></a>
@@ -141,6 +161,28 @@ Review the printed selections and confirm interactively; `--yes` skips that prom
 | `--angle-sign`, `--angle-offset` | 1, 0 | OBB angle transformation |
 
 Each script's `--help` lists its task-specific contract options. YOLO26 uses direct LTRB; other supported detection families use DFL. S YOLOv10 is NMS-free; X5 YOLOv10 retains NMS. Do not force an unsupported family/task combination or use thresholds to hide an incompatible tensor protocol.
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+Run from the repository root with a complete COCO val2017 split. Copy the matching export manifest to the board. The capture uses a score threshold of 0.001, per-class NMS IoU 0.70 and up to 300 detections per image. Use `--capture-only` on the board to stream predictions without scoring them locally. Use the same compiler input ONNX for the floating baseline.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend s600 --manifest /work/v9c/manifest.json \
+  --model samples/vision/ultralytics_yolo/model/s600/yolov9c-seg.hbm \
+  --output /work/capture-v9c-s600 --capture-only
+```
+
+Copy the entire capture directory to the scoring host. The scorer verifies the image, annotation and prediction digests before calculating box and mask AP for each category. Keep `capture.json`, `records.jsonl`, `classes.csv` and `metrics.json` together. For ambiguous tensor names provide `--roles` with a JSON object mapping every exported role to a distinct output name.
+
+```bash
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg score \
+  /work/capture-v9c-s600 --root /data/coco
+python3 -m samples.vision.ultralytics_yolo.evaluator.eval_v9_seg capture \
+  --root /data/coco --backend onnx --manifest /work/v9c/manifest.json \
+  --model /work/v9c/model.onnx --output /work/capture-v9c-onnx
+```
 
 <a id="metrics"></a>
 ## Metrics and comparability

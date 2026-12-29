@@ -1,12 +1,13 @@
 [English](README.md) | 简体中文
 
 # FastViT 评估
-使用随附图片进行单图分类。计算数据集精度时，准备对应验证集及逐图真值类别索引，并将其与运行时返回的 Top-1 类别 ID 对照。
 
 <a id="dataset"></a>
-
 ## 数据集
-单图分类使用随附测试图。数据集级精度使用 ImageNet ILSVRC2012 验证集（50,000 张、1,000 类）。准备逐图到模型零起始类别索引的真值映射，并与运行时返回的 Top-1 类别 ID 对照。`datasets/imagenet/imagenet_classes.names` 将输出索引映射为显示名称；逐图真值取自数据集标注。参见 [ImageNet 数据准备](../../../../datasets/imagenet/README_cn.md)。
+
+用随附的 `bucket.JPEG` 检查单图推理。评测数据集精度时，按[数据准备说明](../../../../datasets/imagenet/README_cn.md)准备 ImageNet ILSVRC2012 验证集，共 50,000 张图像、1,000 个类别。
+
+根据验证集标注为每张图片指定从 0 开始的类别索引。`datasets/imagenet/imagenet_classes.names` 用于将类别索引映射到显示名称。
 
 <a id="directory"></a>
 ## 目录结构
@@ -20,46 +21,41 @@ evaluator/
 <a id="environment"></a>
 ## 环境
 
-在目标板卡上运行，准备对应的 `hbm_runtime` 镜像、NumPy、OpenCV-Python、PyYAML、模型文件和标签文件。依赖安装见运行说明；记录数据集结果时附上板卡镜像与工具链版本。
+按 [Python 环境说明](../runtime/python/README_cn.md#environment)准备板端依赖。以下命令均在 X5 的仓库根目录执行。
 
 <a id="command"></a>
-## 命令
+## 评测命令
 
-X5 板端分类（前置：
-`bash samples/vision/fastvit/model/download.sh x5 s12`；输出：
-退出码 0 且 Top-5 含水桶相关类别）：
+下载模型，查看单图预测排名前五的类别。
 
 ```bash
-python3 samples/vision/fastvit/runtime/python/main.py \
-  --target x5 \
-  --asset-id x5:fastvit:FastViT_S12_224x224_nv12.bin \
-  --model-path samples/vision/fastvit/model/FastViT_S12_224x224_nv12.bin \
+bash samples/vision/fastvit/model/download.sh x5 s12
+python3 samples/vision/fastvit/runtime/python/main.py --target x5 --variant s12 \
   --test-img samples/vision/fastvit/test_data/bucket.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names \
-  --top-k 5
+  --label-file datasets/imagenet/imagenet_classes.names --top-k 5
 ```
 
-同板前后对照：固定同一图像、制品字节、标签、resize 类型和 Top-K，在标签格式化之前比较类别 ID 和 Top-K 分数；输出应为有限、非零，且同一输入下重复运行保持稳定。相同输入重复运行时输出应当
-有限、非零且稳定。
+重复运行时，固定板卡、模型文件、图像、缩放方式、K 值和调度参数。比较格式化前的类别 ID 和分数，类别 ID 应一致，分数差应在 1e-5 以内。若第 K 名出现同分，按类别 ID 核对分数。
+
+其他板卡和规格见[运行参数](../runtime/python/README_cn.md#parameters)。用 `--test-img` 逐张传入验证图像，记录排名第一的类别 ID。
 
 <a id="metrics"></a>
 ## 指标
 
-| 指标 | 定义 | 条件 |
-| --- | --- | --- |
-| Top-K 一致 | 同一制品重复运行 softmax 后 Top-K 类别 ID 相同，分数差在 1e-5 内 | 同板、同制品字节、同图像、同 resize、同 Top-K |
-| Top-1 精度 | argmax 正确的样本比例 | 在准备好的 ImageNet ILSVRC2012 验证集上度量 |
-| 延迟 / FPS | 在匹配板卡上的推理计时 | 与[参考结果](#reference-results)的已发布数值按其声明的条件对照 |
+- **Top-1 精度**为排名第一的类别与标注相同的图片数除以参与评测的已标注图片数。
+- **延迟与帧率**衡量推理耗时和吞吐量。记录线程数、并发量、预热次数、重复次数及板卡工作模式，便于与[参考结果](#reference-results)对照。
 
 <a id="outputs"></a>
 ## 输出
 
-板端命令在终端打印 Top-K 类别 ID、分数和标签。使用 `--img-save-path` 保存标注图。比较结果时，一并记录板卡、模型、命令、输入图像、缩放方式和原始分数。
+运行时打印 Top-K 类别 ID、分数和名称。用 `--img-save-path` 保存标注图。记录每次预测使用的模型、板卡镜像、缩放方式和输入路径。
 
 <a id="reference-results"></a>
 ## 参考结果
 
-X5 发布（x5-v1.1.3）的已发布数值（Float Top-1 为量化前 ONNX 结果，Quant Top-1 为部署模型结果，延迟为
+下列 X5 发布数据对应 `s12`, `sa12`, `t12`, `t8`。
+
+X5 发布数据（x5-v1.1.3）（Float Top-1 为量化前 ONNX 结果，Quant Top-1 为部署模型结果，延迟为
 单帧单线程单核，FPS 为多线程；CPU 8xA55@1.8GHz 性能模式，BPU
 1xBayes-e@1GHz）：
 
@@ -70,8 +66,7 @@ X5 发布（x5-v1.1.3）的已发布数值（Float Top-1 为量化前 ONNX 结�
 | FastViT-T12 | 224x224 | 6.8 | 74.75% | 70.43% | 4.97 | 234.78 |
 | FastViT-T8 | 224x224 | 3.6 | 73.50% | 68.50% | 2.09 | 667.21 |
 
-数值逐列引自 X5 发布的 evaluator 记录（源表
-另有多线程延迟列 42.45/20.45/16.87/5.93 ms，此处沿用共享 7 列布局省略）。
+按表中顺序，各模型的多线程延迟分别为 42.45/20.45/16.87/5.93 ms。对比测量时请记录线程数和并发量。
 
 ### RDK X5 / X5 Module 性能
 
@@ -79,25 +74,22 @@ X5 发布（x5-v1.1.3）的已发布数值（Float Top-1 为量化前 ONNX 结�
 
 X5 的 BPU 为 1×Bayes-e。下文八线程条件对应 X3 数据。
 
-RDK X5 与 RDK X5 Module 的发布性能：
-
-
-| 模型           | 尺寸(像素)  | 类别数  | 参数量(M) | 浮点Top-1  | 量化Top-1  | 延迟/吞吐量(单线程) | 延迟/吞吐量(多线程) | 帧率     |
+| 模型           | 尺寸(像素)  | 类别数  | 参数量(M) | 浮点 Top-1  | 量化 Top-1  | 单线程延迟 (ms) | 多线程延迟 (ms) | 帧率 (FPS)     |
 | ------------ | ------- | ---- | ------ | ----- | ----- | ----------- | ----------- | ------ |
 | FastViT_SA12 | 224x224 | 1000 | 10.9   | 78.25 | 74.50 | 11.56       | 42.45       | 93.44  |
 | FastViT_S12  | 224x224 | 1000 | 8.8    | 76.50 | 72.0  | 5.86        | 20.45       | 193.87 |
 | FastViT_T12  | 224x224 | 1000 | 6.8    | 74.75 | 70.43 | 4.97        | 16.87       | 234.78 |
 | FastViT_T8   | 224x224 | 1000 | 3.6    | 73.50 | 68.50 | 2.09        | 5.93        | 667.21 |
 
+测试条件
 
-说明:
-1. X5：CPU 8xA55@1.8G，全核 Performance 调度；BPU 1xBayes-e@1G，10TOPS INT8 算力。
-2. 单线程延迟统计单帧、单线程、单 BPU 核的推理时间。
-3. 四线程帧率使用四个线程并发提交任务，BPU 利用率为 100%。
-4. X3 八线程数据使用八个线程，向两个 BPU 核并发提交任务。
-5. 浮点/定点Top-1：浮点Top-1使用的是模型未量化前onnx的 Top-1 推理精度，量化Top-1则为量化后模型实际推理的精度。
+- X5：CPU 8xA55@1.8G，全核 Performance 调度；BPU 1xBayes-e@1G，10TOPS INT8 算力。
+- 单线程延迟统计单帧、单线程、单 BPU 核的推理时间。
+- 四线程帧率使用四个线程并发提交任务，BPU 利用率为 100%。
+- X3 八线程数据使用八个线程，向两个 BPU 核并发提交任务。
+- 浮点 Top-1 来自量化前的 ONNX 模型，量化 Top-1 来自实际部署模型。
 
 <a id="boundaries"></a>
-## 数据集级评估
+## 适用范围
 
-计算数据集 Top-1 精度时，将每张验证图像通过 `--test-img` 传给运行时入口，把返回的 Top-1 类别 ID 与该图像的模型真值索引对照，再用正确预测数除以已评测的带标签图像数。对照运行时固定制品、resize 模式、Top-K、板卡镜像和调度设置。测量延迟或 FPS 时，在匹配板卡上计时推理阶段，并记录线程数和工作模式。
+评测完整验证集时使用全部 50,000 张图片。若只评测子集，记录图片数量和选取方法。比较精度时，保持模型文件和预处理方式一致。

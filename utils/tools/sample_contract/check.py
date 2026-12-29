@@ -80,8 +80,77 @@ RULE_LINKS = "R-README-LINKS"
 RULE_CLI = "R-CLI-DEFAULTS"
 RULE_I18N = "R-I18N-PARAMS"
 RULE_PURITY = "R-STAGE-PURITY"
+RULE_DIR_EVALUATOR = "R-DIR-EVALUATOR"
+RULE_README_STYLE = "R-README-STYLE"
+RULE_CODE_DOCSTRING = "R-CODE-DOCSTRING"
+RULE_CODE_COMMENTS = "R-CODE-COMMENTS"
+RULE_NO_LEGACY_ALIAS = "R-CODE-NO-LEGACY-ALIAS"
+RULE_NO_GOLF = "R-CODE-NO-GOLF"
+RULE_ARCH_BOUNDARY = "R-ARCH-BOUNDARY"
+RULE_CPP_CONTRACT = "R-CPP-CONTRACT"
 RULE_EXEMPTION = "R-EXEMPTION"
 RULE_SCOPE = "R-SCOPE"
+
+# Golden rule-set thresholds (docs/sample-standards/readme-contract.md,
+# runtime-code.md §8, cpp-runtime-code.md §7).
+MAX_PARAGRAPH_ZH = 220
+MAX_PARAGRAPH_EN = 600
+MIN_COMMENT_CHECK_LINES = 60
+MAINTAINED_EVALUATOR_DOMAINS = frozenset({"vision", "llm", "speech", "robotics"})
+BENCHMARK_HEADER_TOKENS = (
+    "fps", "latency", "延迟", "miou", "map", "top-1", "hrt",
+    "温度", "mhz", "max_abs_diff", "throughput", "吞吐",
+    "ttft", "decode", "token/s", "tok/s", "ppl", "perplexity", "rtf", "memory",
+)
+DISALLOWED_README_PHRASES = (
+    "host-verified",
+    "board-verified",
+    "export-verified",
+    "not-run",
+    "新增转换已隔离",
+    "已转换，未板测",
+    "板端待测",
+    "待板测",
+    "board validation pending",
+    "差异像素均为 0",
+    "不代表视频流水线吞吐",
+    "不代表数据集精度",
+    "本仓库没有它们的延迟记录",
+    "写作意图",
+    "审计过程",
+    "均不受支持，下载脚本",
+    "does not represent video-pipeline throughput",
+    "nor dataset accuracy",
+    "explicitly rejected by both the download",
+    "not yet board-tested",
+    "compiled_unverified",
+    "status=float_checked",
+    "status=config_only",
+    "runtime_metadata_verified",
+    "publisher_checksum_verified",
+    "--runtime-source-sha256",
+    "--executable-sha256",
+    "has not run board",
+    "have not been run",
+    "no on-device build",
+    "retired self-converted",
+    "require no skill",
+    "require neither a skill",
+    "existing develop sample",
+    "host abi checked",
+    "host bindings checked",
+    "explicitly refused",
+    "explicitly rejected",
+    "用户与 agent",
+)
+ORDERED_LIST_RE = re.compile(r"^\d+[.)]\s+")
+MD_LINK_LABEL_RE = re.compile(r"!?\[([^\]]*)\]\([^)]+\)")
+INLINE_CODE_RE = re.compile(r"`([^`]+)`")
+SDK_HEADER_RE = re.compile(
+    r'^\s*#\s*include\s*[<"](?:[^">]*/)?(hb_dnn|hb_sys|hb_ucp|hb_ucp_sys)\.h[">]'
+)
+CMAKE_CROSS_SAMPLE_RE = re.compile(r"(?:\.\./){2,}([a-zA-Z0-9_-]+)/runtime/")
+LEGACY_STAGE_NAMES = frozenset({"pre_process", "forward", "post_process"})
 
 # Levels: (directory, template stem, required pairing)
 README_LEVELS: tuple[tuple[str, str], ...] = (
@@ -726,12 +795,594 @@ def check_stage_purity(report: SampleReport, sample_dir: Path) -> None:
                 "boundary, not model stages")
 
 
+def _load_gitmodule_paths(repo_root: Path) -> set[Path]:
+    """Return resolved submodule paths declared in .gitmodules (if present)."""
+
+    gitmodules = repo_root / ".gitmodules"
+    if not gitmodules.is_file():
+        return set()
+    paths: set[Path] = set()
+    for line in gitmodules.read_text(encoding="utf-8", errors="ignore").splitlines():
+        match = re.match(r"^\s*path\s*=\s*(.+?)\s*$", line)
+        if match:
+            paths.add((repo_root / match.group(1)).resolve())
+    return paths
+
+
+def _is_non_sample_helper_dir(sample_dir: Path,
+                              gitmodule_paths: set[Path]) -> Optional[str]:
+    """Return a skip reason if ``sample_dir`` is an external gitlink or guide."""
+
+    resolved = sample_dir.resolve()
+    if resolved in gitmodule_paths:
+        return "external git submodule (outside maintained sample contract)"
+    has_sample_marker = any(
+        (sample_dir / sub).exists()
+        for sub in ("README.md", "README_cn.md", "model", "runtime",
+                    "conversion", "evaluator")
+    )
+    if not has_sample_marker and sample_dir.name == "guides":
+        return "domain documentation guides directory (not a standalone sample)"
+    return None
+
+
+def check_vision_evaluator_dir(report: SampleReport, sample_dir: Path) -> None:
+    """R-DIR-EVALUATOR: every maintained sample must provide evaluator/ READMEs."""
+
+    domain = sample_dir.parent.name
+    if domain not in MAINTAINED_EVALUATOR_DOMAINS:
+        return
+    eval_dir = sample_dir / "evaluator"
+    if not eval_dir.is_dir():
+        report.add(
+            RULE_DIR_EVALUATOR, sample_dir, 0,
+            f"{domain} sample missing required evaluator/ directory "
+            "(move performance/accuracy benchmarks into evaluator/README*.md)")
+        return
+    for name in ("README.md", "README_cn.md"):
+        if not (eval_dir / name).is_file():
+            report.add(
+                RULE_DIR_EVALUATOR, eval_dir, 1,
+                f"evaluator/{name} missing for {domain} sample")
+
+
+def _strip_markdown_urls(text: str) -> str:
+    """Replace markdown links and long inline code paths before measuring prose."""
+
+    cleaned = MD_LINK_LABEL_RE.sub(r"\1", text)
+    # Collapse long inline code tokens (e.g. .hbm filenames / paths) so long
+    # artifact identifiers do not cause false prose-length failures.
+    return INLINE_CODE_RE.sub(
+        lambda m: m.group(1) if len(m.group(1)) <= 24 else m.group(1)[:12],
+        cleaned,
+    )
+
+
+def check_readme_style(report: SampleReport, readme: Path,
+                       is_root: bool) -> None:
+    """R-README-STYLE: human readability, anti-AI-slop, and root table guard."""
+
+    raw_text = readme.read_text(encoding="utf-8")
+    masked = mask_fenced_code(raw_text)
+    is_zh = readme.name == "README_cn.md"
+    limit = MAX_PARAGRAPH_ZH if is_zh else MAX_PARAGRAPH_EN
+    lines = masked.splitlines()
+
+    # 1. Disallowed PR-audit / defensive AI phrases outside fenced code.
+    for line_no, line in enumerate(lines, start=1):
+        lowered = line.lower()
+        for phrase in DISALLOWED_README_PHRASES:
+            if phrase in lowered:
+                report.add(
+                    RULE_README_STYLE, readme, line_no,
+                    f"disallowed PR-audit / defensive phrase {phrase!r} in "
+                    "user-facing README (keep audit disclaimers in PR body)")
+
+    # 2. Wall-of-text prose paragraph & oversized bullet guard.
+    bullet_limit = limit + 40
+    para_lines: list[str] = []
+    para_start = 1
+
+    def flush_paragraph() -> None:
+        nonlocal para_lines
+        if not para_lines:
+            return
+        joiner = "" if is_zh else " "
+        visible = _strip_markdown_urls(joiner.join(para_lines)).strip()
+        if len(visible) > limit:
+            report.add(
+                RULE_README_STYLE, readme, para_start,
+                f"prose paragraph has {len(visible)} chars (limit {limit}); "
+                "split into concise bullets or a structured table")
+        para_lines = []
+
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        is_bullet = (
+            stripped.startswith(("- ", "* ", "+ "))
+            or bool(ORDERED_LIST_RE.match(stripped))
+        )
+        if is_bullet:
+            flush_paragraph()
+            visible_bullet = _strip_markdown_urls(stripped)
+            if len(visible_bullet) > bullet_limit:
+                report.add(
+                    RULE_README_STYLE, readme, line_no,
+                    f"list item has {len(visible_bullet)} chars "
+                    f"(limit {bullet_limit}); break into sub-bullets or a table")
+            continue
+        is_structural = (
+            not stripped
+            or stripped.startswith(("#", "|", "-", "*", "+", ">", "<", "!"))
+        )
+        if is_structural:
+            flush_paragraph()
+        else:
+            if not para_lines:
+                para_start = line_no
+            para_lines.append(stripped)
+    flush_paragraph()
+
+    # 3. Root README must not dump large multi-row benchmark tables.
+    if not is_root:
+        return
+    table_start = 0
+    table_rows: list[list[str]] = []
+
+    def flush_table() -> None:
+        nonlocal table_rows
+        if len(table_rows) >= 2:
+            header_text = " ".join(table_rows[0]).lower()
+            data_rows = [r for r in table_rows[1:] if not is_separator_row(r)]
+            if len(data_rows) >= 4 and any(
+                tok in header_text for tok in BENCHMARK_HEADER_TOKENS
+            ):
+                report.add(
+                    RULE_README_STYLE, readme, table_start,
+                    f"root README contains a {len(data_rows)}-row benchmark "
+                    "table; move detailed latency/accuracy tables into "
+                    "evaluator/README*.md and link from root README")
+        table_rows = []
+
+    for line_no, line in enumerate(lines, start=1):
+        if line.strip().startswith("|"):
+            if not table_rows:
+                table_start = line_no
+            table_rows.append(split_table_row(line))
+        else:
+            flush_table()
+    flush_table()
+
+
+def check_code_docstrings(report: SampleReport, sample_dir: Path) -> None:
+    """R-CODE-DOCSTRING: Google-style docstrings on model classes & stages."""
+
+    runtime = sample_dir / "runtime" / "python"
+    if not runtime.is_dir():
+        return
+    skip_names = set(POLICY_SKIPPED_FILES) | CLI_HELPER_FILES | {"__init__.py"}
+    stage_methods = {"preprocess", "infer", "postprocess", "predict"}
+
+    for py_file in sorted(runtime.glob("*.py")):
+        if py_file.name in skip_names:
+            continue
+        try:
+            tree = ast.parse(py_file.read_text(encoding="utf-8"),
+                             filename=str(py_file))
+        except SyntaxError:
+            continue
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or node.name.startswith("_"):
+                continue
+            cls_doc = ast.get_docstring(node) or ""
+            if not cls_doc:
+                report.add(
+                    RULE_CODE_DOCSTRING, py_file, node.lineno,
+                    f"public class {node.name} is missing a docstring")
+            else:
+                is_record = any(
+                    (isinstance(dec, ast.Name) and dec.id == "dataclass")
+                    or (isinstance(dec, ast.Call)
+                        and isinstance(dec.func, ast.Name)
+                        and dec.func.id == "dataclass")
+                    or (isinstance(dec, ast.Attribute) and dec.attr == "dataclass")
+                    or (isinstance(dec, ast.Call)
+                        and isinstance(dec.func, ast.Attribute)
+                        and dec.func.attr == "dataclass")
+                    for dec in node.decorator_list
+                ) or any(
+                    (isinstance(base, ast.Name) and base.id == "NamedTuple")
+                    or (isinstance(base, ast.Attribute) and base.attr == "NamedTuple")
+                    for base in node.bases
+                )
+                if is_record and ("Returns:" in cls_doc or "Raises:" in cls_doc):
+                    report.add(
+                        RULE_CODE_DOCSTRING, py_file, node.lineno,
+                        f"record class {node.name} docstring should document "
+                        "Attributes instead of Returns/Raises")
+            init_doc = ""
+            for item in node.body:
+                if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                if item.name not in stage_methods and item.name != "__init__":
+                    continue
+                doc = ast.get_docstring(item) or ""
+                if item.name == "__init__":
+                    init_doc = doc
+                if not doc:
+                    report.add(
+                        RULE_CODE_DOCSTRING, py_file, item.lineno,
+                        f"{node.name}.{item.name}() is missing a Google-style "
+                        "docstring")
+                    continue
+                if item.name in stage_methods:
+                    params = [a.arg for a in item.args.args
+                              if a.arg not in {"self", "cls"}]
+                    if params and "Args:" not in doc:
+                        report.add(
+                            RULE_CODE_DOCSTRING, py_file, item.lineno,
+                            f"{node.name}.{item.name}() docstring missing "
+                            "'Args:' section (runtime-code.md §8)")
+                    if "Returns:" not in doc:
+                        report.add(
+                            RULE_CODE_DOCSTRING, py_file, item.lineno,
+                            f"{node.name}.{item.name}() docstring missing "
+                            "'Returns:' section (runtime-code.md §8)")
+            if cls_doc and init_doc and "Args:" in cls_doc and "Args:" in init_doc:
+                report.add(
+                    RULE_CODE_DOCSTRING, py_file, node.lineno,
+                    f"class {node.name} docstring duplicates __init__() Args: "
+                    "(keep Args/Raises on __init__ and summarize role/Attributes on class)")
+
+
+def _strip_quoted_strings(line: str) -> str:
+    """Replace single/double quoted string literals so comment tokens inside strings are ignored."""
+
+    out: list[str] = []
+    quote: Optional[str] = None
+    escaped = False
+    for ch in line:
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            out.append(" ")
+        elif ch in ("'", '"'):
+            quote = ch
+            out.append(" ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _skip_leading_file_header(lines: list[str], is_python: bool) -> list[str]:
+    """Skip leading shebang/SPDX/copyright header comments accurately."""
+
+    idx = 0
+    total = len(lines)
+    if is_python:
+        while idx < total:
+            s = lines[idx].strip()
+            if not s or s.startswith("#"):
+                idx += 1
+            else:
+                break
+        return lines[idx:]
+
+    in_block = False
+    while idx < total:
+        s = lines[idx].strip()
+        if not s:
+            idx += 1
+        elif in_block:
+            if "*/" in s:
+                in_block = False
+            idx += 1
+        elif s.startswith("//"):
+            idx += 1
+        elif s.startswith("/*"):
+            if "*/" not in s[2:]:
+                in_block = True
+            idx += 1
+        else:
+            break
+    return lines[idx:]
+
+
+def _count_body_comments(body_lines: list[str], is_python: bool) -> tuple[int, int]:
+    """Return (non_blank_body_lines, inline_comment_count) excluding Doxygen blocks."""
+
+    non_blank = 0
+    comments = 0
+    in_doxygen = False
+    in_c_block = False
+    for raw in body_lines:
+        s = raw.strip()
+        if not s:
+            continue
+        non_blank += 1
+        if is_python:
+            if s.startswith("#!"):
+                continue
+            cleaned = _strip_quoted_strings(s)
+            if "#" in cleaned:
+                comments += 1
+        else:
+            if in_doxygen:
+                if "*/" in s:
+                    in_doxygen = False
+                continue
+            if in_c_block:
+                if "*/" in s:
+                    in_c_block = False
+                continue
+            if s.startswith("/**") or s.startswith("///"):
+                if s.startswith("/**") and "*/" not in s[3:]:
+                    in_doxygen = True
+                continue
+            cleaned = _strip_quoted_strings(s)
+            if "//" in cleaned:
+                comments += 1
+            elif "/*" in cleaned:
+                comments += 1
+                if "*/" not in cleaned[cleaned.index("/*") + 2:]:
+                    in_c_block = True
+    return non_blank, comments
+
+
+def check_code_comments(report: SampleReport, sample_dir: Path) -> None:
+    """R-CODE-COMMENTS: non-trivial runtime code must include inline comments."""
+
+    targets: list[tuple[Path, bool]] = []
+    for py_dir in (sample_dir / "runtime" / "python", sample_dir / "runtime" / "cpp"):
+        if py_dir.is_dir():
+            for py_file in sorted(py_dir.glob("*.py")):
+                if py_file.name not in {"__init__.py", "legacy.py"}:
+                    targets.append((py_file, True))
+    cpp_dirs = (
+        sample_dir / "runtime" / "cpp" / "src",
+        sample_dir / "runtime" / "cpp",
+        sample_dir / "runtime" / "legacy" / "src",
+    )
+    seen_cpp: set[Path] = set()
+    for cpp_dir in cpp_dirs:
+        if not cpp_dir.is_dir():
+            continue
+        for ext in ("*.cpp", "*.cc"):
+            for cpp_file in sorted(cpp_dir.glob(ext)):
+                if cpp_file not in seen_cpp:
+                    seen_cpp.add(cpp_file)
+                    targets.append((cpp_file, False))
+
+    for src_file, is_python in targets:
+        lines = src_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+        body = _skip_leading_file_header(lines, is_python=is_python)
+        non_blank_count, comment_count = _count_body_comments(body, is_python=is_python)
+        if non_blank_count < MIN_COMMENT_CHECK_LINES:
+            continue
+        required = max(3, non_blank_count // 80)
+        if comment_count < required:
+            report.add(
+                RULE_CODE_COMMENTS, src_file, 1,
+                f"file has {non_blank_count} non-blank body lines but only "
+                f"{comment_count} inline comment(s) (minimum {required} "
+                "required for human readability)")
+
+
+def check_code_quality_and_arch(report: SampleReport, sample_dir: Path) -> None:
+    """Golden AST/arch gates: no legacy aliases, no semicolon golf, no cross-coupling."""
+
+    sample_domain = sample_dir.parent.name
+    sample_name = sample_dir.name
+    cli_names = set(POLICY_SKIPPED_FILES) | CLI_HELPER_FILES | {"__init__.py", "legacy.py"}
+
+    for py_dir in (sample_dir / "runtime" / "python", sample_dir / "runtime" / "cpp"):
+        if not py_dir.is_dir():
+            continue
+        is_py_runtime = py_dir.name == "python"
+        for py_file in sorted(py_dir.glob("*.py")):
+            if py_file.name == "__init__.py":
+                continue
+            text = py_file.read_text(encoding="utf-8", errors="ignore")
+            try:
+                tree = ast.parse(text, filename=str(py_file))
+            except SyntaxError:
+                continue
+
+            # 1. R-CODE-NO-GOLF: flag semicolon-chained multi-statement lines.
+            stmt_lines: dict[int, int] = {}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.stmt) and hasattr(node, "lineno"):
+                    # Only count sibling statements sharing the exact same line
+                    # inside a block body.
+                    body_lists = [
+                        getattr(node, attr)
+                        for attr in ("body", "orelse", "finalbody")
+                        if isinstance(getattr(node, attr, None), list)
+                    ]
+                    for stmts in body_lists:
+                        seen_in_block: set[int] = set()
+                        for stmt in stmts:
+                            ln = getattr(stmt, "lineno", 0)
+                            if ln in seen_in_block:
+                                stmt_lines[ln] = stmt_lines.get(ln, 1) + 1
+                            else:
+                                seen_in_block.add(ln)
+            # Also check module-level body statements on the same line.
+            top_seen: set[int] = set()
+            for stmt in tree.body:
+                ln = getattr(stmt, "lineno", 0)
+                if ln in top_seen:
+                    stmt_lines[ln] = stmt_lines.get(ln, 1) + 1
+                else:
+                    top_seen.add(ln)
+            for ln in sorted(stmt_lines):
+                report.add(
+                    RULE_NO_GOLF, py_file, ln,
+                    "multiple statements chained on one line with ';' "
+                    "(split onto separate lines for readability, runtime-code.md §8)")
+
+            if not is_py_runtime:
+                continue
+
+            # 2. R-CODE-NO-LEGACY-ALIAS: forbid pre_process/forward/post_process.
+            if py_file.name not in cli_names:
+                for node in tree.body:
+                    if not isinstance(node, ast.ClassDef) or node.name.startswith("_"):
+                        continue
+                    for item in node.body:
+                        if (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                and item.name in LEGACY_STAGE_NAMES):
+                            report.add(
+                                RULE_NO_LEGACY_ALIAS, py_file, item.lineno,
+                                f"{node.name}.{item.name}() uses deprecated stage alias "
+                                "(use preprocess/infer/postprocess without legacy aliases, "
+                                "runtime-code.md §9)")
+
+            # 3. R-ARCH-BOUNDARY: no model->cli inverted import, no cross-sample
+            #    or runtime->conversion imports.
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    mod = node.module or ""
+                    if py_file.name not in cli_names and (
+                        (node.level >= 1 and mod == "cli")
+                        or mod.endswith(".runtime.python.cli")
+                    ):
+                        report.add(
+                            RULE_ARCH_BOUNDARY, py_file, node.lineno,
+                            "model module imports cli.py (keep dependency one-way: "
+                            "main.py/cli.py -> model, runtime-code.md §3)")
+                    parts = mod.split(".")
+                    if len(parts) >= 3 and parts[0] == "samples":
+                        if (parts[1], parts[2]) != (sample_domain, sample_name):
+                            report.add(
+                                RULE_ARCH_BOUNDARY, py_file, node.lineno,
+                                f"cross-sample runtime import from '{mod}' "
+                                "(extract shared helpers into utils/py_utils/)")
+                        elif len(parts) >= 4 and parts[3] == "conversion":
+                            report.add(
+                                RULE_ARCH_BOUNDARY, py_file, node.lineno,
+                                f"runtime imports from conversion module '{mod}' "
+                                "(move runtime helpers out of conversion/)")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        parts = alias.name.split(".")
+                        if len(parts) >= 3 and parts[0] == "samples":
+                            if (parts[1], parts[2]) != (sample_domain, sample_name):
+                                report.add(
+                                    RULE_ARCH_BOUNDARY, py_file, node.lineno,
+                                    f"cross-sample runtime import '{alias.name}' "
+                                    "(extract shared helpers into utils/py_utils/)")
+                            elif len(parts) >= 4 and parts[3] == "conversion":
+                                report.add(
+                                    RULE_ARCH_BOUNDARY, py_file, node.lineno,
+                                    f"runtime imports from conversion module '{alias.name}' "
+                                    "(move runtime helpers out of conversion/)")
+
+    # 4. CMake cross-sample source coupling check.
+    cmake_file = sample_dir / "runtime" / "cpp" / "CMakeLists.txt"
+    if cmake_file.is_file():
+        for line_no, line in enumerate(
+            cmake_file.read_text(encoding="utf-8", errors="ignore").splitlines(),
+            start=1,
+        ):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            match = CMAKE_CROSS_SAMPLE_RE.search(stripped)
+            if match and match.group(1) not in {sample_name, "utils", "c_utils"}:
+                report.add(
+                    RULE_ARCH_BOUNDARY, cmake_file, line_no,
+                    f"CMake references another sample '{match.group(1)}' directly "
+                    "(extract shared C++ runtime into utils/c_utils/)")
+
+
+def check_cpp_contract(report: SampleReport, sample_dir: Path) -> None:
+    """R-CPP-CONTRACT: golden C++ structural boundaries (cpp-runtime-code.md)."""
+
+    cpp_root = sample_dir / "runtime" / "cpp"
+    if not cpp_root.is_dir():
+        return
+
+    # 1. Public inc/ headers must not leak vendor SDK headers.
+    inc_dir = cpp_root / "inc"
+    if inc_dir.is_dir():
+        for ext in ("*.hpp", "*.h"):
+            for header in sorted(inc_dir.glob(ext)):
+                for line_no, line in enumerate(
+                    header.read_text(encoding="utf-8", errors="ignore").splitlines(),
+                    start=1,
+                ):
+                    if SDK_HEADER_RE.match(line):
+                        report.add(
+                            RULE_CPP_CONTRACT, header, line_no,
+                            "public header under runtime/cpp/inc/ includes vendor "
+                            "SDK header (keep SDK types private in src/ or utils/c_utils/, "
+                            "cpp-runtime-code.md §1)")
+                        break
+
+    # 2. Model .cpp/.cc files must not log directly to std::cerr/std::cout;
+    #    main.cpp/.cc must not embed benchmark clock loops.
+    src_dir = cpp_root / "src"
+    if src_dir.is_dir():
+        for ext in ("*.cpp", "*.cc"):
+            for src_file in sorted(src_dir.glob(ext)):
+                lines = src_file.read_text(encoding="utf-8", errors="ignore").splitlines()
+                stem = src_file.stem
+                if stem == "main":
+                    for line_no, line in enumerate(lines, start=1):
+                        cleaned = _strip_quoted_strings(line.split("//", 1)[0])
+                        if any(tok in cleaned for tok in (
+                            "steady_clock", "high_resolution_clock", "system_clock"
+                        )):
+                            report.add(
+                                RULE_CPP_CONTRACT, src_file, line_no,
+                                "main entrypoint contains benchmark timing clock "
+                                "(keep main thin and move benchmarking to evaluator/ or cli, "
+                                "cpp-runtime-code.md §2)")
+                            break
+                elif stem != "cli":
+                    for line_no, line in enumerate(lines, start=1):
+                        cleaned = _strip_quoted_strings(line.split("//", 1)[0])
+                        if "std::cerr" in cleaned or "std::cout" in cleaned:
+                            report.add(
+                                RULE_CPP_CONTRACT, src_file, line_no,
+                                "model implementation writes directly to std::cout/std::cerr "
+                                "(keep logging in CLI boundary, cpp-runtime-code.md §3)")
+                            break
+
+    # 3. CMakeLists.txt must declare explicit RDK_TARGET gating.
+    cmake_file = cpp_root / "CMakeLists.txt"
+    if cmake_file.is_file():
+        cmake_text = cmake_file.read_text(encoding="utf-8", errors="ignore")
+        if "RDK_TARGET" not in cmake_text:
+            report.add(
+                RULE_CPP_CONTRACT, cmake_file, 1,
+                "CMakeLists.txt missing explicit RDK_TARGET board gate "
+                "(cpp-runtime-code.md §5)")
+
+
 def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
-               parser_mode: str, rule_set: str = "strict") -> SampleReport:
+               parser_mode: str, rule_set: str = "strict",
+               gitmodule_paths: Optional[set[Path]] = None) -> SampleReport:
     """Run every applicable rule against one sample directory."""
 
     report = SampleReport(path=display_path(sample_dir))
-    strict = rule_set == "strict"
+    if gitmodule_paths is None:
+        gitmodule_paths = _load_gitmodule_paths(REPO_ROOT)
+    skip_reason = _is_non_sample_helper_dir(sample_dir, gitmodule_paths)
+    if skip_reason is not None:
+        report.skip(RULE_SCOPE, sample_dir, skip_reason)
+        return report
+
+    strict = rule_set in {"strict", "golden"}
+    golden = rule_set == "golden"
+
+    if golden:
+        check_vision_evaluator_dir(report, sample_dir)
 
     en_tables: dict[str, Optional[dict]] = {}
     zh_tables: dict[str, Optional[dict]] = {}
@@ -761,6 +1412,8 @@ def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
                     readme.read_text(encoding="utf-8"))
             }
             check_links(report, readme, file_anchors)
+            if golden:
+                check_readme_style(report, readme, is_root=(stem == "sample"))
         if stem == "runtime-python":
             for readme, store in ((en_readme, en_tables),
                                   (zh_readme, zh_tables)):
@@ -785,6 +1438,11 @@ def run_sample(sample_dir: Path, templates: dict[str, tuple[str, ...]],
             RULE_PURITY, sample_dir / "runtime" / "python",
             "delivery rule set: stage purity not evaluated "
             "(opt-in via --rule-set strict)")
+    if golden:
+        check_code_docstrings(report, sample_dir)
+        check_code_comments(report, sample_dir)
+        check_code_quality_and_arch(report, sample_dir)
+        check_cpp_contract(report, sample_dir)
     return report
 
 
@@ -920,18 +1578,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="sample directory to check (repeatable)")
     parser.add_argument(
         "--scope", metavar="SCOPE",
-        help="check every sample listed in the maintained-samples table "
-             "(pass 'maintained')")
+        help="check 'maintained' samples from sample-scope.md or 'all' "
+             "directories under --samples-root (skipping git submodules and "
+             "guides/)")
     parser.add_argument(
         "--scope-list", type=Path,
         default=REPO_ROOT / "utils/tools/sample_contract/sample-scope.md",
         help="maintained-samples markdown used by --scope")
     parser.add_argument(
-        "--rule-set", choices=("delivery", "strict"), default="strict",
+        "--rule-set", choices=("delivery", "strict", "golden"), default="strict",
         help="delivery: bilingual pairing, anchor presence/uniqueness, local "
              "links, CLI defaults and en/zh table agreement (section order "
-             "and stage purity recorded as skips); strict: everything "
-             "(default)")
+             "and stage purity recorded as skips); strict: adds template "
+             "section order and stage purity (default); golden: adds vision "
+             "evaluator/ requirement, README human-readability/anti-AI-slop "
+             "lint, Google-style docstrings and inline code comments")
     parser.add_argument(
         "--samples-root", type=Path, default=REPO_ROOT / "samples",
         help="root directory holding <domain>/<sample> directories")
@@ -960,12 +1621,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Entry point; returns 0 when no violations, 1 when violations exist."""
 
     args = build_arg_parser().parse_args(argv)
-    if args.scope not in (None, "maintained"):
+    if args.scope not in (None, "maintained", "all"):
         print(f"sample-contract: invalid --scope value: {args.scope!r} "
-              "(expected 'maintained')", file=sys.stderr)
+              "(expected 'maintained' or 'all')", file=sys.stderr)
         return 2
     if not args.sample and not args.scope:
-        print("sample-contract: pass --sample PATH or --scope maintained",
+        print("sample-contract: pass --sample PATH or --scope maintained|all",
               file=sys.stderr)
         return 2
 
@@ -975,12 +1636,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(exc, file=sys.stderr)
         return 2
 
+    gitmodule_paths = _load_gitmodule_paths(REPO_ROOT)
     sample_dirs = [Path(target) for target in args.sample]
     scope_findings: list[Finding] = []
-    if args.scope:
+    if args.scope == "maintained":
         resolved, scope_findings = resolve_maintained_scope(
             args.scope_list, args.samples_root)
         sample_dirs.extend(resolved)
+    elif args.scope == "all":
+        if args.samples_root.is_dir():
+            for domain_dir in sorted(args.samples_root.iterdir()):
+                if not domain_dir.is_dir() or domain_dir.name.startswith((".", "_")):
+                    continue
+                for candidate in sorted(domain_dir.iterdir()):
+                    if not candidate.is_dir() or candidate.name.startswith((".", "_")):
+                        continue
+                    sample_dirs.append(candidate)
 
     try:
         exemptions = load_exemptions(args.exemptions)
@@ -996,7 +1667,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 2
         reports.append(
             run_sample(sample_dir, templates, args.parser_mode,
-                       rule_set=args.rule_set))
+                       rule_set=args.rule_set,
+                       gitmodule_paths=gitmodule_paths))
     if not reports:
         # Scope resolution produced nothing; findings still need a home.
         reports.append(SampleReport(path=display_path(args.samples_root)))

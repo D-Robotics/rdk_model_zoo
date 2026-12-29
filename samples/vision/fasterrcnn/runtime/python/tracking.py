@@ -2,12 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Person tracking around the Faster R-CNN detector.
 
-The tracker core is the shared CPU ByteTrack implementation from the
-ByteTrack sample (``tracker_backend``); nothing there is modified.  The only
-adaptation lives here, at the detector boundary: this sample keeps original
-COCO category ids, so *person* is label 1 and is filtered explicitly before
-the tracker — the shared ``ByteTrackTask`` wrapper assumes the YOLO
-convention (person = class 0) and is intentionally not reused.
+Filter the detector's original COCO IDs and pass only person boxes to the
+local CPU ByteTrack implementation. Each task owns one ordered stream.
 """
 
 from __future__ import annotations
@@ -23,7 +19,15 @@ from samples.vision.fasterrcnn.runtime.python.detect import (
 
 @dataclass(frozen=True)
 class TrackingConfig:
-    """ByteTrack source defaults; ``frame_rate`` scales the track buffer."""
+    """ByteTrack association settings.
+
+    Attributes:
+        track_thresh: Confidence separating strong and weak detections.
+        track_buffer: Lost-track lifetime at 30 frames per second.
+        match_thresh: Assignment cost limit for strong detections.
+        frame_rate: Frames per second used to scale the buffer.
+        mot20: Disable confidence fusion for association.
+    """
     track_thresh: float = 0.3
     track_buffer: int = 30
     match_thresh: float = 0.8
@@ -33,7 +37,14 @@ class TrackingConfig:
 
 @dataclass(frozen=True)
 class Track:
-    """One tracked person: id, XYXY box in original pixels, score, frame."""
+    """Snapshot of one confirmed person.
+
+    Attributes:
+        track_id: Monotonic identity within the process.
+        tlbr: Original-pixel xyxy coordinates.
+        score: Latest matched detection confidence.
+        frame_id: One-based frame number since reset.
+    """
     track_id: int
     tlbr: tuple[float, float, float, float]
     score: float
@@ -41,30 +52,38 @@ class Track:
 
     @property
     def tlwh(self) -> tuple[float, float, float, float]:
+        """Return left, top, width and height in source pixels."""
         x1, y1, x2, y2 = self.tlbr
         return x1, y1, x2 - x1, y2 - y1
 
 
 def _create_tracker(config: TrackingConfig) -> Any:
-    from samples.vision.bytetrack.runtime.python.tracker_backend.byte_tracker import (
-        BYTETracker,
-    )
-    return BYTETracker(config, frame_rate=config.frame_rate)
+    # Keep LAP, SciPy and cython_bbox optional for image-only inference.
+    from ._tracker import ByteTracker
+
+    return ByteTracker(config)
 
 
 class PersonTrackerTask:
     """One ordered frame stream: detect, keep label-1 rows, update tracker.
 
-    ``preprocess``/``infer``/``postprocess`` expose the detector stages
-    without touching tracker state; ``postprocess`` decodes detections,
-    drops non-person labels and zero-area boxes, then advances the tracker
-    exactly once (including on empty frames).  ``predict`` composes the
-    three stages.  Not thread safe; ``reset`` clears history but keeps the
-    process-global id counter monotonic, matching the shared core.
+    Preprocessing and inference leave stream history untouched. Decoding
+    advances the tracker once per frame, including empty frames. Use one
+    instance per stream and call it serially.
     """
 
     def __init__(self, detector: FasterRCNNTask, *, config: TrackingConfig | None = None,
                  tracker_factory=None):
+        """Start an empty stream.
+
+        Args:
+            detector: Loaded Faster R-CNN detector for sequential use.
+            config: Optional thresholds and frame rate.
+            tracker_factory: Optional constructor accepting TrackingConfig.
+
+        Raises:
+            ImportError: A dependency of the CPU tracker is unavailable.
+        """
         self.detector = detector
         self.config = config or TrackingConfig()
         self._tracker_factory = tracker_factory or _create_tracker
@@ -73,6 +92,7 @@ class PersonTrackerTask:
 
     @property
     def frame_index(self) -> int:
+        """Return the number of frames processed since the latest reset."""
         return int(self.tracker.frame_id)
 
     def reset(self) -> None:
@@ -80,15 +100,53 @@ class PersonTrackerTask:
         self.tracker = self._tracker_factory(self.config)
 
     def preprocess(self, image):
+        """Prepare the next video frame without changing track history.
+
+        Args:
+            image: Nonempty uint8 HWC BGR frame (H, W, 3).
+
+        Returns:
+            PreparedInput with 320×320 uint8 NV12 tensors and geometry.
+
+        Raises:
+            ValueError: The detector cannot resize or encode this frame.
+        """
         return self.detector.preprocess(image)
 
     def infer(self, prepared):
+        """Execute the two detector graphs and intervening CPU stages.
+
+        Args:
+            prepared: PreparedInput for one video frame.
+
+        Returns:
+            RawOutputs with float32 canvas boxes (N, 4), logits (N, 91)
+            and regression deltas (N, 364).
+
+        Raises:
+            ValueError: Detector tensors are invalid.
+            RuntimeError: A board session failed.
+        """
         return self.detector.infer(prepared)
 
     def postprocess(self, outputs, context):
+        """Decode person boxes and advance CPU association once.
+
+        Args:
+            outputs: RawOutputs for this frame.
+            context: Corresponding letterbox geometry.
+
+        Returns:
+            Tuple of confirmed Track snapshots with source-pixel xyxy boxes.
+
+        Raises:
+            ValueError: Detector outputs are malformed.
+            RuntimeError: Association failed and the stream needs a reset.
+        """
         import numpy as np
 
         result = self.detector.postprocess(outputs, context)
+        # Clipping to the original image can collapse boxes in the padding.
         person = (result.labels == PERSON_LABEL) & \
                  (result.boxes[:, 2] > result.boxes[:, 0]) & \
                  (result.boxes[:, 3] > result.boxes[:, 1])
@@ -96,6 +154,7 @@ class PersonTrackerTask:
             values = np.column_stack((result.boxes[person], result.scores[person])).copy()
         else:
             values = np.empty((0, 5), dtype=np.float32)
+        # Both shapes match because the detector already undid letterboxing.
         shape = context.original_size
         import time
 
@@ -111,6 +170,18 @@ class PersonTrackerTask:
                            float(t.score), self.frame_index) for t in tracks)
 
     def predict(self, image):
+        """Track people in the next ordered frame.
+
+        Args:
+            image: Nonempty uint8 BGR frame (H, W, 3).
+
+        Returns:
+            Tuple of Track snapshots in original-image pixels.
+
+        Raises:
+            ValueError: Image or detector tensors are invalid.
+            RuntimeError: Inference or association failed.
+        """
         prepared = self.preprocess(image)
         raw = self.infer(prepared)
         return self.postprocess(raw, prepared.context)

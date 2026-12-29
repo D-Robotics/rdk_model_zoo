@@ -14,12 +14,16 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -pipe -fPIC")
 set(CMAKE_CXX_FLAGS_DEBUG "-g -O0 -pipe -fPIC")
 
 # Exact target is supplied by the launcher after board identity resolution.
-set(GEMMA4_TARGET "" CACHE STRING "s100, s100p or s600")
-if(NOT GEMMA4_TARGET MATCHES "^(s100|s100p|s600)$")
-  message(FATAL_ERROR "Set -DGEMMA4_TARGET=s100/s100p/s600 (matching board and HBM)")
+set(RDK_TARGET "" CACHE STRING "Explicit target board: s100, s100p or s600")
+set(GEMMA4_TARGET "" CACHE STRING "Compatibility alias for RDK_TARGET")
+if(RDK_TARGET STREQUAL "" AND NOT GEMMA4_TARGET STREQUAL "")
+  set(RDK_TARGET "${GEMMA4_TARGET}")
 endif()
-string(TOUPPER "${GEMMA4_TARGET}" GEMMA4_TARGET_UPPER)
-add_compile_definitions(SOC_${GEMMA4_TARGET_UPPER})
+if(NOT RDK_TARGET MATCHES "^(s100|s100p|s600)$")
+  message(FATAL_ERROR "Set -DRDK_TARGET=s100/s100p/s600 (or -DGEMMA4_TARGET=...) matching board and HBM")
+endif()
+string(TOUPPER "${RDK_TARGET}" RDK_TARGET_UPPER)
+add_compile_definitions(SOC_${RDK_TARGET_UPPER})
 
 # ── Horizon BPU SDK discovery ─────────────────────────────────────────────────
 find_path(HOBOT_INCLUDE_DIR hobot/dnn/hb_dnn.h
@@ -75,6 +79,7 @@ add_library(gemma4_runtime STATIC
 
 target_include_directories(gemma4_runtime PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/inc
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
   ${TOKENIZERS_CPP_ROOT}/include
 )
 target_link_libraries(gemma4_runtime PUBLIC

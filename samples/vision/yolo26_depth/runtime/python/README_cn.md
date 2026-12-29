@@ -12,7 +12,8 @@
 
 ```text
 python/
-├── cli.py  # 发布选择、参数、列表/dry-run 与结果输出
+├── cli.py  # 参数、预览与结果输出
+├── spec.py  # 按板卡和规格选择清单模型
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 定位 Python 入口并转发参数
 └── yolo26_depth.py  # 模型阶段、张量绑定、Runner 与预测
@@ -104,17 +105,11 @@ details = task.predict(image, warmup=3, return_details=True)
 print(details.warmup, details.latency_ms)
 ```
 
-`PreparedInput` 携带张量和不可变的单次调用几何上下文。`DepthResult` 携带
-`log_depth`、`depth_native`、可选 `raw_logit` 和对应上下文。
-`DepthPredictionDetails`（通过 `return_details=True` 显式开启）将结果与单次调用的
-prepared 输入、原始输出、warmup 次数和单次前向延时打包返回（延时含传输校验与
-输出拷贝，不含预处理/后处理）；默认 `predict` 仍返回普通 `DepthResult`，task
-不保存上一帧图像、输出或计时。
-每帧必须保留匹配的
-上下文，task 不保存“上一帧变换”。
-CLI 单独设置调度参数；应用可在支持时调用
-`task.set_scheduling_params(priority=0, bpu_cores=[0])`。
-`predict` 串联三个阶段；计时、图片 IO 与渲染由调用方处理。
+- `PreparedInput` 包含具名张量和不可变的几何信息。每帧都要保留与张量匹配的上下文。
+- `predict` 默认返回 `DepthResult`，包含 `log_depth`、`depth_native`、可选的 `raw_logit` 和对应上下文。
+- 设置 `return_details=True` 后，`DepthPredictionDetails` 还会返回预处理输入、原始输出、预热次数和单次推理延时。计时包含传输校验和输出复制，不含预热、预处理及后处理。
+
+调用方负责图像读写和渲染。若平台支持，可在预测前调用 `task.set_scheduling_params(priority=0, bpu_cores=[0])`。
 
 <a id="stage-io"></a>
 ## 阶段契约
@@ -126,14 +121,9 @@ CLI 单独设置调度参数；应用可在支持时调用
 | `postprocess(raw, context)` | 已绑定输出及匹配几何 → 拥有独立存储的相对深度数组 |
 | `predict(image)` | 顺序执行上述三个阶段一次；`warmup`/`return_details=True` 增加不计时预热前向并返回单次调用的 prepared/raw 数据、warmup 次数与单次前向延时 |
 
-`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
-
-X5 全部变体及 S 的 `n/s/m` 使用 768×768 INTER_LINEAR letterbox，填充值 114，
-再转换为 NV12 uint8 字节。X5 使用单个 884736 字节的扁平数组；S full 模型
-使用按形状绑定的 Y `[1,768,768,1]` 与 UV `[1,384,384,2]` 两个张量，
-也接受 packed NV12 描述符。
-192×192 输出已经是校准后的 log depth。后处理执行 exp、放大至 768、裁去填充、
-恢复原图尺寸。几何使用 Python ties-to-even 舍入；缩放后某一边变成零会显式拒绝。
+- X5 全部变体和 S 系列 `n/s/m` 使用 768×768 的 INTER_LINEAR 等比例缩放，以 114 填充后转为 NV12。尺寸计算采用 Python 的半偶舍入，缩放后任一边为零会触发 `ValueError`。
+- X5 使用 884736 字节的一维数组。S 系列可按形状绑定 Y `[1,768,768,1]` 和 UV `[1,384,384,2]`，也可使用打包的 NV12 输入。
+- 输出为 192×192 的校准对数深度。后处理先取指数，放大至 768，再裁去填充并还原到原图尺寸。
 
 S 的 `l/x` 使用 INTER_LINEAR 直接拉伸、BGR→RGB、`/255`，得到 float32 NCHW
 `[1,3,768,768]`。输出是原始 logits：截断到 `[-4,5]`，乘 scale 1，加 bias

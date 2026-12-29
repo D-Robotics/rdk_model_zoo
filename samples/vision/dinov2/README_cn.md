@@ -64,7 +64,9 @@ python3 samples/vision/dinov2/runtime/python/main.py --target s100 --output cls_
 <a id="expected-results"></a>
 ## 预期结果
 
-CLI 打印包含 `output`、`shape`、`dtype`、`mean`、`std`、`min`、`max`、`l2_norm` 的 JSON 摘要。默认第二张图存在时，还打印 `second_image` 和 `cosine_similarity`；缺失时报告 `skipped_missing`。`cls_feat` shape 为 `(1,384)`，`patch_feat` 为 `(1,256,384)`，均由 元数据 绑定的反量化后以 float32 返回。目标板实际运行前不声明具体数值。
+CLI 打印 JSON 摘要，包含 `output`、`shape`、`dtype`、`mean`、`std`、`min`、`max` 和 `l2_norm`。第二张图存在时还会输出 `second_image` 和 `cosine_similarity`，缺失时显示 `skipped_missing`。
+
+`cls_feat` 形状为 `(1,384)`，`patch_feat` 为 `(1,256,384)`。两者均返回 float32，整数输出按元数据反量化。
 
 输出为 `cls_feat` `(1,384)` 和 `patch_feat` `(1,256,384)`，按元数据反量化后返回独立 float32 数组。运行时不执行 softmax 或 L2 归一化。主干包含 patch-14 stem 与 12 个 pre-LN Transformer block。
 
@@ -88,9 +90,9 @@ CLI 打印包含 `output`、`shape`、`dtype`、`mean`、`std`、`min`、`max`�
 - 模型转换：[`conversion/README_cn.md`](conversion/README_cn.md) —— 固定源、ONNX 导出、校准和编译命令。
 - 模型评估：[`evaluator/README_cn.md`](evaluator/README_cn.md) —— 板端参考表格和 cosine 复现条件。
 
-## 新转换制品（2026-11-02）
+## O1 模型
 
-显式版本 `vits14_224_int16_20261102_o1` 当前提供 3 个分别编译的 O1 HBM，目标为 `s100`, `s100p`, `s600`。不传 `--variant` 或 `--asset-id` 时仍选择历史默认模型。新文件已通过浮点图对照、原装转换及 HBM 输入输出/架构静态检查；板端功能、精度、Python/C++ 性能均为 **not-run**，历史测量数据不适用于这些文件。
+`--variant vits14_224_int16_20261102_o1` 为 S100、S100P、S600 分别选择对应的 O1 HBM。省略 `--variant` 和 `--asset-id` 时使用历史默认模型。历史测量数据仅适用于默认模型。
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

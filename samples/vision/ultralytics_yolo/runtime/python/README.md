@@ -14,11 +14,13 @@ Run Ultralytics detection, segmentation, pose, classification and oriented-box m
 python/
 ├── backend.py  # Shared tensor binding, runner and runtime metadata
 ├── classify.py  # Classification task and Softmax/Top-K decode
-├── cli.py  # Platforms, published assets, dispatch, listing and rendering
+├── cli.py  # Options, dispatch, listing and rendering
+├── spec.py  # Board profiles, manifest selection and head contracts
 ├── detect.py  # Detection tasks (DFL / YOLOv10 / YOLO26) with decode and shared geometry
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── obb.py  # Rotated-box task and rotated NMS decode
 ├── pose.py  # Pose task and keypoint decode
+├── rdk_bundle.py  # X5 Ultralytics format="rdk" bundle loader and optional tail.onnx decode
 ├── run.sh  # Locate the Python entry and forward arguments
 └── segment.py  # Segmentation tasks and mask decode
 ```
@@ -39,8 +41,15 @@ load `hbm_runtime`, use `--dry-run` or `--list-models` with an explicit
 `--platform`. `--download` prepares the selected Manifest asset and exits.
 
 The board image needs Python 3, NumPy, OpenCV, SciPy, and its matching
-`hbm_runtime` module. Model files and the test image must be readable by the
-calling user. Prepare the selected target’s model before inference.
+`hbm_runtime` module. Parsing `metadata.yaml`, including host `--dry-run`
+validation and running an Ultralytics RDK bundle on RDK X5, needs **PyYAML**.
+Model files and the test image must be readable by the calling user. Prepare
+the selected target’s model before inference.
+
+On RDK X5, running an Ultralytics official `format="rdk"` export directory
+through `--model-path <model>_rdk_model/` also needs `onnxruntime` (CPU) for
+`detect`/`seg`/`pose`/`obb` to execute `tail.onnx`; `cls` needs no
+`onnxruntime`.
 
 <a id="usage"></a>
 ## Shortest detection run
@@ -91,8 +100,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
 `--family` and `--model-size` select a published Manifest combination; omit
 the size to use that family/platform's default. `--asset-id` accepts the exact
 `group:sample:filename` reference printed by `--list-models`. `--model-path`
-selects a local artifact and does not download it; custom filenames should be
-paired with `--family` so the decoder is known.
+selects a local artifact without downloading it. For a custom `.bin` or `.hbm`
+file, the CLI defaults to `yolo11` if it cannot infer the family from the
+filename. We recommend setting `--family` explicitly to match the model's
+decoding protocol. For an Ultralytics RDK bundle directory
+(`--model-path <model>_rdk_model/`), `metadata.yaml` determines the task and
+decode mode independently of `--family`.
 
 The common task names are `detect`, `seg`, `pose`, `cls`, and `obb` where the
 selected family publishes them. YOLOv8/YOLO11 detection uses three feature
@@ -107,7 +120,7 @@ Registered families and their decoder protocol:
 | `yolo26` | detect, seg, pose, cls, obb | direct-LTRB |
 | `yolov5u` | detect | DFL |
 | `yolov8` | detect, seg, pose, cls | DFL |
-| `yolov9` | detect, seg | DFL |
+| `yolov9` | detect, seg | DFL or direct LTRB for seg (S600 requires direct LTRB) |
 | `yolov10` | detect | DFL; NMS-free decode on S-series |
 | `yolo11` | detect, seg, pose, cls | DFL (default family) |
 | `yolo12` | detect | DFL |
@@ -121,14 +134,15 @@ The Default column shows parser values. `null` means resolved later from platfor
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `--platform` / `--target` | str | `null` | Auto-detect board; auto/x5/s100/s100p/s600. Explicit preparation can select another target; inference cannot. |
-| `--task` | str | `detect` | detect/seg/pose/cls/obb; availability depends on family. |
-| `--family` | str | `null` | Infer recognized local filename, otherwise yolo11. Conflicting explicit family is rejected. |
+| `--task` | str | `detect` | detect/seg/pose/cls/obb, depending on family. For RDK bundles, omit this option to infer the task from `metadata.yaml`. |
+| `--family` | str | `null` | For single `.bin` or `.hbm` files, the CLI infers the family from the filename and falls back to `yolo11`. We recommend specifying `--family` for custom models. A value that conflicts with a recognized filename is rejected. RDK bundle directories use `metadata.yaml` for the task and decode mode independently of `--family`. |
 | `--model-size` | str | `null` | Family/task default from the published inventory; see model README. |
-| `--model-path` | str | `null` | Explicit compiled file; never automatically downloaded. |
+| `--direct-ltrb` | flag | `false` | YOLOv9c/e segmentation, published or custom. |
+| `--model-path` | str | `null` | Local compiled `.bin`/`.hbm` file or, on RDK X5, an Ultralytics `format="rdk"` export directory, its `metadata.yaml` or a `<model>.bin` beside that file. Explicit paths never trigger a download. |
 | `--asset-id` | str | `null` | Exact group:sample:filename reference; constrains manifest selection. |
 | `--input-shape` | HxW | `null` | Fallback input H×W only when runtime metadata is absent. |
 | `--test-img` | str | `samples/vision/ultralytics_yolo/test_data/bus.jpg` | Readable BGR image loaded by OpenCV. |
-| `--label-file` | str | `null` | Official defaults: COCO for detect/seg, a single `person` label for pose, ImageNet for cls, DOTA for obb. An explicit `--model-path` is a custom model: without this option the label-rendering paths show class IDs (pose drawing stays scores/keypoints — no class text); with it, the label count must equal the bound model's classes (json dict/list and line formats supported). |
+| `--label-file` | str | `null` | Official published default models use built-in default labels: COCO for detect/seg, a single `person` label for pose, ImageNet for cls, DOTA for obb. An explicit local single-file `.bin`/`.hbm` custom model without this option shows class IDs only (pose drawing stays scores/keypoints — no class text). An Ultralytics RDK bundle directory without this option reads `names` from `metadata.yaml` automatically; an explicit `--label-file` still takes precedence. When given, the label count must equal the bound model's classes (json dict/list and line formats supported). |
 | `--img-save-path` | str | `result.jpg` | Rendered detect/seg/pose/obb image, relative to caller cwd; cls does not write it. |
 | `--score-thres` | float | `0.25` | Detection confidence filter; not used by classification. |
 | `--nms-thres` | float | `null` | Resolve by target/task; X5 detection 0.70, S detection 0.45. S YOLOv10 detection is NMS-free. |
@@ -150,6 +164,75 @@ The Default column shows parser values. `null` means resolved later from platfor
 | `--download` | flag | `false` | Prepare selected published model and exit without inference. |
 
 Non-classification tasks default to letterbox. YOLO26 classification defaults to stretch on every target; other classification families use letterbox on X5 and stretch on S. Set `--reg`, `--strides`, `--mc`, geometry and class count to match the model output protocol. YOLO26 non-classification tasks reject DFL/keypoint/mask overrides differing from 16/17/32. YOLOv13 is published only on X5.
+
+<a id="v9-direct-seg"></a>
+### YOLOv9c/e instance segmentation with direct box distances
+
+Run from the sample root. With `--direct-ltrb`, the runtime verifies the published c/e model and downloads it if missing. Use `--model-path` for a compatible local export. The flag defaults to off, preserving the published DFL decoder. The direct contract fixes 640 × 640 letterbox, strides 8/16/32, 80 classes and 32 mask coefficients. Score defaults to 0.25 and NMS IoU to 0.70. Use `--dry-run` for a host path check.
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+<a id="rdk-bundle"></a>
+## Ultralytics format="rdk" bundles (RDK X5)
+
+`--model-path` also accepts an Ultralytics official `format="rdk"` or
+Ultralytics Platform export directory on RDK X5. Only `--platform x5` is
+supported. The supported tasks are
+`detect`, `seg`, `pose`, `obb`, and `cls` (`semantic`/`depth` are outside this
+sample). Both raw predictions with external NMS (top-level `end2end: false`
+in current metadata or legacy `args.nms: null`) and NMS-free end-to-end
+output (`end2end: true` or legacy `args.nms: false`, such as YOLO26) are
+supported.
+`cls` takes Top-K directly over the already-softmaxed probabilities without a
+second Softmax.
+
+Parsing `metadata.yaml`, for both host `--dry-run` validation and running the
+bundle on RDK X5, requires **PyYAML**. Running a bundle on the board needs
+`onnxruntime` (CPU) for `detect`/`seg`/`pose`/`obb` to execute `tail.onnx`;
+`cls` needs no `onnxruntime`.
+
+Pass the `<model>_rdk_model/` directory, its `metadata.yaml` or a `<model>.bin`
+beside that file to `--model-path`. Directory and metadata paths require exactly
+one `.bin` in the directory. An explicit `.bin` path selects that file and
+raises an error if it is missing.
+
+Omit `--task` to infer the task from `metadata.yaml` (`segment` maps to `seg`
+and `classify` to `cls`). An explicit task that disagrees with the metadata
+raises an error. A `.bin` copied out without a sibling `metadata.yaml` follows
+the native NHWC binding path, which is incompatible with Ultralytics RDK exports.
+
+Without `--label-file`, class names are read from `names` in `metadata.yaml`;
+an explicit `--label-file` still takes precedence and its class count is
+validated against the bundle. Bundle paths are mutually exclusive with
+`--direct-ltrb` and `--asset-id`; `--input-shape` and `--classes-num`, when
+given, must not conflict with `metadata.yaml`.
+
+```bash
+# Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# Or via run.sh (omit positional task so metadata.yaml infers --task)
+bash samples/vision/ultralytics_yolo/runtime/python/run.sh \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \
+  --test-img samples/vision/ultralytics_yolo/test_data/bus.jpg \
+  --img-save-path /tmp/yolo26n-rdk-bundle.jpg
+```
+
+For library use, `inspect_rdk_bundle` validates the local export without
+loading either runtime, and `RdkBundleModel` with `RdkBundleConfig` runs the
+same preprocess/infer/postprocess stages and returns the native task result.
 
 <a id="results"></a>
 ## Results
@@ -204,7 +287,7 @@ if bgr_image is None:
     raise FileNotFoundError("Cannot read test image")
 prepared = detector.preprocess(bgr_image)
 raw = detector.infer(prepared)
-result = detector.post_process(raw, transform=prepared.transform)
+result = detector.postprocess(raw, transform=prepared.transform)
 for staged, predicted in zip(result, detector.predict(bgr_image)):
     np.testing.assert_allclose(staged, predicted)
 ```
@@ -212,23 +295,22 @@ for staged, predicted in zip(result, detector.predict(bgr_image)):
 `YoloDetect` accepts an injected runner for alternate runtime
 loaders. The runner is responsible for model execution; geometry preparation,
 protocol binding, DFL decode, class-wise NMS, and coordinate restoration stay
-in the shared task implementation. `pre_process` / `forward` / `post_process`
-are aliases of the stage methods.
+in the shared task implementation.
 `YOLO26Detect` uses the shared image and runtime flow with direct LTRB decoding.
 
 <a id="stage-io"></a>
 ## Code flow
 
-`YoloDetect` and `YOLO26Detect` process inputs through `preprocess` → `infer` → `postprocess`. Retain the transform returned by each `preprocess` call and pass it to the corresponding `postprocess`; call one model instance serially. Detection, classification, segmentation, pose and OBB use these stage names, with `pre_process`, `forward` and `post_process` as aliases.
+`YoloDetect` and `YOLO26Detect` process inputs through `preprocess` → `infer` → `postprocess`. Retain the transform returned by each `preprocess` call and pass it to the corresponding `postprocess`; call one model instance serially. Detection, classification, segmentation, pose and OBB use these stage names.
 
-- `preprocess(img_or_path, image_format="BGR")` (alias `pre_process`) requires nonempty uint8 H×W×3 BGR, or a readable local image path. It returns `PreparedDetection.tensors` and a frozen `.transform` containing original/model/resized sizes, actual integer padding and per-axis scale. X5 tensors are packed NV12; S tensors are Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)`, using metadata-derived H/W.
-- `infer(prepared)` (alias `forward`) calls the runner once and returns role-keyed `RawOutputs`. The bound runner validates physical shape, dtype and finite values; it does not dequantize, activate, decode or change layout. Arrays keep the SDK dtype and borrow SDK buffers; the lifetime rules are in the shared stage rules below.
-- `postprocess(raw, transform=prepared.transform)` (alias `post_process`) performs sigmoid/DFL or LTRB decoding, applicable NMS and coordinate restoration. Detection and DFL segmentation/pose require already-floating outputs; integer outputs or SCALE metadata fail at load time. No manual dequantization occurs in postprocessing.
+- `preprocess(img_or_path, image_format="BGR")` requires nonempty uint8 H×W×3 BGR, or a readable local image path. It returns `PreparedDetection.tensors` and a frozen `.transform` containing original/model/resized sizes, actual integer padding and per-axis scale. X5 tensors are packed NV12; S tensors are Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)`, using metadata-derived H/W.
+- `infer(prepared)` calls the runner once and returns role-keyed `RawOutputs`. The bound runner validates physical shape, dtype and finite values; it does not dequantize, activate, decode or change layout. Arrays keep the SDK dtype and borrow SDK buffers; the lifetime rules are in the shared stage rules below.
+- `postprocess(raw, transform=prepared.transform)` performs sigmoid/DFL or LTRB decoding, applicable NMS and coordinate restoration. Detection and DFL segmentation/pose require already-floating outputs; integer outputs or SCALE metadata fail at load time. No manual dequantization occurs in postprocessing.
 - `predict(img_or_path)` composes those methods and returns owned result arrays. Plain semantic mappings from an injected runner must already hold floating values; use the bound raw carrier for physical floating tensors.
 
 Prepared results support `[model_name]` mapping
-access, and `infer`/`forward(prepared)` unwraps `.tensors`. Explicit
-`post_process(outputs, original_width, original_height)` reconstructs the same
+access, and `infer(prepared)` unwraps `.tensors`. Explicit
+`postprocess(outputs, original_width, original_height)` reconstructs the same
 geometry. With both dimensions and a transform supplied,
 they must agree. Per-image geometry is carried on the prepared object.
 DFL segmentation shares this
@@ -237,7 +319,7 @@ DFL pose, classification and YOLO26 OBB stages are documented below.
 
 ```text
 main.py
-  -> resolve_target / platform Manifest selection (cli.py for listing,
+  -> resolve_platform / manifest selection in spec.py (cli.py for listing,
      dry-run, download preparation and presentation)
   -> cli.prepare_runtime_model -> Model(config) -> model.predict(image)
   -> ModelRunner + ModelBinding (input/output contract, shared SDK session)
@@ -284,7 +366,7 @@ all of them:
   documented ranks and dtypes (`N=0`), and `masks=[]` where applicable.
 
 Detection-style task APIs also accept an explicit
-`(original_width, original_height)` pair in `post_process` instead of the
+`(original_width, original_height)` pair in `postprocess` instead of the
 transform.
 
 <a id="detection-io"></a>
@@ -358,8 +440,8 @@ The three methods have the same explicit `PreparedDetection`/`RawOutputs`
 transport as detection. `YoloSeg(config, runner=...)` also supports an injected
 runner. The factory reads actual input/output metadata and enforces target
 identity before loading the real SDK. Inference never downloads a model.
-`preprocess` (alias `pre_process`) accepts nonempty BGR uint8 H×W×3;
-`postprocess` (alias `post_process`) takes either
+`preprocess` accepts nonempty BGR uint8 H×W×3;
+`postprocess` takes either
 `prepared.transform` or the explicit `(original_width, original_height)` pair.
 Missing or conflicting geometry is an error.
 
@@ -372,22 +454,21 @@ input geometry is required. Roles are bound from shapes or an explicit
 ignored. Postprocessing normalizes NCHW prototypes without manual
 dequantization.
 
-The result is `(boxes, scores, ids, masks)`: owned float32 `(N,4)` xyxy boxes
-clipped to original-image `[0,width]`/`[0,height]`, float32 `(N,)` probabilities,
-int64 `(N,)` class IDs, and N bool **ROI masks**, not full-image masks. Each mask
-has shape `max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`.
-Empty results retain these array ranks/dtypes and return `masks=[]`. A degenerate
-ROI preserves each zero-sized axis; no artificial one-pixel extent is added. Keep each mask paired with its own box.
-The mask decode is the same as YOLO26's: combine
-coefficients/prototypes, apply sigmoid, bilinearly resize the probabilities to
-model size, crop by the model-space box, remove actual padding, resize to the
-original image, threshold at `>0.5`, then take the box ROI. Thresholding after
-interpolation keeps mask edges smooth; no morphological opening is applied.
-The C++ sample thresholds at model resolution before cropping its ROI; this
-decode removes the letterbox padding, resizes the probabilities to the
-original image and thresholds there. The returned masks are per-box ROIs.
-Geometry uses actual integer resize/padding, so the letterbox padding never
-enters the mask.
+- The result is `(boxes, scores, ids, masks)`: owned float32 `(N,4)` xyxy boxes
+  clipped to original-image `[0,width]`/`[0,height]`, float32 `(N,)` probabilities,
+  int64 `(N,)` class IDs, and N bool **ROI masks**, not full-image masks. Each mask
+  has shape `max(int(y2)-int(y1),0)` × `max(int(x2)-int(x1),0)`.
+- Empty results retain these array ranks/dtypes and return `masks=[]`. A degenerate
+  ROI preserves each zero-sized axis; no artificial one-pixel extent is added. Keep each mask paired with its own box.
+- The mask decode is the same as YOLO26's: combine
+  coefficients/prototypes, apply sigmoid, bilinearly resize the probabilities to
+  model size, crop by the model-space box, remove actual padding, resize to the
+  original image, threshold at `>0.5`, then take the box ROI. Thresholding after
+  interpolation keeps mask edges smooth; no morphological opening is applied.
+- The C++ sample thresholds at model resolution before cropping its ROI; this
+  decode removes the letterbox padding, resizes the probabilities to the
+  original image and thresholds there. The returned masks are per-box ROIs. Geometry uses actual integer resize/padding, so the letterbox padding never
+  enters the mask.
 
 <a id="pose-api"></a>
 ## DFL pose library interface
@@ -424,7 +505,7 @@ print(boxes.shape, keypoints_xy.shape, visibility.shape, visible.sum())
 
 `YoloPose(config, runner=...)` accepts an injected runner. Input handling and
 raw-buffer lifetime follow the shared stage rules; explicit
-`post_process(raw, original_width, original_height)` (alias of `postprocess`)
+`postprocess(raw, original_width, original_height)`
 is also accepted, and missing/conflicting geometry fails. The nine outputs are NHWC class logits
 `(1,H/s,W/s,1)`, DFL boxes `(1,H/s,W/s,64)` and keypoints `(1,H/s,W/s,51)`
 (17 x/y/logit triplets) at strides 8/16/32. Square inputs, 16 DFL bins and
@@ -476,8 +557,8 @@ assert ranked == classifier.predict(image)
 print(ranked)
 ```
 
-`preprocess` (alias `pre_process`) returns the nested NV12 input dictionary,
-with no geometry carrier needed for classification. `infer` (alias `forward`)
+`preprocess` returns the nested NV12 input dictionary,
+with no geometry carrier needed for classification. `infer`
 calls the shared runner once and returns
 `raw["logits"]` as the unchanged physical floating array, borrowing SDK storage.
 Exactly one output is required: one 1000-class vector with optional
@@ -486,7 +567,7 @@ outputs require a leading batch size of one. Extra outputs, spatial
 maps, batches, missing shape/dtype metadata, integer outputs and SCALE descriptors
 are rejected.
 
-`postprocess` (alias `post_process`) applies one SciPy Softmax and a descending
+`postprocess` applies one SciPy Softmax and a descending
 NumPy sort, then returns independent Python `(int class_id, float probability)`
 pairs. Exact ties keep the NumPy sort order. Top-K must be a positive integer
 (not a boolean); values above the class count return all classes, and zero,
@@ -705,12 +786,11 @@ for record in records:
 ```
 
 The class reuses the detection class's shared image transport and raw runner
-call (`preprocess`/`infer`, also reachable through the `pre_process`/`forward`
-aliases) and adds its own rotated decode: `preprocess` returns input tensors
+call (`preprocess`/`infer`) and adds its own rotated decode: `preprocess` returns input tensors
 plus this image's actual integer resize and
 padding. `infer` uses the common runner and returns borrowed raw SDK buffers;
 finish postprocessing before the next inference or copy the buffers. It performs
-no decoding or dequantization. `postprocess` (alias `post_process`) produces an
+no decoding or dequantization. `postprocess` produces an
 owned list of records:
 `rrect=(cx,cy,width,height,angle_radians)`, floating `score`, integer `id`.
 An empty detection set is `[]`.

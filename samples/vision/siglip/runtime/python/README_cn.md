@@ -14,13 +14,14 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、模型预览与结果输出
+├── spec.py  # 从发布清单选择模型和目标板卡
 ├── embedding.py  # 模型初始化与推理阶段
 ├── main.py  # 命令行入口：构造模型并调用 predict
 └── run.sh  # 运行示例
 ```
 
-从 [main.py](main.py) 开始：入口构造 `SigLIPEmbedder` 并调用 `predict`。[embedding.py](embedding.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
+从 [main.py](main.py) 开始：入口构造 `SigLIPEmbedder` 并调用 `predict`。[embedding.py](embedding.py) 实现模型初始化及推理阶段；[spec.py](spec.py) 根据发布清单选择模型，[cli.py](cli.py) 负责参数和结果输出。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
 
 <a id="environment"></a>
 ## 环境
@@ -75,7 +76,9 @@ python3 samples/vision/siglip/runtime/python/main.py \
 <a id="results"></a>
 ## 结果
 
-CLI 打印 JSON 字段 `submodel`、`shape`、`dtype`、`mean`、`std`、`min`、`max`、`l2_norm`，它们是所选原始特征张量的统计。传入 `--output-file` 时，完整独立持有的 NumPy 数组写到给定路径。输出数据类型、形状来自绑定元数据：`pooler_output` 允许 `(1,D)` 或 `(1,1,D)`；`last_hidden_state` 为 `(1,N,D)`。不执行反量化、softmax、归一化、squeeze 或激活。
+CLI 打印 JSON 字段 `submodel`、`shape`、`dtype`、`mean`、`std`、`min`、`max`、`l2_norm`，它们是所选原始特征张量的统计。传入 `--output-file` 时，完整独立持有的 NumPy 数组写到给定路径。
+
+输出数据类型、形状来自绑定元数据。`pooler_output` 允许 `(1,D)` 或 `(1,1,D)`；`last_hidden_state` 为 `(1,N,D)`。不执行反量化、softmax、归一化、squeeze 或激活。
 
 固定尺寸和特征维度来自 `VARIANTS`：
 
@@ -100,7 +103,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from samples.vision.siglip.runtime.python.cli import resolve_selection
+from samples.vision.siglip.runtime.python.spec import resolve_selection
 from samples.vision.siglip.runtime.python.embedding import SigLIPEmbedder
 
 repo = Path.cwd()
@@ -136,7 +139,7 @@ print({"shape": composed_result.shape, "dtype": str(composed_result.dtype)})
 - `postprocess`：原始输出 → 元数据绑定 shape/dtype 的独立持有的 ndarray；错误 shape/dtype 和 NaN/Inf 会报错。本视觉特征任务不消费几何上下文。
 - `predict(image)` 严格串联 preprocess → infer → postprocess；不下载、保存、激活、归一化或评估结果。
 
-CLI 入口保持同一拆分：[cli.py](cli.py) 承载参数声明、model-free 的 `--list-models`/`--dry-run` 模式、图像读取、摘要与可选 NumPy 保存，`main.py` 负责解析、解析模型、构造 `SigLIPEmbedder` 并调用 `predict`。
+CLI 入口保持同一拆分：[cli.py](cli.py) 承载参数声明、model-free 的 `--list-models`/`--dry-run` 模式、图像读取、摘要与可选 NumPy 保存，`main.py` 负责解析参数、选择模型、构造 `SigLIPEmbedder` 并调用 `predict`。
 
 <a id="troubleshooting"></a>
 ## 故障排查

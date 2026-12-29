@@ -14,15 +14,14 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、模型预览与结果输出
+├── spec.py  # 从发布清单选择模型和目标板卡
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 运行示例
 └── unet.py  # 模型初始化与推理阶段
 ```
 
-`main.py` 构造模型并调用 `predict`；`cli.py` 负责参数、模型选择及图片/报告保存；任务文件包含模型阶段，通用图片读取调用 `utils.py_utils.image.read_bgr_image`。
-
-从 [main.py](main.py) 开始：入口构造 `UNetSegmenter` 并调用 `predict`。[unet.py](unet.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
+从 [main.py](main.py) 开始：入口构造 `UNetSegmenter` 并调用 `predict`。[unet.py](unet.py) 实现模型初始化及推理阶段；[spec.py](spec.py) 根据发布清单选择模型，[cli.py](cli.py) 负责参数和结果输出。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
 
 <a id="environment"></a>
 ## 环境
@@ -79,7 +78,7 @@ python3 samples/vision/unet/runtime/python/main.py --dry-run --target x5 --varia
 ```python
 # cwd: repository root; on X5 after explicit model preparation
 import cv2
-from samples.vision.unet.runtime.python.cli import resolve_selection, SAMPLE_DIR
+from samples.vision.unet.runtime.python.spec import resolve_selection, SAMPLE_DIR
 from samples.vision.unet.runtime.python.unet import UNetSegmenter
 
 image = cv2.imread(str(SAMPLE_DIR / "test_data/2007_000033.jpg"))
@@ -94,11 +93,13 @@ print(mask.shape, mask.dtype)  # (512, 512), uint8
 模型类初始化 Runtime，并实现预处理、推理、后处理和 `predict`。并发处理时为每个工作线程创建独立模型实例。
 
 <a id="stage-io"></a>
-## 阶段 I/O / Stage IO
+## 阶段 I/O
 
 前处理接受非空 BGR uint8 HWC，INTER_LINEAR 直接缩放至 512×512，再转换为连续 packed NV12 uint8 `(1,768,512,1)`。元数据可表达逻辑 NCHW `(1,3,512,512)`、NHWC `(1,512,512,3)` 或物理 packed 形状，数据类型必须 NV12。每次返回独立冻结上下文，记录原始尺寸。
 
-infer 仅返回经推理执行器校验的原始 logits，不做反量化或 argmax。postprocess 接受 `(1,21,512,512)` 或 `(1,512,512,21)`；整数需有效 SCALE 参数，float32 不重复反量化，即使带遗留 descriptor。随后按类别 argmax，平局取最小 ID。输出为模型分辨率，因此后处理无需上下文；没有 softmax、自动拉回原图或文件 IO。`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
+`infer` 仅返回推理执行器校验过的原始 logits。`postprocess` 接受 `(1,21,512,512)` 或 `(1,512,512,21)`。整数输出需要有效的 SCALE 参数。即使描述符中保留了量化信息，float32 输出也不再反量化。
+
+`postprocess` 沿类别轴执行 argmax，平局时取最小类别 ID。输出掩码保留模型分辨率，无需几何上下文。此阶段不做 softmax、原图尺寸还原或文件读写。
 
 <a id="troubleshooting"></a>
 ## 排查

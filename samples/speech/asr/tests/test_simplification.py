@@ -81,7 +81,25 @@ class SimplifiedLayoutTests(unittest.TestCase):
         )
         # float32 rounding must not turn 2**24 and 2**24+1 into a tie.
         self.assertEqual(task.postprocess(raw), "a")
-        self.assertEqual(task.post_process(raw), "a")
+
+    def test_models_and_vocabulary_do_not_depend_on_cli(self):
+        script = """
+import sys
+from samples.speech.asr.runtime.python import spec
+
+selection = spec.resolve_selection("s600")
+tokens = spec.load_vocabulary(spec.SAMPLE_DIR / "test_data/vocab.json")
+assert len(tokens) == 3503
+assert "numpy" not in sys.modules
+from samples.speech.asr.runtime.python import asr, public
+
+assert "samples.speech.asr.runtime.python.cli" not in sys.modules
+from samples.speech.asr.runtime.python import cli
+
+assert cli.resolve_selection("s600") == selection
+assert cli.load_vocabulary is spec.load_vocabulary
+"""
+        subprocess.run([sys.executable, "-c", script], cwd=REPO_ROOT, check=True)
 
     def test_host_modes_stay_lazy(self):
         result = subprocess.run(

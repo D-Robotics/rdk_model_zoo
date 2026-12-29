@@ -24,11 +24,12 @@
 #include <string>
 #include <vector>
 
-#include "gemma4_text_engine.hpp"
 #include "gemma4_tokenizer.hpp"
-#include "gemma4_vision_engine.hpp"
 
 namespace gemma4 {
+
+class TextEngine;
+class VisionEngine;
 
 /** @brief Sink for one complete status/debug line (no trailing newline). */
 using ChatEventSink = std::function<void(const std::string&)>;
@@ -100,7 +101,7 @@ class Gemma4 {
    */
   Gemma4(const ChatPaths& paths, const ChatSettings& settings,
          ChatEventSink status = nullptr, ChatEventSink debug = nullptr);
-  ~Gemma4() = default;
+  ~Gemma4();
 
   Gemma4(const Gemma4&) = delete;
   Gemma4& operator=(const Gemma4&) = delete;

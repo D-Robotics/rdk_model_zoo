@@ -3,7 +3,7 @@
 # MobileNetV3 模型转换
 
 本流程从固定版本的 timm 检查点重建已发布的 MobileNetV3 部署模型：导出 FP32
-ONNX、INT8 训练后量化（PTQ），并为每个 RDK 目标编译。它在带 Docker 的 x86
+ONNX，进行训练后量化（PTQ，INT16 激活、INT8 权重），并为各 S 系列目标编译。它在带 Docker 的 x86
 Linux 主机上执行，不是板卡操作。导出、校准和配置步骤使用公共
 [主机流程](../../../../utils/tools/classification/README_cn.md)；每次编译在对应的
 OpenExplorer（OE）工具链容器中运行。
@@ -33,9 +33,11 @@ OpenExplorer（OE）工具链容器中运行。
 | small | 0.875 | 256（`int(224 / 0.875)`） | 224x224 中心裁剪 |
 
 缩放为抗锯齿双三次（Pillow）。像素为 RGB；ONNX 输入 `data` 是按下方 ImageNet 均值和标准差归一化的 float32 `[1,3,224,224]`，输出 `logits` 为 `[1,1000]`。
+
 部署模型把归一化编译进去（`mean_value` = 均值 x 255，`scale_value` =
-1 / (255 x 标准差)），因此 runtime 送入由 224x224 裁剪图转换的 NV12。NV12
-转换使用 OpenCV 的有限范围 BT.601 变换，所以两种配置都设置
+1 / (255 x 标准差)），因此 runtime 送入由 224x224 裁剪图转换的 NV12。
+
+NV12 转换使用 OpenCV 的有限范围 BT.601 变换，所以 `ptq_s.yaml` 设置
 `input_space_and_range: bt601_video`。
 
 `checkpoints.json` 记录均值 `0.485 0.456 0.406`、标准差 `0.229 0.224 0.225`。本目录 PTQ YAML 将其编译进模型：`norm_type: data_mean_and_scale`，`mean_value: 123.675 116.28 103.53`，`scale_value: 0.0171247538317 0.0175070028011 0.0174291938998`，`input_type_rt: nv12`，`calibration_type: default`。
@@ -66,7 +68,7 @@ conversion/
 | s100p | nash-m | 与 s100 相同的镜像 | 同 s100 | `ptq_s.yaml` |
 | s600 | nash-p | 与 s100 相同的镜像 | 同 s100 | `ptq_s.yaml` |
 
-没有 X5 构建（见[编译](#compile)）。
+S 系列模型的量化精度设置见[编译](#compile)。
 
 文档：[RDK S 工具链概览](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview)、
 [D-Robotics 工具链下载](https://toolchain.d-robotics.cc/)。
@@ -151,7 +153,9 @@ docker run --rm --user "$(id -u):$(id -g)" --gpus all --shm-size 15g \
 
 `ptq_s.yaml` 设置 `quant_config.model_config.all_node_type: int16`：所有激活为
 INT16，权重仍为 INT8。INT8 激活下 S 构建损失 17.7%（Large）与 99.7%（Small）的
-FP32 Top-1；INT16 激活下为 0.3% 与 1.9-2.2%。没有 X5 构建：即使把所有节点设为
+FP32 Top-1；INT16 激活下为 0.3% 与 1.9-2.2%。
+
+即使把所有节点设为
 INT16，X5 工具链仍把 MobileNetV3 的 stride 2 depthwise 卷积与 SE 池化保留为 INT8，
 它的各种配置（INT8 加 KL、max 或逐通道校准、bias correction、节点级或全 INT16）
 都无法把 Top-1 损失控制在 5% 以内。
@@ -171,8 +175,7 @@ INT16，X5 工具链仍把 MobileNetV3 的 stride 2 depthwise 卷积与 SE 池�
 2. 用新制品执行 sample 快速开始做冒烟测试：退出码 0 并打印 Top-5 列表
    （见[预期结果](../README_cn.md#expected-results)）。
 3. 用[评测器](../evaluator/README_cn.md)测量全量精度，并与同一检查点的 FP32
-   ONNX 基线比较；已发布结果见
-   [sample README](../README_cn.md#performance)。
+   ONNX 基线比较。详见[参考结果](../evaluator/README_cn.md#reference-results)。
 
 <a id="artifacts"></a>
 ## 产物

@@ -87,7 +87,7 @@ class DepthTests(unittest.TestCase):
     def test_small_is_explicit_manifest_backed_and_uses_official_normalization(self):
         legacy = resolve_selection("s100").asset
         small = replace(legacy, filename=SMALL_ASSET_ID.split(":", 2)[2], sha256="a" * 64)
-        with patch("samples.vision.depth_anything_v2.runtime.python.cli.list_assets",
+        with patch("samples.vision.depth_anything_v2.runtime.python.spec.list_assets",
                    return_value=(legacy, small)):
             self.assertEqual(resolve_selection().asset.reference, ASSET_ID)
             selected = resolve_selection("s100", variant="small-518x686-o1")
@@ -110,7 +110,7 @@ class DepthTests(unittest.TestCase):
 
     def test_small_cannot_resolve_without_its_manifest_entry(self):
         legacy = resolve_selection("s100").asset
-        with patch("samples.vision.depth_anything_v2.runtime.python.cli.list_assets",
+        with patch("samples.vision.depth_anything_v2.runtime.python.spec.list_assets",
                    return_value=(legacy,)):
             with self.assertRaisesRegex(ValueError, "not published"):
                 resolve_selection(variant="small-518x686-o1")
@@ -141,7 +141,7 @@ class DepthTests(unittest.TestCase):
             .transpose(2, 0, 1)[None]
             .astype(np.float32)
         )
-        result = task().pre_process(image)
+        result = task().preprocess(image)
         np.testing.assert_array_equal(result.tensors["image"], expected)
         self.assertEqual(
             (result.context.original_h, result.context.original_w), (13, 17)
@@ -150,15 +150,15 @@ class DepthTests(unittest.TestCase):
     def test_letterbox_preserves_source_input_and_crops_output(self):
         image = np.full((259, 686, 3), 17, np.uint8)
         t = task(mode=1)
-        p = t.pre_process(image)
+        p = t.preprocess(image)
         self.assertEqual((p.context.top, p.context.bottom), (129, 130))
         np.testing.assert_array_equal(p.tensors["image"], 0)
         raw = np.zeros((1, 518, 686), np.float32)
         raw[:, 129:388] = 2
-        result = t.post_process(raw, p.context)
+        result = t.postprocess(raw, p.context)
         np.testing.assert_array_equal(result.depth_native, 2)
 
-    def test_raw_forward_owned_runner_and_no_activation(self):
+    def test_raw_infer_owned_runner_and_no_activation(self):
         raw = np.full((1, 518, 686), -3, np.float32)
         m = metadata()
         runtime = SimpleNamespace(
@@ -168,39 +168,39 @@ class DepthTests(unittest.TestCase):
         runner = create_runner(resolve_selection("s100"), runtime=runtime)
         b = runner.load()
         t = DepthEstimator(runner.selection, runner=runner)
-        p = t.pre_process(np.zeros((2, 3, 3), np.uint8))
-        result = t.forward(p.tensors)
+        p = t.preprocess(np.zeros((2, 3, 3), np.uint8))
+        result = t.infer(p.tensors)
         np.testing.assert_array_equal(result, raw)
         self.assertFalse(np.shares_memory(result, raw))
 
     def test_context_is_per_call_and_validated(self):
         t = task()
-        a = t.pre_process(np.zeros((2, 3, 3), np.uint8))
-        t.pre_process(np.zeros((7, 9, 3), np.uint8))
+        a = t.preprocess(np.zeros((2, 3, 3), np.uint8))
+        t.preprocess(np.zeros((7, 9, 3), np.uint8))
         raw = np.ones((1, 518, 686), np.float32)
-        self.assertEqual(t.post_process(raw, a.context).depth_native.shape, (2, 3))
+        self.assertEqual(t.postprocess(raw, a.context).depth_native.shape, (2, 3))
         with self.assertRaises(ValueError):
-            t.post_process(raw, replace(a.context, top=1))
+            t.postprocess(raw, replace(a.context, top=1))
 
     def test_invalid_inputs_and_outputs_fail(self):
         t = task()
-        ctx = t.pre_process(np.zeros((2, 3, 3), np.uint8)).context
+        ctx = t.preprocess(np.zeros((2, 3, 3), np.uint8)).context
         for image in (
             np.zeros((0, 3, 3), np.uint8),
             np.zeros((2, 3), np.uint8),
             np.zeros((2, 3, 3), np.float32),
         ):
             with self.assertRaises(ValueError):
-                t.pre_process(image)
+                t.preprocess(image)
         for raw in (
             np.zeros((518, 686), np.float32),
             np.zeros((1, 518, 686), np.int16),
             np.full((1, 518, 686), np.nan, np.float32),
         ):
             with self.assertRaises(ValueError):
-                t.post_process(raw, ctx)
+                t.postprocess(raw, ctx)
         with self.assertRaises(ValueError):
-            task(mode=1).pre_process(np.zeros((1, 100000, 3), np.uint8))
+            task(mode=1).preprocess(np.zeros((1, 100000, 3), np.uint8))
 
     def test_nonuniform_half_pixel_restoration(self):
         # An affine plane has a closed-form bilinear result at half-pixel
@@ -208,8 +208,8 @@ class DepthTests(unittest.TestCase):
         yy, xx = np.mgrid[:518, :686]
         raw = (yy * 2 + xx * 3).astype(np.float32)[None]
         t = task()
-        ctx = t.pre_process(np.zeros((17, 23, 3), np.uint8)).context
-        actual = t.post_process(raw, ctx).depth_native
+        ctx = t.preprocess(np.zeros((17, 23, 3), np.uint8)).context
+        actual = t.postprocess(raw, ctx).depth_native
         y = np.clip((np.arange(17) + 0.5) * 518 / 17 - 0.5, 0, 517)
         x = np.clip((np.arange(23) + 0.5) * 686 / 23 - 0.5, 0, 685)
         expected = 2 * y[:, None] + 3 * x[None, :]
@@ -243,9 +243,6 @@ class DepthTests(unittest.TestCase):
                 "set_scheduling_params",
                 "postprocess",
                 "predict",
-                "pre_process",
-                "forward",
-                "post_process",
             },
         )
 
@@ -261,21 +258,12 @@ class DepthTests(unittest.TestCase):
 class ReadableInterfaceTests(unittest.TestCase):
     """The canonical preprocess/infer/postprocess names drive predict."""
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_only_canonical_stages_are_public(self):
         t = task(np.zeros((1, 518, 686), np.float32))
-        image = np.zeros((13, 17, 3), np.uint8)
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(t, name, None)), name)
-        pn = t.preprocess(image)
-        po = t.pre_process(image)
-        self.assertEqual(vars(pn.context), vars(po.context))
-        np.testing.assert_array_equal(pn.tensors["image"], po.tensors["image"])
-        np.testing.assert_array_equal(t.infer(pn.tensors), t.forward(po.tensors))
-        raw = np.zeros((1, 518, 686), np.float32)
-        np.testing.assert_array_equal(
-            t.postprocess(raw, pn.context).depth_native,
-            t.post_process(raw, po.context).depth_native,
-        )
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(t, name), name)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         raw = np.zeros((1, 518, 686), np.float32)
@@ -296,21 +284,13 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(stub.calls, 1)
         self.assertEqual(result.depth_native.shape, (13, 17))
 
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        t = task(np.zeros((1, 518, 686), np.float32))
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(t, canonical)
+    def test_cli_and_model_share_the_same_selection_type(self):
+        from samples.vision.depth_anything_v2.runtime.python import cli, spec
+        from samples.vision.depth_anything_v2.runtime.python import depth_anything_v2 as model
 
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(t, canonical, spy)
-        image = np.zeros((13, 17, 3), np.uint8)
-        prepared = t.pre_process(image)
-        t.post_process(t.forward(prepared.tensors), prepared.context)
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(model.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
 
     def test_predict_equals_canonical_manual_composition_across_geometries(self):
         t = task(np.zeros((1, 518, 686), np.float32), mode=1)

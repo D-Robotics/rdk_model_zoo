@@ -8,7 +8,7 @@
 
   <p align="center">
     <a href="https://d-robotics.github.io/rdk_model_zoo/"><img src="https://img.shields.io/badge/在线模型目录-浏览全部模型-F05023?style=flat-square" alt="在线模型目录"></a>
-    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.0.1-1F2937?style=flat-square" alt="Release v2.0.1"></a>
+    <a href="https://github.com/D-Robotics/rdk_model_zoo/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-1F2937?style=flat-square" alt="Release v2.1.0"></a>
     <a href="https://github.com/D-Robotics/rdk_model_zoo/stargazers"><img src="https://img.shields.io/github/stars/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="GitHub Stars"></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/D-Robotics/rdk_model_zoo?style=flat-square&color=1F2937" alt="Apache-2.0 License"></a>
   </p>
@@ -85,6 +85,7 @@ python3 main.py \
 
 - **一套目录适配全系板卡**：RDK X5 与 S 系列共用同一份 `samples/` 目录，通过 `--target` 或 `--platform` 参数切换目标硬件。
 - **支持部署自己的训练模型**：每个示例均附带 ONNX 导出、OpenExplorer 量化编译（`.bin` / `.hbm`）与校准说明。
+- **RDK X5 支持 Ultralytics 一键导出**：除多板卡原生转换链路外，RDK X5 还支持 Ultralytics 官方 [`format="rdk"` 本地一键导出与 Ultralytics Platform 云端导出](./samples/vision/ultralytics_yolo/conversion/README_cn.md#ultralytics-rdk-export)，并可由 [Python Runtime 直接加载运行](./samples/vision/ultralytics_yolo/runtime/python/README_cn.md#rdk-bundle)。
 - **兼顾易读性与高性能**：Python 入口遵循清晰的 `preprocess -> infer -> postprocess` 结构；需要极限吞吐与低时延时可直接使用原生 C++ 入口。
 
 ---
@@ -110,11 +111,13 @@ python3 main.py \
 
 | 领域 | 数量 | 代表模型 | 索引入口 |
 | :--- | :---: | :--- | :--- |
-| **计算机视觉** | 49 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
-| **大语言模型** | 4 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B | [`samples/llm/`](./samples/llm) |
+| **计算机视觉** | 56 个 | Ultralytics YOLO、MobileSAM、Depth Anything V2、PaddleOCR、CLIP 等 | [`samples/README_cn.md`](./samples/README_cn.md) |
+| **大语言模型** | 5 个 | OELLM S600 套件（32 配置）、Gemma4（E2B / E4B）、MiniCPM5-2B、Qwen3.5-0.8B（X5） | [`samples/llm/`](./samples/llm) |
 | **语音处理** | 3 个 | ASR（Wav2Vec2 / XLSR53）、Paraformer、关键词检测（KWS） | [`samples/speech/`](./samples/speech) |
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 | **机器人运控** | 1 个 | HIMLoco 足式机器人运动控制策略（Unitree Go2） | [`samples/robotics/himloco`](./samples/robotics/himloco) |
+
+闭集实例分割扩展支持 [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README_cn.md#segment-support) 与 [YOLOv9 c/e 直接输出 LTRB](./samples/vision/ultralytics_yolo/README_cn.md#v9-direct-seg)（均已提供预编译下载与本地转换流程）。
 
 <details>
 <summary><b>展开完整模型列表（按类别与支持平台）</b></summary>
@@ -147,6 +150,7 @@ python3 main.py \
 | 图像分类 | VargConvNet | X5 | [`samples/vision/vargconvnet`](./samples/vision/vargconvnet) |
 | 图像分类 | ViT | S100 | [`samples/vision/vit`](./samples/vision/vit) |
 | 行人重识别 | OSNet x1.0 | X5/S100/S100P/S600 | [`samples/vision/osnet`](./samples/vision/osnet) |
+| 行人重识别 | YOLO26 ReID | X5/S100/S100P/S600 | [`samples/vision/yolo26_reid`](./samples/vision/yolo26_reid) |
 | 多目标跟踪 | ByteTrack | X5/S100/S100P/S600 | [`samples/vision/bytetrack`](./samples/vision/bytetrack) |
 | 多目标跟踪 | HobotMot（IOU 2.0） | X5/S100/S100P/S600 | [`samples/vision/hobot_mot`](./samples/vision/hobot_mot) |
 | 目标检测 / 行人跟踪 | Faster R-CNN MobileNetV3-Large | X5/S100/S100P/S600 | [`samples/vision/fasterrcnn`](./samples/vision/fasterrcnn) |
@@ -154,6 +158,11 @@ python3 main.py \
 | 提示式图像分割 | MobileSAM | X5/S100/S100P/S600 | [`samples/vision/mobile_sam`](./samples/vision/mobile_sam) |
 | 单目深度估计 | Depth Anything V2 | S100 | [`samples/vision/depth_anything_v2`](./samples/vision/depth_anything_v2) |
 | 单目深度估计 | YOLO26 Depth | X5/S100/S100P/S600 | [`samples/vision/yolo26_depth`](./samples/vision/yolo26_depth) |
+| 双目深度估计 | DStereo | X5/S100/S600 | [`samples/vision/dstereo`](./samples/vision/dstereo) |
+| 手部关键点 | MediaPipe Hands | X5/S100/S100P/S600 | [`samples/vision/hand_landmark`](./samples/vision/hand_landmark) |
+| 语义分割 | YOLO26 SemSeg | X5/S100/S100P/S600 | [`samples/vision/yolo26_semseg`](./samples/vision/yolo26_semseg) |
+| 自顶向下姿态估计 | RTMPose（X5 编译，S 系列下载） | X5/S100/S100P/S600 | [`samples/vision/rtmpose`](./samples/vision/rtmpose) |
+| 局部特征提取与匹配 | XFeat | X5/S100/S100P/S600 | [`samples/vision/xfeat`](./samples/vision/xfeat) |
 | 语义分割 | PP-LiteSeg | X5 | [`samples/vision/pp_liteseg`](./samples/vision/pp_liteseg) |
 | 语义分割 | UNet ResNet 系列 | X5 | [`samples/vision/unet`](./samples/vision/unet) |
 | 语义分割 | UNetMobileNet | S100/S600 | [`samples/vision/unetmobilenet`](./samples/vision/unetmobilenet) |
@@ -161,8 +170,9 @@ python3 main.py \
 | 目标检测 | FCOS | X5 | [`samples/vision/fcos`](./samples/vision/fcos) |
 | 目标检测 | YOLOv5 | X5/S100/S600 | [`samples/vision/yolov5`](./samples/vision/yolov5) |
 | 视觉多任务 | Ultralytics YOLO（`YOLOv5u–YOLO26`） | X5/S100/S100P/S600 | [`samples/vision/ultralytics_yolo`](./samples/vision/ultralytics_yolo) |
-| 免提示实例分割 | YOLOE | X5/S100/S100P | [`samples/vision/yoloe`](./samples/vision/yoloe) |
+| 免提示实例分割 | YOLOE | X5/S100/S100P/S600 | [`samples/vision/yoloe`](./samples/vision/yoloe) |
 | 开放词表目标检测 | YOLOWorld | X5 | [`samples/vision/yoloworld`](./samples/vision/yoloworld) |
+| 开放词汇伪装目标检测 | SDDF | X5 | [`samples/vision/sddf`](./samples/vision/sddf) |
 | 点云分割 | PointNet | S100 | [`samples/vision/pointnet`](./samples/vision/pointnet) |
 | 图像抠图 | MODNet | X5 | [`samples/vision/modnet`](./samples/vision/modnet) |
 | OCR 检测与识别 | PaddleOCR | X5/S100/S600 | [`samples/vision/paddle_ocr`](./samples/vision/paddle_ocr) |
@@ -180,6 +190,9 @@ python3 main.py \
 | 文本生成 | Gemma4 E2B/E4B（SDK 2.0） | S600 | [`samples/llm/gemma4`](./samples/llm/gemma4) |
 | 视觉-语言模型 | Gemma4-E2B（原生 C++） | S100/S100P/S600 | [`samples/llm/gemma4-e2b`](./samples/llm/gemma4-e2b) |
 | 文本生成 | MiniCPM5-2B（原生 C++） | S100/S100P/S600 | [`samples/llm/minicpm5-2b`](./samples/llm/minicpm5-2b) |
+| 视觉-语言模型 | Qwen3.5-0.8B（llama.cpp + BPU 视觉编码器） | X5 | [`samples/llm/qwen3_5-0_8b`](./samples/llm/qwen3_5-0_8b) |
+| 具身 VLA | ACT（上游 LeRobot 子模块） | S100/S600 | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
+| 具身 VLA | Pi0（上游 LeRobot 子模块） | S600 | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 
 部分 Sample 为归档或参考实现，或需要本地检测模型、C++ 运行时或自行提供模型文件；具体要求见各 Sample 的支持表。
 
@@ -197,6 +210,7 @@ rdk_model_zoo/
 │   │   ├── gemma4/              # Gemma4 E2B / E4B 文本生成（OELLM SDK 2.0.0）
 │   │   ├── gemma4-e2b/          # Gemma4-E2B 视觉语言对话与 HTTP 服务（原生 C++）
 │   │   ├── minicpm5-2b/         # MiniCPM5-2B 文本生成（原生 C++）
+│   │   ├── qwen3_5-0_8b/        # Qwen3.5-0.8B 视觉语言模型，X5（llama.cpp CPU 文本 + BPU 视觉编码）
 │   │   └── oellm/               # 官方 OELLM SDK 2.0.0 S600 模型套件
 │   ├── robotics/
 │   │   └── himloco/             # Unitree Go2 足式机器人运动控制策略
@@ -205,7 +219,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # 关键词检测
 │   │   └── paraformer/          # Paraformer 语音识别
 │   ├── vla/                     # 上游 VLA 集成（ACT / Pi0，固定 Git 子模块）
-│   └── vision/                  # 49 个计算机视觉与多模态示例
+│   └── vision/                  # 56 个计算机视觉与多模态示例
 │       ├── 3dresnet/            # 视频动作分类
 │       ├── bytetrack/           # 多目标跟踪
 │       ├── clip/                # 图文多模态匹配
@@ -213,6 +227,7 @@ rdk_model_zoo/
 │       ├── depth_anything_v2/   # 单目深度估计
 │       ├── diffusiondrive/      # 端到端规划驾驶
 │       ├── dinov2/              # 视觉特征编码
+│       ├── dstereo/             # 双目深度估计
 │       ├── edgenext/            # 图像分类
 │       ├── efficient_sam/       # 提示式图像分割
 │       ├── efficientformer/     # 图像分类
@@ -224,6 +239,7 @@ rdk_model_zoo/
 │       ├── fastvit/             # 图像分类
 │       ├── fcos/                # 目标检测
 │       ├── googlenet/           # 图像分类
+│       ├── hand_landmark/       # 手掌检测与 21 点手部关键点
 │       ├── hgnetv2/             # 图像分类
 │       ├── hobot_mot/           # 多目标跟踪（CPU IOU 2.0）
 │       ├── lanenet/             # 车道线检测
@@ -242,15 +258,20 @@ rdk_model_zoo/
 │       ├── repvit/              # 图像分类
 │       ├── resnet/              # 图像分类
 │       ├── resnext/             # 图像分类
+│       ├── rtmpose/             # 自顶向下姿态估计
+│       ├── sddf/                # 开放词汇伪装目标检测
 │       ├── siglip/              # 视觉-语言编码
 │       ├── ultralytics_yolo/    # 检测 / 分割 / 姿态 / 分类 / 旋转框（YOLOv5u–YOLO26）
 │       ├── unet/                # 语义分割
 │       ├── unetmobilenet/       # 语义分割
 │       ├── vargconvnet/         # 图像分类
 │       ├── vit/                 # 图像分类
+│       ├── xfeat/               # 局部特征提取与匹配
 │       ├── yolo26_depth/        # 单目深度估计
+│       ├── yolo26_reid/         # 行人重识别
+│       ├── yolo26_semseg/       # 语义分割
 │       ├── yoloe/               # 免提示实例分割
-│       ├── yolov5/              # 目标检测
+│       ├── yolov5/              # 目标检测与 v7.0 实例分割
 │       └── yoloworld/           # 开放词表目标检测
 ├── datasets/                    # 示例数据集与下载脚本
 ├── docs/                        # 工程规范、架构说明、版本制品清单与用户指南
@@ -268,7 +289,7 @@ rdk_model_zoo/
 | 分类 | 文档与入口 |
 | :--- | :--- |
 | **用户手册** | [RDK X 系列用户手册](https://developer.d-robotics.cc/rdk_x_doc/RDK) · [RDK S 系列用户手册](https://developer.d-robotics.cc/rdk_s_doc/RDK) · [Model Zoo 用户手册](https://developer.d-robotics.cc/model_zoo_doc/model_zoo_intro) |
-| **算法工具链** | [X5 OE 手册](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S 系列 OE 手册](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_doc/index.html) |
+| **算法工具链** | [X5 OE 手册](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S 系列 OE 手册](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_doc/index.html) · [Ultralytics RDK 官方导出（X5）](https://docs.ultralytics.com/integrations/rdk/) |
 | **模型索引** | [在线模型目录](https://d-robotics.github.io/rdk_model_zoo/) · [按任务选择示例](./samples/README_cn.md) · [VLA 总览](./samples/vla/README_cn.md) |
 | **开发规范** | [仓库规范指南](./docs/Model_Zoo_Repository_Guidelines.md) · [Runtime 规范](./docs/sample-standards/runtime-code.md) · [README 规范](./docs/sample-standards/readme-contract.md) · [示例架构](./docs/architecture/model-examples.md) |
 | **接口与制品** | [源码参考](./docs/source_reference/README_cn.md) · [Python API 指南](./docs/Python_API_User_Guide.md) · [UCP 指南](./docs/UCP_User_Guide.md) · [版本与制品清单](./docs/release) |

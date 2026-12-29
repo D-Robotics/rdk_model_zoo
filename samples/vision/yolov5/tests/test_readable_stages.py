@@ -1,14 +1,4 @@
-"""The readable stage surface (preprocess/infer/postprocess) on YOLOv5Task.
-
-These tests pin the accepted readable-runtime contract: the new stage names
-carry the real implementation, the established ``pre_process``/``forward``/
-``post_process`` names delegate to them (no second implementation),
-``predict`` equals the explicit three-step chain with this call's context,
-one ``predict`` is exactly one runner call, and consecutive different-size
-images keep their own geometry on both target protocols. All execution uses
-the injected host fixture from ``test_yolov5``; no board SDK is loaded and no
-board inference is claimed.
-"""
+"""Test canonical YOLOv5 stages and per-image geometry with a host runner."""
 
 from unittest import mock
 import unittest
@@ -50,14 +40,15 @@ class Yolov5ReadableStageTests(unittest.TestCase):
                 self.assertGreater(len(predicted.scores), 0)
                 self.assertEqual(len(calls), 2)
 
-    def test_legacy_stage_names_delegate_to_the_new_methods(self):
+    def test_predict_uses_only_canonical_stages(self):
         task, _, _ = _task('x5')
         image = np.zeros((97, 151, 3), np.uint8)
         with mock.patch.object(task, 'preprocess', wraps=task.preprocess) as pre, \
                 mock.patch.object(task, 'infer', wraps=task.infer) as infer, \
                 mock.patch.object(task, 'postprocess', wraps=task.postprocess) as post:
-            prepared = task.pre_process(image)
-            task.post_process(task.forward(prepared.tensors), prepared.context)
+            task.predict(image)
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, name))
         pre.assert_called_once()
         infer.assert_called_once()
         post.assert_called_once()

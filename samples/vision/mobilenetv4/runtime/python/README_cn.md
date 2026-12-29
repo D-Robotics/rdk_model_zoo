@@ -27,9 +27,13 @@ python/
 ## 环境
 
 在目标板卡的 Python 环境运行，需要与板卡匹配的 `hbm_runtime`、NumPy、
-OpenCV-Python 和 Pillow；读取 Manifest 需要 PyYAML。Pillow 用于已发布模型
+OpenCV-Python 和 Pillow；读取 Manifest 需要 PyYAML。
+
+Pillow 用于已发布模型
 所需的“短边缩放 + 中心裁剪”前处理中的抗锯齿双三次缩放（板卡镜像缺少时用
-`python3 -m pip install pillow` 安装）。`hbm_runtime` 只存在于板卡镜像
+`python3 -m pip install pillow` 安装）。
+
+`hbm_runtime` 只存在于板卡镜像
 中，在模型执行时加载；`--help`、`--list-models`、`--dry-run` 均不需要它。主机 Python 依赖见 sample 的 `requirements-host.txt`。
 
 <a id="usage"></a>
@@ -87,9 +91,13 @@ S100、S100P、S600 替换为对应的 `s:` 引用（例如
 ## 结果
 
 命令打印稳定的 Top-K（`ClassificationResult(class_ids, scores, labels)`），
-仅当给出 `--img-save-path` 时写出标注图像。X5 收到打包 NV12 的一维 uint8 缓冲（`H*W*3/2` 字节；224x224 即 75,264 字节，256x256 即 98,304 字节）；S100/S100P/S600 收到 Y `(1,H,W,1)` 与 UV
-`(1,H/2,W/2,2)` uint8 数组（Small 与 Medium 为 224x224，Large 为 256x256，所有平台一致）。
-发布制品返回原始 logits；任务在 Top-K 前施加数值稳定的 softmax（两个平台一致）。
+仅当给出 `--img-save-path` 时写出标注图像。
+
+- X5 收到打包 NV12 的一维 uint8 缓冲（`H*W*3/2` 字节；224x224 即 75,264 字节，256x256 即 98,304 字节）。
+- S100/S100P/S600 收到 Y `(1,H,W,1)` 与 UV `(1,H/2,W/2,2)` uint8 数组（Small 与 Medium 为 224x224，Large 为 256x256，所有平台一致）。
+
+模型输出原始 logits。运行时先计算数值稳定的 softmax，再选出 Top-K。
+
 去除大小为 1 的维度后，输出应为 `(1000,)`。发布模型使用 `raw_f32`；整数输出需配置 `dequant` 并提供匹配的量化元数据。
 
 <a id="integration-example"></a>

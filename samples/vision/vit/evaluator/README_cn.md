@@ -1,12 +1,13 @@
 [English](README.md) | 简体中文
 
 # ViT 评测
-使用随附图片进行单图分类。计算数据集精度时，准备对应验证集及逐图真值类别索引，并将其与运行时返回的 Top-1 类别 ID 对照。
 
 <a id="dataset"></a>
-
 ## 数据集
-单图分类使用随附的十张 CIFAR-10 图片，每类一张。数据集级精度使用完整 CIFAR-10 测试集。为每张测试图准备其真值类别索引（0–9），并与运行时返回的 Top-1 类别 ID 对照；随附示例覆盖每个类别一张图片。
+
+随附的十张 CIFAR-10 图片每类一张，可用于检查命令。评估精度时，请准备完整的 CIFAR-10 测试集和对应类别 ID（0–9）。
+
+[ViT-B/16](../runtime/python/README_cn.md#usage) 使用 1,000 类标签，需在 [ImageNet 验证集](../../../../datasets/imagenet/README_cn.md)上单独评测。
 
 <a id="directory"></a>
 ## 目录结构
@@ -20,27 +21,24 @@ evaluator/
 <a id="environment"></a>
 ## 环境
 
-[运行时前提](../runtime/python/README_cn.md#environment)。板端分类
-需要带 `hbm_runtime` 的 S100 板卡与已准备的制品；评估不需要 OE 环境。
+以下示例使用 S100，请准备板载 `hbm_runtime` 并安装 [Python 依赖](../runtime/python/README_cn.md#environment)。
 
 <a id="command"></a>
 ## 命令
 
-
-准备模型后在匹配板卡上执行单图分类；换用 int16 制品并遍历其余随附
-图片可扩大功能覆盖：
+在仓库根目录执行以下命令。
 
 ```bash
-# cwd: repository root
+# 在仓库根目录运行
 bash samples/vision/vit/model/download.sh s100 int8
 python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 \
   --test-img samples/vision/vit/test_data/airplane_0000.png \
   --label-file samples/vision/vit/test_data/cifar10_classes.names --top-k 5
 ```
 
-同板多次运行对照时，固定制品字节、图像、resize 类型与 Top-K，在标签
-格式化之前比较类别 ID 与原始分数；预期类别 ID 相同、分数差在 1e-5 内。
-当 Top-K 边界出现完全平局时，核对逐 ID 分数而不是放宽容差。
+评估 INT16 时，将两条命令中的变体都改为 `int16`，使用同一批测试图片。
+
+重复运行时，固定板卡、模型文件、输入图片、缩放方式、Top-K 和调度参数。比较类别 ID 和格式化前的原始分数。若第 K 名出现同分，按类别 ID 逐项核对分数。
 
 <a id="metrics"></a>
 ## 指标
@@ -54,14 +52,14 @@ python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 \
 <a id="outputs"></a>
 ## 输出
 
-板端命令在终端打印 Top-K 类别 ID、分数和标签。使用 `--img-save-path` 保存标注图。比较结果时，一并记录板卡、模型、命令、输入图像、缩放方式和原始分数。
+命令行打印前 K 个类别的 ID、分数和标签。使用 `--img-save-path` 保存标注图。每次运行时记录命令、模型变体、输入和分数。
 
 <a id="reference-results"></a>
 ## 参考结果
 
-原 ViT evaluator 记录（CIFAR-10）发布的数值：
+以下数据来自 ViT 的 CIFAR-10 评测记录。
 
-| Model | Top-1 | Top-5 |
+| 模型 | Top-1 | Top-5 |
 | --- | --- | --- |
 | ONNX | 74.54% | 98.36% |
 | HBM | 72.62% | 98.03% |
@@ -71,4 +69,4 @@ python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 \
 <a id="boundaries"></a>
 ## 数据集级评估
 
-计算数据集 Top-1 精度时，将每张验证图像通过 `--test-img` 传给运行时入口，把返回的 Top-1 类别 ID 与该图像的模型真值索引对照，再用正确预测数除以已评测的带标签图像数。对照运行时固定制品、resize 模式、Top-K、板卡镜像和调度设置。测量延迟或 FPS 时，在匹配板卡上计时推理阶段，并记录线程数和工作模式。
+用 `--test-img` 逐张传入已标注的图片，把第一名的类别 ID 与真值比较。按板卡、预处理方式和模型变体分别统计。测量推理耗时时，排除图片读取、预处理和绘图时间。

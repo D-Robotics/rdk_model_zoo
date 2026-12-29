@@ -75,7 +75,7 @@ def bpu_detect_forward(self, x):
         res.append(bboxes)
     return res
 
-def export_bpu_onnx(model_path: str, output_name: str='yolo26_bpu.onnx', imgsz: int=640, opset=11, simplify=True):
+def export_bpu_onnx(model_path: str, output_name: str='yolo26_bpu.onnx', imgsz: int=640, opset=11, simplify=False):
     """Export YOLO26 model to BPU-friendly ONNX."""
     global torch, YOLO, Detect
     import torch

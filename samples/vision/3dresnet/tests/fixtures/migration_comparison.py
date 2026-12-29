@@ -70,7 +70,7 @@ task = task_mod.R3D18Classifier(
     selection, top_k=5, runner=runner,
     labels=labels_mod.load_labels(repo / "samples/vision/3dresnet/test_data/kinetics_classnames.json"))
 source_input = legacy.pre_process(clip)[legacy.model_name][legacy.input_name]
-unified_prepared = task.pre_process(clip)
+unified_prepared = task.preprocess(clip)
 unified_input = unified_prepared.tensors[bound.input_name]
 if source_input.shape != unified_input.shape or source_input.dtype != unified_input.dtype:
     raise AssertionError("legacy/unified input shape or dtype differs")
@@ -92,7 +92,7 @@ np.save(out / "unified_raw.npy", unified_raw, allow_pickle=False)
 raw_close = bool(np.allclose(source_raw, unified_raw, rtol=0.0, atol=1e-5))
 
 source_topk = legacy.post_process(source_raw_nested, top_k=5)
-unified_result = task.post_process(unified_raw_map)
+unified_result = task.postprocess(unified_raw_map)
 source_ids = [int(item[0]) for item in source_topk]
 source_scores = [float(item[1]) for item in source_topk]
 unified_ids = [int(item) for item in unified_result.class_ids]
@@ -173,7 +173,7 @@ task = task_mod.R3D18Classifier(
     selection, top_k=5, runner=runner,
     labels=labels_mod.load_labels(repo / "samples/vision/3dresnet/test_data/kinetics_classnames.json"))
 source_input = legacy.pre_process(clip)[legacy.model_name][legacy.input_name]
-unified_prepared = task.pre_process(clip)
+unified_prepared = task.preprocess(clip)
 unified_input = unified_prepared.tensors[bound.input_name]
 if source_input.shape != unified_input.shape or source_input.dtype != unified_input.dtype:
     raise AssertionError("legacy/unified input shape or dtype differs")
@@ -195,7 +195,7 @@ np.save(out / "unified_raw.npy", unified_raw, allow_pickle=False)
 raw_close = bool(np.allclose(source_raw, unified_raw, rtol=0.0, atol=1e-5))
 
 source_topk = legacy.post_process(source_raw_nested, top_k=5)
-unified_result = task.post_process(unified_raw_map)
+unified_result = task.postprocess(unified_raw_map)
 source_ids = [int(item[0]) for item in source_topk]
 source_scores = [float(item[1]) for item in source_topk]
 unified_ids = [int(item) for item in unified_result.class_ids]

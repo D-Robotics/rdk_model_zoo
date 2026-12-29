@@ -126,21 +126,23 @@ def decode_candidates(outputs, score_threshold=0.25, max_det=300, single_label=T
         box_array = np.asarray(boxes, dtype=np.float32).reshape(-1, 4)
     if not np.isfinite(box_array).all():
         raise ValueError("Decoded boxes overflowed to nonfinite values.")
+    valid = np.all(box_array[:, 2:] > box_array[:, :2], axis=1)
     return (
-        box_array,
-        scores.astype(np.float32),
-        labels.astype(np.int64),
-        np.asarray(coefficients, dtype=np.float32).reshape(-1, 32),
+        box_array[valid],
+        scores[valid].astype(np.float32),
+        labels[valid].astype(np.int64),
+        np.asarray(coefficients, dtype=np.float32).reshape(-1, 32)[valid],
     )
 
 
-def restore_masks(boxes, coefficients, proto, context):
+def restore_masks(boxes, coefficients, proto, context, *, return_indices=False):
     """Restore owned F32 boxes and uint8 0/1 ROI masks with explicit geometry.
 
     Interpolate logits to 640, threshold at zero, crop in model space, remove
     padding, resize binary pixels with nearest interpolation, then slice each
-    original-space box. Preserve empty/degenerate ROI alignment. Inverse box
-    scaling uses actual rounded dimensions rather than an ideal common gain.
+    original-space box. Drop boxes with no visible area. With return_indices,
+    also return the retained input indices for aligning scores and labels.
+    Inverse scaling uses the recorded rounded dimensions.
     """
     if not isinstance(context, PFGeometry):
         raise TypeError("Use the matching PFGeometry returned by letterbox.")
@@ -167,19 +169,23 @@ def restore_masks(boxes, coefficients, proto, context):
     restored = boxes.copy()
     restored[:, [0, 2]] = np.clip((boxes[:, [0, 2]] - left) / context.scale_x, 0, w)
     restored[:, [1, 3]] = np.clip((boxes[:, [1, 3]] - top) / context.scale_y, 0, h)
-    yy, xx = np.mgrid[:640, :640]
+    indices = np.flatnonzero(np.all(restored[:, 2:] > restored[:, :2], axis=1))
+    boxes, coefficients, restored = boxes[indices], coefficients[indices], restored[indices]
+    # Integer pixels in [lo, hi) start at ceil(lo) and stop before ceil(hi).
+    # Clip before converting to indices so negative bounds never wrap around.
+    crops = np.ceil(np.clip(boxes, 0, 640)).astype(np.intp)
+    binary = np.empty((640, 640), dtype=np.uint8)
     masks = []
-    for box, coeff, original in zip(boxes, coefficients, restored):
+    for box, coeff, original in zip(crops, coefficients, restored):
         raw = proto @ coeff
         if not np.isfinite(raw).all():
             raise ValueError("Mask combination overflowed to nonfinite values.")
         raw = cv2.resize(raw, (640, 640), interpolation=cv2.INTER_LINEAR)
         x1, y1, x2, y2 = box
-        binary = ((raw > 0) & (xx >= x1) & (xx < x2) & (yy >= y1) & (yy < y2)).astype(
-            np.uint8
-        )
+        binary.fill(0)
+        binary[y1:y2, x1:x2] = raw[y1:y2, x1:x2] > 0
         content = binary[top : top + rh, left : left + rw]
         full = cv2.resize(content, (w, h), interpolation=cv2.INTER_NEAREST)
         x1, y1, x2, y2 = original.astype(np.int64)
         masks.append(full[y1:y2, x1:x2].copy())
-    return restored, masks
+    return (restored, masks, indices) if return_indices else (restored, masks)

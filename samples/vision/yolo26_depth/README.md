@@ -97,17 +97,7 @@ Reports record selection and actual local hashes; runtime version remains
 `unknown` when the SDK does not expose it. A plausible visualization is not an
 accuracy or metric-distance guarantee.
 
-The source S root reported this mixed-profile single-image table:
-
-| Variant | Profile | raw cosine vs FP32 | S100 latency ms | S100P latency ms | S600 latency ms |
-|---|---|---:|---:|---:|---:|
-| n | NV12 | 0.9996 | — | — | — |
-| s | NV12 | 0.9984 | — | — | — |
-| m | NV12 | 0.9996 | — | — | — |
-| l | lite | 0.9997 | 11.0 | 8.1 | — |
-| x | lite | 0.9997 | 20.6 | 13.7 | 10.8 |
-
-The table includes an s-variant cosine of 0.9984. The evaluator lists separate X5 HRT and S latency tables; compare values only under their stated model and measurement conditions. Exponentiation and final resizing execute on the CPU.
+See the [evaluation results](evaluator/README.md#reference-results) for S-series single-image cosine scores, latency and X5 HRT measurements. Exponentiation and final resizing run on the CPU.
 
 <a id="entry-points"></a>
 ## Entry points and integration
@@ -118,8 +108,8 @@ The table includes an s-variant cosine of 0.9984. The evaluator lists separate X
 - [Conversion](conversion/README.md): checkpoint boundaries, calibration, resolved compiler inputs and known gaps.
 - [Evaluator](evaluator/README.md): saved-array formats, protocols, metric definitions and reference tables.
 
-API integration uses `RuntimeModelRunner` plus `Yolo26DepthTask`; `predict` is
-exactly pre_process → forward → post_process, with no hidden second implementation.
+`Yolo26DepthTask.predict` calls `preprocess`, `infer` and `postprocess` in order.
+
 For self-converted artifacts use explicit `--converted-model` together with
 `--model-path` and the exact source `--asset-id` contract reference. The resulting
 bytes are labeled user-converted; they do not inherit a publisher hash or measured
@@ -132,9 +122,3 @@ Use the model, runtime, conversion and evaluator guides above for artifact prepa
 
 Code follows the repository [license](../../../LICENSE). Upstream Ultralytics
 weights and SUN RGB-D data retain their own terms; neither is bundled here.
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.

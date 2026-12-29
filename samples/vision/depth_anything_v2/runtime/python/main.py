@@ -5,7 +5,7 @@
 Option declarations, the model-free listing/dry-run modes and the canonical
 output/report writing live in ``cli.py``.  This entry stays focused on the
 execution path: resolve the selection, load the runner, construct
-``DepthAnythingV2Task`` and call ``predict`` once.  The canonical output
+``DepthEstimator`` and call ``predict`` once.  The canonical output
 contract includes ``raw_depth.npy``, so the entry requests this call's raw
 tensor through the opt-in ``return_details`` record instead of recomputing
 stages.
@@ -20,16 +20,13 @@ if str(ROOT) not in sys.path:
 from samples.vision.depth_anything_v2.runtime.python.cli import (
     build_parser,  # re-exported here: the contract checker imports it from main
     read_bgr_image,
+    resolve_selection,
+    SMALL_ASSET_IDS,
     run_dry_run,
     run_list_models,
     save_depth_evidence,
     validate_output_paths,
 )
-from samples.vision.depth_anything_v2.runtime.python.cli import (
-    resolve_selection,
-    SMALL_ASSET_ID, SMALL_ASSET_IDS,
-)
-
 
 
 def main(argv=None):

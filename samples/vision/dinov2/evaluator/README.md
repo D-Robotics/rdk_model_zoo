@@ -96,7 +96,12 @@ The preprocessing is OpenCV BGR→RGB, bicubic short-side resize to 256, center 
 <a id="outputs"></a>
 ## Outputs
 
-The evaluation writes to the `--output-dir` given in the command: `result.json` (schema `rdk-model-zoo/embedding-relations/v1`) records the target, asset ID, model/input SHA-256 hashes, the mild-transform definition, per-role metadata, criteria, cosine values and individual checks; alongside it, `cls_feat.npz` and `patch_mean.npz` each contain the five feature arrays (`anchor`, `repeat`, `mild`, `positive`, `negative`) captured for that role. Exit 0 means every role passed; exit 1 records a failed relation or a model/numeric error. ONNX accuracy comparison requires separate cosine values for cls_feat and patch_feat and has no bundled implementation; use the reproduction commands above on the board.
+The evaluator writes these files under `--output-dir`.
+
+- `result.json` (schema `rdk-model-zoo/embedding-relations/v1`) records the target, asset ID, model/input SHA-256 hashes, mild transform, per-role metadata, criteria, cosine values and checks.
+- `cls_feat.npz` and `patch_mean.npz` each contain five feature arrays (`anchor`, `repeat`, `mild`, `positive`, `negative`).
+
+Exit 0 means every role passed. Exit 1 indicates a failed relation or model/numeric error. For a separate ONNX comparison, use the board commands above and compute cosine values for `cls_feat` and `patch_feat` individually.
 
 <a id="reference-results"></a>
 ## Reference Results

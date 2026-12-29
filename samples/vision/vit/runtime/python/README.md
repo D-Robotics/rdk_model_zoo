@@ -5,10 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Python inference
 
-[`main.py`](main.py) parses arguments, constructs `ViTClassifier`, calls `predict`, and displays results.
-[`classify.py`](classify.py) contains model initialization, preprocessing, inference, and postprocessing.
-[`cli.py`](cli.py) groups command options, published model selection, and result presentation.
-Image reading, label validation, and SDK sessions use `utils/py_utils/`.
+[`main.py`](main.py) runs the CIFAR-10 `ViTClassifier` in [`classify.py`](classify.py). [`cli.py`](cli.py) handles model selection and result display. [`imagenet.py`](imagenet.py) runs ViT-B/16 with its own preprocessing and ImageNet-1k labels.
 
 <a id="directory"></a>
 ## Directory structure
@@ -19,6 +16,7 @@ python/
 ├── README_cn.md  # Chinese instructions
 ├── classify.py  # Classification preprocessing, inference, and postprocessing
 ├── cli.py  # Arguments and result presentation
+├── imagenet.py  # ViT-B/16 featuremap inference
 ├── main.py  # Command-line entry
 └── run.sh  # Run the sample
 ```
@@ -35,12 +33,21 @@ source .venv-vit/bin/activate
 python3 -m pip install -r samples/vision/vit/requirements-host.txt
 ```
 
+For ViT-B/16, install Pillow in the Python environment that runs `imagenet.py`.
+
+```bash
+python3 -m pip install "Pillow>=9.1"
+```
+
 <a id="usage"></a>
 ## Usage
 
-Prepare the default artifact using the root Quick Start. On S100, the zero-argument entry detects board identity. All commands below use repository-root cwd; success is exit 0, Top-5 output.
+### CIFAR-10
+
+From the repository root on S100, prepare INT8 and run either command. `run.sh` also accepts `int8` or `int16` as its first argument.
 
 ```bash
+bash samples/vision/vit/model/download.sh s100 int8
 python3 samples/vision/vit/runtime/python/main.py
 python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 --test-img samples/vision/vit/test_data/airplane_0000.png --label-file samples/vision/vit/test_data/cifar10_classes.names --top-k 5
 ```
@@ -52,8 +59,22 @@ python3 samples/vision/vit/runtime/python/main.py --list-models
 python3 samples/vision/vit/runtime/python/main.py --dry-run --target s100 --variant int16
 ```
 
+### ViT-B/16 · ImageNet-1k
+
+Use these commands from the repository root. `main.py --list-models` only lists CIFAR-10 models.
+
+```bash
+python3 -m utils.py_utils.converted_featuremap --sample vit --target s100 \
+  --variant tv-b16-imagenet1k-224-featuremap-int16-cpuptq-o1-20261105 \
+  --asset-id s:vit:s100/vit_tv_b16_imagenet1k_224_featuremap_int16_cpuptq_o1_20261105_nashe.hbm
+python3 -m samples.vision.vit.runtime.python.imagenet --target s100 \
+  --test-img samples/vision/vit/test_data/banner_input_red_panda_20261105.png
+```
+
 <a id="parameters"></a>
 ## Parameters
+
+The table covers `main.py` for CIFAR-10.
 
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -73,15 +94,20 @@ python3 samples/vision/vit/runtime/python/main.py --dry-run --target s100 --vari
 
 Image/label defaults resolve to absolute paths inside the checkout. `None` for variant/resize selects the default of the chosen model configuration. List/dry-run are mutually exclusive.
 
+For `imagenet.py`, `--test-img` is required. Defaults are `--target s100`, `--backend board`, `--top-k 5` (range 1–1000) and the [registered ViT-B/16 variant](../../model/README.md#artifacts).
+
+Use `--dry-run` to inspect the selection. For a host comparison, set `--backend source-onnx --source-onnx /path/to/model.onnx` and use the registered ONNX file with ONNX Runtime.
+
 <a id="results"></a>
 ## Results
 
-ClassificationResult contains class_ids (integer array), scores (softmax probabilities) and labels (tuple). IDs 0–9 follow the bundled CIFAR mapping. CLI prints them; optional image path receives an annotated copy. No default output file.
+- CIFAR-10 prints `ClassificationResult` IDs (0–9), softmax scores and labels. Use `--img-save-path` to save an annotated copy.
+- ViT-B/16 prints JSON with `backend`, `target`, `asset_id` and `topk`. Each prediction has `class_id`, `label` and `probability`.
 
 <a id="integration-example"></a>
 ## Integration example
 
-Board example, after preparing int8; imports do not download anything.
+Download the int8 model on S100 before running this example.
 
 ```python
 # cwd: repository root on S100; prepare int8 first
@@ -113,9 +139,16 @@ can also be driven explicitly (`preprocess`/`infer`/`postprocess`).
 <a id="stage-io"></a>
 ## Stage I/O
 
-preprocess (pre_process): image path or BGR U8 H×W×3 → PreparedInput with Y U8 [1,224,224,1], UV U8 [1,112,112,2] and per-call geometry. Direct resize uses nearest; letterbox uses linear and padding 127. infer only calls the runner, preserving the raw mapping. postprocess squeezes a F32 ten-score vector, applies stable softmax and selects Top-K. predict composes these stages. The runtime checks tensor shapes and dtypes. Quantized outputs require output_transform="dequant" and the SDK quantization metadata.
+`ViTClassifier.predict` runs the following stages for CIFAR-10.
+
+- `preprocess` reads a path or BGR uint8 array. Mode 0 uses nearest-neighbor resize. Mode 1 uses linear interpolation and pads with 127.
+- `infer` passes uint8 Y `[1,224,224,1]` and UV `[1,112,112,2]` to the runner and returns the raw output mapping.
+- `postprocess` applies softmax to ten float32 logits and selects the Top-K classes. Quantized outputs require `output_transform="dequant"` and SDK quantization metadata.
+
+`imagenet.py` resizes the shorter side to 256 using Pillow bilinear interpolation, center-crops 224×224 and normalizes RGB. The model takes float32 `images [1,3,224,224]` and returns float32 `logits [1,1000]` for softmax ranking.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-Missing HBM: run explicit model preparation. Target mismatch: execute on S100, do not override an S100P identity. Wrong class count/shape/dtype: verify artifact reference and metadata; do not rename a model to bypass validation. Empty/unreadable image or invalid Top-K: fix the input/1..10 argument. External model path requires exact asset-id.
+- If the HBM is missing, use the downloader for your dataset. Pair an external `--model-path` with the exact `--asset-id`.
+- Check that the board is S100 and the entry matches the input format and class count. For CIFAR-10 use `--top-k` between 1 and 10.

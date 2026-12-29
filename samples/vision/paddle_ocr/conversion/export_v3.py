@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import cv2
 import numpy as np
-from samples.vision.paddle_ocr.conversion.preprocess_v3 import prepare
+from samples.vision.paddle_ocr.runtime.python.preprocess_v3 import prepare
 
 PINNED = {'det': {'program_sha256': 'c4bfb1b05d9d1d5a760801eaf6d20180ef7e47bcc675fb17d1f3a89da5fef427', 'parameters_sha256': '83676ec730627ab4502f401410a4b6a3ce1c0bb98fa249b71db055b6bddae051'}, 'rec': {'program_sha256': 'f0288362f754e815030929477f7b1f96fe2e913e197537288a01bd43f768d0ab', 'parameters_sha256': '2cea2de604d8a75fd9151b54ea2dd027659fb8cb777cde377224581110dbff13'}}
 

@@ -8,8 +8,10 @@
 | 目标板卡 | 阶段 | asset ID | 文件 | 获取方式 |
 |---|---|---|---|---|
 | X5 | matting | `x5:modnet:modnet_512x512_rgb.bin` | `modnet_512x512_rgb.bin` | 外部手工制品 |
+| X5 | matting | `x5:modnet:modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | 清单下载 |
+| S100 / S100P / S600 | matting | `s:modnet:<target>/modnet_photographic_portrait_512x512_rgb_*_20261103_o1.hbm` | `<target>/modnet_photographic_portrait_512x512_rgb_*_20261103_o1.hbm` | 清单下载 |
 
-摄影人像权重另有独立的 S100/S100P/S600 HBM 制品，精确 URL 与摘要见下方转换规格；板端验收为 `not-run`。
+各 S 系列板卡的精确 URL、校准样本数与 SHA-256 见下方规格表及 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -64,11 +66,9 @@ python3 -m samples.vision.modnet.model.download --target x5 \
 
 期望制品是 X5 `bin` 部署模型。旧条目记录 `url: null` 和 `sha256: null (unknown)`。任何本地观测都不视为发布者认证。
 
-<!-- converted-all-20261103 -->
+## S 系列摄影人像 HBM 规格
 
-## 本轮 S 系列转换规格（2026-11-03）
-
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
+源权重、ONNX、各目标配置、校准图片数量与 SHA-256 摘要记录在 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
 
 | 目标 | Native variant | 组件 | 校准图片 |
 | --- | --- | --- | ---: |
@@ -81,4 +81,4 @@ python3 samples/vision/modnet/model/download.py --target s100 --asset-id s:modne
 python3 samples/vision/modnet/runtime/python/main.py --target s100 --asset-id s:modnet:s100/modnet_photographic_portrait_512x512_rgb_nashe_20261103_o1.hbm --model-path /path/to/modnet_photographic_portrait_512x512_rgb_nashe_20261103_o1.hbm --test-img samples/vision/modnet/test_data/person.jpg
 ```
 
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+请将命令中的路径替换为对应板卡的本地模型文件；X5 默认模型与既有基准记录保持原身份不变。

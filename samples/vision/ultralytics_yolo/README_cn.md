@@ -15,6 +15,7 @@ Python 按目标绑定输入、按模型系列选择任务协议，下载、绘�
 
 ```text
 ultralytics_yolo/
+├── tests/
 ├── conversion/  # 导出与量化配置
 ├── evaluator/  # 评估程序与指标
 ├── model/  # 模型文件与下载脚本
@@ -34,7 +35,8 @@ ultralytics_yolo/
 | YOLOv5u | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv8 / YOLO11 | detect / seg / pose / cls | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv9 | detect | t/s/m/c/e | t/s/m/c/e | t/s/m/c/e | s/m/c/e |
-| YOLOv9 | seg | c/e | c/e | c/e | — |
+| YOLOv9 | seg (DFL) | c/e | c/e | c/e | — |
+| YOLOv9 | seg (`--direct-ltrb`) | c/e | c/e | c/e | c/e |
 | YOLOv10 | detect | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x | n/s/m/b/l/x |
 | YOLO12 | detect | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x | n/s/m/l/x |
 | YOLOv13 | detect | n/s/l/x | — | — | — |
@@ -90,6 +92,24 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   --asset-id x5:ultralytics_yolo:yolov8n_detect_bayese_640x640_nv12.bin --dry-run
 ```
 
+<a id="v9-direct-seg"></a>
+### 直接输出边距的 YOLOv9c/e 实例分割
+
+c/e 两种规格均可[下载已发布制品](model/README_cn.md#v9-direct-seg)或[自行转换](conversion/README_cn.md#v9-direct-seg)。以下命令在 S600 的 Sample 根目录执行，主机检查路径时加 `--dry-run`。
+
+```bash
+bash runtime/python/run.sh seg --platform s600 --family yolov9 --model-size c --direct-ltrb \
+  --test-img test_data/bus.jpg \
+  --label-file test_data/coco_classes.names --img-save-path result-seg.jpg
+```
+
+C++ 入口使用同一制品和输入，结果图依次展示检测框、掩码与叠加效果。
+
+```bash
+RDK_TARGET=s600 bash runtime/cpp/run.sh --task segment --nms-thres 0.7 --max-det 100 \
+  model/s600/yolov9c-seg.hbm test_data/bus.jpg result-seg-cpp.jpg
+```
+
 <a id="expected-results"></a>
 ## 预期结果
 
@@ -115,7 +135,9 @@ YOLO26 检测效果示例（类别 ID 与分数）：
 - [evaluator](evaluator/README_cn.md) — COCO/ImageNet/DOTA、逐任务评估与参考测量.
 - [test_data](test_data/README_cn.md) — 随仓输入图片、显示标签表与效果示例.
 
-在 `runtime/python/` 中，`main.py` 是命令行入口，`cli.py` 负责参数声明、发布资产选择与结果打印，`backend.py` 负责模型加载与张量绑定，任务文件（`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`）实现各任务的前处理、推理与后处理。检测 DFL 与 YOLO26 direct LTRB 使用不同协议，详见 [检测输入/输出](runtime/python/README_cn.md#detection-io)。输入几何来自模型元数据或显式回退值。YOLO26 OBB 使用弧度；X5 类别内 NMS/裁剪与 S 系列目标不同。
+- 在 `runtime/python/` 中，`main.py` 是命令行入口，`cli.py` 负责参数声明与结果打印，`spec.py` 负责选择发布资产，`backend.py` 负责模型加载与张量绑定，任务文件（`detect.py`/`segment.py`/`pose.py`/`obb.py`/`classify.py`）实现各任务的前处理、推理与后处理。
+- 检测 DFL 与 YOLO26 direct LTRB 使用不同协议，详见 [检测输入/输出](runtime/python/README_cn.md#detection-io)。输入几何来自模型元数据或显式回退值。YOLO26 OBB 使用弧度；X5 类别内 NMS/裁剪与 S 系列目标不同。
+- `rdk_bundle.py` 负责加载通过 `--model-path` 传入的 Ultralytics 官方 X5 `*_rdk_model/` 导出目录。
 
 <a id="license"></a>
 ## 许可与来源
@@ -147,3 +169,12 @@ python samples/vision/ultralytics_yolo/runtime/python/main.py \
   图片路径方式仅检测支持；seg/pose/obb/cls 接受 BGR 数组。
 - 数据集指标评估通过[评估器](evaluator/README_cn.md)进行；更多接入示例见
   [docs/architecture/model-examples.md](../../../docs/architecture/model-examples.md)。
+- RDK X5 上可通过 `runtime/python/main.py --platform x5 --model-path <path>`
+  运行 Ultralytics 官方 `format="rdk"` 或 Ultralytics Platform 导出的模型。
+  - 传入导出目录、其中的 `metadata.yaml` 或与其同级的 `.bin` 即可。
+  - 省略 `--task` 时自动从元数据推断任务（`detect/seg/pose/obb` 需 `onnxruntime`，详见
+  [runtime/python/README_cn.md#rdk-bundle](runtime/python/README_cn.md#rdk-bundle)
+  与
+  [conversion/README_cn.md#ultralytics-rdk-export](conversion/README_cn.md#ultralytics-rdk-export)）；
+  - 单独 `.bin` 文件、C++ Runtime、S100/S100P/S600 及本仓 Evaluator 仍使用
+  Model Zoo 原生转换流程。

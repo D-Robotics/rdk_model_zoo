@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-Depth Anything V2 estimates dense relative depth from a single image. It uses synthetic labeled images, a larger teacher and pseudo-labeled real images to improve fine detail. This sample provides inference and depth visualization on RDK S100.
+Depth Anything V2 estimates dense relative depth from a single image. It uses synthetic labeled images, a larger teacher and pseudo-labeled real images to improve fine detail. This sample provides inference and depth visualization on RDK S100, S100P and S600.
 
 References: [project](https://depth-anything.github.io/), [paper](https://arxiv.org/abs/2406.19675), [upstream repository](https://github.com/DepthAnything/Depth-Anything-V2).
 
@@ -29,9 +29,9 @@ depth_anything_v2/
 | Target | Published artifact | Implementation |
 | --- | --- | --- |
 | S100 | `s100/depth_any.hbm`; publisher digest unknown | Python |
-| S100 Small O1 | `s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm`; host ABI checked; board `not-run` | Python |
-| S100P | no separate manifest asset | explicitly refused |
-| S600 / X5 | no manifest asset | explicitly refused |
+| S100 Small O1 | `s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm` | Python |
+| S100P / S600 | `small-518x686-int16-20261103-o1` with a separate HBM for each target | Python |
+| X5 | No published model | Unsupported |
 
 No C++ implementation is provided. Internal int16 quantization does not change
 the public tensor contract: RGB float32 input `[1,3,518,686]` and float32 depth
@@ -40,7 +40,7 @@ output `[1,518,686]`; tensor metadata is checked at load.
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Use an S100 Linux image with compatible vendor `hbm_runtime`, Python, NumPy,
+Use an S-series Linux image with compatible vendor `hbm_runtime`, Python, NumPy,
 OpenCV and PyYAML. Host inspection needs no SDK. Runtime does not install
 packages or download a model; prepare these explicitly. Legacy restoration uses OpenCV
 linear interpolation (the source used Torch for this step) and matches the
@@ -68,7 +68,17 @@ The helper resolves relative user paths from repository root. The output
 directory must not exist. Default input is the bundled `furseal.jpg`. Optional
 `--img-save-path result.jpg` adds a source-style color image; it must also be new.
 `auto` selects the legacy S100 asset, but execution still verifies the local board.
-Assigning an S100 filename does not make S100P compatible.
+For S100P or S600, specify the target and use its own Small HBM.
+
+The [Small conversion guide](conversion/README.md#public-small-518x686-conversion) describes the fixed ImageNet normalization. The following commands select Small O1 on S100. The default remains `depth_any.hbm`.
+
+```bash
+bash samples/vision/depth_anything_v2/model/download.sh --target s100 --variant small-518x686-o1
+bash samples/vision/depth_anything_v2/runtime/python/run.sh --target s100 \
+  --variant small-518x686-o1 --output outputs/depth_anything_v2_small_o1
+```
+
+Independent converted profiles and explicit commands are listed in [model preparation](model/README.md).
 
 <a id="expected-results"></a>
 ## Expected results
@@ -106,20 +116,3 @@ recipe prerequisites; the evaluator page records the source performance record.
 Sample code uses the repository [Apache 2.0 license](../../../LICENSE).
 Upstream weights, training data and compiled artifacts retain their own applicable
 terms; this page does not grant additional rights to them.
-
-
-The independent public Small workflow and its fixed ImageNet-normalized input are documented in [conversion](conversion/README.md#public-small-518x686-conversion-2026-11-02). Its optional `--variant small-518x686-o1` binding requires a matching manifest entry; the historical model remains the default. All board validation for this new workflow is `not-run`.
-
-Explicitly select the converted public Small O1 once its manifest asset is present:
-
-```bash
-bash samples/vision/depth_anything_v2/model/download.sh --target s100 --variant small-518x686-o1
-bash samples/vision/depth_anything_v2/runtime/python/run.sh --target s100 \
-  --variant small-518x686-o1 --output outputs/depth_anything_v2_small_o1
-```
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.

@@ -82,7 +82,7 @@ class OBBReference(unittest.TestCase):
                         raw["cls_16"][0, 1, 1, 2] = 4
                         raw["box_16"][0, 1, 1] = [1, 2, 3, 4]
                         a = previous(model).post_process({"m": raw}, 64, 32)
-                        b = model.post_process(model.forward({}), 64, 32)
+                        b = model.postprocess(model.infer({}), 64, 32)
                         self.assertEqual([v["id"] for v in a], [v["id"] for v in b])
                         np.testing.assert_allclose(
                             [v["score"] for v in a], [v["score"] for v in b], rtol=1e-6

@@ -93,8 +93,7 @@ sha256sum "$GEMMA4_HOME"/model/*.hbm
 # S600 Text:    aab1831b1ea2b86763d5457890d89c55b684e4ba4834c1e008c668813d1cf646
 ```
 
-以上四个 HBM 的发布哈希来自 S 发布 README。
-活动发布清单目前对这些文件记录 `sha256: null`；下载器会打印观测到的摘要，使用者可将其与上面的发布摘要比较。HBM 是板端模型，
-`tok_embeddings.bin` 是配套 embedding 数据，不是 X5 推理 BIN。下载使用 `.part` 临时文件并在完成后改名；
-已有非空文件会跳过下载。`GEMMA4_MODEL_BASE_URL`、`GEMMA4_COMMON_MODEL_BASE_URL`、`GEMMA4_TOKENIZER_BASE_URL`
-可显式替换三个来源。模型转换/量化流程见[转换指南](../conversion/README.md)。
+- 上述四个 HBM 的发布哈希来自 S 发布 README；下载器会打印观测到的摘要供核对（活动发布清单中记录为 `sha256: null`）。
+- HBM 为板端模型，`tok_embeddings.bin` 为配套 embedding 数据，并非 X5 推理 BIN。
+- 下载通过 `.part` 临时文件写入后重命名，并跳过已有非空文件；可用 `GEMMA4_MODEL_BASE_URL`、`GEMMA4_COMMON_MODEL_BASE_URL`、`GEMMA4_TOKENIZER_BASE_URL` 覆盖下载地址。
+- 导出与量化流程见[转换指南](../conversion/README_cn.md)。

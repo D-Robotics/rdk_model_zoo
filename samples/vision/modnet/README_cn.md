@@ -29,11 +29,12 @@ modnet/
 | 目标板卡 | variant | Python | C++ | 状态 |
 |---|---|---|---|---|
 | X5 | `modnet_512x512_rgb.bin` | supported | not-supported | 制品需手工准备，见[模型准备](model/README_cn.md) |
-| S100/S100P/S600 | `photographic-portrait-512-s-o1-20261103` | Native 绑定已核验 | not-supported | HBM 已转换；板端运行、精度与性能 `not-run` |
+| X5 | `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | supported | not-supported | 公开摄影人像模型，见[模型准备](model/README_cn.md) |
+| S100 / S100P / S600 | `photographic-portrait-512-s-o1-20261103` | supported | not-supported | 已发布 S 系列 HBM 规格，见[模型准备](model/README_cn.md) |
 
-本示例没有 C++ 实现。
+本示例仅提供 Python 推理实现。
 
-公开摄影人像模型的独立转换配方见[转换说明](conversion/README_cn.md)。新文件 `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` 使用精确 asset ID `x5:modnet:modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin`，与旧手工模型保持独立。新模型的板端性能和精度待补测，后文历史数据不代表新模型。
+公开摄影人像模型拥有独立的[转换说明](conversion/README_cn.md)与显式资产 ID，同时保留原有 X5 手工模型作为默认选择。
 
 <a id="prerequisites"></a>
 ## 环境前提
@@ -60,30 +61,17 @@ matte 是与原图高宽相同的 8-bit 灰度 PNG；可选合成图是保持原
 <a id="entry-points"></a>
 ## 入口索引
 
-- [`model/README_cn.md`](./model/README_cn.md)：手工模型身份、路径和未知校验值。
-- [`runtime/python/README_cn.md`](./runtime/python/README_cn.md)：CLI 与 `MODNetTask` API。
-- [`conversion/README_cn.md`](./conversion/README_cn.md)：源转换能力和真实缺口。
-- [`evaluator/README_cn.md`](./evaluator/README_cn.md)：完整保存 matte 的对照步骤。
+- [`model/README_cn.md`](./model/README_cn.md)：模型身份、下载命令与校验值。
+- [`runtime/python/README_cn.md`](./runtime/python/README_cn.md)：CLI 与 `MODNetMatting` API。
+- [`conversion/README_cn.md`](./conversion/README_cn.md)：模型导出与量化配方。
+- [`evaluator/README_cn.md`](./evaluator/README_cn.md)：matte 对照步骤与基准性能数据。
 
 <a id="historical-performance"></a>
-## 参考记录性能
+## 性能数据
 
-源数据表及测试条件：
-
-| 模型 | 尺寸 | 输入格式 | 延迟 (ms) | FPS |
-|---|---|---|---:|---:|
-| MODNet | 512x512 | Float32 NCHW RGB | 89.88 | 11.12 |
-| MODNet（2 threads） | 512x512 | Float32 NCHW RGB | 130.49 | 15.27 |
-
-条件：RDK X5、CPU 8xA55@1.8G、BPU 1xBayes-e@1G（10TOPS INT8）。单线程延迟使用单帧、单线程、单 BPU core；多线程 FPS 使用 2 个并发线程。
+RDK X5 的延迟与吞吐参考表及测试条件见 [`evaluator/README_cn.md`](./evaluator/README_cn.md#environment)。
 
 <a id="license"></a>
 ## 许可
 
 本示例脚本和仓库文件遵循 Apache-2.0。MODNet 源许可声明、论文和上游工程仍归其作者所有。外部 manual 模型没有随源提供模型许可或发布者 checksum。
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-本轮新增的独立规格和显式命令见 [模型准备](model/README_cn.md)。板端精度与性能尚未实测。

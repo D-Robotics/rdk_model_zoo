@@ -2,23 +2,26 @@ English | [简体中文](README_cn.md)
 
 # YOLOE C++ runtime
 
-
-Run E11/E26 prompt-free instance segmentation through `run.sh`, or embed the C++ three-stage library. The launcher selects an exact model, checks the local board and file identity, optionally builds the native executable, and retains logs and image/mask results. Real SDK compilation and board inference follow the build/run sections below. See the [Python runtime](../python/README.md) for the Python entry and its different X5 mask protocol.
-
-The converted X5 artifact is selected explicitly with `--target x5 --variant 11s-native-20261102`; it retains all ten FLOAT32 heads and uses the artifact-specific full-range NV12 input conversion. See the [exact artifact identity](../../model/README.md#converted-x5-11s-2026-11-02). Legacy defaults and measurements remain unchanged; this artifact has no board accuracy or performance measurement.
-
 <a id="overview"></a>
 ## C++ inference
 
-Run prompt-free YOLOE instance segmentation with the matching X5 or S model. The native pipeline decodes candidates, restores masks and writes predictions and visualization files.
+Use `run.sh` for single-image detection and segmentation or embed `Detector` in an application. The launcher selects the model, checks the board and files, and saves logs and masks. Use `--no-save` for a count only.
 
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 cpp/
+├── tests/  # Host unit tests
 ├── inc/  # Model and CLI headers: detect.hpp, cli.hpp
-├── src/  # Five-file runtime: detect.cpp, cli.cpp, main.cpp
+├── src/
+│   ├── main.cpp  # Single-image prediction entry
+│   ├── cli.cpp  # Arguments, rendering and stream timing
+│   ├── detect.cpp  # Model stages and decoding
+│   ├── backend.cpp  # Device memory and synchronous inference
+│   ├── backend.hpp  # Private SDK interface
+│   ├── tensor_ops.hpp  # NV12, DFL and tensor strides
+│   └── benchmark.hpp  # Stream synchronization, statistics and reporting
 ├── CMakeLists.txt  # Build configuration
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
@@ -31,16 +34,28 @@ cpp/
 
 | Target | Variants / default | Model requirement | Support |
 | --- | --- | --- | --- |
-| X5 | 11s/m/l; default 11s | Locally converted floating-output model meeting the NHWC output contract, with explicit SHA-256 | supported |
-| S100 | 11s, 26n/s/m/l/x; default 11s | Locally converted floating-output HBM with explicit SHA-256 | supported |
-| S100P | 26n/s/m/l/x; default 26n | Locally converted floating-output HBM with explicit SHA-256 | supported |
-| S600 | None | No published route; explicitly rejected | not-supported |
+| X5 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 11s | Locally converted floating-output model meeting the NHWC output contract, with explicit SHA-256 | supported |
+| S100 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 11s | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
+| S100P | v8s/m/l, 11s/m/l, 26n/s/m/l/x, default 26n | Published 26 series or locally converted float HBM with explicit SHA-256 | supported |
+| S600 | v8s/m/l, 11s/m/l, 26n/s/m/l/x, explicit variant | Local float HBM with SHA-256 | local only |
 
-Published artifacts run through the [Python runtime](../python/README.md) on their matching targets: the published X5 11s/m/l BINs fail this entry's output binding (`Task output requires NHWC aligned geometry.`), and the published S HBMs have quantized outputs. This entry runs locally converted models whose ten outputs are unquantized FLOAT32 NHWC — prepare them with the [conversion workflow](../../conversion/README.md), record their SHA-256. The 16 publication identities remain the model-selection keys; for a locally converted model the identity names its architecture reference.
+- For catalog S100/S100P YOLOE-26 PF HBMs, the launcher checks the catalog SHA-256.
+- For original X5 and S100 11s/m/l releases, see the [Python guide](../python/README.md).
+- Local conversions use ten FLOAT32 NHWC heads, with an X5 INT16 option detailed below.
 
+For the [X5 build with ten FLOAT32 heads](../../model/README.md#converted-x5-11s-2026-11-02), select `--target x5 --variant 11s-native-20261102`. It uses full-range NV12, as do local X5 v8s/m/l and E26 models. Original 11s/m/l models use the I420 conversion.
+
+<a id="dependencies"></a>
+## Dependencies
+
+Install a C++17 compiler, CMake 3.16+ and OpenCV C++ core/imgproc/imgcodecs development libraries. Set `OpenCV_DIR` to the installed OpenCV CMake package if discovery fails. Board inference also requires the matching DNN SDK and, for UCP headers, `libhbucp`.
+
+<a id="build"></a>
 ## Select, build and run
 
-Commands below start at the repository root. Python 3.10+ and NumPy are required for the launcher; Python OpenCV is not needed by this native entry. `PYTHON` selects the interpreter used by `run.sh`. It also works from another working directory. Relative user paths and the default output directory are resolved from the caller's directory; child processes run from the repository root.
+Start in the repository root. The launcher needs Python 3.10+ and NumPy, with no Python OpenCV dependency. Set `PYTHON` to select the interpreter for `run.sh`.
+
+If you start elsewhere, relative paths and default output resolve from your working directory. Subprocesses run from the repository root.
 
 These host-safe commands inspect the active manifests and prepare a command without downloading, building, checking a board or executing inference:
 
@@ -50,16 +65,10 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target x5 --variant 11s --dry-run
 bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --dry-run
 ```
 
-A dry-run requires an explicit target. Its `executed`, `downloaded` and `runtime_metadata_verified` fields stay false. S publications report that a local floating-output conversion is required before execution.
+A dry-run requires an explicit target. The preview shows the selected paths and native arguments. S11 integer outputs require a local float conversion.
 
-On an X5 with its matching SDK and C++ dependencies, the published 11s/m/l
-BINs are rejected by this entry's output binding, so running them stays with
-the Python runtime (`python3 samples/vision/yoloe/runtime/python/main.py
---target x5 --variant 11s`). The native entry binds only models whose ten
-outputs are unquantized FLOAT32 NHWC, so on X5 — as on S — first run the
-conversion workflow and take the expected digest from its recorded evidence.
-Replace both placeholders below with the actual artifact path and its 64
-hexadecimal SHA-256 digits, using the matching target and variant:
+- For the original X5 example, run `python3 samples/vision/yoloe/runtime/python/main.py --target x5 --variant 11s`.
+- For a local S model, follow the [conversion workflow](../../conversion/README.md). Substitute the actual FLOAT32 NHWC HBM path and its 64-digit hexadecimal SHA-256 below.
 
 ```sh
 bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n \
@@ -68,90 +77,21 @@ bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n \
   --build --output outputs/yoloe_cpp_s100p_26n_run1
 ```
 
-Provide the converted model and its SHA-256 with the matching target and variant. Its ten output tensors must satisfy the FLOAT32 NHWC contract. Prepare S floating-output HBMs using the [conversion workflow](../../conversion/README.md). Use `--build` to build the native executable on the matching board.
+- `--build` checks inputs and builds `runtime/cpp/build/<target>/yoloe_demo` in Release mode on the matching board. Omit it to reuse the executable.
+- For a separate build, replace `--build` with `--binary /absolute/path/yoloe_demo`. Use these commands to specify SDK paths.
 
-`--build` configures Release mode and creates `runtime/cpp/build/<target>/yoloe_demo`; without it, the existing executable at that path is used. Use `--binary /absolute/path/yoloe_demo` for a separately built executable; it cannot be combined with `--build`. To configure SDK discovery explicitly on a matching SDK installation:
+For manual SDK or CLI builds, set `RDK_TARGET` to `x5`, `s100`, `s100p` or `s600` to match your board. The launcher passes the selected target automatically.
 
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-cli \
-  -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_CLI=ON -DCMAKE_BUILD_TYPE=Release \
   -DYOLOE_DNN_INCLUDE_DIR=/path/to/sdk/include \
   -DYOLOE_DNN_LIBRARY=/path/to/sdk/lib/libdnn.so
 cmake --build /tmp/yoloe-board-cli --parallel 2
 ```
 
-For UCP, also provide `YOLOE_UCP_LIBRARY` when discovery cannot find the matching `libhbucp`. Use `--binary /tmp/yoloe-board-cli/yoloe_demo` in the selected run command. The normal launcher verifies identity and inputs before building. Missing vendor dependencies fail explicitly; install the matching vendor SDK headers and libraries.
+If CMake cannot find `libhbucp`, set `YOLOE_UCP_LIBRARY` to the matching UCP library. Run the example with `--binary /tmp/yoloe-board-cli/yoloe_demo`.
 
-## Launcher parameters
-
-| Option | Default / effect |
-| --- | --- |
-| `--target` | `auto`; detected local board for execution, explicit target required for dry-run |
-| `--variant`, `--asset-id` | Target defaults above; an asset ID is the exact active manifest reference, conflicting choices fail |
-| `--model-path` | Selected model's default path; override for an existing file |
-| `--local-float-sha256` | Custom floating-output digest; requires `--model-path` |
-| `--test-img` | Sample `test_data/office_desk.jpg`; decoded as BGR |
-| `--label-file` | Sample `test_data/classes.names`; fixed ordered 4585 labels, exact digest required |
-| `--output` | `outputs/yoloe_cpp`; must be a new directory, never overwrites an earlier run |
-| `--build`, `--binary` | Explicit build or separately built native executable; mutually exclusive |
-| `--score-thres` | 0.25, strictly between 0 and 1 |
-| `--nms-thres` | E11 only, default 0.7 in [0,1]; E26 rejects even an explicit default |
-| `--resize-type` | 1 = letterbox; E11 also permits 0 = stretch; E26 requires 1 |
-| `--max-det` | E26 only, 300 by default, range 1..8400; E11 accepts only the unchanged default |
-| `--multi-label` | E26 only; default one class per selected anchor |
-| `--no-morph` | Disable S E11 CLI's default 5×5 opening; X5 E11/E26 already disable morphology |
-| `--no-contour` | Omit contour drawing; masks and detections are unchanged |
-| `--list-models`, `--dry-run` | Read-only inspection modes; mutually exclusive |
-
-The native binary additionally requires explicit `--target`, `--variant`, `--model-path`, `--model-sha256`, `--test-img`, `--label-file` and `--output`. Normally let the launcher supply these. The native `--model-sha256` is the verified byte digest, not a publication selector. Run the binary with `--help` alone for its options. No CPU/BPU-core or scheduling-priority option is exposed; the SDK adapter uses its default scheduling contract.
-
-## Results and failure records
-
-```text
-outputs/yoloe_cpp_x5_11s_run1/
-  launch-report.json
-  configure.stdout.log / configure.stderr.log   # only with --build
-  build.stdout.log / build.stderr.log           # when configuration succeeds
-  native.stdout.log / native.stderr.log
-  result/
-    report.json
-    annotated.png
-    masks/000000.png ...
-```
-
-`launch-report.json` records the selected publication reference, local/published model kind, expected/observed digests, effective options, binary digest, exact subprocess argv/cwd, UTC times, return codes and result-file digests. Raw stdout/stderr bytes are retained, including non-UTF-8 output. When the manifest has no checksum, `publisher_checksum_verified` remains false and the byte identity is recorded by the report's expected/observed digests. For custom models, the publication ID names the architecture reference.
-
-Native `report.json` uses schema `rdk-model-zoo/yoloe-native-run/v1`, with target/variant, model/image/vocabulary hashes, image shape, effective configuration and aligned instances. Each instance contains a zero-based class ID, fixed label, score, original-image `[x1,y1,x2,y2]` box and ROI mask path/shape. Stored PNG masks use 0/255; in-memory masks use 0/1. Zero-area instances keep their exact empty axes and `mask: null`, without an empty PNG. `annotated.png` is the presentation overlay; use the stored ROI masks for evaluation. **All native masks use ROI layout, including X5; Python X5 uses full-image probability masks.** Do not interchange their evaluation inputs without adapting the protocol.
-
-After a successful run, read `report.json` and the result files. Build, inference or output failures leave available logs and failure records in the output directory; errors before directory creation print to the terminal. Retry with a new output path. Native validation errors return 2; the launcher preserves positive native exit codes and maps signal termination to 2.
-
-## Modules and model contract
-
-| Module | Responsibility |
-| --- | --- |
-| `launcher.py`, `run.sh` | Publication selection, explicit build, process logs and run records |
-| `src/main.cpp` | CLI orchestration: preflight gate → inputs → `YOLOE` built from model/config/gate → `predict` → saved results |
-| `src/cli.cpp`, `inc/cli.hpp` | Strict option parsing, image/label byte-exact loading, fresh-output policy and report/mask writing |
-| `src/detect.cpp`, `inc/detect.hpp` | The whole YOLOE model in one unit: geometry, NV12 preparation, `bind_heads` role binding, E11/E26 decodes, ROI mask restoration, board/model/vocabulary preflight, the `preprocess`/`infer`/`postprocess`/`predict` stages and the board DNN adapter (compiled with `YOLOE_HAS_SDK`) |
-
-Float reads reuse Ultralytics' shared vocabulary header `inc/yolo.hpp`: `nhwc_float_plan` requires unquantized FLOAT32, batch-one NHWC, valid physical row/cell strides and a sufficient allocation, and `copy_float_output` removes physical padding and rejects nonfinite values. `bind_heads` binds the ten logical output roles by unique shape; dtype, stride and allocation requirements are enforced by these helpers, and model-family and vocabulary identity by the explicit selection rules below.
-
-| Role | Shape at stride 8 / 16 / 32 |
-| --- | --- |
-| Class logits | `[1,80,80,4585]` / `[1,40,40,4585]` / `[1,20,20,4585]` |
-| E11 DFL boxes | Same spatial shapes, 64 channels |
-| E26 direct LTRB boxes | Same spatial shapes, 4 channels |
-| Mask coefficients | Same spatial shapes, 32 channels |
-| Prototype | One `[1,160,160,32]` tensor |
-
-The caller explicitly selects E11 (64 box channels) or E26 (4); an incompatible family, missing/duplicate role, wrong vocabulary width or extra output is rejected. SDK ownership reuses the Ultralytics shared DNN backend (`inc/backend.hpp` + `src/backend.cpp`): `PackedModelOwner`, `Nv12Input`, `TaskOutputs` and the stack-portable synchronous inference; semantic YOLOE roles are validated before allocation. Quantized outputs are rejected, not manually dequantized. The existing [conversion guide](../../conversion/README.md) describes preparing float output models; prepare the matching float-output S HBM before native execution.
-
-<a id="dependencies"></a>
-## Dependencies
-
-Install a C++17 compiler, CMake 3.20+ and OpenCV C++ core/imgproc/imgcodecs development libraries. Set `OpenCV_DIR` to the installed OpenCV CMake package if discovery fails. Board inference also requires the matching DNN SDK and, for UCP headers, `libhbucp`.
-
-<a id="build"></a>
 ## Build the application library
 
 From the repository root, build the core static library:
@@ -166,40 +106,120 @@ The output is `libyoloe_core.a`. Add this directory with CMake `add_subdirectory
 <a id="run"></a>
 ## Run
 
-Prepare a floating-output model for the selected board and use the `run.sh` commands under “Select, build and run” above. X5, S100 and S100P require a locally converted model with ten unquantized FLOAT32 NHWC outputs and its SHA-256. Read the reports, image and ROI masks from the output directory; fields are described in the results section.
+After [preparing the catalog model](../../model/README.md), build and run on S100P. From `samples/vision/yoloe/runtime/cpp`, the equivalent command is `bash run.sh --target s100p --variant 26n --build`.
+
+```bash
+# cwd: repository root
+bash samples/vision/yoloe/model/download.sh --target s100p --variant 26n
+bash samples/vision/yoloe/runtime/cpp/run.sh --target s100p --variant 26n --build
+```
 
 <a id="parameters"></a>
+## Launcher parameters
+
+| Option | Default / effect |
+| --- | --- |
+| `--target` | `auto`; detected local board for execution, explicit target required for dry-run |
+| `--variant`, `--asset-id` | Target defaults above; an asset ID is the exact active manifest reference, conflicting choices fail |
+| `--model-path` | Selected model's default path; override for an existing file |
+| `--local-float-sha256` | Custom floating-output digest; requires `--model-path` |
+| `--test-img` | Sample `test_data/office_desk.jpg`; decoded as BGR |
+| `--no-save` | Skip the result directory, images, logs and reports during normal inference. |
+| `--label-file` | Sample `test_data/classes.names`; fixed ordered 4585 labels, exact digest required |
+| `--output` | `outputs/yoloe_cpp`; must be a new directory, never overwrites an earlier run |
+| `--build`, `--binary` | Explicit build or separately built native executable; mutually exclusive |
+| `--score-thres` | 0.25, strictly between 0 and 1 |
+| `--nms-thres` | E11 only, default 0.7 in [0,1]; E26 rejects even an explicit default |
+| `--resize-type` | 1 = letterbox; E11 also permits 0 = stretch; E26 requires 1 |
+| `--max-det` | E26 only, 300 by default, range 1..8400; E11 accepts only the unchanged default |
+| `--multi-label` | E26 only; default one class per selected anchor |
+| `--no-morph` | Disable S E11 CLI's default 5×5 opening; X5 E11/E26 already disable morphology |
+| `--no-contour` | Omit contour drawing; masks and detections are unchanged |
+| `--list-models`, `--dry-run` | Read-only inspection modes; mutually exclusive |
+
+The launcher supplies the native arguments. Use separate `--key value` tokens and run the binary with `--help` alone to inspect them.
+
+- Provide `--target`, `--variant`, `--model-path`, `--model-sha256`, `--test-img` and `--label-file`. Add `--output` unless using `--no-save`.
+- `--model-sha256` identifies the verified file bytes. The SDK uses default core and priority settings.
+
+## Modules and model contract
+
+| Module | Responsibility |
+| --- | --- |
+| `launcher.py`, `run.sh` | Publication selection, explicit build, process logs and run records |
+| `src/main.cpp` | CLI orchestration: preflight gate → inputs → `Detector` built from model/config/gate → `predict` → saved results |
+| `src/cli.cpp`, `inc/cli.hpp` | Strict option parsing, image/label byte-exact loading, fresh-output policy and report/mask writing |
+| `src/detect.cpp`, `inc/detect.hpp` | The whole YOLOE model in one unit: geometry, NV12 preparation, `bind_heads` role binding, E11/E26 decodes, mask restoration, board/model/vocabulary preflight, the `preprocess`/`infer`/`postprocess`/`predict` stages and the board DNN adapter (compiled with `YOLOE_HAS_SDK`) |
+
+The private helpers in `src/tensor_ops.hpp` check storage before decoding.
+
+- `nhwc_float_plan` checks unquantized batch-one FLOAT32 NHWC, row and cell strides, and buffer capacity.
+- `copy_float_output` removes padding and rejects nonfinite values.
+- `bind_heads` uses unique shapes to bind all ten roles.
+
+| Role | Shape at stride 8 / 16 / 32 |
+| --- | --- |
+| Class logits | `[1,80,80,4585]` / `[1,40,40,4585]` / `[1,20,20,4585]` |
+| E11 DFL boxes | Same spatial shapes, 64 channels |
+| E26 direct LTRB boxes | Same spatial shapes, 4 channels |
+| Mask coefficients | Same spatial shapes, 32 channels |
+| Prototype | One `[1,160,160,32]` tensor |
+
+Choose E11 (64 box channels) or E26 (4). The adapter checks the family, vocabulary width and complete set of unique roles before allocation.
+
+The private DNN backend (`src/backend.hpp` and `src/backend.cpp`) provides `PackedModelOwner`, `Nv12Input`, `BasicTaskOutputs` and synchronous execution. S100/S100P catalog E26 uses symmetric SCALE INT32 heads and INT8 prototypes with checked physical strides and scalar or per-channel scales.
+
 ## Candidate decoding
 
-`decode_e11` accepts the same semantic arrangement with 64 box channels. It reuses Ultralytics' numerically stabilized 16-bin DFL expectation and sigmoid. Defaults are score 0.25 and classwise NMS IoU 0.7; score must be in `(0,1)`, NMS in `[0,1]`. It keeps one class per anchor and applies no E26 candidate cap. Coefficients travel with each candidate through NMS.
+Both decoders check ten finite, compact float vectors and their lengths before use. Supply class logits, boxes and coefficients per stride, then the prototype. Scores use sigmoid and each box retains its coefficients.
 
-E11 boundaries: score **greater than or equal to** the threshold is accepted; a same-class box is suppressed only when IoU is **greater than** the NMS threshold (the Python NMS also suppresses IoU equality, so the two languages can differ exactly at that boundary). Native output is ordered by ascending class, then descending score; exact score ties prefer the lower scale/anchor index. Finite tensor values and exact lengths are validated before decoding, including the prototype not yet consumed by candidate math.
+| Policy | `decode_e11` (E11/v8) | `decode_e26` |
+| --- | --- | --- |
+| Regression | Four stabilized 16-bin DFL expectations | Four direct LTRB distances |
+| Score threshold in `(0,1)` | ≥ 0.25 by default | > 0.25 by default |
+| Selection | One class per anchor, classwise NMS, cap 300 | Global Top-K, default 300 in `1..8400`, no NMS |
+| Ties | Stable scale/anchor order within class | Lower scale, anchor and class, then selected rank and class for multi-label |
 
-`decode_e26` accepts ten finite compact float vectors in semantic order: class/box/coefficients for each stride, then prototype. Every vector length is checked before reading. Defaults are score threshold 0.25, maximum 300 candidates and one class per anchor. The valid threshold range is `(0,1)` and the candidate cap is `1..8400`.
+E11 suppresses only IoU above the NMS threshold (default 0.7 in `[0,1]`). Results follow ascending class and descending score unless the cap requires global ranking.
 
-Selection applies a static Top-K: candidates are ranked by score, exact ties prefer lower scale, anchor, then class, and multi-label expansion breaks ties by the selected anchor rank and class. The raw threshold comparison is strict. Boxes are decoded in the 640×640 model canvas, scores use sigmoid, and mask coefficients remain aligned. No IoU NMS, geometry restoration, mask generation or dequantization occurs in this module. Nonfinite decoded boxes are rejected, including finite input distances that overflow during scaling. Multi-label expansion currently uses memory proportional to the selected anchor count times 4585 classes; large caps are materially more expensive than the default.
+E26 multi-label storage scales with selected anchors × 4585. Decoding rejects nonfinite boxes, including stride multiplication overflow.
 
-`prepare_bgr` returns owned 640×640 BGR pixels and explicit geometry. E11 letterbox truncates resized dimensions and pads with 127; its optional stretch uses nearest-neighbor. E26 letterbox uses ties-to-even rounding and padding 114, rejecting stretch. Both letterbox paths use linear interpolation and clamp tiny resized dimensions to at least one pixel. Inverse boxes use actual horizontal/vertical scales, using the actual resized dimensions.
+### Restoring coordinates and masks
 
-`restore_e26_masks` combines prototype logits and coefficients, checks finite sums, linearly resizes logits to 640×640, thresholds at zero and crops in model coordinates, removes the recorded padding, uses nearest-neighbor to restore source dimensions, then copies the clipped integer-truncated ROI. It returns owning float boxes and `CV_8UC1` masks with values 0/1, preserving empty/degenerate instance slots. Reversed/nonfinite boxes, malformed geometry, wrong prototype length, nonfinite coefficients/prototypes or arithmetic overflow fail. It has no sigmoid, NMS, morphology or dequantization.
+`prepare_bgr` owns a 640×640 BGR canvas and geometry. Linear letterbox keeps each dimension at least one pixel. Invert boxes using the actual horizontal and vertical scales.
 
-`restore_e11_masks` implements the S11 ROI protocol: clip the model box to actual image content, truncate its bounds at prototype scale, combine raw prototype values and coefficients, threshold strictly above 0.5, resize the binary crop with Lanczos4, and optionally apply a 5×5 rectangular opening (`do_morph=false` by default for the library). Final positive values are normalized to 1 because Lanczos can overshoot uint8 binary data to 2, so the C++ ROI mask is a strict 0/1 `CV_8UC1` image. Empty boxes retain exact zero-sized axes. The Python S11 runtime returns the Lanczos output unchanged as uint8 (isolated pixels can read 2; nonzero is foreground). This is distinct from X5 Python's full-image probability-mask path. `do_morph` toggles the 5×5 opening on the same candidate inputs.
+- E11 truncates resized dimensions and pads with 127. Stretch uses nearest-neighbor.
+- E26 requires letterbox with ties-to-even rounding and padding 114.
+
+Each instance projects 32 coefficients onto the shared prototype. Invalid geometry, reversed boxes, incorrect prototype length, nonfinite values or overflow raise errors.
+
+- **X5 DFL** — `restore_e11_masks` crops sigmoid probabilities using floating bounds at 160×160. Resize bilinearly to 640×640, remove padding and resize bilinearly to source size. Keep pixels `> 0.5` for `mask_layout=full`.
+- **S11** — Clip to content and truncate prototype bounds. Threshold the raw projection at `> 0.5`, resize with Lanczos4 and optionally apply a rectangular 5×5 opening (`do_morph=false` in the library). Normalize nonzero pixels to 1.
+- **E26** — `restore_e26_masks` interpolates logits to 640×640, thresholds at zero and crops to the model box. It removes padding and uses nearest-neighbor sampling for the integer-truncated source ROI.
+
+Masks own their `CV_8UC1` pixels (`uint8 {0, 1}`). An ROI can have zero width or height.
 
 <a id="interface-lifecycle"></a>
 ## Interface and lifetime
 
-`YOLOE` exclusively owns a `std::unique_ptr<Runner>`. Construction validates configuration and backend protocol; invalid construction releases the supplied backend. The native constructor `YOLOE(SdkModel, Config, SdkPreflight)` builds and owns the board adapter itself; the runner-injecting constructor serves custom backends and tests. The backend must return ten independently owned compact semantic FLOAT32 vectors. It must perform hardware/artifact identity and SDK metadata validation before exposing inference; the base interface carries none of that validation itself. `SdkRunner` implements the low-level SDK boundary described below.
+`yoloe::YOLOE` is an alias for `yoloe::Detector`. `Detector` owns a `std::unique_ptr<Runner>`. `Detector(SdkModel, Config, SdkPreflight)` creates the board adapter. Inject a matching runner for a custom backend or test.
 
-`preprocess` returns an owned compact Y plane (409600 bytes) and interleaved UV plane (204800 bytes), plus actual geometry. `infer` invokes the runner exactly once and returns owned raw outputs carrying that geometry. `postprocess` returns aligned `Instance` values with box/score/label/ROI mask. Prepared/raw batches from another task are rejected, including another task with the same protocol; do not cache a last-image geometry yourself. Raw outputs remain valid across subsequent calls, and result masks do not borrow SDK buffers. Use one task per inference thread; concurrent backend use is not guaranteed.
+Construction checks the configuration and protocol and releases the backend on failure. Each backend verifies hardware, model and SDK metadata, then returns ten independent compact FLOAT32 vectors in semantic order.
 
-The following function shows the embedding API; the application supplies the matching backend:
+1. `preprocess` owns Y (409600 bytes), interleaved UV (204800 bytes) and the source geometry.
+2. `infer` calls the runner once and returns owned outputs with that geometry.
+3. `postprocess` aligns the box, score, label and mask in each `Instance`.
+
+Use one model per thread. Keep prepared and raw batches with their originating model, even if another model uses the same protocol. Raw outputs and masks stay valid across predictions.
+
+The application supplies the matching backend in this example.
 
 ```cpp
 #include "detect.hpp"
 yoloe::Result process_image(yoloe::Config config,
                             std::unique_ptr<yoloe::Runner> backend,
                             const cv::Mat& image) {
-    yoloe::YOLOE task(config, std::move(backend));
+    yoloe::Detector task(config, std::move(backend));
     auto prepared = task.preprocess(image);
     auto raw = task.infer(prepared);
     return task.postprocess(raw);
@@ -207,35 +227,23 @@ yoloe::Result process_image(yoloe::Config config,
 }
 ```
 
-Configuration defaults to E11, score 0.25, NMS unset (E11 resolves 0.7), morphology off, letterbox, max_det 300 and single_label true. E11 rejects E26-only overrides; E26 rejects an explicitly supplied NMS threshold, morphology or stretch. Select `config.protocol = yoloe::Protocol::E26` only with a matching backend. These are the library defaults; the demo CLI applies its own defaults where options are omitted.
+Library defaults are E11, score 0.25, unset NMS (E11 uses 0.7), morphology off, letterbox, `max_det` 300 and `single_label` true. E11 rejects E26-only overrides. Set `config.protocol = yoloe::Protocol::E26` for a matching backend and omit NMS, morphology and stretch.
 
-The decode/geometry functions expose pure interfaces and own no SDK resources. `bind_heads` returns output indices; it does not retain references. `decode_e11` and `decode_e26` borrow their ten input vectors only for the duration of the call and return owning detections with copied boxes/scores/coefficients. Callers may release input tensors after return. Internal pointer views never escape. OpenCV result matrices use reference-counted owned storage and do not alias the caller's image/prototype; retain a returned result for as long as its pixels are needed. Invalid arguments throw `std::invalid_argument`; allocation failures may propagate. There is no model loading, implicit hardware selection or hidden cross-call geometry state.
+- `bind_heads` returns indices. `decode_e11` and `decode_e26` borrow the ten vectors during the call and copy boxes, scores and coefficients. Release input tensors after return.
+- Keep the reference-counted OpenCV result matrices while using their pixels. They own storage independent of the image, prototypes and SDK.
+- Geometry and decode functions hold no model or last-image state. Invalid arguments throw `std::invalid_argument` and allocation errors propagate.
 
 ## SDK backend library
 
-`SdkRunner(SdkModel, SdkPreflight)` owns exactly one model and its input/output
-allocations. `SdkModel` contains `path`, `target` and `variant`. Allowed pairs are
-X5 E11s/m/l, S100 E11s/E26n/s/m/l/x and S100P E26n/s/m/l/x; the compiled SDK stack
-must match. It checks a nonempty file, one named model, target-specific 640×640
-NV12 input and ten finite, unquantized FLOAT32 NHWC output roles. Output order
-may vary; returned vectors always use the semantic order above. No SDK buffer
-escapes the adapter. Destruction frees outputs, inputs, then the packed model;
-failed construction also releases anything already acquired. Inference uploads
-Y/UV directly, cleans input caches, submits/waits/releases the task, invalidates
-output caches and copies output data. It performs no decode or image rendering.
+`SdkRunner(SdkModel, SdkPreflight)` owns one model and its buffers. Supply `path`, `target`, `variant` and, for private files, `local_float` in `SdkModel`.
 
-**Preflight is mandatory and has no default.** The application supplies a
-`void(const SdkModel&)` callback that verifies the actual board, selected
-publication or custom float SHA-256, and vocabulary/conversion provenance. It
-runs before any SDK call; throwing stops construction.  The built-in
-`make_preflight(expected_model_sha256, label_path)` supplies local board and
-byte verification. The launcher selects the publication or
-custom float file before invoking the executable with its verified digest.
+- Provide a `void(const SdkModel&)` preflight callback. An exception stops construction before any SDK call.
+- Use `make_preflight(expected_model_sha256, label_path)` to verify the board, file, 64-digit SHA-256 and fixed 4585-entry vocabulary. Retain conversion records for local HBMs.
+- The adapter checks the SDK stack, one named model, 640×640 NV12 inputs and ten NHWC roles. Output order can vary.
+- Inference uploads Y/UV, cleans input caches, submits, waits and releases the task. It invalidates output caches and copies finite FLOAT32 values in semantic order.
+- Destruction releases outputs, inputs and the packed model in that order. Failed construction also releases acquired resources.
 
-Call `make_preflight(expected_model_sha256, label_path)` with the prepared model’s 64-digit SHA-256 and fixed ordered PF vocabulary. It checks local board identity, model existence and checksum, and vocabulary. `SdkRunner` checks the target, variant, SDK stack and tensor contract. For S targets, first prepare a compatible floating-output HBM using the conversion guide and save its conversion records.
-
-The second complete API example shows the preflight-gated native path; the
-task constructs and owns its board adapter:
+This example lets the model create the SDK adapter.
 
 ```cpp
 #include "detect.hpp"
@@ -245,7 +253,7 @@ yoloe::Result process_sdk_image(const cv::Mat& image, yoloe::SdkModel model,
     yoloe::Config config;
     config.protocol = model.variant.rfind("26", 0) == 0 ? yoloe::Protocol::E26
                                                         : yoloe::Protocol::E11;
-    yoloe::YOLOE task(model, config,
+    yoloe::Detector task(model, config,
                       yoloe::make_preflight(expected_model_sha256, label_path));
     return task.predict(image);
 }
@@ -255,23 +263,59 @@ To build the SDK library on a matching board SDK installation:
 
 ```sh
 cmake -S samples/vision/yoloe/runtime/cpp -B /tmp/yoloe-board-lib \
-  -DYOLOE_BUILD_SDK=ON
+  -DRDK_TARGET=s100p -DYOLOE_BUILD_SDK=ON
 cmake --build /tmp/yoloe-board-lib --parallel 4
 ```
 
-This produces `libyoloe_core.a` and `libyoloe_sdk.a`, not an executable. With
-CMake `add_subdirectory`, link the application to `yoloe_sdk`. Set
-`YOLOE_DNN_INCLUDE_DIR` to the directory containing `dnn/hb_dnn.h` and
-`YOLOE_DNN_LIBRARY` to the matching DNN library if discovery fails. UCP headers
-also require `YOLOE_UCP_LIBRARY`; exposing both hbSys and UCP headers is rejected.
-Use vendor SDK include paths for deployment. OpenCV development
-files are still required. The default host build leaves `YOLOE_BUILD_SDK=OFF`.
+The library build produces `libyoloe_core.a` and `libyoloe_sdk.a`. With CMake `add_subdirectory`, link `yoloe_sdk`. Host builds default to `YOLOE_BUILD_SDK=OFF`.
+
+- Set `YOLOE_DNN_INCLUDE_DIR` to the directory containing `dnn/hb_dnn.h` and `YOLOE_DNN_LIBRARY` to the matching library.
+- Use vendor headers for either hbSys or UCP, never both. UCP requires `YOLOE_UCP_LIBRARY`. Install OpenCV development files for either stack.
+
+### Private conversions
+
+For v8s/m/l, 11s/m/l and 26n/s/m/l/x on all four boards, use a local model with ten FLOAT32 NHWC outputs.
+
+- Python and the launcher take `--target`, `--variant`, `--model-path` and `--local-float-sha256`.
+- The native C++ binary takes `--local-float` and `--model-sha256`. Board, digest and tensor checks apply even without a catalog ID.
+
+### Local X5 INT16 classification heads
+
+For mixed precision on YOLOE-11/v8 s, m and l, see the [conversion recipe](../../conversion/README.md#x5-int16). Pass the SHA-256 of `*_cls_int16.bin` with the base variant.
+
+The runtime expects three symmetric scalar SCALE INT16 class heads, seven FP32 heads and full-range NV12 input. It reads the physical strides and restores floating logits on the CPU.
 
 <a id="results-interpretation"></a>
-## Deployment and result usage
+## Results and failure records
 
-Build the native entry against the selected board SDK and OpenCV, prepare a float-output model with the [conversion guide](../../conversion/README.md), then run the documented launcher with the matching profile and the fixed 4585-entry class vocabulary.
+```text
+outputs/yoloe_cpp/    # Default, override with --output outputs/yoloe_cpp_x5_11s_run1/
+  launch-report.json
+  configure.stdout.log / configure.stderr.log   # only with --build
+  build.stdout.log / build.stderr.log           # when configuration succeeds
+  native.stdout.log / native.stderr.log
+  result/
+    report.json
+    annotated.png
+    masks/000000.png ...
+```
 
-Each run records its run outputs: `result/report.json` (schema `rdk-model-zoo/yoloe-native-run/v1`) lists the aligned instances — zero-based class IDs, fixed labels, scores, original-image `[x1,y1,x2,y2]` boxes and ROI mask paths — while `launch-report.json` retains the selected publication, expected/observed digests, exact argv/cwd and exit codes. `annotated.png` is a presentation overlay; use the stored masks and report fields for downstream processing.
+- `launch-report.json` records the publication, model kind, expected/observed digests, effective options, binary and output hashes, argv/cwd, UTC times and exit codes. Logs preserve raw stdout/stderr bytes, including non-UTF-8 data.
+- When the manifest omits a checksum, the recorded digest identifies the local file only. For local models the publication ID identifies only the architecture.
+- `result/report.json` uses schema `rdk-model-zoo/yoloe-native-run/v1`. It records target, variant, model/image/vocabulary hashes, image shape, options and instances.
+- Each instance has a zero-based class ID, fixed label, score, original-image `[x1,y1,x2,y2]` box and mask path and shape.
+- PNG masks store 0/255, in-memory masks 0/1. A zero-area ROI keeps its empty axes with `mask: null` and no PNG. Use `annotated.png` for display and the masks for downstream processing.
 
-All native masks use ROI layout on every target, including X5; Python X5 uses full-image probability masks, so adapt the protocol before mixing evaluation inputs. Stored PNG masks use 0/255 and in-memory masks 0/1. Dataset-level accuracy comes from the [evaluator](../../evaluator/README.md) workflows.
+On failure, read the logs or the terminal if directory creation failed. Retry with a new path. Native validation and signal termination return 2, and the launcher preserves positive native exit codes.
+
+### On-board throughput
+
+Run the Linux binary with the same verified inputs and a fresh output directory. Check [X5 memory limits](../../evaluator/README.md#reference-results) before using two streams.
+
+1. Add `--pipeline-streams 1` and supply the lowercase SHA-256 of the build source manifest using the companion option shown under “Benchmark only” in `yoloe_demo --help`. The binary hashes itself via `/proc/self/exe`.
+2. Repeat with 2 streams where memory permits. For capped E26 COCO timing, set `--score-thres 0.001 --max-det 100` in both runs.
+3. Read `benchmark.json`. Each stream owns an SDK context and runs three rounds of 20 warmups and 200 timed frames. Throughput uses shared wall time.
+
+Latency covers BGR preprocessing, synchronous inference and mask restoration, excluding file I/O and rendering. Reports include `score_threshold`, `resize_type` and `max_det`. Only E11/v8 includes `nms_threshold` and caps detections at 300 after NMS.
+
+Use the [evaluator](../../evaluator/README.md) separately for full dataset accuracy.

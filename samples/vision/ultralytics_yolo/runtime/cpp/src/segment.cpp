@@ -16,14 +16,13 @@
 
 // YoloSegment: instance segmentation over the ten-output YOLO11/YOLO26
 // contract (three scales of 80-class + box + 32-coefficient maps plus a
-// stride-4 prototype), with class-agnostic NMS and prototype mask
+// stride-4 prototype), with per-class NMS and prototype mask
 // generation. Board resources live on the shared backend; this file owns
 // the task lifecycle, decode and mask math.
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -91,9 +90,9 @@ struct YoloSegment::Impl {
         model_count != 1 || model_name_list == nullptr ||
         model_name_list[0] == nullptr)
       throw std::runtime_error("Expected exactly one named model");
-    const char* model_name = model_name_list[0];
+    model_name = model_name_list[0];
 
-    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name) !=
+    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name.c_str()) !=
         0)
       throw std::runtime_error("Failed to get model handle");
 
@@ -105,18 +104,12 @@ struct YoloSegment::Impl {
     output_set.bind(model_handle, plan.input_h, plan.input_w, true);
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     output_set.allocate();
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
   Config cfg;
+  std::string model_name;
   PackedModelOwner packed_model;
   hbDNNHandle_t model_handle = nullptr;
   InputPlan plan;
@@ -127,6 +120,12 @@ struct YoloSegment::Impl {
 YoloSegment::YoloSegment(const Config& config)
     : impl_(new Impl(config)) {}
 YoloSegment::~YoloSegment() = default;
+
+ModelInfo YoloSegment::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  return info;
+}
 
 int YoloSegment::input_h() const { return impl_->plan.input_h; }
 int YoloSegment::input_w() const { return impl_->plan.input_w; }
@@ -183,7 +182,7 @@ YoloSegment::RawResult YoloSegment::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   if (infer_sync(impl_->output_set.tensors(), impl_->input.tensors(),
                  impl_->input.input_count(), impl_->model_handle) != 0)
@@ -268,8 +267,9 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
         const float x2 = cx + ltrb[2] * stride;
         const float y2 = cy + ltrb[3] * stride;
 
-        if (x1 >= 0 && y1 >= 0 && x2 > x1 && y2 > y1 && x2 <= input_w &&
-            y2 <= input_h) {
+        // Preserve the original box for IoU, including partially visible objects.
+        if (x2 > x1 && y2 > y1 && x1 < input_w && y1 < input_h &&
+            x2 > 0 && y2 > 0) {
           Working det;
           det.x1 = x1;
           det.y1 = y1;
@@ -284,10 +284,7 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     }
   }
 
-  std::cout << "[INFO] Detections before NMS: " << detections.size()
-            << std::endl;
-
-  // Class-agnostic NMS over every detection.
+  // Use the same class order and stable per-class suppression as Python.
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
   std::vector<int> nms_indices;
@@ -298,28 +295,40 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
                                    det.y2 - det.y1));
     nms_scores.push_back(det.score);
   }
-  if (!nms_boxes.empty()) {
-    cv::dnn::NMSBoxes(nms_boxes, nms_scores, impl_->cfg.score_threshold,
-                      impl_->cfg.nms_threshold, nms_indices);
+  for (int cls = 0; cls < kClasses; ++cls) {
+    std::vector<cv::Rect2d> boxes;
+    std::vector<float> scores;
+    std::vector<int> indices, keep;
+    for (size_t i = 0; i < detections.size(); ++i) {
+      if (detections[i].class_id != cls) continue;
+      indices.push_back(static_cast<int>(i));
+      boxes.push_back(nms_boxes[i]);
+      scores.push_back(nms_scores[i]);
+    }
+    if (boxes.empty()) continue;
+    cv::dnn::NMSBoxes(boxes, scores, impl_->cfg.score_threshold, impl_->cfg.nms_threshold, keep);
+    for (int i : keep) nms_indices.push_back(indices[i]);
   }
-  std::cout << "[INFO] Detections after NMS: " << nms_indices.size()
-            << std::endl;
-
+  std::stable_sort(nms_indices.begin(), nms_indices.end(),
+                   [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
   // Prototype masks: (proto_h*proto_w x kMces) x (kMces x 1) -> sigmoid ->
   // resize -> binarize -> crop to the box, per surviving detection.
   cv::Mat proto_mat(proto_h * proto_w, kMces, CV_32F,
                     const_cast<float*>(raw.outputs[raw.heads.prototype].data()));
 
   Result result;
+  result.nms = {detections.size(), nms_indices.size()};
   for (int idx : nms_indices) {
+    if (impl_->cfg.max_det > 0 && result.detections.size() >=
+        static_cast<size_t>(impl_->cfg.max_det)) break;
     const Working& det = detections[idx];
     Detection out;
     out.class_id = det.class_id;
     out.score = det.score;
-    out.x1 = det.x1;
-    out.y1 = det.y1;
-    out.x2 = det.x2;
-    out.y2 = det.y2;
+    out.x1 = std::max(0.f, det.x1);
+    out.y1 = std::max(0.f, det.y1);
+    out.x2 = std::min(static_cast<float>(input_w), det.x2);
+    out.y2 = std::min(static_cast<float>(input_h), det.y2);
 
     cv::Mat mce_mat(kMces, 1, CV_32F,
                     const_cast<float*>(det.mask_coeffs.data()));
@@ -353,6 +362,10 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
 
     cv::Rect roi(x1, y1, mask_w, mask_h);
     cv::Mat roi_mask = binary_mask(roi);
+    // Python crops probabilities against the float box before returning
+    // the integer ROI. A fractional origin excludes its first column/row.
+    if (x1 < det.x1) roi_mask.col(0).setTo(0);
+    if (y1 < det.y1) roi_mask.row(0).setTo(0);
     out.mask.x = x1;
     out.mask.y = y1;
     out.mask.rows = mask_h;

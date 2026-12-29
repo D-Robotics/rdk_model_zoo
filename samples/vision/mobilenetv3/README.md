@@ -2,34 +2,15 @@ English | [简体中文](README_cn.md)
 
 # MobileNetV3 image classification
 
-MobileNetV3 combines inverted residual blocks and squeeze-and-excitation for mobile image classification.
-
-Sources: [timm/models/mobilenetv3.py](https://github.com/huggingface/pytorch-image-models/blob/main/timm/models/mobilenetv3.py) · [Searching for MobileNetV3](https://arxiv.org/abs/1905.02244)
-
 <a id="overview"></a>
-
 ## Overview
 
-From `runtime/python`, run `python3 main.py`; the classifier is `classify.py`.
-Boards and artifacts are in the support table below. Options and model selection: [runtime/python/README.md](runtime/python/README.md).
+MobileNetV3 uses neural architecture search and NetAdapt to select efficient blocks for image classification on mobile devices. Squeeze-and-excitation (SE) adjusts channel weights inside each inverted residual block, while h-swish keeps activation costs low.
 
-### Algorithm background
-
-MobileNetV3 is the NAS-searched member of the MobileNet family:
-architecture search plus NetAdapt tune the block configuration,
-squeeze-and-excitation attention recalibrates channel weights inside the
-inverted residual blocks, and the h-swish activation keeps the
-non-linearity cheap on mobile hardware
-([paper](https://arxiv.org/abs/1905.02244),
-[timm/models/mobilenetv3.py](https://github.com/huggingface/pytorch-image-models/blob/main/timm/models/mobilenetv3.py)).
-
-Feature summary:
-
-- **Depthwise separable convolution**: retains the efficient MobileNet convolution structure.
-- **Inverted residual blocks**: expansion–depthwise–projection blocks for efficient feature extraction.
-- **SE attention module**: recalibrates channel weights to improve feature representation.
-- **H-Swish activation**: hardware-friendly activation for embedded deployment.
-- **Model variants**: this sample ships the MobileNetV3-Large-100 and MobileNetV3-Small-100 deployment models (timm checkpoints; INT16 activations with INT8 weights, S100/S100P/S600 only).
+- **Model variants** include MobileNetV3-Large-100 and MobileNetV3-Small-100 (timm checkpoints, INT16 activations with INT8 weights).
+- **Output** includes the Top-K ImageNet-1k class IDs, labels, and confidence scores.
+- **Python** runs on S100, S100P, and S600.
+- **Sources** include [timm/models/mobilenetv3.py](https://github.com/huggingface/pytorch-image-models/blob/main/timm/models/mobilenetv3.py) · [Searching for MobileNetV3](https://arxiv.org/abs/1905.02244)
 
 ![MobileNetV3 block](./test_data/MobileNetV3_architecture.png)
 
@@ -70,8 +51,7 @@ Runtime coverage: the Python CLI serves every published combination with
 `--target auto|s100|s100p|s600` and `--variant large|small` (default
 `large`). The S series publishes
 `mobilenetv3_<block>_100_nashe/nashm/nashp_224x224_nv12.hbm` under `s100/`,
-`s100p/` and `s600/`. No X5 artifact is published, so `--target x5` resolves
-no asset. The sample ships no C++ runtime.
+`s100p/` and `s600/`.
 
 <a id="prerequisites"></a>
 ## Prerequisites
@@ -123,71 +103,23 @@ same root `datasets/imagenet/` labels. Full commands:
 <a id="expected-results"></a>
 ## Expected results
 
-The Python run prints a stable Top-K (default 5) of class IDs, scores, and
-labels and exits 0; Pass `--img-save-path` to save a visualization; otherwise results are printed to stdout. With the bundled `kit_fox.JPEG` the Top-1 is class 278 (`kit fox`)
-and with `zebra_cls.jpg` it is class 340 (`zebra`), for both variants on S100, S100P
-and S600. Select a target and variant listed in the [Support matrix](#support-matrix), prepare that exact manifest artifact with the model downloader, and run the sample on the matching board.
+A successful Python run prints the Top-K class IDs, scores, and labels (default 5) and exits with code 0. Use `--img-save-path` to save an annotated image.
 
-<a id="performance"></a>
-## Performance data
+The following Top-1 predictions apply to every board and variant in the [support matrix](#support-matrix) with a published model.
 
-All numbers were measured on real boards with the published artifacts
-(INT16 activations with INT8 weights, 224x224, batch 1). The models are 5.48 M parameters / 0.43 GFLOPs (Large-100) and 2.54 M parameters / 0.11 GFLOPs (Small-100);
-GFLOPs counts Conv and Gemm multiply-accumulates as two operations.
-
-**Accuracy.** Top-1 / Top-5 over the complete ImageNetV2 MatchedFrequency set
-(10,000 images, 1,000 classes). This is not the ILSVRC2012 validation set, so
-the values are not comparable with ImageNet-1k validation figures. "FP32" is
-the ONNX export of the same checkpoint evaluated on the same crops; "Board" is
-the compiled model on the matching board.
-
-| Model | Target | FP32 Top-1 | Board Top-1 | FP32 Top-5 | Board Top-5 |
-| --- | --- | --- | --- | --- | --- |
-| MobileNetV3-Large-100 | S100 | 63.20% | 62.99% | 83.76% | 83.75% |
-| MobileNetV3-Large-100 | S100P | 63.20% | 62.99% | 83.76% | 83.75% |
-| MobileNetV3-Large-100 | S600 | 63.20% | 63.00% | 83.76% | 83.74% |
-| MobileNetV3-Small-100 | S100 | 54.47% | 53.29% | 77.49% | 76.50% |
-| MobileNetV3-Small-100 | S100P | 54.47% | 53.29% | 77.49% | 76.50% |
-| MobileNetV3-Small-100 | S600 | 54.47% | 53.44% | 77.49% | 76.65% |
-
-MobileNetV3 is published for S100, S100P and S600 only, with INT16 activations
-and INT8 weights. Its hard-swish and squeeze-and-excitation activations differ
-by up to about 100x between channels, so INT8 activations lose 18% (Large) to
-nearly all (Small) of the FP32 Top-1. The X5 toolchain cannot run MobileNetV3's
-stride-2 depthwise convolutions and SE pooling in INT16, and no X5 configuration
-kept the loss under 5%, so there is no X5 build. INT16 makes the model runtime
-1.5-2.1x slower than an INT8 build of the same model.
-
-**Speed.** Runtime numbers come from `hrt_model_exec perf` on BPU core 0 (the
-model only: no preprocessing or postprocessing); FPS is the total completed
-frames divided by the common wall time of 3 runs x 200 frames after a 20-frame
-warmup. The C++ pipeline column times one frame from an in-memory BGR image to
-a Top-5 list, including resize, crop, NV12 packing, input upload, inference,
-and ranking (file reading and decoding excluded), for 1 and 2 independent
-streams.
-
-| Model | Target | Runtime latency, 1 thread (ms) | Runtime FPS, 1 / 2 threads | C++ pipeline FPS, 1 / 2 streams | CPU / BPU (GHz) | CPU threads |
-| --- | --- | --- | --- | --- | --- | --- |
-| MobileNetV3-Large-100 | S100 | 1.065 | 923 / 1,243 | 302 / 383 | 1.5 / 1.0 | 6 |
-| MobileNetV3-Large-100 | S100P | 0.853 | 1,148 / 1,601 | 389 / 496 | 2.0 / 1.5 | 6 |
-| MobileNetV3-Large-100 | S600 | 0.709 | 1,383 / 2,688 | 567 / 1,016 | 2.1 / 1.5 | 18 |
-| MobileNetV3-Small-100 | S100 | 0.670 | 1,458 / 2,428 | 320 / 379 | 1.5 / 1.0 | 6 |
-| MobileNetV3-Small-100 | S100P | 0.560 | 1,731 / 2,989 | 433 / 529 | 2.0 / 1.5 | 6 |
-| MobileNetV3-Small-100 | S600 | 0.497 | 1,959 / 3,806 | 650 / 1,071 | 2.1 / 1.5 | 18 |
-
-The CPU governor was `performance` and the CPUs ran at the clock listed (all
-online cores) during each measurement; the boards differ in CPU and BPU clocks,
-so compare targets with care. The C++ pipeline uses a scalar, bit-exact
-reimplementation of Pillow's bicubic resize, which dominates its preprocessing
-time; the latency columns record this implementation's measured cost. To reproduce the accuracy numbers see the
-[evaluator](evaluator/README.md); the C++ timing tool is described in the
-[benchmark instructions](../../../utils/tools/classification/cpp/README.md).
+- `kit_fox.JPEG` ranks class 278 (`kit fox`) first.
+- `zebra_cls.jpg` ranks class 340 (`zebra`) first.
 
 ![Inference result](./test_data/inference.png)
 
 *Reference inference result of the MobileNetV3-large model on an RDK S100, written with
 `--img-save-path`: the bundled
 [kit_fox.JPEG](test_data/kit_fox.JPEG) ranks `kit fox` first (score 0.855), followed by red fox, dingo, grey fox, and lion.*
+
+<a id="performance"></a>
+## Performance data
+
+See the [reference results](evaluator/README.md#reference-results) for parameter counts, ImageNetV2 Top-1 and Top-5 accuracy, inference latency, and throughput by board and variant.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -200,8 +132,4 @@ time; the latency columns record this implementation's measured cost. To reprodu
 <a id="license"></a>
 ## License
 
-Sample code follows the repository top-level LICENSE (Apache-2.0). The
-source model is the upstream MobileNetV3 distribution; upstream model/weights
-licensing is governed by that distribution (see the reference-implementation
-link above). Published artifacts follow the platform release manifests; the
-manifests carry no separate license field.
+Sample code follows the repository’s [Apache-2.0 License](../../../LICENSE). Check the [upstream license terms](#overview) before redistributing models or weights listed in the platform release manifests.

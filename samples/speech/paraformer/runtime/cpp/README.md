@@ -38,7 +38,6 @@ cpp/
 | Target | Status | Reason |
 | --- | --- | --- |
 | S100 | supported | Three published HBM models; native pipeline and launcher |
-| X5 / S100P / S600 | not-supported | No matching published Paraformer package |
 
 <a id="dependencies"></a>
 
@@ -56,7 +55,7 @@ uses the separately documented [Python environment](../python/README.md#environm
 From repository root, using a new build directory:
 
 ```bash
-cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-core -DCMAKE_BUILD_TYPE=Release
+cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-core -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/rdk-paraformer-core -j 2
 ```
 
@@ -148,15 +147,13 @@ calls. Exact-empty CIF skips decoder with zero IDs/text and null decoder timing.
 
 Construct `paraformer::Pipeline` with the verified model group and preflight callback, then call `pipeline.predict(features, item.valid_frames)` per utterance. `RunWorkspace` (`inc/cli.hpp`) manages the output directory and writes `result.json` or `failed.json`.
 
-Both layers reject existing output directories. Preflight/parser failures before
-a directory is created return rc=2 with stderr and no new result directory. Later
-native errors write `result/failed.json` containing partial completed records,
-current utterance and the error; no successful result is written. The launcher
-records failure and retains logs, including failed builds. If report writing itself
-fails, stderr says so. `inference_attempted` becomes true before a pipeline call;
-`inference_executed` is false before calls, null on a failed first call (some model
-work may have occurred), and true after any completed utterance. Partial output
-must not be interpreted as whole-run success.
+Use a new output directory for each run. Argument and preflight errors before directory creation return code 2 and print to stderr. Later native failures write partial records, the current utterance and the error to `result/failed.json`. The launcher keeps logs for failed builds and runs. Report write errors appear on stderr.
+
+`inference_attempted` becomes true before the pipeline call. Read `inference_executed` as follows.
+
+- `false` before the first call
+- `null` if the first call failed partway through
+- `true` once at least one utterance completed
 
 The launcher checks the exit code, result files, model tensor metadata and input/model/vocabulary digests before reporting success.
 
@@ -164,6 +161,7 @@ The launcher checks the exit code, result files, model tensor metadata and input
 
 | Option | Default | Effect |
 | --- | --- | --- |
+| `RDK_TARGET` | `s100` | Only S100 is supported. The launcher passes this target explicitly. |
 | `PARAFORMER_BUILD_CLI` | `OFF` | Build `paraformer_demo`; requires both SDK and I/O options enabled |
 | `PARAFORMER_BUILD_IO` | `OFF` | Enable the manifest/NPY reader and CLI (nlohmann JSON) |
 | `PARAFORMER_BUILD_SDK` | `OFF` | Compile the UCP adapter into `paraformer_pipeline` using actual vendor headers/libraries |
@@ -231,11 +229,7 @@ Encoder/predictor/CIF milliseconds are numeric; decoder milliseconds are an
 does not return a successful prediction. Wrong frontend geometry/frame count
 fails before model callbacks; wrong encoder output fails before predictor.
 
-Timings cover runner calls and CPU CIF, excluding frontend, file I/O, validation
-outside those calls and text rendering. They are not end-to-end latency and host
-callbacks do not measure BPU performance. Pipeline outputs contain no CER or
-accuracy estimate. The native executable applies group identity checks and writes result/failure
-files as documented below.
+Stage timings cover runner calls and CPU CIF. Measure frontend work, file I/O, external validation and text rendering separately. See the [evaluation guide](../../evaluator/README.md#reference-results) for S100 latency and CER.
 
 <a id="integration-example"></a>
 ## Runnable numerical API example
@@ -273,17 +267,16 @@ If loading reports a tensor mismatch, check the model names, shapes, types and s
 <a id="sdk-adapter"></a>
 ## S100 SDK adapter
 
-The optional UCP adapter is compiled into `paraformer_pipeline` by
-`PARAFORMER_BUILD_SDK=ON`, which sets the explicit `PARAFORMER_ENABLE_UCP=1`
-compile definition. Native model execution requires this SDK build option.
-The adapter requires real S-series UCP headers
-`dnn/hb_dnn.h`, `hb_ucp.h`, `hb_ucp_sys.h` and the `dnn`/`hbucp` libraries. On a
-matching SDK development environment, configure a separate directory with
-`cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-sdk -DPARAFORMER_BUILD_SDK=ON`
-and build with `cmake --build /tmp/rdk-paraformer-sdk -j 2`. For a nonstandard SDK
-prefix, provide `CMAKE_PREFIX_PATH` or the explicit CMake cache paths
-`PARAFORMER_DNN_INCLUDE`, `PARAFORMER_UCP_INCLUDE`, `PARAFORMER_UCP_SYS_INCLUDE`,
-`PARAFORMER_DNN_LIBRARY`, `PARAFORMER_UCP_LIBRARY`. Prepare the SDK before configuring CMake; missing dependencies cause configuration to fail.
+For board inference, enable `PARAFORMER_BUILD_SDK=ON`. This sets `PARAFORMER_ENABLE_UCP=1` and selects the UCP stack for `paraformer_pipeline`. Install the S-series headers `dnn/hb_dnn.h`, `hb_ucp.h`, `hb_ucp_sys.h` and libraries `dnn` and `hbucp` before configuration.
+
+From the repository root, configure a separate SDK build directory.
+
+```bash
+cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-sdk -DRDK_TARGET=s100 -DPARAFORMER_BUILD_SDK=ON
+cmake --build /tmp/rdk-paraformer-sdk -j 2
+```
+
+For a nonstandard SDK prefix, set `CMAKE_PREFIX_PATH` or specify the cache entries `PARAFORMER_DNN_INCLUDE`, `PARAFORMER_UCP_INCLUDE`, `PARAFORMER_UCP_SYS_INCLUDE`, `PARAFORMER_DNN_LIBRARY` and `PARAFORMER_UCP_LIBRARY`.
 
 Construct `SdkRunner(SdkModel{path, "s100", Stage::Encoder}, preflight)` separately
 for each stage. The callback is mandatory and runs before any SDK call; it must
@@ -303,14 +296,11 @@ at once, extra tensors, wrong dimensions, overlapping/misaligned byte strides or
 insufficient allocation are rejected. The optional decoder count output is
 validated and returned when present. No manual dequantization is added.
 
-`RawTensors` maps semantic roles to `variant<vector<float>, vector<int32_t>>`.
-`infer` validates the entire input set before touching SDK buffers, clears padding,
-copies by actual per-axis byte strides, cleans caches, performs one synchronous
-model call, invalidates caches and returns owned compact arrays. Later calls do
-not overwrite prior results. Float inputs must be finite; count must be 0–100.
-Outputs are raw; pipeline/decoding validate finite values before numerical use.
-Use one runner serially, or protect it externally against concurrent calls.
-Scheduling uses the synchronous transport’s default priority and any BPU core.
+`RawTensors` maps semantic roles to `variant<vector<float>, vector<int32_t>>`. Float inputs must be finite and the count must be in 0–100.
+
+1. `infer` validates all inputs, clears padding, copies values using physical byte strides and cleans input caches.
+2. It runs one synchronous model call with default priority on any BPU core, invalidates output caches and returns owned compact arrays.
+3. The pipeline checks raw outputs for finite values before numerical use. Later calls preserve earlier results. Use one runner serially or guard it with a lock.
 
 This complete embedding function compiles against the public header. It requires
 caller-provided model group/vocabulary and validated features; it constructs the
@@ -332,9 +322,7 @@ std::vector<float> encode_features(const paraformer::ModelGroup &models,
 }
 ```
 
-Packed models, tensor allocations and inference tasks reuse the shared
-owners/transport. The multi-input transport permits decoder's four inputs;
-the image transport retains its one/two-input restriction.
+The adapter uses `utils/c_utils/inc/dnn_raii.hpp` to manage the packed model, cached tensors and synchronous UCP tasks. Each decoder invocation binds all four input descriptors.
 
 <a id="preflight"></a>
 ## Three-model preflight
@@ -426,12 +414,7 @@ provides the resolved path, normalized digest and explicit frame/truncation fiel
 A user-supplied digest identifies the local bytes; record the frontend version
 alongside the digest when comparing runs.
 
-`load_features(item)` hashes the same owned bytes it parses and returns a compact
-float vector of 224,000 elements. Supported inputs are NPY versions 1.0/2.0/3.0,
-C-order shape `[1,400,560]`, explicit little/big-endian float32 (`<f4`/`>f4`); endian
-conversion preserves values. All values, including padded rows, must be finite.
-The header is parsed as data with arbitrary key order and either quote style;
-Python expressions are never evaluated. Header length is capped at 64 KiB.
-Fortran order, other types/shapes/versions, duplicate/unknown header keys, trailing
-syntax or data, truncated payloads, malformed metadata and changed bytes fail
-with exceptions. The reading API returns no partial success for a failed file.
+`load_features(item)` hashes and parses the same bytes and returns a compact vector of 224,000 floats. A malformed or changed file raises an exception.
+
+- Supply NPY 1.0, 2.0 or 3.0, C-order `[1,400,560]` and float32 with explicit byte order (`<f4` or `>f4`). Conversion preserves values. Padding must also be finite.
+- Headers up to 64 KiB accept either quote style and any key order. The parser treats headers as data and rejects duplicate or unknown keys, trailing syntax or bytes and truncated payloads.

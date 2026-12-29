@@ -4,7 +4,7 @@ Version changes of the unified source and the two platform delivery lines.
 For the unified source, `main` is the delivery default branch and `develop`
 is the unified development/integration line:
 
-- **unified source** — repository root `VERSION` (2.0.1); unified release
+- **unified source** — repository root `VERSION` (2.1.0); unified release
   tags use `model-zoo-vX.Y.Z`
 - **rdk_x5** — `docs/release/x5/VERSION` (x5-v1.1.3)
 - **rdk_s** — `docs/release/s/VERSION` (s-v1.1.2)
@@ -14,6 +14,56 @@ delivery branches; their platform-prefixed anchor links stay unique across
 both bodies, so every in-file link keeps resolving.
 
 ---
+
+## model-zoo-v2.1.0 — 2026-12-29
+
+- The X5 catalog now lists 286 downloadable artifacts across 45 samples (up
+  from 251 in 2.0.1), and the S-series catalog lists 719 downloadable
+  artifacts across 62 samples (up from 631 in 2.0.1).
+- Added new vision and LLM samples across X5 and S-series targets:
+  - **Vision**: `sddf` (open-vocabulary camouflaged object detection, RDK X5),
+    `dstereo` (stereo matching, S100/S100P/S600 + X5), `yolo26_semseg`
+    (ADE20K semantic segmentation), `rtmpose` (body-17, hand-21,
+    wholebody-133 pose estimation), `hand_landmark` (MediaPipe two-stage palm
+    + 21-keypoint pipeline), `xfeat` (sparse keypoint extraction and
+    matching), and `yolo26_reid` (Market-1501 / MSMT17 512-dim person ReID).
+  - **LLM**: `qwen3_5-0_8b` (RDK X5 BPU vision + llama.cpp multimodal
+    runtime).
+- Expanded existing vision samples:
+  - `yolov5`: added YOLOv5 v7.0 instance segmentation (Python, C++,
+    conversion, and COCO evaluator).
+  - `ultralytics_yolo`: added direct-LTRB YOLOv9c/e instance segmentation,
+    shared Ultralytics base helpers, and RDK X5 support for Ultralytics
+    `format="rdk"` exported bundles (`metadata.yaml` + `.bin` + optional
+    `tail.onnx`).
+  - `yoloe`: added four-board prompt-free YOLOE-11/v8 support, RDK X5 mixed
+    INT16 classification-output support with six verified X5 INT16 model
+    downloads, and fixes for the GCC 14 OpenCV input probe, X5 memory
+    accounting, and X5 DFL reduction near NMS boundaries.
+- Toolchain, runtime, and documentation improvements:
+  - Fixed X5 YOLO split-concat export (`simplify=0`) and X5 benchmark CPU
+    governor checks.
+  - Pre-release polish: synced published OSS downloads and SHA-256 digests
+    for `yolo26_semseg` (20), `yolov5` v7.0 segmentation (20), and
+    `ultralytics_yolo` YOLOv9c/e direct-LTRB segmentation (8) into
+    `docs/release/{x5,s}/models.yaml` and sample download scripts; fixed
+    `ultralytics_yolo/runtime/python/run.sh` `format="rdk"` task
+    auto-inference, hardened `qwen3_5-0_8b` BPU resource cleanup and CLI
+    validation, enabled direct `python3 samples/vision/<sample>/model/download.py`
+    invocation across eight legacy vision downloaders, fixed broken
+    runtime/conversion commands and README anchors across samples, and
+    updated root sample counts (`56` vision samples).
+  - Full-repository Golden Contract alignment (PR #265–#300): brought all
+    65 maintained samples to zero delivery and golden contract violations
+    with zero exemptions; unified bilingual sample/subdirectory READMEs and
+    moved detailed benchmark tables into per-sample `evaluator/` guides
+    (including newly structured `fasterrcnn` and `hobot_mot` evaluator
+    guides); standardized Python `preprocess`/`infer`/`postprocess`/`predict`
+    stages and C++ `RDK_TARGET` CMake gating plus shared `utils/c_utils`
+    RAII helpers; decoupled cross-sample runtime imports (`yolov5`, `asr`,
+    `bytetrack`). Post-refactor checks were host-verified (static contract,
+    Python unit tests, and fake-SDK CTest) with existing measured board
+    benchmark data preserved verbatim.
 
 ## model-zoo-v2.0.1 — 2026-11-24
 

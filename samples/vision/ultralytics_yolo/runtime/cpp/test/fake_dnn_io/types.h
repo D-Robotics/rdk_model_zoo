@@ -13,7 +13,7 @@ using hbUCPTaskHandle_t = void *;
 constexpr int HB_DNN_TENSOR_TYPE_F32 = 1, HB_DNN_TENSOR_TYPE_F16 = 2,
               HB_DNN_TENSOR_TYPE_S16 = 3, HB_DNN_TENSOR_TYPE_S8 = 4,
               HB_DNN_TENSOR_TYPE_U8 = 5, HB_DNN_IMG_TYPE_NV12 = 6, HB_DNN_TENSOR_TYPE_S32 = 7,
-              HB_DNN_LAYOUT_NCHW = 0, HB_DNN_LAYOUT_NHWC = 1, NONE = 0,
+              HB_DNN_LAYOUT_NCHW = 0, HB_DNN_LAYOUT_NHWC = 1, NONE = 0, SCALE = 1,
               HB_SYS_MEM_CACHE_CLEAN = 1, HB_SYS_MEM_CACHE_INVALIDATE = 2;
 struct hbDNNTensorShape {
   int numDimensions;
@@ -23,6 +23,13 @@ struct hbDNNTensorProperties {
   int tensorType, quantiType, tensorLayout, alignedByteSize;
   hbDNNTensorShape validShape, alignedShape;
   int stride[4];
+  struct {
+    int scaleLen;
+    float *scaleData;
+    int zeroPointLen;
+    int *zeroPointData;
+  } scale;
+  int quantizeAxis;
 };
 struct hbDNNTensor {
   hbDNNTensorProperties properties;

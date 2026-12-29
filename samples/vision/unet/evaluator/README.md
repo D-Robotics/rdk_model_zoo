@@ -112,7 +112,33 @@ A new JSON stores backend, model/manifest hashes, sample count and input_contrac
 <a id="reference-results"></a>
 ## Reference results
 
-The [sample README](../README.md) carries five-backbone training/PTQ tables and the 1449-image ResNet18 three-backend record, each bound to its original checkpoint/artifact conditions.
+All three backends used the same ResNet18 checkpoint and all 1,449 Pascal VOC validation images. The published ResNet18 model produces both a mask and an overlay on RDK X5.
+
+| Backend | mIoU | Pixel Accuracy |
+| --- | ---: | ---: |
+| PyTorch FP32 | 0.619695 | 0.911532 |
+| ONNX Runtime FP32 | 0.619694 | 0.911532 |
+| RDK X5 PTQ | 0.617198 | 0.910332 |
+
+On RDK X5, `hrt_model_exec` measured 52.72 ms average latency and 18.96 FPS
+with one thread, 200 frames, and a real packed NV12 input. End-to-end Python
+latency also includes image decoding, preprocessing, output transfer, and
+post-processing.
+
+### ResNet34/50/101/152 Release Results
+
+The four additional variants use the same complete 1,449-image validation set. PTQ cosine compares quantized outputs with the float reference using `bayes-e` compilation.
+
+| Backbone | PyTorch FP32 mIoU | Pixel Accuracy | PTQ Output Cosine | Board Runtime |
+| --- | ---: | ---: | ---: | --- |
+| ResNet34 | 0.689319 | 0.930947 | 0.998328 | Pending |
+| ResNet50 | 0.683826 | 0.928404 | 0.995292 | Pending |
+| ResNet101 | 0.709437 | 0.935887 | 0.996384 | Pending |
+| ResNet152 | 0.740002 | 0.942805 | 0.996070 | Pending |
+
+ResNet50 improved over the upstream checkpoint's 0.661483 mIoU but did not
+exceed the ResNet34 result. Download URLs and SHA256 values for the complete
+family are listed in the [model guide](../model/README.md).
 
 <a id="boundaries"></a>
 ## Scope

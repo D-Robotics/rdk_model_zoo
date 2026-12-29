@@ -70,7 +70,9 @@ python3 samples/vision/mobile_sam/model/download.py --target s100 --variant tiny
 python3 samples/vision/mobile_sam/runtime/python/main.py --target s100 --variant tinyvit-512-int16-20261103-o1 --test-img samples/vision/mobile_sam/test_data/dogs.jpg
 ```
 
-Calibration uses 198 independent COCO training photographs. Board smoke, accuracy, Runtime 1/2 and C++ 1/2 are `not-run`. Source, checkpoint, ONNX, effective configuration, native recipe and complete OE identities are recorded in [converted.json](../conversion/converted.json).
+Calibration uses 198 distinct COCO training images. [converted.json](../conversion/converted.json) records the source, checkpoint, ONNX, effective configuration, native recipe and complete OE identifiers.
+
+Board verification is pending for basic inference, dataset accuracy, Runtime with 1 or 2 concurrent requests and C++ with 1 or 2 streams.
 
 <!-- converted-all-20261103 -->
 
@@ -88,4 +90,6 @@ python3 samples/vision/mobile_sam/model/download.py --target s100p --variant tin
 python3 samples/vision/mobile_sam/runtime/python/main.py --target s100p --variant tinyvit-512-int16-20261103-o1 --encoder-model-path /path/to/mobile_sam_image_encoder_norm_512x512_nashm_int16_20261103_o1.hbm --encoder-asset-id s:mobile_sam:nash-m/mobile_sam_image_encoder_norm_512x512_nashm_int16_20261103_o1.hbm --decoder-model-path /path/to/mobile_sam_decoder_512_nashm_int16_20261103_o1.hbm --decoder-asset-id s:mobile_sam:nash-m/mobile_sam_decoder_512_nashm_int16_20261103_o1.hbm --test-img samples/vision/mobile_sam/test_data/dogs.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Replace the example paths with the encoder and decoder paths for the same profile. The default models are unchanged. Earlier measurements still refer to those models.
+
+Board verification is pending for basic inference, dataset accuracy, Runtime with 1 or 2 concurrent requests and C++ with 1 or 2 streams.

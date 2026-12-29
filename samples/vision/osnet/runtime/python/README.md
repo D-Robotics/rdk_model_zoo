@@ -15,14 +15,15 @@ main.py constructs the model and calls predict; cli.py handles options/input/out
 <a id="environment"></a>
 ## Environment
 
-Use an X5 image supplying hbm_runtime compatible with libdnn 1.24.5 and HBRT 3.15.55.0, the recorded artifact environment. The original OS image version was not recorded. Python ≥3.10, NumPy and Pillow ≥9.1 are required; conversion also needs PyYAML. Preparation uses about 40 MB for the recovery TAR, BINs and fixed inputs. Use an existing environment; these scripts do not install dependencies. hbm_runtime is supplied only by the matching board image. Requirements are in ../../requirements-host.txt. If preparing an isolated user environment, the explicit command is:
+- Python ≥3.10, NumPy, Pillow ≥9.1 and the board image's `hbm_runtime`. S100 also supports Pillow 9.0.1.
+- X5 uses libdnn 1.24.5 and HBRT 3.15.55.0.
+- S100/S100P use OS 4.0.5-Beta and S600 uses 5.1.0 with UCP/DNN 3.13.6 and HBRT 4.7.5.
+
+For host checks, install the Python dependencies from the repository root.
 
 ```bash
 python3 -m pip install -r samples/vision/osnet/requirements-host.txt
 ```
-
-
-S-series board testing used UCP/DNN 3.13.6 and HBRT 4.7.5, with board-supplied hbm_runtime, NumPy and Pillow (S100 Pillow 9.0.1 is supported; host export dependencies are in requirements-host.txt). S100/S100P used OS 4.0.5-Beta; S600 used 5.1.0.
 
 <a id="usage"></a>
 ## Usage
@@ -32,7 +33,7 @@ Run at repository root on X5 after preparing the matching BIN and --fixtures. Ze
 ```bash
 python3 samples/vision/osnet/runtime/python/main.py
 python3 samples/vision/osnet/runtime/python/main.py --target x5 \
-  --variant spatial-rgb-int16 --test-img /absolute/path/person_crop.jpg --output person.npy
+  --variant spatial-rgb-late8 --test-img /absolute/path/person_crop.jpg --output person.npy
 python3 samples/vision/osnet/runtime/python/main.py --dry-run
 ```
 
@@ -78,11 +79,16 @@ print(feature.shape, same_feature.shape)
 <a id="stage-io"></a>
 ## Stage I/O
 
-Input is Pillow image or H×W×3 uint8 RGB (convert OpenCV BGR first). preprocess uses Pillow bilinear resize to 128×256, subtracts 128, packs int8 CHW planes and reshapes the bytes to metadata [1,256,128,3]. It returns a nested model/input mapping. Context is absent because whole-crop embeddings need no coordinate reconstruction. infer calls the SDK and returns its nested feature mapping. postprocess requires 512 finite float32 values, makes an owned copy and optionally L2-normalizes. This signed planar RGB contract is specific to the compiled artifacts, despite NHWC metadata.
+Pass a Pillow image or H×W×3 uint8 RGB array. Convert OpenCV BGR to RGB first. `preprocess` resizes the whole crop to 128×256 with Pillow bilinear filtering and returns a model/input mapping.
+
+- X5 stores RGB minus 128 as int8 CHW planes viewed as `[1,256,128,3]` for the SDK.
+- S-series uses float32 NCHW `[1,3,256,128]`. Divide by 255, subtract `[.485,.456,.406]` and divide by `[.229,.224,.225]` channel by channel.
+
+`infer` returns the SDK model/output mapping. `postprocess` copies 512 finite float32 values and optionally L2-normalizes the vector.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-Missing model/fixture: run model/download.py with --fixtures. Hash mismatch: choose the matching --variant and artifact. Unknown board or wrong target: execute on the matching detected X5/S-series board. Wrong shape/type: use the RGB artifact and compatible SDK. The library accepts a custom model path only when its metadata and physical signed-planar contract match; CLI identities remain pinned. Model stages never download, install, print or save.
-
-S-series preprocess returns F32 NCHW [1,3,256,128]: bilinear RGB resize, /255, mean=[.485,.456,.406], std=[.229,.224,.225]. X5 retains the signed-planar contract above. See [S-series commands](../../evaluator/S_SERIES.md).
+- If `images.dat` is missing, pass `--test-img` or import a [private X5 bundle](../../model/README.md#preparation) with `--fixtures`.
+- For a target or SHA-256 mismatch, match `--variant` to the board and registered model. `--target auto` checks the board but leaves the variant unchanged.
+- For custom models, check the input layout and output dtype above before calling `OSNet` directly. See [S-series examples](../../evaluator/S_SERIES.md).

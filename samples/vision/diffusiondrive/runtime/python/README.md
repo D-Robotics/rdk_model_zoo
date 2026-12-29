@@ -12,10 +12,11 @@ Run the prepared camera, LiDAR, status and noise tensors through DiffusionDrive 
 
 ```text
 python/
-├── cli.py  # Selection, arguments, NPZ feature IO, destinations and rendering
+├── cli.py  # Arguments, NPZ feature IO, destinations and rendering
 ├── diffusiondrive.py  # Tensor contracts, affine transforms and model stages
 ├── main.py  # Command-line entry: construct the model and call predict
-└── run.sh  # Locate the Python entry and forward arguments
+├── run.sh  # Locate the Python entry and forward arguments
+└── spec.py  # Published asset identity and host-safe target selection
 ```
 
 Start with [main.py](main.py): it constructs `DiffusionDrivePlanner` and calls `predict`. [diffusiondrive.py](diffusiondrive.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
@@ -131,7 +132,12 @@ last output. Results own their arrays. The model owns the runtime; use a separat
 
 Logical input shapes: camera `[1,3,256,1024]`, lidar `[1,1,256,256]`, status `[1,8]`, noise `[1,20,8,2]`. Source output names/shapes: trajectory `[1,8,3]`, agent_states `[1,30,5]`, agent_labels `[1,30]`, bev_semantic_map `[1,7,128,256]`. Binding requires exactly one model and exact name sets; name order is irrelevant.
 
-Physical types may be int8/uint8/int16/uint16/int32/uint32/float16/float32, subject to actual metadata and transform validation. Integer tensors require explicit positive finite SCALE descriptors; input scales must be per-tensor. Empty quantization on floating tensors means casting/pass-through; NONE descriptors may contain zero-valued zero-point placeholders. Nonempty floating SCALE descriptors follow the source affine behavior. Output scales may be per-axis with a matching axis length; scalar zero points broadcast across channels, correcting a source reshape error. Integer zero points must be integral and in range. Binding snapshots transform values without copying SDK descriptor objects.
+Physical quantization contract:
+
+- Supported dtypes: `int8`/`uint8`/`int16`/`uint16`/`int32`/`uint32`/`float16`/`float32`, validated against actual HBM metadata.
+- Integer tensors require positive finite `SCALE` descriptors; input scales are per-tensor, and integer zero points must be integral and in range.
+- Floating tensors with empty/NONE quantization pass through or cast directly (zero-valued placeholders allowed); non-empty floating `SCALE` follows source affine behavior.
+- Output scales may be per-axis with a matching axis length, and scalar zero points broadcast across channels; binding snapshots values without copying SDK descriptors.
 
 Input quantization preserves source float32 `rint(x/scale + zero)`; integer clipping uses float64 bounds before the final cast to avoid an int32/uint32 upper-bound wrap. Missing integer scales, malformed metadata and nonfinite inputs/results fail. Output dequantization precedes source sigmoid (logits clipped to [-60,60]), agent threshold and channel-axis BEV argmax. Inspect the HBM’s actual SDK metadata against the declared tensor contract when loading.
 

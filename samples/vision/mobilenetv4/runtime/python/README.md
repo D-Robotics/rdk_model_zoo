@@ -93,13 +93,13 @@ Defaults above are the values defined in `build_parser` ([cli.py](cli.py)).
 
 The command prints the stable Top-K as class IDs, scores, and labels
 (`ClassificationResult(class_ids, scores, labels)`), and writes an
-annotated image only when `--img-save-path` is given. X5 receives the packed
-NV12 buffer as the flat 1-D uint8 array of `H*W*3/2` bytes
-(224x224 -> 75,264 bytes; 256x256 -> 98,304 bytes);
-S100/S100P/S600 receive Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)` uint8
-arrays (Small and Medium are 224x224, Large is 256x256 on every target).
-The published artifacts return raw logits; the task applies a stable
-softmax before Top-K on both platforms.
+annotated image only when `--img-save-path` is given.
+
+- X5 receives the packed NV12 buffer as the flat 1-D uint8 array of `H*W*3/2` bytes (224x224 -> 75,264 bytes; 256x256 -> 98,304 bytes).
+- S100/S100P/S600 receive Y `(1,H,W,1)` and UV `(1,H/2,W/2,2)` uint8 arrays (Small and Medium are 224x224, Large is 256x256 on every target).
+
+The runtime applies a numerically stable softmax to the raw logits before selecting the Top-K classes.
+
 The output must reduce to `(1000,)` after removing dimensions of size 1. Published artifacts use `raw_f32`; integer outputs require `dequant` and matching quantization metadata.
 
 <a id="integration-example"></a>

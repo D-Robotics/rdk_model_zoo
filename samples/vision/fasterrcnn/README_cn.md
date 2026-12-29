@@ -2,24 +2,25 @@
 
 # Faster R-CNN
 
-<!-- tracking-deployment-20261105 -->
-S100 的完整跟踪部署包及验证范围见 [跟踪部署](conversion/tracking-20261105.md)。
-
 <a id="overview"></a>
 ## 模型介绍
 
-[TorchVision Faster R-CNN](https://github.com/pytorch/vision/tree/v0.21.0/torchvision/models/detection) 通过候选区域网络与区域分类头完成 COCO 目标检测。本示例使用 MobileNetV3-Large-320-FPN，视频输入可通过 ByteTrack 跟踪行人。骨干网络/RPN 与分类回归头在 BPU 上运行，CPU 处理候选区域选择、RoIAlign 和轨迹关联。
+[TorchVision Faster R-CNN](https://github.com/pytorch/vision/tree/v0.21.0/torchvision/models/detection) 通过候选区域网络与区域分类头完成 COCO 目标检测。
+
+本示例使用 MobileNetV3-Large-320-FPN，视频输入可通过 ByteTrack 跟踪行人。骨干网络/RPN 与分类回归头在 BPU 上运行，CPU 处理候选区域选择、RoIAlign 和轨迹关联。
 
 <a id="directory"></a>
 ## 目录结构
 
 ```text
 fasterrcnn/
-├── conversion/       # Weight export, calibration and board compilation
-├── model/            # Published-pair download and install, target metadata, COCO labels
-├── runtime/python/   # main.py, cli.py, detect.py, tracking.py, run.sh
-├── runtime/cpp/      # Three source files, two headers, CMakeLists.txt, run.sh
-└── test_data/        # bus.jpg image input
+├── conversion/       # 导出、校准和编译配方
+├── model/            # 模型下载、板卡配置和 COCO 标签
+├── runtime/python/   # Python 检测和行人跟踪
+├── runtime/cpp/      # C++ 检测和行人跟踪
+├── evaluator/        # 视频测速与四款板卡的参考结果
+├── test_data/        # 示例图片 bus.jpg
+└── tests/            # 主机数值回归和 C++ 测试
 ```
 
 <a id="support-matrix"></a>
@@ -56,7 +57,9 @@ python3 -m venv .venv-model-download
 python3 -m pip install PyYAML==6.0.3
 python3 samples/vision/fasterrcnn/model/download.py --target x5
 ```
-该命令从公开档案站下载 `frcnn_mbv3_320_parta.bin` 与 `frcnn_mbv3_320_partb.bin` 到 `model/x5/`，并按 `model/frcnn_mbv3_320.json` 校验两个 SHA-256。`--target` 可接 `x5`、`s100`、`s100p`、`s600` 中的一个或多个，省略时下载全部四组。已存在的文件只做校验，不会被覆盖。`model/download.sh` 接受相同参数。
+该命令从公开档案站下载 `frcnn_mbv3_320_parta.bin` 与 `frcnn_mbv3_320_partb.bin` 到 `model/x5/`，并按 `model/frcnn_mbv3_320.json` 校验两个 SHA-256。
+
+`--target` 可接 `x5`、`s100`、`s100p`、`s600` 中的一个或多个，省略时下载全部四组。已存在的文件只做校验，不会被覆盖。`model/download.sh` 接受相同参数。
 
 将仓库连同 `model/x5/` 复制到 X5，在板卡的仓库根目录运行：
 ```bash
@@ -66,7 +69,13 @@ python3 samples/vision/fasterrcnn/runtime/python/main.py --target x5
 
 ### 自行编译模型对（可选）
 
-已发布的模型对也可以从 TorchVision 源码重建。在转换电脑的仓库根目录操作。先按 [X5 工具链说明](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/intermediate/environment_config)与 [S 工具链说明](https://developer.d-robotics.cc/rdk_s_doc/en/Advanced_development/toolchain_development/algorithm_toolchain/overview)获取 OE 镜像，导出权重并准备校准数据：
+已发布的模型对也可以从 TorchVision 源码重建。在转换电脑的仓库根目录操作。按板卡选择 OE 镜像。
+
+- [X5 工具链说明](https://developer.d-robotics.cc/rdk_x_doc/en/Advanced_development/toolchain_development/intermediate/environment_config)
+- [S 工具链说明](https://developer.d-robotics.cc/rdk_s_doc/en/Advanced_development/toolchain_development/algorithm_toolchain/overview)
+
+导出权重并准备校准数据。
+
 ```bash
 docker run --rm -v "$PWD":/work \
   -w /work/samples/vision/fasterrcnn/conversion \
@@ -102,29 +111,20 @@ S100/S100P/S600 的 OE 容器、编译与安装命令见[转换指南](conversio
 
 使用所列模型组合，`bus.jpg` 在 X5/S100/S100P 上输出 22 个检测框，在 S600 上输出 17 个。结果包含原图像素坐标 `xyxy`、置信度和 COCO 类别 ID，行人的 ID 为 1。视频通过 `--video` 和 `--records` 指定，输出标注 MP4 和逐帧轨迹记录。
 
-模型为 MobileNetV3-Large-320-FPN，输入画布 320×320，最多 150 个候选区域；输入为 30 帧连续的 1280×720 视频画面，约 7–9 条活动轨迹，参数为 `--threads 1 --no-encode`。表中是平均耗时。`predict` 包含图像前处理、两段 BPU 模型、CPU RPN/RoIAlign、检测结果解码及行人跟踪。跟踪耗时是 `predict` 中 CPU 轨迹关联的部分。两列都不包含视频解码和编码，SDK 版本见支持表。
-
-| Board | Python predict (ms/frame) | C++ predict (ms/frame) | Python tracker (ms/frame) | C++ tracker (ms/frame) |
-| --- | ---: | ---: | ---: | ---: |
-| X5 8 GB | 2168.65 | 218.74 | 6.57 | 0.157 |
-| S100 | 483.81 | 44.71 | 2.10 | 0.041 |
-| S100P | 387.14 | 33.79 | 1.67 | 0.034 |
-| S600 64 GB | 259.27 | 32.56 | 1.51 | 0.033 |
-
-`--threads 2` 和 `--threads 4` 调整 OpenCV 图像转换、缩放的 CPU 线程数。同一片段在三个设置下的整体推理耗时接近。
+四款板卡的 Python 和 C++ 逐帧预测、轨迹关联耗时见[测速参考结果](evaluator/README_cn.md#reference-results)。
 
 <a id="entry-points"></a>
 ## 使用入口
 
-[模型准备](model/README_cn.md) · [Python 推理](runtime/python/README_cn.md) · [C++ 推理](runtime/cpp/README_cn.md) · [模型转换](conversion/README_cn.md)。
+- [模型准备](model/README_cn.md)提供发布模型对及 S 系列转换规格的下载命令。
+- [Python 推理](runtime/python/README_cn.md)和 [C++ 推理](runtime/cpp/README_cn.md)介绍检测和跟踪接口。
+- [模型转换](conversion/README_cn.md)说明权重导出和编译方法。
+- [跟踪部署](conversion/tracking-20261105.md)提供 S100 完整部署包。
+- [视频测速](evaluator/README_cn.md#command)说明输入准备和计时参数。
 
 <a id="license"></a>
 ## 许可
 
-示例代码遵循仓库 [LICENSE](../../../LICENSE)。TorchVision 源码采用 [BSD-3-Clause](https://github.com/pytorch/vision/blob/v0.21.0/LICENSE)，权重来自官方 COCO_V1 发布。ByteTrack 与 LAP 的来源见 [ByteTrack 示例许可说明](../bytetrack/README_cn.md#license)及 [C++ 第三方许可](../bytetrack/runtime/cpp/THIRD_PARTY_LICENSES.md)。数据使用条件见 [COCO](https://cocodataset.org/#termsofuse)。
+示例代码遵循仓库 [LICENSE](../../../LICENSE)。TorchVision 源码采用 [BSD-3-Clause](https://github.com/pytorch/vision/blob/v0.21.0/LICENSE)，权重来自官方 COCO_V1 发布。数据使用条件见 [COCO](https://cocodataset.org/#termsofuse)。
 
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-本轮新增的独立规格和显式命令见 [模型准备](model/README_cn.md)。板端精度与性能尚未实测。
+Python 跟踪器改编自 [ByteTrack](https://github.com/ifzhang/ByteTrack)，采用 [MIT 许可](runtime/python/ByteTrack-LICENSE)。LAP 源码许可见 [C++ 第三方许可](runtime/cpp/THIRD_PARTY_LICENSES.md)。

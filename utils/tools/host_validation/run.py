@@ -11,7 +11,7 @@ downloads models, never initializes VLA submodules, never touches board SDKs
 and never runs on a board.  It executes, in isolated subprocesses:
 
 * every first-party Python ``unittest`` directory under ``samples/`` (all
-  57 samples listed in the maintained sample inventory, including nested
+  samples listed in the maintained sample inventory, including nested
   suites such as
   ``samples/vision/yoloe/conversion/tests`` and ``evaluator/tests``), the
   shared suites (including ``test_vla_integration.py``, a parent-repo
@@ -186,6 +186,24 @@ HOST_VALIDATION_DIR = "utils/tools/host_validation"
 #: vendor SDK adapter and the production CLI OFF (see
 #: :data:`MANDATORY_SAFE_DEFINES`).
 CTEST_PROJECTS = (
+    {
+        "name": "yolov5-segment",
+        "source": "samples/vision/yolov5/tests/cpp",
+        "requires_opencv": True,
+        "note": "YOLOv5 v7 segmentation with X5 and UCP SDK doubles",
+    },
+    {
+        "name": "yolo26-semseg-cpp-tests",
+        "source": "samples/vision/yolo26_semseg/tests/cpp",
+        "requires_opencv": True,
+        "note": "X5 and UCP SDK doubles with OpenCV",
+    },
+    {
+        "name": "yolo26-reid-cpp-tests",
+        "source": "samples/vision/yolo26_reid/tests/cpp",
+        "requires_opencv": True,
+        "note": "X5 and UCP SDK doubles with OpenCV",
+    },
     {
         "name": "gemma4-e2b-native",
         "source": "samples/llm/gemma4-e2b/tests/native",
@@ -1353,10 +1371,14 @@ class _SectionRunner:
             self.reasons.append(
                 f"registered CTest project missing: {project['source']}")
             return entry
-        build = self.artifacts / "ctest" / name
+        # CMake caches pin the absolute source path. Reports from sibling
+        # worktrees can share a parent directory without sharing a build.
+        checkout = hashlib.sha256(os.fsencode(self.repo)).hexdigest()[:16]
+        build = self.artifacts / "ctest" / checkout / name
         defines, _ = effective_cmake_defines(self.options)
         entry["defines"] = defines.get(name, {})
         command = [cmake, "-S", str(source), "-B", str(build)]
+        command.append(f"-DPython3_EXECUTABLE={self.python}")
         for key, value in sorted(entry["defines"].items()):
             command.append(f"-D{key}={value}")
         if project.get("requires_opencv"):

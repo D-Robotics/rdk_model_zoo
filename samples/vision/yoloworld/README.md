@@ -63,6 +63,7 @@ python3 samples/vision/yoloworld/runtime/python/main.py --dry-run --target x5 --
 The model receives `float32[1,3,640,640]` RGB NCHW and
 `float32[1,32,512,1]` text embeddings. The image is resized by longest side,
 placed at the top-left of a zero canvas, and has no mean/std normalization.
+
 The native raw outputs are logically `float32[1,8400,32]` class scores and
 `float32[1,8400,4]` boxes; the source runtime may expose one terminal singleton,
 which the runner preserves and post-process consumes without numeric conversion. Post-processing selects each row's best text slot,
@@ -75,8 +76,7 @@ returns `boxes[N,4]`, `scores[N]`, and vocabulary `class_ids[N]`.
 - `runtime/python/main.py` and `runtime/python/run.sh`: inference CLI.
 - `model/download.py` and `model/download.sh`: explicit model preparation.
 - `evaluator/compare.py`: implementation parity comparison; it never downloads.
-- Python API: `YOLOWorldTask.preprocess`, `infer`, `postprocess`, `predict`
-  (`pre_process`/`forward`/`post_process` are aliases).
+- Python API: `YOLOWorldTask.preprocess`, `infer`, `postprocess`, `predict`.
 
 <a id="license"></a>
 ## License

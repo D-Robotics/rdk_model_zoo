@@ -13,12 +13,12 @@ release:
     repository_wide_board_test: false
     statement: Published model files, download URLs and checksums. Runtime requirements are listed in each sample README.
 summary:
-  sample_count: 56
-  download_script_count: 50
-  asset_count: 646
-  downloadable_asset_count: 631
+  sample_count: 62
+  download_script_count: 56
+  asset_count: 734
+  downloadable_asset_count: 719
   manual_asset_count: 15
-  sha256_recorded_count: 498
+  sha256_recorded_count: 586
   sha256_unrecorded_count: 148
   benchmark_count: 470
   performance_metric_count: 2032
@@ -836,6 +836,41 @@ models:
         format: hbm
         url: https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_s600/mobilenetv4/mobilenetv4_conv_large_nashp_256x256_nv12.hbm
         sha256: b46b194684b9d3e91789109729077e4919883328eb54af832a274a6b7d03abd7
+  - id: hand_landmark
+    name: MediaPipe Hand Landmarker
+    tasks:
+    - palm-detection
+    - hand-landmark
+    sample_path: samples/vision/hand_landmark
+    download_scripts:
+    - samples/vision/hand_landmark/model/download.py
+    availability: download
+    notes: Use the matching palm and landmark pair. Calibration used 12 augmented views and two crops from one scene. See model/README.md for board measurements and evaluation limits.
+    assets:
+    - filename: s100/mediapipe_palm_s100.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_palm_s100.hbm
+      sha256: ca5f6b994f068b4d16c8e00ccbe4c8bc8b34266c5033ca7416e68c0dff7322fb
+    - filename: s100/mediapipe_landmark_s100.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/hand_landmark/mediapipe_landmark_s100.hbm
+      sha256: bdf4fab6a7d37a77f0b90527ddad9d78fad8344600ccfe2c911390253a065856
+    - filename: s100p/mediapipe_palm_s100p.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_palm_s100p.hbm
+      sha256: f79a37f40241333b4698841cbc5e9a3d0f38e5975b3ea1d4f4f34f7e1dd84cc7
+    - filename: s100p/mediapipe_landmark_s100p.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/hand_landmark/mediapipe_landmark_s100p.hbm
+      sha256: 0af17e1ae0f4157bb011bee2ee195077eb67d33efbf79202332a33210b1e8ea0
+    - filename: s600/mediapipe_palm_s600.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_palm_s600.hbm
+      sha256: 815ee3eaeb6dd0b13d0d5d77b588247317303e3f897138e45e6e458817bd11c8
+    - filename: s600/mediapipe_landmark_s600.hbm
+      format: hbm
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/hand_landmark/mediapipe_landmark_s600.hbm
+      sha256: 5f2578289b5394d2f10b035153e75ff6c32c52b4f4b67ffc1869a9074f547698
   - id: paddle_ocr
     name: PaddleOCR
     tasks:
@@ -1772,6 +1807,48 @@ models:
         format: hbm
         url: https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_s600/Ultralytics_YOLO_OE_3.7.0/nash-p/yolo12x_detect_nashp_640x640_nv12.hbm
         sha256: null
+      - filename: s100/yolov9c-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/ultralytics_yolo/yolov9c_seg_nashe_640x640_nv12.hbm
+        sha256: 24725cc05f9393c1da1c00bb5421c4c86fd729d9970ce0b9711e27edc27660f1
+        size_bytes: 36773296
+        publication_status: assets-uploaded
+      - filename: s100/yolov9e-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/ultralytics_yolo/yolov9e_seg_nashe_640x640_nv12.hbm
+        sha256: 9534cbdb372ba2950828e2178a7e0987be47aa88346c517babed355468e425c7
+        size_bytes: 79593904
+        publication_status: assets-uploaded
+      - filename: s100p/yolov9c-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/ultralytics_yolo/yolov9c_seg_nashm_640x640_nv12.hbm
+        sha256: f9a0fd526f6849c658aaa83e0fb76092e1cdf08d16b5032e9243b68d98ff7087
+        size_bytes: 37291560
+        publication_status: assets-uploaded
+      - filename: s100p/yolov9e-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/ultralytics_yolo/yolov9e_seg_nashm_640x640_nv12.hbm
+        sha256: 3604e5f514eaa18e4342d8122fb6b50cd6bb6459e3a6cc35d13b5111ee91bc7c
+        size_bytes: 79705128
+        publication_status: assets-uploaded
+      - filename: s600/yolov9c-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/ultralytics_yolo/yolov9c_seg_nashp_640x640_nv12.hbm
+        sha256: 65ae4594fa494ded6c236d453425f9f9262382cbab6b8bdd22235827f3796ee9
+        size_bytes: 33947944
+        publication_status: assets-uploaded
+      - filename: s600/yolov9e-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/ultralytics_yolo/yolov9e_seg_nashp_640x640_nv12.hbm
+        sha256: e97d3c5551f22ff06befa27334ba196401f62e4e8c659f8ad2185e0c1b0a8f91
+        size_bytes: 78953856
+        publication_status: assets-uploaded
     notes: The asset inventory follows the published task/size combinations in the
       sample model README and download script. S100P files use the nash-m
       archive directory under rdk_s100.
@@ -2208,6 +2285,341 @@ models:
         format: hbm
         url: https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_s600/yolo26_depth/yolo26n_depth_nashp_768x768_nv12_int16_20261103_o1.hbm
         sha256: 49fb69adbdd13e672b419cf0ecfba9a93d238e6b4ce74cfbd67922aaeb04a3e9
+  - id: yolo26_reid
+    name: YOLO26 ReID
+    tasks:
+      - person-reidentification
+    sample_path: samples/vision/yolo26_reid
+    download_scripts:
+      - samples/vision/yolo26_reid/model/download_model.sh
+    availability: download
+    publication_status: assets-uploaded
+    assets:
+    - filename: s100/yolo26n-reid.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26n-reid.bpu_nashe_448x448_nv12.hbm
+      sha256: a02f9ddcf3d57558d920f0cb80ed23f323a0943d59fb7339830d19d071ee9acb
+      size_bytes: 3349128
+      publication_status: assets-uploaded
+    - filename: s100/yolo26n-reid-market.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26n-reid-market.bpu_nashe_448x448_nv12.hbm
+      sha256: a3e54479095f8775fccfa90491379ca36155ec0e358e40d7a62d05a36ab40290
+      size_bytes: 3259056
+      publication_status: assets-uploaded
+    - filename: s100/yolo26s-reid.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26s-reid.bpu_nashe_448x448_nv12.hbm
+      sha256: e84dcea9bb155df50624fc8b8c8a40c945d7ccf11a32cae40de8ec620a268f8f
+      size_bytes: 8276360
+      publication_status: assets-uploaded
+    - filename: s100/yolo26s-reid-market.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26s-reid-market.bpu_nashe_448x448_nv12.hbm
+      sha256: 9bf5993bafe8dce6b76ff103d4f9f997403a2985d74586d73c042f7f054ad21a
+      size_bytes: 8248496
+      publication_status: assets-uploaded
+    - filename: s100/yolo26m-reid.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26m-reid.bpu_nashe_448x448_nv12.hbm
+      sha256: 35e3afe5671277513c507ec70a6f3d6734f1924be3291e6f780f93ee011fe6f8
+      size_bytes: 13676936
+      publication_status: assets-uploaded
+    - filename: s100/yolo26m-reid-market.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26m-reid-market.bpu_nashe_448x448_nv12.hbm
+      sha256: e7c5041ffb011906d429e70e36e7538b405dce67c285c3d58dad3275c9119359
+      size_bytes: 13552048
+      publication_status: assets-uploaded
+    - filename: s100/yolo26l-reid.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26l-reid.bpu_nashe_448x448_nv12.hbm
+      sha256: 368fd127d69f81fd3ff3880a0ebb1ece75d59f2787c0592431dc6f318472e3ca
+      size_bytes: 17433992
+      publication_status: assets-uploaded
+    - filename: s100/yolo26l-reid-market.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26l-reid-market.bpu_nashe_448x448_nv12.hbm
+      sha256: ecfa1fc123d40a5983d186149e53f3ebffcdc14b9bae506eb4809559dfc6c063
+      size_bytes: 17405104
+      publication_status: assets-uploaded
+    - filename: s100/yolo26x-reid.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26x-reid.bpu_nashe_448x448_nv12.hbm
+      sha256: ca142f808cb24750b0baf34eabb02367ae500f591edcceba7244ce1717354485
+      size_bytes: 35049608
+      publication_status: assets-uploaded
+    - filename: s100/yolo26x-reid-market.bpu_nashe_448x448_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_reid/yolo26x-reid-market.bpu_nashe_448x448_nv12.hbm
+      sha256: 0b79f7c076ff210b3c6f9f83e9842c629744c5c048dc5afd37ce988433f33ce7
+      size_bytes: 35265968
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26n-reid.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26n-reid.bpu_nashm_448x448_nv12.hbm
+      sha256: de529c43e2a21aa03824c1eac3230ff9c696beab42ef07c784c25b39e6ba52f4
+      size_bytes: 3361160
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26n-reid-market.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26n-reid-market.bpu_nashm_448x448_nv12.hbm
+      sha256: 0536b7cabda3396e987b61dc5855be3da2359268be7f4ceb1344aafbea795ccc
+      size_bytes: 3273136
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26s-reid.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26s-reid.bpu_nashm_448x448_nv12.hbm
+      sha256: ff767df9c1c5aa2cec146d109fde189f49931b2190794c40340d7cd445ec1263
+      size_bytes: 8314504
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26s-reid-market.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26s-reid-market.bpu_nashm_448x448_nv12.hbm
+      sha256: 10c395288451d6f55c5cc376b4b59d99594b8cd3480bbac8f5926d9a528748b6
+      size_bytes: 8323760
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26m-reid.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26m-reid.bpu_nashm_448x448_nv12.hbm
+      sha256: 4055a16a67c16e905add5894868049616c34f7ae982a8439e9f60229f3c3528d
+      size_bytes: 13802632
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26m-reid-market.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26m-reid-market.bpu_nashm_448x448_nv12.hbm
+      sha256: 2ac0498fb0c4b7a0b1a5c2e63ffa776d780fcaf2a7abae35eb30690145aa3533
+      size_bytes: 13514928
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26l-reid.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26l-reid.bpu_nashm_448x448_nv12.hbm
+      sha256: ddde682b92d42b8a481e5ccda59390f66160e581b0ddf1288bd20c475b63c940
+      size_bytes: 17535368
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26l-reid-market.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26l-reid-market.bpu_nashm_448x448_nv12.hbm
+      sha256: 0bc0a2adbf27564801c0229c8d082433e0b4ebe21d317fc2be79e73555029b7d
+      size_bytes: 17558448
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26x-reid.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26x-reid.bpu_nashm_448x448_nv12.hbm
+      sha256: 2017e2b9e2ff52af4bd8e106c9fdd6527243514b9ec0c76e351e2489b5b06c57
+      size_bytes: 35343752
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26x-reid-market.bpu_nashm_448x448_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_reid/yolo26x-reid-market.bpu_nashm_448x448_nv12.hbm
+      sha256: 7dded98b6516888374807e9a5e5fa53de52b391eb7597fa77825663b87b84091
+      size_bytes: 35379888
+      publication_status: assets-uploaded
+    - filename: s600/yolo26n-reid.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26n-reid.bpu_nashp_448x448_nv12.hbm
+      sha256: 2f3ee1698cf64e734dd813ed4b4a71568cb1f6186e9c7065886ea7b6284638d5
+      size_bytes: 3555920
+      publication_status: assets-uploaded
+    - filename: s600/yolo26n-reid-market.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26n-reid-market.bpu_nashp_448x448_nv12.hbm
+      sha256: ebd0f1f51c0d273c371c22305dc1b3b74ef5f4ddf460357ac28605c7bd792285
+      size_bytes: 3431080
+      publication_status: assets-uploaded
+    - filename: s600/yolo26s-reid.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26s-reid.bpu_nashp_448x448_nv12.hbm
+      sha256: ddcc27851b06b57780ec0345f90dd4849fd6b8008a4471172210758f1ee62435
+      size_bytes: 8691952
+      publication_status: assets-uploaded
+    - filename: s600/yolo26s-reid-market.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26s-reid-market.bpu_nashp_448x448_nv12.hbm
+      sha256: 3a4357f9e85e69578e9a954ec5473d3424b1b96711823a93375085b510833d5d
+      size_bytes: 8318464
+      publication_status: assets-uploaded
+    - filename: s600/yolo26m-reid.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26m-reid.bpu_nashp_448x448_nv12.hbm
+      sha256: 7b2923ae5fddc43718704720200fbfa517ddb90d3d8b58d4d3bc9aad7cca52b4
+      size_bytes: 13910272
+      publication_status: assets-uploaded
+    - filename: s600/yolo26m-reid-market.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26m-reid-market.bpu_nashp_448x448_nv12.hbm
+      sha256: 21c73e86004ae954fce829dabbbcdb32050daee603d2985f4ded42ee59843383
+      size_bytes: 13841224
+      publication_status: assets-uploaded
+    - filename: s600/yolo26l-reid.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26l-reid.bpu_nashp_448x448_nv12.hbm
+      sha256: 500a4e3df72d50c227f953465d22bc8a69697465cee2f0bca55bbcb110857a8e
+      size_bytes: 17884200
+      publication_status: assets-uploaded
+    - filename: s600/yolo26l-reid-market.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26l-reid-market.bpu_nashp_448x448_nv12.hbm
+      sha256: eca55f2fc9a4c8ebe4e0133d584a990c2de5ee57f1d1d7039ad8240ae7affdce
+      size_bytes: 18120872
+      publication_status: assets-uploaded
+    - filename: s600/yolo26x-reid.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26x-reid.bpu_nashp_448x448_nv12.hbm
+      sha256: 1aee14081949a5863eb6771a6f19c0ae79623e43e9b3e0f1b23fad7b12c75c09
+      size_bytes: 35978736
+      publication_status: assets-uploaded
+    - filename: s600/yolo26x-reid-market.bpu_nashp_448x448_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_reid/yolo26x-reid-market.bpu_nashp_448x448_nv12.hbm
+      sha256: 9af5f324a4e8e9c0933601835fb55803fbce741c11ee043198c4792bb2f7d8de
+      size_bytes: 36256240
+      publication_status: assets-uploaded
+  - id: yolo26_semseg
+    name: YOLO26 SemSeg
+    tasks:
+      - semantic-segmentation
+    sample_path: samples/vision/yolo26_semseg
+    download_scripts:
+      - samples/vision/yolo26_semseg/model/download_model.sh
+    availability: download
+    publication_status: assets-uploaded
+    assets:
+    - filename: s100/yolo26n-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_semseg/yolo26n-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      sha256: b25e0f38bdc3df4b923088a5e083b5e2bc8b497a78557cf84fffac038d0be808
+      size_bytes: 7157088
+      publication_status: assets-uploaded
+    - filename: s100/yolo26s-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_semseg/yolo26s-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      sha256: bbb524983aaf728202abca6a98b89c6708caeb8d66566a25e3eb2c5e723b86a6
+      size_bytes: 12122424
+      publication_status: assets-uploaded
+    - filename: s100/yolo26m-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_semseg/yolo26m-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      sha256: 660b29079042f4c2fb1e3405c32d8b8ff1dc527297c62c294a1062f94f673ca3
+      size_bytes: 20351176
+      publication_status: assets-uploaded
+    - filename: s100/yolo26l-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_semseg/yolo26l-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      sha256: 06bc7ca9e00fa65b72f99462902bf783ba4da11156d2bd9206c8445fc01bc007
+      size_bytes: 25172168
+      publication_status: assets-uploaded
+    - filename: s100/yolo26x-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      format: hbm
+      target: s100
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolo26_semseg/yolo26x-sem-ade20k.bpu_nashe_640x640_nv12.hbm
+      sha256: 7ec610540b6a57818741d0bf9b205b96f8a770c7bfa177c12313c87193f4f6a7
+      size_bytes: 46853064
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26n-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_semseg/yolo26n-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      sha256: 9eff646ea7035a21d8784f735e056207b19aa834c3cc598216868f494d686a3f
+      size_bytes: 7364176
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26s-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_semseg/yolo26s-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      sha256: 1ef3ca1e181facd3aa7cf9ba47f0418d93662508101ec1a70d15cada52888243
+      size_bytes: 12182880
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26m-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_semseg/yolo26m-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      sha256: 585fe135e5bf7466fc3b5d4049041ed7e0cc8f8821f336d283109a9cc5b2f42e
+      size_bytes: 20279240
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26l-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_semseg/yolo26l-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      sha256: 679436e053bf7c2a78950b0e0347ff81b5682f542d40c9af7d6cd023a64699d8
+      size_bytes: 25040840
+      publication_status: assets-uploaded
+    - filename: s100p/yolo26x-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      format: hbm
+      target: s100p
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolo26_semseg/yolo26x-sem-ade20k.bpu_nashm_640x640_nv12.hbm
+      sha256: b684fc83851322fd063d1d4cb23cbcec2e0abdc872ed7938095ae721d678044d
+      size_bytes: 47268552
+      publication_status: assets-uploaded
+    - filename: s600/yolo26n-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_semseg/yolo26n-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      sha256: 2b2419a49d861b093557cb87d42aa6e0447426949fa754baab214c37f302d8c6
+      size_bytes: 3407056
+      publication_status: assets-uploaded
+    - filename: s600/yolo26s-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_semseg/yolo26s-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      sha256: 82bd1343860218f342e073b1282be55ff692b42dc1328e141a13045a2baa7c6e
+      size_bytes: 8482600
+      publication_status: assets-uploaded
+    - filename: s600/yolo26m-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_semseg/yolo26m-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      sha256: 3286978105bb26abce4e317e4df23ad3cc10bd5ed9f85f0b88d173e90d72718a
+      size_bytes: 17085360
+      publication_status: assets-uploaded
+    - filename: s600/yolo26l-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_semseg/yolo26l-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      sha256: 1bc1519c0505b06cd9bd6ab8912652fc8fc549fe017fa215d658cc1285b51e4d
+      size_bytes: 22167920
+      publication_status: assets-uploaded
+    - filename: s600/yolo26x-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      format: hbm
+      target: s600
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolo26_semseg/yolo26x-sem-ade20k.bpu_nashp_640x640_nv12.hbm
+      sha256: 1f01b7fe66549fb1a38392da98193fa6856e46ac842f2d29d9a928b0c49eef9f
+      size_bytes: 44793864
+      publication_status: assets-uploaded
   - id: yolov5
     name: YOLOv5x
     tasks:
@@ -2277,6 +2689,111 @@ models:
         format: hbm
         url: https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_s100p/yolov5/yolov5s_tag_v2.0_native_640x640_nashm_nv12_20261103_o1.hbm
         sha256: b0d5a40af49b0a305974d1609b81464b07fdc5c985efe32a22805f00fb2a38c1
+      - filename: s100/yolov5n-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5n_tag_v7.0_seg_640x640_nashe_nv12.hbm
+        sha256: 5860291d65c66c752de02f173740827a28d2eca1f84ee3d95e64dc7b4c0f5585
+        size_bytes: 15702040
+        publication_status: assets-uploaded
+      - filename: s100/yolov5s-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5s_tag_v7.0_seg_640x640_nashe_nv12.hbm
+        sha256: c0db8b9729ccc75308058bd0c1b9fa3cea8c172452e987a20eb308a26f815a4a
+        size_bytes: 21747040
+        publication_status: assets-uploaded
+      - filename: s100/yolov5m-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5m_tag_v7.0_seg_640x640_nashe_nv12.hbm
+        sha256: f6981d4560d2da96fc18bbc9c6c27624a84d0866c40233ef8ceea2a26fae41af
+        size_bytes: 36673152
+        publication_status: assets-uploaded
+      - filename: s100/yolov5l-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5l_tag_v7.0_seg_640x640_nashe_nv12.hbm
+        sha256: a98bb4af0387d6942063f3e0c20eef4e35a68ca8c01e49c4e3fc91d562454c31
+        size_bytes: 63225216
+        publication_status: assets-uploaded
+      - filename: s100/yolov5x-seg.hbm
+        format: hbm
+        target: s100
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/yolov5/yolov5x_tag_v7.0_seg_640x640_nashe_nv12.hbm
+        sha256: aff20b57b21d820c6c01189ef3c34fed0465a1bddc3a81a64fbcf1d721014c6a
+        size_bytes: 105452240
+        publication_status: assets-uploaded
+      - filename: s100p/yolov5n-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5n_tag_v7.0_seg_640x640_nashm_nv12.hbm
+        sha256: 748d87e2965a72242465612490e925e64de4273991c3388269966d766acc7ac5
+        size_bytes: 15620888
+        publication_status: assets-uploaded
+      - filename: s100p/yolov5s-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5s_tag_v7.0_seg_640x640_nashm_nv12.hbm
+        sha256: 891838b9f947a87d0070d4e0f2cdd58f1e383cb08f3ee1dc7823d7b91e591398
+        size_bytes: 21623136
+        publication_status: assets-uploaded
+      - filename: s100p/yolov5m-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5m_tag_v7.0_seg_640x640_nashm_nv12.hbm
+        sha256: b3f45aac61ea2fcc4a0a1bd5becf51a4a0c147188ecb8a307e934c8f7212655d
+        size_bytes: 36620672
+        publication_status: assets-uploaded
+      - filename: s100p/yolov5l-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5l_tag_v7.0_seg_640x640_nashm_nv12.hbm
+        sha256: a72627e32dceb45e9fe62613b7e3b97a8195a3d42310c23f7755ecce0dffe914
+        size_bytes: 63695232
+        publication_status: assets-uploaded
+      - filename: s100p/yolov5x-seg.hbm
+        format: hbm
+        target: s100p
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/yolov5/yolov5x_tag_v7.0_seg_640x640_nashm_nv12.hbm
+        sha256: 3e4b334f6d71ddc9b7f038316d2fe76ea431d201e86d465a4febe15a257ff724
+        size_bytes: 105819856
+        publication_status: assets-uploaded
+      - filename: s600/yolov5n-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5n_tag_v7.0_seg_640x640_nashp_nv12.hbm
+        sha256: aefbdd65ea46643c3828d13661c3a9f626b8e7693756cf12e853c20959b238d0
+        size_bytes: 4089824
+        publication_status: assets-uploaded
+      - filename: s600/yolov5s-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5s_tag_v7.0_seg_640x640_nashp_nv12.hbm
+        sha256: 02f7c1151a169165651ddb3ce34d4a9126c006cfd1d6d68821dc9f1f3f0c1074
+        size_bytes: 10003888
+        publication_status: assets-uploaded
+      - filename: s600/yolov5m-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5m_tag_v7.0_seg_640x640_nashp_nv12.hbm
+        sha256: 8ba2de00f3fa3fe9efe600bfe824c3110fab8b7cdaf3c0b2aab07a9cc7ba0753
+        size_bytes: 24967344
+        publication_status: assets-uploaded
+      - filename: s600/yolov5l-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5l_tag_v7.0_seg_640x640_nashp_nv12.hbm
+        sha256: ab6d154f3d247de39b8c11243570b710802b9fe4d0ad2390e3b262b60df6d047
+        size_bytes: 51808552
+        publication_status: assets-uploaded
+      - filename: s600/yolov5x-seg.hbm
+        format: hbm
+        target: s600
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/yolov5/yolov5x_tag_v7.0_seg_640x640_nashp_nv12.hbm
+        sha256: f3ad609a2d42d2d1b5e4d70a58901274aa550231d34b7c22cfb70a23b7706589
+        size_bytes: 94994912
+        publication_status: assets-uploaded
   - id: yoloe26_seg
     name: YOLOE-26 Segmentation (Prompt-Free)
     tasks:
@@ -3242,3 +3759,110 @@ models:
       format: hbm
       url: https://archive.d-robotics.cc/downloads/rdk_model_zoo_web/rdk_s100/unet/unet_vgg16_voc21_letterbox_512_featuremap_int16_cpuptq_o1_20261105_nashe_r02.hbm
       sha256: af30c86d3afdce0bed3e63fa8907837caa62835d7c464fc3ac582f0dea9512d6
+  - id: dstereo
+    name: DStereo
+    tasks:
+      - stereo-depth-estimation
+    sample_path: samples/vision/dstereo
+    download_scripts:
+      - samples/vision/dstereo/model/download.sh
+    availability: download
+    assets:
+      - filename: S100_DStereoV2.4_416x640.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV2.4_416x640.hbm
+        sha256: 03c3736073d93a06179ff43c655f2804c5f952144e6c67bf18931fb2868c8214
+        size_bytes: 28662432
+      - filename: S100_DStereoV3.1.0_320x576_mix.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/dstereo/S100_DStereoV3.1.0_320x576_mix.hbm
+        sha256: 059e85714888775cc1bb5f198cbac71d9c809eb1cc8a2823aba5257f2595cd78
+        size_bytes: 158795616
+      - filename: S600_DStereoV2.4_640x416.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV2.4_640x416.hbm
+        sha256: d92acf8fe0bd90f5057b6eb1452f5507da979d19e3bd8d28f01604fd5689450c
+        size_bytes: 21378520
+      - filename: S600_DStereoV3.1.0_352x640.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/dstereo/S600_DStereoV3.1.0_352x640.hbm
+        sha256: 41d41d4015dc4ff5c045f01c1c436d3dcb9ff7b85b5019e79a8707c10ffffc88
+        size_bytes: 350530992
+  - id: rtmpose
+    name: RTMPose
+    tasks:
+      - pose-estimation
+    sample_path: samples/vision/rtmpose
+    download_scripts:
+      - samples/vision/rtmpose/model/download.sh
+    availability: download
+    assets:
+      - filename: rtmpose_body_17_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_body_17_s100.hbm
+        sha256: d6007cb0975037a5ed815a89f5492de659d1266c32338617ebbc58861aed48b7
+        size_bytes: 8205288
+      - filename: rtmpose_hand_21_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_hand_21_s100.hbm
+        sha256: ed48a2b56b6f485824690370e3d64e15b97f7ea80041d23f69c9a8f260f53b13
+        size_bytes: 18794176
+      - filename: rtmpose_wholebody_133_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/rtmpose/rtmpose_wholebody_133_s100.hbm
+        sha256: 398809597b3ca0b1222b45b8dd92bbb6acb86bc278c2bf737707d74225262bbd
+        size_bytes: 24337200
+      - filename: rtmpose_body_17_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_body_17_s100p.hbm
+        sha256: 6b26fae063b3ab59cf6e16ac1f62925540088e8be5d1c35b0a8fc3f4a83f8eab
+        size_bytes: 8259056
+      - filename: rtmpose_hand_21_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_hand_21_s100p.hbm
+        sha256: dbfbd72c7d51f6e7e55e6f04d722b9f0ba63363e80b5aa1488db26e6cd261275
+        size_bytes: 18925000
+      - filename: rtmpose_wholebody_133_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/rtmpose/rtmpose_wholebody_133_s100p.hbm
+        sha256: 8d25e5c12635cd6f56908c30fc36c039bf0f6c4d50195912fd805d121274d83a
+        size_bytes: 23941952
+      - filename: rtmpose_body_17_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_body_17_s600.hbm
+        sha256: 8e6733ab01008c22a2ea60e92fa7ab35cecd4aa95242606a64f67257fd97579c
+        size_bytes: 8834424
+      - filename: rtmpose_hand_21_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_hand_21_s600.hbm
+        sha256: 06b10461d94f712439ee397aa87d8503cf2204fd82de69a9a577fe95bb0dc3f3
+        size_bytes: 21563080
+      - filename: rtmpose_wholebody_133_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/rtmpose/rtmpose_wholebody_133_s600.hbm
+        sha256: 834cca8a008a7031e55c5c0e715c29b41dc55e8fcd36d2a7e578c67ebe8954da
+        size_bytes: 26554000
+  - id: xfeat
+    name: XFeat
+    tasks:
+      - local-feature-matching
+    sample_path: samples/vision/xfeat
+    download_scripts:
+      - samples/vision/xfeat/model/download.sh
+    availability: download
+    assets:
+      - filename: xfeat_s100.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100/xfeat/xfeat_s100.hbm
+        sha256: 9bc7dbaaa058f5c12c63e8a97e31b734bf943a33900de427a80eda195f05de22
+        size_bytes: 3771560
+      - filename: xfeat_s100p.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s100p/xfeat/xfeat_s100p.hbm
+        sha256: 8a226c143158b1d6675cd7085e44d941e2e4a3866c019351781fe160b710a64d
+        size_bytes: 3824664
+      - filename: xfeat_s600.hbm
+        format: hbm
+        url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_s600/xfeat/xfeat_s600.hbm
+        sha256: a2adee68c19af51351801c3a4f0841d4d6bd01237efd41b6b1e5d67724529f21
+        size_bytes: 2748440

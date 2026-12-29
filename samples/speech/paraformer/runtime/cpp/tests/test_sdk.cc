@@ -1,6 +1,6 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 // Explicit host API double; not real vendor ABI or model evidence.
-#include "backend.hpp"
+#include "inc/dnn_raii.hpp"
 #include "pipeline.hpp"
 #include <cassert>
 #include <cstdlib>
@@ -18,7 +18,7 @@ std::vector<Physical> inputs, outputs;
 int models = 0, released = 0, allocations = 0, freed = 0, tasks = 0,
     tasks_freed = 0;
 int fail_init = 0, fail_query = 0, fail_alloc = -1, fail_infer = 0,
-    fail_submit = 0, fail_wait = 0, fail_flush = 0;
+    fail_submit = 0, fail_wait = 0, fail_release = 0, fail_flush = 0;
 bool partial_alloc = false;
 int generation = 0;
 int hbDNNInitializeFromFiles(void **p, const char **, int n) {
@@ -65,7 +65,7 @@ int hbDNNGetOutputTensorProperties(hbDNNTensorProperties *p, void *, int i) {
   *p = outputs.at(i).prop;
   return fail_query;
 }
-int test_allocate(TestMemory *m, int n) {
+int hbUCPMallocCached(hbUCPSysMem *m, int n, int) {
   if (allocations == fail_alloc && !partial_alloc)
     return -1;
   m->virAddr = std::malloc(n);
@@ -73,20 +73,19 @@ int test_allocate(TestMemory *m, int n) {
   ++allocations;
   return partial_alloc ? -1 : 0;
 }
-int test_free(TestMemory *m) {
+int hbUCPFree(hbUCPSysMem *m) {
   std::free(m->virAddr);
   m->virAddr = nullptr;
   ++freed;
   return 0;
 }
-int test_flush(TestMemory *, int flag) { return fail_flush == flag ? -1 : 0; }
-int test_create(void **) { throw std::runtime_error("unexpected create"); }
-int test_wait(void *) { return fail_wait; }
-int test_release(void *) {
+int hbUCPMemFlush(hbUCPSysMem *, int flag) { return fail_flush == flag ? -1 : 0; }
+int hbUCPWaitTaskDone(void *, int) { return fail_wait; }
+int hbUCPReleaseTask(void *) {
   ++tasks_freed;
-  return 0;
+  return fail_release;
 }
-int test_submit(void *, hbUCPSchedParam *p) {
+int hbUCPSubmitTask(void *, hbUCPSchedParam *p) {
   assert(p->backend == HB_UCP_BPU_CORE_ANY);
   return fail_submit;
 }
@@ -104,7 +103,7 @@ size_t offset(size_t flat, const hbDNNTensorProperties &p) {
   }
   return o;
 }
-int test_infer(void **t, hbDNNTensor *out, hbDNNTensor *in) {
+int hbDNNInferV2(void **t, hbDNNTensor *out, hbDNNTensor *in, void *) {
   *t = (void *)3;
   ++tasks;
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -160,7 +159,7 @@ void balanced() {
 void setup(Stage stage) {
   balanced();
   models = released = allocations = freed = tasks = tasks_freed = 0;
-  fail_init = fail_query = fail_infer = fail_submit = fail_wait = fail_flush =
+  fail_init = fail_query = fail_infer = fail_submit = fail_wait = fail_release = fail_flush =
       0;
   fail_alloc = -1;
   partial_alloc = false;
@@ -332,7 +331,7 @@ int main() {
     rejects([&] { SdkRunner r({path, "s100", Stage::Encoder}, gate); });
     balanced();
   }
-  for (int failure = 0; failure < 5; ++failure) {
+  for (int failure = 0; failure < 6; ++failure) {
     setup(Stage::Encoder);
     {
       SdkRunner r({path, "s100", Stage::Encoder}, gate);
@@ -351,6 +350,9 @@ int main() {
         break;
       case 4:
         fail_flush = HB_SYS_MEM_CACHE_INVALIDATE;
+        break;
+      case 5:
+        fail_release = -1;
         break;
       }
       rejects([&] { r.infer(values(r.metadata())); });

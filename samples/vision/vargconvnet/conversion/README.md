@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="source-model"></a>
 ## Source model
 
-The published X5 binary is the inference artifact. A replacement build starts from an ONNX graph, matching weight revision, framework environment and PTQ YAML.
+For inference, download the [X5 binary](../model/README.md#preparation). To build your own model, start with a trained checkpoint, the matching model definition and an X5 PTQ configuration. The [VarGNet paper](https://arxiv.org/abs/1907.05653) describes the architecture.
 
 <a id="directory"></a>
 ## Directory structure
@@ -20,7 +20,6 @@ conversion/
 ## Toolchain and targets
 
 The published target is X5; compile replacement models with an X5 OE toolchain and matching PTQ configuration.
-
 
 Toolchain resources:
 

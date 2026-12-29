@@ -8,12 +8,11 @@ ROOT=Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import RuntimeMetadata,metadata_evidence
-from utils.py_utils.assets import verify_asset_file
+from utils.py_utils.assets import sha256_file as _hash, verify_asset_file
 from utils.py_utils.legacy_platforms import legacy_tree, pinned_name
 from samples.vision.bytetrack.runtime.python.cli import SAMPLE_DIR,resolve_selection
-from samples.vision.yolov5.evaluator.compare import _hash,_json
-from samples.vision.yolov5.evaluator.source_reference import load_legacy,source_paths
-from samples.vision.yolov5.runtime.python.detection import ANCHORS
+from samples.vision.bytetrack.evaluator.source_reference import load_legacy, source_paths, _json
+from samples.vision.bytetrack.runtime.python.detection import ANCHORS
 
 
 def _legacy_task(selection,factory):
@@ -62,7 +61,7 @@ def capture_frames(selection,frames,output_dir,*,side,video_path,runtime_factory
         verify_asset_file(selection.asset,selection.model_path)
         for package in ('scipy','lap','cython-bbox'):summary['versions'][package]=importlib.metadata.version(package)
         source=legacy_tree('s/samples/vision/bytetrack')
-        code=list((SAMPLE_DIR/'runtime/python').rglob('*.py'))+list((SAMPLE_DIR/'evaluator').glob('*.py'))+list((SAMPLE_DIR.parent/'yolov5/runtime/python').glob('*.py'))+list((SAMPLE_DIR.parent/'yolov5/evaluator').glob('*.py'))+list(source_paths('s100'))+list((source/'runtime/python').glob('*.py'))+list((source/'3rdparty/tracker').glob('*.py'))+[ROOT/'utils/py_utils'/n for n in ('assets.py','platforms.py','runtime_meta.py','quantization.py','image.py')]
+        code=list((SAMPLE_DIR/'runtime/python').rglob('*.py'))+list((SAMPLE_DIR/'evaluator').glob('*.py'))+list(source_paths('s100'))+list((source/'runtime/python').glob('*.py'))+list((source/'3rdparty/tracker').glob('*.py'))+[ROOT/'utils/py_utils'/n for n in ('assets.py','platforms.py','runtime_meta.py','quantization.py','image.py','preprocess.py','postprocess.py')]
         # Historical files materialize from the pinned commit; record them
         # under their platforms/ tree names so evidence stays comparable.
         summary['code_sha256']={ (str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else pinned_name(p)):_hash(p) for p in code}
@@ -83,11 +82,9 @@ def capture_frames(selection,frames,output_dir,*,side,video_path,runtime_factory
         if side=='legacy':
             task=_legacy_task(selection,factory);task.set_scheduling_params(priority=priority,bpu_cores=list(bpu_cores))
         else:
-            from samples.vision.yolov5.runtime.python.detection import RuntimeModelRunner
-            from samples.vision.yolov5.runtime.python.detection import YOLOv5Task
             from samples.vision.bytetrack.runtime.python.tracking import ByteTrackTask
-            runner=RuntimeModelRunner(selection,runtime_factory=factory);binding=runner.load();runner.set_scheduling_params(priority=priority,bpu_cores=list(bpu_cores))
-            task=ByteTrackTask(YOLOv5Task(runner=runner,binding=binding))
+            task = ByteTrackTask.from_model(selection, runtime_factory=factory)
+            task.detector.set_scheduling_params(priority=priority, bpu_cores=list(bpu_cores))
         for index,frame in enumerate(frames,1):
             current=dict(frame=index,image=save_array(f'{index:05d}_image.npy',frame));summary['frames'].append(current)
             tracks=task.predict(frame)

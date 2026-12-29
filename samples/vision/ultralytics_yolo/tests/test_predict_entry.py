@@ -50,17 +50,10 @@ class YoloDetectImportSurfaceTests(unittest.TestCase):
         )
         self.assertIs(detect_module.DetectionResult, DetectionResult)
 
-    def test_stage_aliases_delegate_to_the_new_methods(self):
+    def test_detector_exposes_only_canonical_stages(self):
         task, _ = _task()
-        image = np.zeros((7, 11, 3), np.uint8)
-
-        via_alias = task.pre_process(image)
-        via_new = task.preprocess(image)
-
-        self.assertEqual(via_alias.transform, via_new.transform)
-        for name in via_alias.tensors["m"]:
-            np.testing.assert_array_equal(
-                via_alias.tensors["m"][name], via_new.tensors["m"][name])
+        for alias in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, alias))
 
 
 class YoloDetectFlowTests(unittest.TestCase):

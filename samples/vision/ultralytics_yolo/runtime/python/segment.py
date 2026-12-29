@@ -18,9 +18,9 @@ postprocess) for the DFL families; :class:`YOLO26Seg` selects the
 direct-LTRB, 32-coefficient contract on the same stages.  Below the classes
 lives the numeric segmentation decode — source coefficient/prototype mask
 math, classwise NMS and the probability-ROI binarisation shared by the DFL
-families and YOLO26.  The shared
-image transport and letterbox geometry come from ``detect.py``; the tensor
-contracts and runner come from ``backend.py``.
+families and YOLO26. The shared image transport and letterbox geometry
+come from ``detect.py``. The head contracts live in ``spec.py`` and the runner
+in ``backend.py``.
 """
 
 from dataclasses import dataclass, field, replace
@@ -32,17 +32,17 @@ from utils.py_utils import (
     postprocess as post,
 )
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.ultralytics_yolo.runtime.python.backend import build_runner
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     DFLSegmentationContract,
     LTRBSegmentationContract,
     ModelSelection,
-    build_runner,
+    PlatformProfile,
 )
-from samples.vision.ultralytics_yolo.runtime.python.cli import PlatformProfile
 from samples.vision.ultralytics_yolo.runtime.python.detect import (
     ImageTransform,
     PreparedDetection,
-    _forward_runner,
+    _infer_runner,
     _normalise_grids,
     _prepare_image,
     _semantic_outputs,
@@ -102,6 +102,12 @@ class YoloSeg:
     """
 
     def __init__(self, config: YoloSegConfig, runner=None):
+        """Bind the detection heads, mask coefficients and prototypes.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         self.cfg = config
         requested = config.contract or DFLSegmentationContract(
             classes=config.classes_num,
@@ -149,7 +155,15 @@ class YoloSeg:
         )
 
     def preprocess(self, img, image_format="BGR") -> PreparedDetection:
-        """Return owned NV12 tensors and immutable geometry for BGR uint8 HxWx3."""
+        """Return owned NV12 tensors and immutable geometry for BGR uint8 HxWx3.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+
+        Returns:
+            PreparedDetection containing NV12 tensors and the resize transform.
+        """
         tensors, transform = _prepare_image(
             self.runner,
             self.input_adapter,
@@ -161,8 +175,15 @@ class YoloSeg:
         return PreparedDetection(tensors, transform)
 
     def infer(self, input_tensor):
-        """Call the runner once, preserving raw floating dtype and layout."""
-        return _forward_runner(self.runner, input_tensor)
+        """Call the runner once, preserving raw floating dtype and layout.
+
+        Args:
+            input_tensor: Prepared image or its NV12 tensor mapping.
+
+        Returns:
+            Raw outputs in the runner's native dtype and layout.
+        """
+        return _infer_runner(self.runner, input_tensor)
 
     def postprocess(
         self,
@@ -175,8 +196,16 @@ class YoloSeg:
     ):
         """Decode/NMS and return original-image boxes and ROI masks.
 
-        Pass the matching prepared.transform (preferred) or both original image
-        dimensions (legacy). Results own their storage and survive SDK reuse.
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_img_w: Original width when no transform is supplied.
+            ori_img_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            Source-image boxes, scores, class IDs and cropped instance masks.
         """
         context = _transform_for_postprocess(
             transform, ori_img_w, ori_img_h, self.input_size, self.cfg.resize_type
@@ -196,7 +225,17 @@ class YoloSeg:
         )
 
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
-        """Compose the same three public stages without I/O or last-image state."""
+        """Compose the same three public stages without I/O or last-image state.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            Source-image boxes, scores, class IDs and cropped instance masks.
+        """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
         return self.postprocess(
@@ -208,32 +247,6 @@ class YoloSeg:
 
     def __call__(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, img, image_format="BGR") -> PreparedDetection:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(img, image_format)
-
-    def forward(self, input_tensor):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(input_tensor)
-
-    def post_process(
-        self,
-        outputs,
-        ori_img_w=None,
-        ori_img_h=None,
-        score_thres=None,
-        nms_thres=None,
-        transform=None,
-    ):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(
-            outputs, ori_img_w, ori_img_h, score_thres, nms_thres, transform)
 
 
 @dataclass
@@ -262,6 +275,12 @@ class YOLO26Seg(YoloSeg):
     task = "seg"
 
     def __init__(self, config: YOLO26SegConfig, runner=None):
+        """Configure the mask pipeline for direct YOLO26 box regression.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         requested = config.contract or LTRBSegmentationContract(
             classes=config.classes_num, strides=config.strides
         )
@@ -350,7 +369,10 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
     boxes, scores, ids, coefficients = [
         np.concatenate(parts, axis=0) for parts in (boxes, scores, ids, coefficients)
     ]
-    keep = post.NMS(boxes, scores, ids, nms_thres)
+    # Equal quantized scores can represent distinct masks. Match the C++
+    # OpenCV path by retaining the first cell in stride and raster order.
+    keep = post.NMS(boxes, scores, ids, nms_thres, stable=True)
+    keep.sort(key=lambda index: -scores[index])
     xyxy = inverse_boxes(boxes[keep], transform)
     masks = _probability_roi_masks(
         outputs["protos"][0], coefficients[keep], boxes[keep], xyxy, transform
@@ -361,6 +383,18 @@ def decode_segmentation(outputs, contract, transform, score_thres, nms_thres):
         np.array(ids[keep], dtype=np.int64, copy=True),
         masks,
     )
+
+
+def _mask_probabilities(prototype, coefficients):
+    """Yield masks in detection order without materializing every instance at once."""
+    mh, mw, channels = prototype.shape
+    basis = prototype.reshape(-1, channels).T
+    # A 64-instance block at 160 x 160 uses 6.25 MiB per float32 matrix.
+    # Dense scenes at evaluation thresholds can have over 1,000 instances.
+    block_size = 64
+    for start in range(0, len(coefficients), block_size):
+        logits = coefficients[start : start + block_size] @ basis
+        yield from sigmoid(logits).reshape(-1, mh, mw)
 
 
 def _probability_roi_masks(
@@ -381,9 +415,7 @@ def _probability_roi_masks(
     """
     if len(coefficients) == 0:
         return []
-    mh, mw, channels = prototype.shape
-    logits = coefficients @ prototype.reshape(-1, channels).T
-    probabilities = sigmoid(logits).reshape(-1, mh, mw)
+    probabilities = _mask_probabilities(prototype, coefficients)
     ih, iw = transform.model_size
     oh, ow = transform.original_size
     left, top, right, bottom = transform.padding

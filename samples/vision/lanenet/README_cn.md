@@ -76,7 +76,10 @@ bash samples/vision/lanenet/runtime/cpp/run.sh --target s100 --build --output ou
 
 输入图像通过 INTER_AREA 拉伸到 512×256，BGR 转 RGB，除以 255 后按 ImageNet 均值与标准差归一化。模型物理输入为 float32 NCHW `[1,3,256,512]`。输出保持模型网格，不恢复到输入图像分辨率。
 
-两种入口均写出 `embedding.npy`（float32 CHW）、`binary.npy`（uint8，标签 0/1）、`instance_pred.png`、`binary_pred.png` 和 `report.json`。Python 在 `raw_outputs.npz` 中保留全部具名原始输出，并记录名称与归档键的对应关系；C++ 写出 `raw_output_N.npy` 并记录实际元数据和角色索引，其启动器额外记录摘要与完整输出流。比较结果前请阅读相应运行说明。
+两种入口均写出 `embedding.npy`（float32 CHW）、`binary.npy`（uint8，标签 0/1）、`instance_pred.png`、`binary_pred.png` 和 `report.json`：
+
+- Python：在 `raw_outputs.npz` 中保留全部具名原始输出，并记录名称与归档键的映射关系。
+- C++：写出 `raw_output_N.npy` 并记录实际元数据与角色索引，启动器额外保存摘要与完整输出流。
 
 嵌入 PNG 将特征裁剪至 [0,1]，乘 255 后舍入。它明确替换源 Python 的溢出回绕/截断显示行为，原始嵌入不变。二值 PNG 用 0/255 显示标签。不输出聚类结果、车道 ID、跟踪、曲线拟合、数据集精度或延迟。
 
@@ -91,9 +94,10 @@ bash samples/vision/lanenet/runtime/cpp/run.sh --target s100 --build --output ou
 车道实例 ID 与拟合曲线需对嵌入执行聚类及曲线拟合。显示颜色仅用于可视化，车道实例身份来自聚类结果。
 
 <a id="entry-points"></a>
-## 用户与 Agent 的入口
+## 入口索引
 
-应用集成先构造 `LaneNetSegmenter`，再调用 `predict`。`lanenet.py` 实现 `preprocess`、`infer`、`postprocess` 及模型初始化；初始化时加载 Runtime。CLI 负责下载命令、文件读写与绘图。原生运行时遵循同一契约：先以模型路径构造 `LaneNet`，再调用 `predict`；`segment.hpp`/`segment.cpp` 负责阶段方法、张量契约与 SDK 句柄，CLI 模块负责渲染与报告输出。
+- **Python**：先构造 `LaneNetSegmenter` 再调用 `predict`。`lanenet.py` 负责 `preprocess`、`infer`、`postprocess` 与模型初始化，`cli.py` 负责参数解析、文件读写与渲染。
+- **C++**：先以模型路径构造 `LaneNet` 再调用 `predict`。`segment.hpp`/`segment.cpp` 负责阶段方法、张量契约与 SDK 句柄，`cli.cpp` 负责渲染与报告输出。
 
 修改前处理或增加实例聚类前先阅读[阶段 IO 契约](runtime/python/README_cn.md#stage-io)。聚类属于额外的算法能力，需要单独实现并验证；实例掩码应以聚类算法的输出为准。
 

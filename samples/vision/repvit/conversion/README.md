@@ -7,11 +7,20 @@ English | [简体中文](README_cn.md)
 
 Use `timm.models.create_model` for repvit_m0_9/m1_0/m1_1, export with PyTorch and simplify with onnxsim. Record the timm/PyTorch versions, source revision and checkpoint digest.
 
+For the timm variants, use the model cards below and verify each `model.safetensors` against [converted.json](converted.json).
+
+- [`repvit_m0_9.dist_450e_in1k` · `c073717dd84b`](https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k/blob/c073717dd84b5af671dd51b187b99ac55b2af4f0/README.md)
+- [`repvit_m1_0.dist_450e_in1k` · `0e20f9f1bfa9`](https://huggingface.co/timm/repvit_m1_0.dist_450e_in1k/blob/0e20f9f1bfa9772e63b813835bab2d6f0d168f89/README.md)
+- [`repvit_m1_1.dist_450e_in1k` · `ff441038a429`](https://huggingface.co/timm/repvit_m1_1.dist_450e_in1k/blob/ff441038a42982fff1c8c75be7c794f9ba76db72/README.md)
+
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 conversion/
+├── recipes/  # Target-specific YAML files
+├── converted_targets_20261103.json  # S-series models and digests
+├── converted.json  # X5 timm checkpoints
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── RepViT_m0_9_config.yaml  # Configuration
@@ -30,15 +39,22 @@ conversion/
 | `RepViT_m1_0_config.yaml` | `./repvit_m1_0.onnx` | `RepViT_224x224_nv12` | `RepViT_224x224_nv12.bin` |
 | `RepViT_m1_1_config.yaml` | `./repvit_m1_1.onnx` | `RepViT_224x224_nv12` | `RepViT_224x224_nv12.bin` |
 
-
 Toolchain resources:
 
 - [OE Docker environment](https://forum.d-robotics.cc/t/topic/35229)
 
+### S-series recipes
+
+Use S SDK 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5). Select one YAML for the target and variant. The [registry](converted_targets_20261103.json) lists the weights, ONNX graphs and digests.
+
+| Variant | S100 | S100P | S600 |
+| --- | --- | --- | --- |
+| `timm-m0-9-dist-450e-in1k-s-int16-o1-20261103` | [`nash-e`](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml) | [`nash-m`](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml) | [`nash-p`](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-m1-0-dist-450e-in1k-s-int16-o1-20261103` | [`nash-e`](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml) | [`nash-m`](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml) | [`nash-p`](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-m1-1-dist-450e-in1k-s-int16-o1-20261103` | [`nash-e`](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml) | [`nash-m`](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml) | [`nash-p`](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml) |
+
 <a id="export"></a>
 ## ONNX export
-
-Use `timm.models.create_model` for repvit_m0_9/m1_0/m1_1, export with PyTorch and simplify with onnxsim. Record the timm/PyTorch versions, source revision and checkpoint digest.
 
 Export the matching graph to the table path with nominal RGB/NCHW 1×3×224×224 input and ImageNet-1k output. YAML `input_shape` and `input_name` are empty, so inspect the graph for its actual dimensions and names.
 
@@ -46,13 +62,13 @@ Export the matching graph to the table path with nominal RGB/NCHW 1×3×224×224
 
 Run this example in the x86 export environment with PyTorch installed. The simplification step also requires `onnxsim`. Match the exported filename to `onnx_model` in the selected YAML.
 
-The onnx model is transformed using models from the timm library (PyTorch Image Models). Install the required packages using the following command:
+Install timm and ONNX in the same environment.
 
 ```shell
 pip install timm onnx
 ```
 
-Model transformation takes repvit_m0_9 as an example, and the other three models are the same:
+Model transformation takes repvit_m0_9 as an example, and the other two models are the same:
 
 ```Python
 import torch
@@ -87,8 +103,6 @@ if __name__ == "__main__":
     model = create_model('repvit_m0_9', pretrained=True)
     model.eval()
 
-    # print the model structure
-
     dummy_input = torch.randn(1, 3, 224, 224, device="cpu")
     onnx_file_path = "repvit_m0_9.onnx"
 
@@ -111,17 +125,50 @@ if __name__ == "__main__":
         onnx.save(model_simp, simplified_onnx_file_path)
         print(f"Simplified model saved to {simplified_onnx_file_path}")
     else:
-        print("Simplified model is invalid!")
+        raise ValueError("Simplified model is invalid!")
 
     onnx_model_path = simplified_onnx_file_path  # Replace with your ONNX model path
     total_params = count_parameters(onnx_model_path)
     print(f"Total number of parameters in the model: {total_params}")
 ```
 
+### Export a pinned timm checkpoint
+
+Use PyTorch 2.8.0, timm 1.0.20, ONNX 1.17.0, ONNX Runtime 1.19.2, onnxsim 0.4.36 and safetensors. From the repository root, prepare 200 images in a fresh run directory and export the graph.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --output /path/to/run/calibration_rgb_f32
+python3 utils/tools/classification_conversion/export.py --model repvit_m0_9.dist_450e_in1k \
+  --checkpoint /path/to/pinned/model.safetensors \
+  --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
+```
+
+The exporter checks the checkpoint and compares PyTorch and ONNX Runtime on a real image and a deterministic random input. Keep `model.export.json` with the graph for calibration.
+
 <a id="calibration"></a>
 ## Calibration
 
-All YAMLs require `./calibration_data_rgb_f32` (float32, calibration default), RGB/NCHW training input and NV12 runtime input. Mean 123.675/116.28/103.53; scale 0.01712475/0.017507/0.01742919. Dataset selection/count, preparation script and actual calibration files are missing. Check prepared float semantics against the graph and normalization; changing an NV12 directory name does not produce RGB calibration data.
+### Original X5 configuration
+
+Place representative float32 RGB/NCHW inputs under `./calibration_data_rgb_f32`. Choose the dataset and count for your application. Check the value range against the exported graph before running the default calibration.
+
+The NV12 runtime uses mean `123.675/116.28/103.53` and scale `0.01712475/0.017507/0.01742919`.
+
+### X5 timm
+
+For X5 timm recipes, use raw RGB/NCHW float32 files from the export step. Mapper applies normalization once.
+
+### Calibration for S-series boards
+
+From the repository root, use the same 200 photographs and the normalization values from the export. Set `--target` to the intended board. The S toolchain reads normalized float32 `.npy` tensors. Keep the NV12 mean and scale in the runtime recipe.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --target s100 \
+  --normalization-json /path/to/run/model.export.json \
+  --output /path/to/run/calibration/normalized
+```
 
 <a id="compile"></a>
 ## Compile
@@ -136,10 +183,30 @@ hb_mapper checker --model-type onnx --march bayes-e --model ./repvit_m0_9.onnx
 hb_mapper makertbin --model-type onnx --config RepViT_m0_9_config.yaml
 ```
 
-Expected output for this config: `RepViT_224x224_nv12/RepViT_224x224_nv12.bin`. All configs use latency/O3. All variants share the same working directory and output basename, without a variant suffix; isolate builds to avoid overwriting. YAML removes Quantize/Dequantize/Transpose/Cast/Reshape nodes. Validate the transformed graph rather than assuming these removals preserve semantics for an arbitrary new export.
+Expected output for this config: `RepViT_224x224_nv12/RepViT_224x224_nv12.bin`. These X5 configs use latency/O3. All three original variants share the same working directory and output basename, without a variant suffix; isolate builds to avoid overwriting. YAML removes Quantize/Dequantize/Transpose/Cast/Reshape nodes. Validate the transformed graph rather than assuming these removals preserve semantics for an arbitrary new export.
+
+### X5 timm build
+
+From the repository root, copy the YAML for the chosen variant. Run Mapper in the X5 OE container with `/path/to/run` as the working directory. The binary appears under `compiled/`.
+
+```bash
+cp samples/vision/repvit/conversion/recipes/timm-m0-9-dist-450e-in1k_x5.yaml /path/to/run/compile.yaml
+# In the X5 OE container
+cd /path/to/run
+hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
+hb_mapper makertbin --model-type onnx --config compile.yaml
+```
+
+### S-series compilation
+
+Place the exported graph at `./export/model.onnx` and the calibrated tensors under `./calibration/normalized/` in the build directory. Use the YAML for your board with the [staged compilation instructions](../../../../utils/tools/classification_conversion/README.md).
+
+Run PTQ independently for each architecture, retain its BC and full NodeInfo, then compile the HBM and collect the OE report. Check `./compiled/model/` for the file named by `output_model_file_prefix`. INT16 quantization with O1 produces a float32 output of shape `[1,1000]`.
 
 <a id="validation"></a>
 ## Post-conversion validation
+
+### X5
 
 Before inference, verify the packed NV12 geometry 224×224 and an F32
 score output squeezing to (1000,). Example for the first variant:
@@ -154,6 +221,10 @@ python3 samples/vision/repvit/runtime/python/main.py --target x5 \
 
 Select the artifact's matching target and qualified reference. Compare the compiled model's outputs and dataset accuracy with the float model before using it.
 
+### S-series boards
+
+Inspect the compiled HBM with `hb_model_info`. Check for uint8 Y and UV input planes and 1,000 float32 logits. Use the [Python guide](../runtime/python/README.md#usage) to check model selection.
+
 <a id="artifacts"></a>
 ## Artifacts
 
@@ -162,42 +233,4 @@ Compiled paths are listed above. Published files and per-variant targets are lis
 <a id="known-gaps"></a>
 ## Additional preparation
 
-Use `timm.models.create_model` for the selected `repvit_m0_9`, `repvit_m1_0`, or `repvit_m1_1` checkpoint, export with PyTorch, and simplify with `onnxsim`. Place the matching RGB/NCHW 1×3×224×224 graph at the YAML path. Prepare `./calibration_data_rgb_f32` as float32 RGB data with `calibration: default`, mean `123.675/116.28/103.53`, and scale `0.01712475/0.017507/0.01742919`. The YAMLs share one working directory and output prefix; build variants separately and retain the selected identity.
-
-<!-- converted-batch-20261102 -->
-## Pinned converted recipes
-
-[Shared export/calibration instructions](../../../../utils/tools/classification_conversion/README.md).
-
-```bash
-python3 utils/tools/classification_conversion/export.py --model repvit_m0_9.dist_450e_in1k --checkpoint /path/to/pinned/model.safetensors --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
-cp samples/vision/repvit/conversion/recipes/timm-m0-9-dist-450e-in1k_x5.yaml /path/to/run/compile.yaml
-# In the X5 OE container, cwd /path/to/run:
-hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
-hb_mapper makertbin --model-type onnx --config compile.yaml
-```
-
-Use the model/tag, pinned checkpoint and matching YAML from `converted.json`; use a fresh attempt directory. The calibration producer uses raw RGB float32 binary tensors. Do not apply normalization twice or inherit historical board metrics.
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
-
-- `s100 / timm-m0-9-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-m0-9-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-m0-9-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_m0_9_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-m1-0-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-m1-0-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-m1-0-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_m1_0_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-m1-1-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-m1-1-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-m1-1-dist-450e-in1k-s-int16-o1-20261103 / model`: [timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_m1_1_dist_450e_in1k_s_int16_o1_20261103_s600_model.yaml)
-
-S PTQ consumes normalized ONNX-domain `.npy` tensors. NV12 runtime mean/scale remain in the recipe. The shared producer reads checkpoint normalization through `--target` and `--normalization-json`.
-
-[Shared classification workflow](../../../../utils/tools/classification_conversion/README.md).
-
-The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+Prepare representative calibration images and choose a checkpoint before building. For the original X5 YAML files, place the ONNX graph beside the YAML and supply `./calibration_data_rgb_f32`. Keep each build in a separate directory.

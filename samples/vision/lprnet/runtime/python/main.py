@@ -4,7 +4,7 @@
 """LPRNet recognition entry.
 
 Parse arguments, build the recognizer, call ``predict``, and print the plate.
-``cli.py`` holds options and model selection.
+``cli.py`` parses options and re-exports asset selection from ``spec.py``.
 ``lprnet.py`` holds preprocess, infer, and postprocess.
 ``--list-models`` and ``--dry-run`` do not load the board SDK.
 """

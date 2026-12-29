@@ -473,7 +473,13 @@ class LetterboxContext:
     ``net_size`` = ``round(dim * scale)`` per axis, so the achieved per-axis
     factors differ from the nominal one by rounding.  ``to_original`` divides
     by the achieved factors (exactly inverting the resize), then clips to
-    the source size.  Padding is bottom/right only.
+    the source size. Padding is bottom/right only.
+
+    Attributes:
+        original_size: Source (height, width) in pixels.
+        net_size: Resized (height, width) before padding.
+        canvas_size: Square network input side in pixels.
+        scale: Nominal resize ratio before rounding.
     """
     original_size: tuple[int, int]        # (height, width) of the source image
     net_size: tuple[int, int]             # letterboxed content size (<= 320)
@@ -491,7 +497,17 @@ class LetterboxContext:
         return self.net_size[1] / self.original_size[1]
 
     def to_original(self, boxes: np.ndarray) -> np.ndarray:
-        """Map canvas xyxy boxes to original-image pixels (clipped)."""
+        """Undo letterboxing without modifying the input.
+
+        Args:
+            boxes: Float canvas coordinates ending in an xyxy axis.
+
+        Returns:
+            A float32 copy with coordinates clipped to the original image.
+
+        Raises:
+            ValueError: Coordinates cannot be converted to float32.
+        """
         out = np.array(boxes, dtype=np.float32, copy=True)
         out[..., 0::2] = out[..., 0::2] / np.float32(self.scale_x)
         out[..., 1::2] = out[..., 1::2] / np.float32(self.scale_y)
@@ -524,10 +540,14 @@ class ContractError(ValueError):
 class PairedSelection:
     """Resolved PartA/PartB pair for one target plus its static contract.
 
-    ``parta_sha256``/``partb_sha256`` are the descriptor-recorded digests of
-    the verified artifacts — ``None`` for a custom ``--parta-path/--partb-path``
-    pair.  The digests gate artifact verification: a file published under a
-    recorded name must hash to the recorded bytes before it runs.
+    Attributes:
+        target: Concrete board name.
+        parta_path: Backbone and RPN model file.
+        partb_path: Classification and box head file.
+        partb_layout: Pooled X5 batch or packed S-series bank.
+        asset_id: Name reported by the CLI.
+        parta_sha256: Published PartA digest, or None for custom weights.
+        partb_sha256: Published PartB digest, or None for custom weights.
     """
     target: str
     parta_path: Any                # Path-like; kept loose for host tests
@@ -538,20 +558,46 @@ class PairedSelection:
     partb_sha256: str | None = None
 
     def __post_init__(self):
+        """Reject unknown PartB tensor layouts before opening a session."""
         if self.partb_layout not in (PARTB_LAYOUT_PACKED, PARTB_LAYOUT_POOLED):
             raise ValueError(f"unknown PartB layout {self.partb_layout!r}.")
 
 
 @dataclass(frozen=True)
 class PreparedInput:
-    """Owned NV12 tensors for PartA plus the per-call geometry context."""
+    """Input for one detector call.
+
+    Attributes:
+        tensors: Packed X5 or split S-series uint8 NV12 planes.
+        context: Geometry needed to undo this frame's letterbox.
+    """
     tensors: dict[str, np.ndarray]
     context: LetterboxContext
 
 
 @dataclass(frozen=True)
+class RawOutputs:
+    """Owned float32 rows for N valid proposals, with 0 <= N <= 150.
+
+    Attributes:
+        proposals: (N, 4) xyxy boxes on the 320-pixel canvas.
+        class_logits: (N, 91) PartB scores including background.
+        box_regression: (N, 364) PartB deltas, four per class.
+    """
+    proposals: np.ndarray
+    class_logits: np.ndarray
+    box_regression: np.ndarray
+
+
+@dataclass(frozen=True)
 class Detection:
-    """One detection in original-image pixels with the original COCO id."""
+    """One COCO detection.
+
+    Attributes:
+        label: Original COCO category ID.
+        score: Class probability.
+        box: Original-image xyxy coordinates in pixels.
+    """
     label: int
     score: float
     box: tuple[float, float, float, float]
@@ -566,6 +612,16 @@ class DetectionResult:
     """
 
     def __init__(self, boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray):
+        """Copy aligned detection rows into independent arrays.
+
+        Args:
+            boxes: (N, 4) xyxy boxes in source pixels.
+            scores: (N,) class probabilities.
+            labels: (N,) original COCO IDs.
+
+        Raises:
+            ValueError: Row counts disagree or coordinates cannot form boxes.
+        """
         self.boxes = np.array(boxes, dtype=np.float32, copy=True).reshape(-1, 4)
         self.scores = np.array(scores, dtype=np.float32, copy=True).reshape(-1)
         self.labels = np.array(labels, dtype=np.int64, copy=True).reshape(-1)
@@ -573,27 +629,29 @@ class DetectionResult:
             raise ValueError("boxes/scores/labels lengths disagree.")
 
     def __len__(self) -> int:
+        """Return the number of retained detections."""
         return int(self.boxes.shape[0])
 
     def __iter__(self):
+        """Iterate over detection snapshots in descending score order."""
         return iter([Detection(int(l), float(s), tuple(float(v) for v in b))
                      for l, s, b in zip(self.labels, self.scores, self.boxes)])
 
     def as_tuple(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Expose the result arrays without an extra copy.
+
+        Returns:
+            Float32 boxes (N, 4), float32 scores (N,) and int64 labels (N,).
+        """
         return self.boxes, self.scores, self.labels
 
     def __eq__(self, other: object) -> bool:
+        """Compare ordered box, score and class arrays exactly."""
         if not isinstance(other, DetectionResult):
             return NotImplemented
         return (np.array_equal(self.boxes, other.boxes)
                 and np.array_equal(self.scores, other.scores)
                 and np.array_equal(self.labels, other.labels))
-
-
-def _empty_result() -> DetectionResult:
-    return DetectionResult(np.empty((0, 4), dtype=np.float32),
-                           np.empty(0, dtype=np.float32),
-                           np.empty(0, dtype=np.int64))
 
 
 def nv12_tensors(canvas_bgr: np.ndarray, target: str) -> dict[str, np.ndarray]:
@@ -632,6 +690,12 @@ class PairedRuntime:
 
     def __init__(self, selection: PairedSelection,
                  runtime_factory: Callable[[Any], Any] | None = None):
+        """Configure two lazy model sessions.
+
+        Args:
+            selection: Model paths, target and head layout.
+            runtime_factory: Optional session constructor accepting a model path.
+        """
         self.selection = selection
         self._factory = runtime_factory
         self.parta: Any = None
@@ -639,6 +703,15 @@ class PairedRuntime:
 
     # -- loading ---------------------------------------------------------
     def load(self) -> "PairedRuntime":
+        """Open both graphs and check their live metadata.
+
+        Returns:
+            This runtime, ready for sequential frames.
+
+        Raises:
+            ContractError: Model metadata disagrees with the selected layout.
+            RuntimeError: A board session could not be opened.
+        """
         if self.parta is None:
             self.parta = self._open(self.selection.parta_path)
             self._validate_live(self.parta, "parta")
@@ -681,6 +754,19 @@ class PairedRuntime:
 
     # -- execution -------------------------------------------------------
     def run_parta(self, tensors: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
+        """Execute the backbone and proposal network.
+
+        Args:
+            tensors: Named uint8 NV12 buffers from preprocess.
+
+        Returns:
+            Float32 objectness (3375, 1), deltas (3375, 4) and NCHW
+            features (1, 256, 10, 10), keyed by graph output name.
+
+        Raises:
+            ContractError: A required output is missing or has the wrong size.
+            RuntimeError: The board failed to execute PartA.
+        """
         outputs = _run_model(self.parta, tensors)
         expected = {"rpn_obj": (3375, 1), "rpn_deltas": (3375, 4), "feat0": (1, 256, 10, 10)}
         out: dict[str, np.ndarray] = {}
@@ -694,6 +780,18 @@ class PairedRuntime:
         return out
 
     def run_partb(self, pooled: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Execute the head with target-specific packing.
+
+        Args:
+            pooled: Float32 NCHW (150, 256, 7, 7) padded RoI features.
+
+        Returns:
+            Float32 logits (150, 91) and regression deltas (150, 364).
+
+        Raises:
+            ValueError: A buffer does not match the selected layout.
+            RuntimeError: The board failed to execute PartB.
+        """
         pooled = np.asarray(pooled, dtype=np.float32)
         if self.selection.partb_layout == PARTB_LAYOUT_PACKED:
             outputs = _run_model(self.partb, {"bank": pack_bank(pooled)})
@@ -921,18 +1019,26 @@ def _run_model(model: Any, tensors: Mapping[str, np.ndarray]) -> Mapping[str, An
 class FasterRCNNTask:
     """Run one bound Faster R-CNN pair end to end.
 
-    Input is a non-empty BGR ``uint8`` ``(H,W,3)`` array.  ``preprocess``
-    letterboxes to the 320x320 canvas and produces the target's NV12
-    tensors plus an immutable :class:`LetterboxContext`; ``infer`` executes
-    PartA and returns validated float32 outputs; ``postprocess`` runs the
-    CPU middle + RoIAlign, executes PartB, and decodes the tail into a
-    :class:`DetectionResult` with original COCO labels in original-image
-    pixels.  ``predict`` composes the three stages.
+    Each instance reuses two sessions for sequential calls. Inference
+    connects the graphs through CPU proposal selection and RoIAlign.
+    Decoding uses only owned outputs and the matching frame geometry.
     """
 
     def __init__(self, selection: PairedSelection | None = None, *,
                  runner: PairedRuntime | None = None,
                  runtime_factory: Callable[[Any], Any] | None = None):
+        """Bind a model pair or reuse an already loaded runner.
+
+        Args:
+            selection: Board and pair to load when runner is omitted.
+            runner: Existing validated runtime.
+            runtime_factory: Optional session factory for a new runtime.
+
+        Raises:
+            TypeError: Neither a valid selection nor a runner was supplied.
+            ContractError: The selected graphs have incompatible metadata.
+            RuntimeError: The board could not load the pair.
+        """
         if runner is None:
             if not isinstance(selection, PairedSelection):
                 raise TypeError("Pass a PairedSelection from resolve_selection, or inject runner=.")
@@ -946,6 +1052,18 @@ class FasterRCNNTask:
 
     # -- stages ----------------------------------------------------------
     def preprocess(self, image: np.ndarray) -> PreparedInput:
+        """Resize and pad one BGR frame before NV12 conversion.
+
+        Args:
+            image: Nonempty uint8 HWC array of shape (H, W, 3).
+
+        Returns:
+            PreparedInput with packed or split uint8 NV12 for a 320×320
+            canvas and immutable geometry for this frame.
+
+        Raises:
+            ValueError: Input format or resized dimensions are invalid.
+        """
         import cv2
 
         if (not isinstance(image, np.ndarray) or image.dtype != np.uint8
@@ -960,12 +1078,44 @@ class FasterRCNNTask:
         tensors = nv12_tensors(canvas, self.selection.target)
         return PreparedInput(tensors, context)
 
-    def infer(self, prepared: PreparedInput) -> dict[str, np.ndarray]:
+    def infer(self, prepared: PreparedInput | Mapping[str, np.ndarray]) -> RawOutputs:
+        """Run PartA, select and pool proposals on CPU, then run PartB.
+
+        Args:
+            prepared: Prepared frame or its named uint8 NV12 tensors.
+
+        Returns:
+            RawOutputs holding float32 proposals (N, 4), logits (N, 91)
+            and deltas (N, 364). Empty proposals bypass the head.
+
+        Raises:
+            ValueError: Model outputs or RoI feature dimensions are invalid.
+            RuntimeError: A board session failed.
+        """
         tensors = prepared.tensors if isinstance(prepared, PreparedInput) else prepared
-        return self.runner.run_parta(tensors)
+        proposals, count, feat0 = self.middle(self.runner.run_parta(tensors))
+        self._last_proposals = count
+        if not count:
+            return RawOutputs(proposals[:0], np.empty((0, NUM_CLASSES), np.float32),
+                              np.empty((0, NUM_CLASSES * 4), np.float32))
+
+        pooled = self.pool(proposals, feat0, count)
+        logits, deltas = self.runner.run_partb(pooled)
+        # Discard static padding and detach views before the next SDK call.
+        return RawOutputs(proposals[:count].copy(), logits[:count].copy(), deltas[:count].copy())
 
     def middle(self, outputs: Mapping[str, np.ndarray]) -> tuple[np.ndarray, int, np.ndarray]:
-        """Run the CPU RPN selection; return ``(proposals, n, feat0)``."""
+        """Select canvas proposals on CPU.
+
+        Args:
+            outputs: Named float32 PartA outputs.
+
+        Returns:
+            Padded (150, 4) xyxy boxes, valid count and NCHW feature map.
+
+        Raises:
+            ValueError: RPN rows are nonfinite or disagree with the anchors.
+        """
         proposals, n = rpn_select(outputs["rpn_obj"], outputs["rpn_deltas"], self.anchors)
         return proposals, n, outputs["feat0"]
 
@@ -973,12 +1123,16 @@ class FasterRCNNTask:
              n_valid: int | None = None) -> np.ndarray:
         """RoIAlign the first ``n_valid`` proposals on ``feat0``.
 
-        ``feat0`` arrives as the PartA output ``[1,256,10,10]`` and is
-        reduced to the ``[C,H,W]`` map ``roi_align_feat0`` consumes.  Only
-        the valid proposal rows are pooled; padding rows (and rows beyond
-        ``n_valid``) stay exactly zero, so the static PartB batch is
-        deterministic garbage-free and the tail masks them again on the
-        way out.
+        Args:
+            proposals: Float32 canvas xyxy rows.
+            feat0: Float32 (1, 256, 10, 10) or (256, 10, 10) feature map.
+            n_valid: Number of real proposals, defaulting to all rows.
+
+        Returns:
+            Float32 (150, 256, 7, 7) features with zero-filled padding.
+
+        Raises:
+            ValueError: Feature shape or proposal count is invalid.
         """
         feat = np.asarray(feat0, dtype=np.float32)
         if feat.shape == (1, 256, 10, 10):
@@ -995,27 +1149,50 @@ class FasterRCNNTask:
             pooled[:n] = roi_align_feat0(feat, np.asarray(proposals, dtype=np.float32)[:n])
         return pooled
 
-    def postprocess(self, outputs: Mapping[str, np.ndarray],
-                    context: LetterboxContext) -> DetectionResult:
-        proposals, n, feat0 = self.middle(outputs)
-        self._last_proposals = int(n)
-        if n == 0:
-            return _empty_result()   # no proposals: skip PartB entirely
-        pooled = self.pool(proposals, feat0, n)
-        cls, reg = self.runner.run_partb(pooled)
-        boxes, scores, labels = tail(cls, reg, proposals, n)
-        if boxes.shape[0] == 0:
-            return _empty_result()
+    def postprocess(self, outputs: RawOutputs, context: LetterboxContext) -> DetectionResult:
+        """Decode head rows, apply per-class NMS and undo letterboxing on CPU.
+
+        Args:
+            outputs: Valid proposals and corresponding float32 PartB rows.
+            context: Geometry returned by preprocess for this frame.
+
+        Returns:
+            DetectionResult with float32 source-pixel xyxy boxes (M, 4),
+            float32 scores (M,) and int64 COCO IDs (M,).
+
+        Raises:
+            ValueError: Head rows are misaligned or contain nonfinite values.
+        """
+        rows = len(outputs.proposals)
+        if (rows > NUM_PROPOSALS or outputs.proposals.shape != (rows, 4)
+                or outputs.class_logits.shape != (rows, NUM_CLASSES)
+                or outputs.box_regression.shape != (rows, NUM_CLASSES * 4)):
+            raise ValueError("Mismatched proposal and PartB row counts.")
+        boxes, scores, labels = tail(outputs.class_logits, outputs.box_regression,
+                                     outputs.proposals, rows)
         return DetectionResult(context.to_original(boxes), scores, labels)
 
     def predict(self, image: np.ndarray) -> DetectionResult:
+        """Detect COCO objects in one image.
+
+        Args:
+            image: Nonempty uint8 BGR frame (H, W, 3).
+
+        Returns:
+            Owned source-pixel float32 boxes (M, 4), float32 probabilities
+            and int64 category IDs in a DetectionResult.
+
+        Raises:
+            ValueError: The image or model outputs are invalid.
+            RuntimeError: Inference failed.
+        """
         prepared = self.preprocess(image)
         outputs = self.infer(prepared)
         return self.postprocess(outputs, prepared.context)
 
     @property
     def last_proposals(self) -> int:
-        """Proposals surviving the RPN of the last postprocess/predict call
+        """Proposals surviving the RPN of the last infer/predict call
         (0 before the first call); the C++ runtime reports the same
         count."""
         return self._last_proposals
@@ -1028,7 +1205,7 @@ __all__ = [
     "LetterboxContext",
     "NUM_CLASSES", "NUM_PROPOSALS", "PARTB_LAYOUT_PACKED", "PARTB_LAYOUT_POOLED",
     "PairedRuntime", "PairedSelection", "PERSON_LABEL", "POOL_OUTPUT_SIZE",
-    "POOL_SAMPLING_RATIO", "POOL_SPATIAL_SCALE", "PreparedInput",
+    "POOL_SAMPLING_RATIO", "POOL_SPATIAL_SCALE", "PreparedInput", "RawOutputs",
     "RPN_BOX_WEIGHTS", "RPN_MIN_SIZE", "RPN_NMS_THRESH", "RPN_POST_NMS_TOP_N",
     "RPN_PRE_NMS_TOP_N", "RPN_SCORE_THRESH", "batched_nms", "clip_boxes_to_image",
     "decode_deltas", "file_sha256", "generate_anchors", "letterbox_geometry",

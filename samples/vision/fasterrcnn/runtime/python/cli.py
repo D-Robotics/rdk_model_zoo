@@ -38,7 +38,18 @@ class BindingError(ValueError):
 
 @dataclass(frozen=True)
 class TargetPair:
-    """One target's descriptor row: file names, layout and hashes."""
+    """Published files and tensor layout for one target.
+
+    Attributes:
+        target: Concrete board name.
+        march: Compiler architecture.
+        parta_file: Backbone filename.
+        parta_sha256: Expected backbone digest.
+        partb_file: Head filename.
+        partb_sha256: Expected head digest.
+        partb_layout: Pooled or packed RoI input.
+        compiler_latency_us: Per-graph compiler estimates in microseconds.
+    """
     target: str
     march: str
     parta_file: str
@@ -50,14 +61,17 @@ class TargetPair:
 
     @property
     def parta_path(self) -> Path:
+        """Return the local path of the backbone file."""
         return MODEL_DIR / self.target / self.parta_file
 
     @property
     def partb_path(self) -> Path:
+        """Return the local path of the classification head."""
         return MODEL_DIR / self.target / self.partb_file
 
     @property
     def asset_id(self) -> str:
+        """Return the report identifier for this exact model pair."""
         return f"{self.target}:{SAMPLE}:{self.parta_file}+{self.partb_file}"
 
 
@@ -65,6 +79,7 @@ def load_descriptor(variant='published') -> dict:
     """Read the paired-model descriptor; malformed files raise BindingError."""
     path = DESCRIPTOR_PATH
     try:
+        # Resolve names through the registry so a variant cannot select an arbitrary file.
         if variant != 'published':
             registry = json.loads((MODEL_DIR/'converted_variants.json').read_text())
             filename = registry.get('variants', {}).get(variant)
@@ -113,6 +128,9 @@ def resolve_selection(target: str = "auto", *, parta_path=None, partb_path=None,
         parta_path: Explicit PartA artifact (overrides the descriptor path;
             layout facts still come from the descriptor).
         partb_path: Explicit PartB artifact.
+        soc_name: Optional SoC identity for automatic target selection.
+        board_type: Optional board identity for automatic target selection.
+        variant: Published pair or registered converted profile.
 
     Returns:
         PairedSelection: Concrete target, artifact paths and PartB layout.
@@ -394,9 +412,11 @@ def track_video(tracker, video_path: Path, out_path: Path, *,
             ok, frame = capture.read()
             if not ok:
                 break
+            # Time predict alone. Decode, record writing and encoding stay outside.
             started = time.perf_counter()
             tracks = tracker.predict(frame)
             predict_ms.append((time.perf_counter() - started) * 1e3)
+            # Tracker time is already included in the detector pipeline above.
             tracker_ms.append(tracker.last_tracker_us / 1e3)
             proposals.append(tracker.detector.last_proposals)
             tracks_total += len(tracks)
@@ -418,17 +438,19 @@ def track_video(tracker, video_path: Path, out_path: Path, *,
             writer.release()
         if records_file is not None:
             records_file.close()
+    if not frames:
+        raise ValueError(f"video has no readable frames: {video_path}")
     wall_ms = (time.perf_counter() - wall_start) * 1e3
     return {
         "video": str(video_path),
         "frames": frames,
-        "predict_ms_mean": sum(predict_ms) / max(len(predict_ms), 1),
-        "predict_ms_min": min(predict_ms) if predict_ms else 0.0,
-        "predict_ms_max": max(predict_ms) if predict_ms else 0.0,
-        "tracker_ms_mean": sum(tracker_ms) / max(len(tracker_ms), 1),
+        "predict_ms_mean": sum(predict_ms) / frames,
+        "predict_ms_min": min(predict_ms),
+        "predict_ms_max": max(predict_ms),
+        "tracker_ms_mean": sum(tracker_ms) / frames,
         "cpu_ms_total": (time.process_time() - cpu_start) * 1e3,
         "wall_ms_total": wall_ms,
-        "proposals_mean": sum(proposals) / max(len(proposals), 1),
+        "proposals_mean": sum(proposals) / frames,
         "tracks_total": tracks_total,
         "reset_every": reset_every,
         "resets": resets,

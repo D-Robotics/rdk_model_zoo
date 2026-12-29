@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from samples.speech.paraformer.runtime.python.cli import converted_profiles, resolve_selections
+from samples.speech.paraformer.runtime.python.spec import converted_profiles, resolve_selections
 from samples.speech.paraformer.runtime.python.pipeline import ParaformerPipeline, bind_model
 
 SAMPLE=Path(__file__).resolve().parents[1]

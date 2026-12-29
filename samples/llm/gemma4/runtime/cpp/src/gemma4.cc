@@ -15,6 +15,7 @@ static_assert(OELLM_VERSION_MAJOR == 2 && OELLM_VERSION_MINOR == 0,
 namespace gemma4 {
 
 Gemma4::Gemma4(const Config& config) : config_(config) {
+  // Verify physical S600 hardware identity before initializing the OELLM runtime.
   std::ifstream identity("/sys/class/boardinfo/soc_name");
   std::string soc;
   identity >> soc;
@@ -30,6 +31,7 @@ Gemma4::Gemma4(const Config& config) : config_(config) {
     throw std::runtime_error("Use the prepared SDK 2.0 GEMMA4 S600 configuration");
   const std::filesystem::path directory = settings.at("work_dir").get<std::string>();
   if (!directory.is_absolute()) throw std::runtime_error("work_dir must be absolute");
+  // Verify that all prepared model weights exist under the absolute work_dir.
   for (const auto* key : {"lm_model_file", "embed_weight_name", "ple_embed_weight_name", "vit_model_file"}) {
     const auto filename = settings.at(key).get<std::string>();
     if (filename.empty() || !std::filesystem::is_regular_file(directory / filename))

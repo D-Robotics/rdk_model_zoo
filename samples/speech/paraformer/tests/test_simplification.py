@@ -26,7 +26,7 @@ sys.path.insert(0, {root!r})
 from samples.speech.paraformer.runtime.python import main
 
 with contextlib.redirect_stdout(io.StringIO()):
-    for argv in (["--list-models"], ["--target", "s100", "--dry-run"]):
+    for argv in (["--list-models"], ["--dry-run"], ["--target", "s100", "--dry-run"]):
         assert main.main(argv) == 0, argv
 heavy = [
     name
@@ -74,11 +74,23 @@ class SimplifiedLayoutTests(unittest.TestCase):
         package = "samples.speech.paraformer.runtime.python"
         # The consolidated layout keeps the frontend and CIF algorithms as
         # their own modules; decoding/stages/runtime live in pipeline.py and
-        # input_io/selection in cli.py.
-        for name in ("frontend", "cif", "pipeline", "cli"):
+        # input I/O in cli.py and model selection in spec.py.
+        for name in ("frontend", "cif", "pipeline", "cli", "spec"):
             self.assertIsNotNone(
                 importlib.util.find_spec(f"{package}.{name}"), name
             )
+
+    def test_model_modules_do_not_import_cli(self):
+        script = """
+import sys
+from samples.speech.paraformer.runtime.python import frontend, pipeline, spec
+
+assert "samples.speech.paraformer.runtime.python.cli" not in sys.modules
+assert "hbm_runtime" not in sys.modules
+assert pipeline.Selection is spec.Selection
+assert frontend.LOCAL_DIGESTS is spec.LOCAL_DIGESTS
+"""
+        subprocess.run([sys.executable, "-c", script], cwd=REPO_ROOT, check=True)
 
     def test_host_modes_stay_numpy_free_and_lazy(self):
         result = subprocess.run(

@@ -20,6 +20,7 @@
 | `yoloe26_decode.py`、`yoloe26_geometry.py` | YOLOE26 无提示分割解码与坐标还原 |
 | `visualize.py`、`inspect.py` | 结果绘制与张量信息查看 |
 | `text_metrics.py` | 文本编辑距离与字符错误率 |
+| `x5_calibration.py` | 将 float32 `.npy` 校准张量转换为无文件头的 X5 原始 float32 文件 |
 | `tests/` | 单元测试 |
 
 ## 使用方式

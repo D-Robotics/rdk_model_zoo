@@ -9,8 +9,10 @@
 
 ```text
 c_utils/
+├── CMakeLists.txt         # 导出 CMake 目标（头文件、板卡识别、可选视觉实现）
 ├── inc/                   # 公共头文件
 ├── src/                   # 函数实现
+├── tests/                 # 主机侧 CTest 单测
 ├── platform_identity.h    # 板卡信息类型与目标解析
 ├── platform_identity.cc   # 读取板卡信息
 └── sha256.h               # SHA-256 计算
@@ -18,13 +20,15 @@ c_utils/
 
 | 头文件 / 实现 | 职责 |
 | --- | --- |
+| `dnn_raii.hpp` | X5 / S 系列 UCP 通用 RAII 句柄封装与同步推理 `infer_sync` |
+| `classification_geometry.hpp` | 与 Pillow 对齐的双三次中心裁剪与 BGR 转 NV12 |
 | `file_io.hpp` / `.cpp` | 图片与标签读取 |
 | `model_types.hpp` | 分类、检测和关键点结构 |
 | `nn_math.hpp` / `.cpp` | Sigmoid、Softmax、归一化 |
 | `preprocess.hpp` / `.cpp` | 缩放、letterbox、色彩转换与张量准备 |
 | `postprocess.hpp` / `.cpp` | Top-K、反量化、解码、NMS 与坐标映射 |
 | `visualize.hpp` / `.cpp` | 分类、框、掩码、关键点与文字绘制 |
-| `runtime.hpp` | HB-DNN 与 HB-UCP 返回码处理 |
+| `runtime.hpp` | 历史 HB-DNN 与 HB-UCP 返回码宏 |
 
 ## 使用方式
 

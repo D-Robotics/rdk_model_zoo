@@ -18,13 +18,19 @@ skip and never counts as a pass.
 | `R-CLI-DEFAULTS` | runtime/python parameter tables match the real `build_parser` defaults, per language | delivery |
 | `R-I18N-PARAMS` | the en/zh parameter tables agree with each other (option set and defaults) | delivery |
 | `R-STAGE-PURITY` | AST scan: stage functions — canonical `preprocess`/`infer`/`postprocess`/`predict` plus the legacy `pre_process`/`forward`/`post_process` spellings, with the matching `preprocess_*`/`infer_*`/`postprocess_*`/`forward_*`/`pre_process_*`/`post_process_*`/`run_*` prefixes — contain no download, file-write/save, subprocess, or destructive calls. `main.py` and `legacy.py` are policy-skipped with a recorded reason; module-level helpers in `cli.py`/`yolo_cli.py` (e.g. a `run_prepare` that downloads on explicit request) are the CLI application boundary and are recorded as skips, while stage-named methods inside those files stay checked | strict |
+| `R-DIR-EVALUATOR` | every `samples/vision/*` sample must ship `evaluator/README.md` + `evaluator/README_cn.md` | golden |
+| `R-README-STYLE` | enforces human-readable READMEs: paragraph length cap (≤ 220 ZH / ≤ 600 EN chars), forbids multi-row benchmark tables in root README (belong in `evaluator/README*.md`), and blocks PR-audit / AI-defensive phrases | golden |
+| `R-CODE-DOCSTRING` | Python model classes and `preprocess`/`infer`/`postprocess`/`predict` methods must have Google-style docstrings with `Args:` and `Returns:` | golden |
+| `R-CODE-COMMENTS` | non-trivial Python (`runtime/python/*.py`) and C++ (`runtime/cpp/src/*.cpp`) files (≥ 60 non-blank body lines) must include explanatory inline comments | golden |
 
 `--rule-set delivery` (the CI gate) evaluates the delivery rules only.
 Section order is simply not evaluated (no per-file skip is recorded — one
 skip per sample would carry no information); the stage purity scan is
 recorded as an explicit skip, never a silent pass. `--rule-set strict`
 (the default, and the local full gate through
-`utils/tools/host_validation/run.py`) enforces everything.
+`utils/tools/host_validation/run.py`) enforces section order and stage purity.
+`--rule-set golden` adds the mandatory vision `evaluator/`, README readability,
+Google-style docstring, and inline comment gates for new and rewritten samples.
 
 ## Usage
 

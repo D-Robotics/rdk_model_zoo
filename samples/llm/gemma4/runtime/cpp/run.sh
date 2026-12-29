@@ -11,6 +11,6 @@ runtime_root="$(cd -- "$runtime_root" && pwd)"
 # SDK 2.0 env.sh reads this variable directly, including under bash nounset.
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
 source "$runtime_root/env.sh" 4
-cmake -S "$sample_dir" -B "$sample_dir/build" -DOELLM_RUNTIME_ROOT="$runtime_root"
+cmake -S "$sample_dir" -B "$sample_dir/build" -DRDK_TARGET=s600 -DOELLM_RUNTIME_ROOT="$runtime_root"
 cmake --build "$sample_dir/build" --parallel 4
 exec "$sample_dir/build/main" "$@"

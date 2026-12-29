@@ -2,20 +2,12 @@
 
 # VargConvNet 图像分类
 
-VargConvNet 是轻量卷积图像分类网络。
-
 <a id="overview"></a>
+## 算法与来源
 
-## 概述
+VargConvNet 可在 RDK X5 上识别 ImageNet 的 1,000 类物体。它固定每组的通道数，随网络宽度调整卷积分组数，使不同层在嵌入式硬件上能复用相似的计算方式。
 
-VargConvNet 是面向边缘设备的轻量级卷积分类模型，用于 ImageNet-1k 图像分类。RDK X5 sample 提供 packed-NV12 `.bin` 模型和基于 `hbm_runtime` 的 Python 运行时。
-
-`classify.py` 定义图像输入与 1,000 类分类分数输出。替换模型文件前，按[模型转换](conversion/README_cn.md)核对输入输出。
-
-输入一张 BGR 图像，输出 ImageNet-1k Top-K 类别 ID、分数和可选标签。
-`VargConvNetClassifier` 类执行由 `predict` 串联的 `preprocess → infer → postprocess`
-流程（标签读取、绘图和文件输出由 CLI 层负责，见
-[runtime/python/README_cn.md](runtime/python/README_cn.md)）。
+该分组方法见 Zhang 等人的论文 [VarGNet: Variable Group Convolutional Neural Network for Efficient Embedded Computing](https://arxiv.org/abs/1907.05653)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -23,7 +15,7 @@ VargConvNet 是面向边缘设备的轻量级卷积分类模型，用于 ImageNe
 ```text
 vargconvnet/
 ├── conversion/  # 导出与量化配置
-├── evaluator/  # 评估程序与指标
+├── evaluator/  # 评测步骤与指标
 ├── model/  # 模型文件与下载脚本
 ├── runtime/  # 推理程序
 ├── test_data/  # 示例输入
@@ -36,26 +28,19 @@ vargconvnet/
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-下表列出本 Sample 已发布的模型；`—` 表示该组合未发布。
-
-| 模型 | 输入 | X5 | S100 | S100P | S600 |
-| --- | --- | --- | --- | --- | --- |
-| VargConvNet | 224x224 | ✓ | — | — | — |
-
-运行时覆盖：Python CLI 通过 `--target auto|x5` 和 `--variant vargconvnet`
-运行已发布的组合；CLI 小写变体 ID 映射到大小写敏感的准确发布文件名
-`vargconvnet_224x224_nv12.bin`。`--target s100`、`s100p`、`s600` 不会解析出
-任何资产。本 Sample 不提供 C++ 运行时。
+| 目标板卡 | Python `--variant` | 模型输入 | 格式 |
+| --- | --- | --- | --- |
+| `x5` | `vargconvnet`（默认） | 打包 NV12 224×224 | `.bin` |
 
 <a id="prerequisites"></a>
 ## 前提
 
-使用完整仓库检出。X5 推理需要匹配的板端镜像与 `hbm_runtime`；主机
-依赖按下方装入虚拟环境。原生推理不需要 OE 工具链；重新转换的前提见
-[conversion](conversion/README_cn.md) 文档。
+请使用完整仓库和板卡镜像自带的 Python 环境，准备 `hbm_runtime`、NumPy、OpenCV 和 PyYAML，并为模型和输出图片预留空间。
+
+在开发机上，从仓库根目录安装主机工具依赖。仅重新转换模型时需要 OpenExplorer（OE）。
 
 ```bash
-# cwd: repository root
+# 在仓库根目录运行
 python3 -m venv .venv-vargconvnet
 source .venv-vargconvnet/bin/activate
 python3 -m pip install -r samples/vision/vargconvnet/requirements-host.txt
@@ -65,44 +50,41 @@ python3 -c "import cv2, numpy, yaml; print('host dependencies: ok')"
 <a id="quickstart"></a>
 ## 快速体验
 
-在 X5 上从仓库根目录执行。下载成功时退出码 0 并打印观测摘要；推理成功时
-退出码 0 并打印五条结果。推理不会自动下载模型。
+在 X5 上进入仓库根目录，下载模型并对随附图片进行分类。
 
 ```bash
-# cwd: repository root
+# 在仓库根目录运行
 bash samples/vision/vargconvnet/model/download.sh x5 vargconvnet
 python3 samples/vision/vargconvnet/runtime/python/main.py \
   --target x5 --variant vargconvnet \
   --test-img samples/vision/vargconvnet/test_data/box_turtle.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+  --label-file datasets/imagenet/imagenet_classes.names \
+  --img-save-path vargconvnet-result.jpg
 ```
 
 <a id="expected-results"></a>
 ## 预期结果
 
-唯一已发布变体为 `vargconvnet`，默认即选中。推理打印 Top-5 ID、
-softmax 分数与标签。完全平局按类别 ID 升序。随附图片仅作功能输入。
-仅指定 `--img-save-path` 才写文件。
+成功时程序以退出码 0 结束，打印前五名的类别 ID、softmax 分数和标签，并保存 `vargconvnet-result.jpg`。省略 `--img-save-path` 时只在终端显示结果。
 
-下图为 X5 发布的参考运行效果：demo 将 Top-5 排名叠画在随附测试图上，
-rank 1 为 class 37（box turtle, box tortoise），分数 0.8582。
+在 X5 发布示例中，`box_turtle.JPEG` 的首选类别为 37 (box turtle, box tortoise)，分数为 0.8582。
 
-![X5 参考推理结果：box turtle 测试图与 Top-5 叠加，rank 1 为 class 37（box turtle, box
-tortoise），分数 0.8582](./test_data/inference.png)
+![X5 Top-5 — 37 (box turtle, box tortoise)](./test_data/inference.png)
 
 <a id="performance"></a>
 ## 性能数据
 
-数据集精度与延迟的测量流程见[评估说明](evaluator/README_cn.md#reference-results)。
+ImageNet 精度与延迟的测量方法见[评测指南](evaluator/README_cn.md#reference-results)。
 
 <a id="entry-points"></a>
 ## 入口
 
-[模型](model/README_cn.md) · [Python 运行时](runtime/python/README_cn.md) ·
-[转换](conversion/README_cn.md) · [评估](evaluator/README_cn.md)
+- [模型文件与下载](model/README_cn.md)
+- [Python 命令与接口](runtime/python/README_cn.md)
+- [导出与量化](conversion/README_cn.md)
+- [数据集与评测](evaluator/README_cn.md)
 
 <a id="license"></a>
 ## 许可
 
-Python 代码遵循 Apache-2.0。转换材料保留各文件原声明；上游模型/权重
-遵循其各自许可；再分发前请核对上游许可条款。
+示例代码遵循仓库的 [Apache-2.0 许可](../../../LICENSE)。再分发前请核对转换配置中的原始声明以及各模型权重的上游许可。

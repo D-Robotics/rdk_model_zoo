@@ -115,7 +115,21 @@ assert result["mask"].shape == (512, 512)
 <a id="stage-io"></a>
 ## 阶段 I/O
 
-每个阶段都有独立的三个方法，以 [pipeline.py](pipeline.py) 中本地 `MobileSAMEncoder`/`MobileSAMDecoder` 视图的规范拼写 `preprocess`/`infer`/`postprocess` 暴露。编码器 `preprocess` 校验 BGR HWC 输入，按参考 ImageNet mean/std 归一化并返回独立持有的 contiguous RGB NCHW float32 张量，以及不可变的本次几何上下文；编码器 `infer` 发送该张量并保留经元数据校验的原生嵌入特征；编码器 `postprocess` 负责独立持有的 float32 副本。解码器 `preprocess` 负责独立持有嵌入特征和 box 上下文；解码器 `infer` 发送解码器张量并保留原生 `low_res_masks`/`iou_predictions`；解码器 `postprocess` 将已接受的原生数值数组转换为独立 float32，选择 IoU 最大者，将 raw logits 缩放到 `512x512` 后以 `>0` 阈值化。`predict(image, box=...)` 按 `encoder.preprocess → encoder.infer → encoder.postprocess → decoder.preprocess → decoder.infer → decoder.postprocess` 串联（等价于先 `encode_image` 再 `decode_masks`），透传每次调用的 box prompt，失败经由 `StageError` 归属到出错阶段，且不会执行后续阶段。不会隐式反量化。解码器 box 遵循实际元数据：S 使用 `[1,4]`，X5 接受 `[1,4]` 或 `[1,4,1,1]`；解码器掩码为 `[1,3,H,W]` 且观察到的 `H/W` 为正，IoU 为 `[1,3]` 或 `[1,3,1,1]`。
+在 [pipeline.py](pipeline.py) 中，`predict(image, box=...)` 先调用 `encode_image`，再调用 `decode_masks`。如果某一步失败，流程立即停止，`StageError` 会指出出错的阶段。
+
+**`MobileSAMEncoder`**
+
+1. `preprocess` 校验 BGR HWC 图像，将其转为 RGB 并缩放至 512x512，再用 float32 按 ImageNet 均值和标准差归一化各 RGB 通道。返回值包含内存连续的 NCHW 张量和不可变的图像尺寸信息。
+2. `infer` 运行编码器，按模型元数据校验原生嵌入特征。
+3. `postprocess` 将嵌入特征复制为独立的 float32 数组。
+
+**`MobileSAMDecoder`**
+
+1. `preprocess` 复制嵌入特征并记录本次调用的输入信息。提示框使用缩放至 512x512 后的图像坐标。框张量的形状取决于模型元数据，S 系列为 `[1,4]`，X5 为 `[1,4]` 或 `[1,4,1,1]`。
+2. `infer` 按原生数据类型返回 `low_res_masks` 和 `iou_predictions`。
+3. `postprocess` 将两个输出复制为 float32 数组，选出预测 IoU 最高的候选掩码，用双线性插值将其 logits 缩放到 `512x512`。满足 logits `> 0` 的像素构成前景。
+
+运行时从模型元数据读取张量名称和输出尺寸。
 
 | 绑定输出 | X5 | S100 / S100P / S600 |
 | --- | --- | --- |
@@ -123,7 +137,14 @@ assert result["mask"].shape == (512, 512)
 | Decoder masks | `[1,3,128,128]` | `[1,3,H,W]`；正数 H/W 从实际元数据读取 |
 | Decoder IoU | `[1,3,1,1]` | 按实际元数据为 `[1,3]` 或 `[1,3,1,1]` |
 
-允许的原生输出数据类型为 `float16`、`float32`、`int8`、`uint8`、`int16`、`int32`，每个数组必须与观察到的元数据完全匹配。每个数组的实际数据类型以观察到的元数据为准；本运行时仅做源 float32 转换，不做反量化。IoU 是模型预测的掩码质量分数，带标注的数据集实测需另行执行。结果字段为 `mask`（独立持有的 bool `[512,512]`）、`iou`（float）、`mask_index`（整数 0–2）和 `low_res_masks`（独立 float32 `[1,3,H,W]`）。PNG 将 false/true 编码为 0/255。每个推理线程分别创建模型实例。
+原生输出必须与模型元数据完全一致，支持 `float16`、`float32`、`int8`、`uint8`、`int16` 和 `int32`。两个阶段都将输出转换为 float32，不做反量化。
+
+- `mask` 是独立的布尔数组，形状为 `[512,512]`。PNG 中的 0 表示 false，255 表示 true。
+- `iou` 是模型预测的掩码质量分数（float）。测量数据集精度需要真实标注的掩码。
+- `mask_index` 是选中掩码的索引（整数 0–2）。
+- `low_res_masks` 保存全部三个候选掩码的 logits，形状为 `[1,3,H,W]`，类型为 float32，数据独立存储。
+
+并发推理时，请为每个线程单独创建模型实例。
 
 <a id="troubleshooting"></a>
 ## 故障排查
