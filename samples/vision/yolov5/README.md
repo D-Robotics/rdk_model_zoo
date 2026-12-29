@@ -7,7 +7,9 @@ English | [简体中文](README_cn.md)
 
 YOLOv5 is a one-stage, anchor-based object detector: a CSPDarknet backbone with FPN+PAN feature fusion feeds detection heads on three feature-map scales (strides 8/16/32), which return COCO-style boxes, scores, and class IDs. The `n/s/m/l/x` scale variants trade speed against accuracy. The source resource is [ultralytics/yolov5](https://github.com/ultralytics/yolov5). X5 and S models use different input tensors and output quantization metadata.
 
-Converted profiles `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have independent filenames and exact manifest identities. Defaults remain X5 `n-v7.0` and S `x-672`. New models use 640×640 nearest-neighbor stretch and three NHWC float32 raw heads; new S F32 outputs bypass legacy dequantization. New S profiles bind the Python runtime; the historical C++ S32/672 adapter is incompatible. Board performance, accuracy and execution remain pending.
+- Python detection defaults to `n-v7.0` on X5 and `x-672` on S100/S600. Choose an explicit converted variant on S100P.
+- `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have distinct manifest entries and filenames. Both use nearest-neighbor stretch to 640×640 and three NHWC float32 heads.
+- On S boards, use Python for the converted models. It reads float32 logits directly. The C++ detector expects 672×672 inputs and S32 outputs.
 
 YOLOv5 v7.0 instance segmentation (n/s/m/l/x) adds a prototype mask branch to the anchor-based detector and returns one binary mask per instance. Both Python and C++ support the 640×640 segmentation protocol on the four target boards with published or locally compiled models based on the official [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0).
 
@@ -33,7 +35,7 @@ yolov5/
 ├── runtime/
 │   ├── python/
 │   │   ├── main.py / cli.py / run.sh
-│   │   ├── detection.py / segmentation.py
+│   │   ├── detection.py / segmentation.py / spec.py
 │   │   └── README.md / README_cn.md
 │   └── cpp/
 │       ├── inc/ / src/           # Detection and segmentation model classes
@@ -56,19 +58,19 @@ yolov5/
 |---|---|---|---|---|
 | X5 | n-v7.0, s/m/l/x-v2.0, s/m/l/x-v7.0 | supported | supported | all nine historical Python variants; C++ build/run per `runtime/cpp/` |
 | S100 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
-| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | host bindings checked | not-supported | converted detection; board validation pending; Python 640/F32 |
+| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 640×640 | — | Split NV12, float32 heads |
+| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | 640×640 | — | Split NV12, float32 heads |
 | S600 | x-672 | supported | supported | Python uses `kite.jpg`; C++ per `runtime/cpp/` |
-| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | host bindings checked | not-supported | converted; board validation pending; Python 640/F32 |
+| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 640×640 | — | Split NV12, float32 heads |
 
 Python and C++ entries use the target-specific artifacts listed above. Prepare the selected variant and its matching board SDK before running; choose `bus.jpg` for X5 and `kite.jpg` for the S100/S600 672×672 model. Dataset scoring follows the [evaluator](evaluator/README.md).
 
-The Python X5 path uses one packed NV12 input and defaults to direct stretch; S Python uses split Y/UV inputs and defaults to letterbox. The C++ runtime has its own source defaults and remains documented in `runtime/cpp/`.
+The Python X5 path uses one packed NV12 input and defaults to direct stretch; the S `x-672` Python path uses split Y/UV inputs and defaults to letterbox. The C++ runtime has its own source defaults and remains documented in `runtime/cpp/`.
 
 <a id="segment-support"></a>
 ### Instance segmentation (v7.0)
 
-| target | variant | Python | C++ | artifact / board status |
+| target | variant | Python | C++ | artifact |
 |---|---|---|---|---|
 | x5 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.bin` via `model/download.sh --task segment` |
 | s100 | n-v7.0, s-v7.0, m-v7.0, l-v7.0, x-v7.0 | implemented | implemented | downloadable `.hbm` via `model/download.sh --task segment` |
@@ -134,7 +136,7 @@ Both runtime commands exit 0 on success. The explicit output paths contain the o
 
 A successful Python detection run returns JSON arrays `boxes`, `scores`, and `class_ids`, then a saved annotated image. Boxes are original-image XYXY coordinates, scores are `[0,1]`, and class IDs are COCO indices. X5 boxes are integer-truncated after inverse resize; S boxes retain subpixel float coordinates. Empty detections use shapes `(0,4)`, `(0,)`, and `(0,)`. The number of detections depends on the selected model and input image.
 
-Segmentation returns original-image XYXY boxes, confidences, contiguous COCO class IDs (0–79), and one binary ROI mask per retained box. Python CLI prints `mask_shapes` and `mask_pixels` alongside the detection arrays; the two runtime examples save overlays to `test_data/result_seg_python.jpg` and `test_data/result_seg_cpp.jpg`. The number of instances varies by input and weights; the default maximum is 100. No segmentation accuracy or performance numbers are asserted here.
+Segmentation returns original-image XYXY boxes, confidences, contiguous COCO class IDs (0–79), and one binary ROI mask per retained box. Python CLI prints `mask_shapes` and `mask_pixels` alongside the detection arrays; the two runtime examples save overlays to `test_data/result_seg_python.jpg` and `test_data/result_seg_cpp.jpg`. The number of instances varies by input and weights; the default maximum is 100.
 
 <a id="entry-points"></a>
 ## Entry points
@@ -149,47 +151,31 @@ Segmentation returns original-image XYXY boxes, confidences, contiguous COCO cla
 <a id="historical-performance"></a>
 ## Reference performance
 
-The source X5 reference table:
-
-| Model | Size | Params | BPU throughput | Python post-process |
-|---|---|---:|---:|---:|
-| YOLOv5s_v2.0 | 640x640 | 7.5 M | 106.8 FPS | 12 ms |
-| YOLOv5m_v2.0 | 640x640 | 21.8 M | 45.2 FPS | 12 ms |
-| YOLOv5l_v2.0 | 640x640 | 47.8 M | 21.8 FPS | 12 ms |
-| YOLOv5x_v2.0 | 640x640 | 89.0 M | 12.3 FPS | 12 ms |
-| YOLOv5n_v7.0 | 640x640 | 1.9 M | 277.2 FPS | 12 ms |
-| YOLOv5s_v7.0 | 640x640 | 7.2 M | 124.2 FPS | 12 ms |
-| YOLOv5m_v7.0 | 640x640 | 21.2 M | 48.4 FPS | 12 ms |
-| YOLOv5l_v7.0 | 640x640 | 46.5 M | 23.3 FPS | 12 ms |
-| YOLOv5x_v7.0 | 640x640 | 86.7 M | 13.1 FPS | 12 ms |
+See the [evaluator results](evaluator/README.md#reference-results) for X5 BPU throughput, Python postprocessing time and COCO accuracy by variant.
 
 <a id="license"></a>
 ## License
 
 Repository helper code and source sample documentation follow Apache-2.0. The v7.0 upstream source is GPL-3.0; see [upstream notice](conversion/UPSTREAM_NOTICE.md) and [license](conversion/licenses/YOLOv5-GPL-3.0.txt). The upstream YOLOv5 project and any downloaded weights retain their own license and provenance; historical entries with `sha256: null (unknown)` are not authenticated publisher digests. Converted additions retain their exact hashes and upstream model licenses.
 
-<!-- completed-s-converted-20261102 -->
 <a id="converted-s-artifacts"></a>
-## Converted S artifacts
+## 640×640 detection artifacts for S100 and S600
 
-| Target | Variant | Artifact | Board |
+| Target | Variant | Artifact | Runtime |
 |---|---|---|---|
-| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
-| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
+| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
+| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
 
 ```bash
 python3 -m samples.vision.yolov5.model.download --target s100 --variant n-v7.0-native-20261102
 python3 -m samples.vision.yolov5.runtime.python.main --target s100 --variant n-v7.0-native-20261102 --dry-run
 ```
 
-These 640×640 profiles use split UINT8 Y/UV inputs and three NHWC float32 raw heads. Python bindings and host parity are checked; board inference, accuracy and performance are not-run. Historical 672×672 C++ bindings are incompatible. Exact URLs, SHA-256 and model license are in `docs/release/s/models.yaml` and the public release manifest.
-<!-- /completed-s-converted-20261102 -->
-
-<!-- converted-all-20261103 -->
+These 640×640 profiles use split UINT8 Y/UV inputs and three NHWC float32 raw heads. Use Python for these profiles. The S-series C++ detector expects 672×672 inputs. Exact URLs, SHA-256 and model license are in `docs/release/s/models.yaml` and the public release manifest.
 
 <a id="converted-s-profiles"></a>
-## Converted S profiles (2026-11-03)
+## S100P detection profiles
 
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.
+For S100P, choose the target-specific variant and file shown in [model preparation](model/README.md#converted-s-profiles).

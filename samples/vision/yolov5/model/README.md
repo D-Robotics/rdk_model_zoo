@@ -23,7 +23,9 @@ The historical manifest contains nine X5 artifacts and two S artifacts; converte
 
 S100P converted detection profiles are listed below. Publisher checksums in the historical table remain `sha256: null (unknown)`; converted additions have exact digests.
 
-Converted profiles `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have independent filenames and exact manifest identities. Defaults remain X5 `n-v7.0` and S `x-672`. New models use 640×640 nearest-neighbor stretch and three NHWC float32 raw heads; new S F32 outputs bypass legacy dequantization. New S profiles bind the Python runtime; the historical C++ S32/672 adapter is incompatible. Board performance, accuracy and execution remain pending.
+- Python detection defaults to `n-v7.0` on X5 and `x-672` on S100/S600. Choose an explicit converted variant on S100P.
+- `s-v2.0-native-20261102` and `n-v7.0-native-20261102` have distinct manifest entries and filenames. Both use nearest-neighbor stretch to 640×640 and three NHWC float32 heads.
+- On S boards, use Python for the converted models. It reads float32 logits directly. The C++ detector expects 672×672 inputs and S32 outputs.
 
 <a id="directory"></a>
 ## Directory structure
@@ -128,38 +130,36 @@ With the commands above, X5 files are under `samples/vision/yolov5/model/`; S fi
 <a id="formats-checksums"></a>
 ## Formats and checksums
 
-Historical X5 artifacts use `.bin`, Bayes-e and compact NV12 at 640×640; historical S100/S600 artifacts use target-relative `.hbm` files and split NV12 at 672×672. Historical publisher SHA-256 values are `null`; converted 640×640 detection additions below have exact recorded digests. Segmentation uses `.bin` on X5 and `.hbm` on all S boards, 640×640 NV12, with published SHA-256 checksums verified by `download.sh --task segment` (for local self-compiled builds, preserve the hash recorded by `conversion-manifest.json`).
+- Historical X5 artifacts use `.bin`, Bayes-e and compact NV12 at 640×640; historical S100/S600 artifacts use target-relative `.hbm` files and split NV12 at 672×672.
+- Historical publisher SHA-256 values are `null`; converted 640×640 detection additions below have exact recorded digests.
+- Segmentation uses `.bin` on X5 and `.hbm` on all S boards, 640×640 NV12, with published SHA-256 checksums verified by `download.sh --task segment` (for local self-compiled builds, preserve the hash recorded by `conversion-manifest.json`).
 
 <a id="license"></a>
 ## License
 
 The repository helper follows Apache-2.0. The v7.0 upstream source is GPL-3.0; see [upstream notice](../conversion/UPSTREAM_NOTICE.md). Model provenance and any upstream weight license remain tied to the manifest/source release.
 
-<!-- completed-s-converted-20261102 -->
 <a id="converted-s-artifacts"></a>
-## Converted S artifacts
+## 640×640 detection artifacts for S100 and S600
 
-| Target | Variant | Artifact | Board |
+| Target | Variant | Artifact | Runtime |
 |---|---|---|---|
-| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
-| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
+| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
+| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
 
 ```bash
 python3 -m samples.vision.yolov5.model.download --target s100 --variant n-v7.0-native-20261102
 python3 -m samples.vision.yolov5.runtime.python.main --target s100 --variant n-v7.0-native-20261102 --dry-run
 ```
 
-These 640×640 profiles use split UINT8 Y/UV inputs and three NHWC float32 raw heads. Python bindings and host parity are checked; board inference, accuracy and performance are not-run. Historical 672×672 C++ bindings are incompatible. Exact URLs, SHA-256 and model license are in `docs/release/s/models.yaml` and the public release manifest.
-<!-- /completed-s-converted-20261102 -->
-
-<!-- converted-all-20261103 -->
+These 640×640 profiles use split UINT8 Y/UV inputs and three NHWC float32 raw heads. Use Python for these profiles. The S-series C++ detector expects 672×672 inputs. Exact URLs, SHA-256 and model license are in `docs/release/s/models.yaml` and the public release manifest.
 
 <a id="converted-s-profiles"></a>
-## Converted S profiles (2026-11-03)
+## S100P detection profiles
 
-These independent profiles passed conversion, complete OE collection and actual HBM metadata binding. Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
+Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
 
 | Target | Native variant | Components | Calibration photographs |
 | --- | --- | --- | ---: |
@@ -171,4 +171,4 @@ python3 samples/vision/yolov5/model/download.py --target s100p --asset-id s:yolo
 python3 samples/vision/yolov5/runtime/python/main.py --target s100p --variant n-v7.0-native-20261102-s100p-o1-20261103 --asset-id s:yolov5:s100p/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm --model-path /path/to/yolov5n_tag_v7.0_native_640x640_nashm_nv12_20261103_o1.hbm --test-img samples/vision/yolov5/test_data/kite.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Replace `/path/to/` with the directory containing the downloaded HBM. Keep the asset ID and filename matched to the selected variant.

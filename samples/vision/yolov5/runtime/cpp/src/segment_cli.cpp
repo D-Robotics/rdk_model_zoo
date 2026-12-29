@@ -3,7 +3,7 @@
 // Segmentation-specific result reporting and benchmark orchestration.
 #include "cli.hpp"
 #include "segment.hpp"
-#include "../../../../ultralytics_yolo/runtime/cpp/inc/cli.hpp"
+#include "benchmark.hpp"
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -22,16 +22,18 @@ int benchmark_segment(const RuntimeOptions& options, const Yolov5::Input& input,
   cv::setNumThreads(options.opencv_threads == 0 ? cv::getNumberOfCPUs() : options.opencv_threads);
   std::unique_ptr<YoloV5Segment> second;
   std::vector<YoloV5Segment*> models{&model};
+  // Each concurrent stream needs independent SDK buffers and a model handle.
   if (options.pipeline_streams == 2) {
     second = std::make_unique<YoloV5Segment>(YoloV5Segment::Config{
         options.target, options.model_path, options.score_threshold,
         options.nms_threshold, options.max_det});
     models.push_back(second.get());
   }
-  std::vector<yolo::BenchmarkPipeline> pipelines;
+  std::vector<benchmark::BenchmarkPipeline> pipelines;
   for (auto* stream : models) {
-    pipelines.push_back([stream, &input](yolo::StageTiming* timing, size_t* count, std::string* error) {
+    pipelines.push_back([stream, &input](benchmark::StageTiming* timing, size_t* count, std::string* error) {
       try {
+        // Keep image loading and rendering outside the per-frame timings.
         const auto start = std::chrono::steady_clock::now();
         auto prepared = stream->preprocess(input);
         const auto after_pre = std::chrono::steady_clock::now();
@@ -50,8 +52,7 @@ int benchmark_segment(const RuntimeOptions& options, const Yolov5::Input& input,
       }
     });
   }
-  yolo::BenchmarkOptions bench;
-  bench.enabled = true;
+  benchmark::BenchmarkOptions bench;
   bench.warmup_frames = options.warmup;
   bench.runs_per_round = options.runs;
   bench.rounds = options.rounds;
@@ -62,7 +63,7 @@ int benchmark_segment(const RuntimeOptions& options, const Yolov5::Input& input,
   bench.nms_threshold = options.nms_threshold;
   bench.executable_sha256 = sha256_file(current_binary_path(options.argv.empty() ? "" : options.argv.front()));
   bench.json_path = options.json_path;
-  yolo::BenchmarkMeta meta;
+  benchmark::BenchmarkMeta meta;
   meta.model_path = options.model_path;
   meta.image_path = options.image_path;
   meta.implementation = "yolov5_v7_segment_cpp";
@@ -71,7 +72,7 @@ int benchmark_segment(const RuntimeOptions& options, const Yolov5::Input& input,
   meta.cpu_thread_policy = options.opencv_threads == 0 ? "all_online" : "fixed";
   meta.online_cpu_threads = cv::getNumberOfCPUs();
   meta.opencv_threads = cv::getNumThreads();
-  return yolo::run_benchmark(pipelines, bench, expected_count, meta) ? 0 : 2;
+  return benchmark::run_benchmark(pipelines, bench, expected_count, meta) ? 0 : 2;
 }
 
 int report_segment(const RuntimeOptions& options, const YoloV5Segment::Result& result,
@@ -98,6 +99,7 @@ int report_segment(const RuntimeOptions& options, const YoloV5Segment::Result& r
     manifest << "]}\n";
     if (!manifest) throw std::runtime_error("Cannot write segmentation result manifest");
   }
+  // A mask is relative to the truncated box origin, not the full image.
   cv::Mat canvas = source.canvas();
   const auto labels = load_labels(options.label_path);
   for (const auto& instance : result) {

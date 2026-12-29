@@ -7,7 +7,9 @@
 
 YOLOv5 是单阶段 anchor 检测器：CSPDarknet backbone 加 FPN+PAN 特征融合，三个特征尺度（stride 8/16/32）的检测头输出 COCO 风格的框、置信度和类别。`n/s/m/l/x` 规格在速度与精度间取舍。源工程为 [ultralytics/yolov5](https://github.com/ultralytics/yolov5)；本示例保留 X5 与 S 两套不同的输入协议。
 
-新增转换规格 `s-v2.0-native-20261102`、`n-v7.0-native-20261102` 使用独立文件名与精确清单身份。X5 默认 `n-v7.0`、S 默认 `x-672` 均不变。新模型为 640×640，几何为最近邻直接拉伸，三个 NHWC float32 raw head；S 的新 F32 输出不执行旧制品的反量化。新 S 规格仅绑定 Python，历史 C++ S32/672 实现不适用。板端性能、精度和执行状态继续待实测。
+- Python 检测默认在 X5 使用 `n-v7.0`，在 S100/S600 使用 `x-672`。S100P 需显式指定转换规格。
+- `s-v2.0-native-20261102` 和 `n-v7.0-native-20261102` 各有独立的文件名与清单条目。两者均用最近邻插值直接拉伸至 640×640，输出三个 NHWC float32 检测头。
+- S 系列转换模型使用 Python，直接读取 float32 输出，无需反量化。C++ 检测器使用 672×672 输入与 S32 输出。
 
 YOLOv5 v7.0 实例分割（n/s/m/l/x）在 anchor 检测器基础上增加 prototype 掩码分支，为每个实例输出二值掩码。Python 和 C++ 均提供四板 640×640 实例分割运行接口，制品可直接下载，也可按官方 [v7.0 release](https://github.com/ultralytics/yolov5/releases/tag/v7.0) 手动转换准备。
 
@@ -33,7 +35,7 @@ yolov5/
 ├── runtime/
 │   ├── python/
 │   │   ├── main.py / cli.py / run.sh
-│   │   ├── detection.py / segmentation.py
+│   │   ├── detection.py / segmentation.py / spec.py
 │   │   └── README.md / README_cn.md
 │   └── cpp/
 │       ├── inc/ / src/           # 检测与实例分割模型类
@@ -56,19 +58,19 @@ yolov5/
 |---|---|---|---|---|
 | X5 | n-v7.0、s/m/l/x-v2.0、s/m/l/x-v7.0 | 支持 | 支持 | Python 覆盖历史九个变体；C++ 构建运行见 `runtime/cpp/` |
 | S100 | x-672 | 支持 | 支持 | Python 使用 `kite.jpg`；C++ 见 `runtime/cpp/` |
-| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；待板端实测；Python 640/F32 |
-| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | 已核对主机绑定 | 不支持 | 已转换检测模型；待板端实测；Python 640/F32 |
+| S100 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 640×640 | — | 分离 NV12，float32 检测头 |
+| S100P | n-v7.0-native-20261102-s100p-o1-20261103 / s-v2.0-native-20261102-s100p-o1-20261103 | 640×640 | — | 分离 NV12，float32 检测头 |
 | S600 | x-672 | 支持 | 支持 | Python 使用 `kite.jpg`；C++ 见 `runtime/cpp/` |
-| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 已核对主机绑定 | 不支持 | 已转换；待板端实测；Python 640/F32 |
+| S600 | n-v7.0-native-20261102 / s-v2.0-native-20261102 | 640×640 | — | 分离 NV12，float32 检测头 |
 
 Python 和 C++ 入口使用上表的目标制品。运行前准备所选变体与匹配板端 SDK；X5 使用 `bus.jpg`，S100/S600 的 672×672 模型使用 `kite.jpg`。数据集计分见[评估指南](evaluator/README_cn.md)。
 
-Python X5 使用单个 packed NV12 输入且默认直接拉伸；S Python 使用拆分的 Y/UV 输入且默认 letterbox。C++ 有独立源默认值，详见 `runtime/cpp/`。
+Python X5 使用单个 packed NV12 输入且默认直接拉伸；S 的 `x-672` 在 Python 中使用拆分的 Y/UV 输入且默认 letterbox。C++ 有独立源默认值，详见 `runtime/cpp/`。
 
 <a id="segment-support"></a>
 ### 实例分割（v7.0）
 
-| 目标 | 规格 | Python | C++ | 制品与板端状态 |
+| 目标 | 规格 | Python | C++ | 制品 |
 |---|---|---|---|---|
 | x5 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 可通过 `model/download.sh --task segment` 下载 `.bin` |
 | s100 | n-v7.0、s-v7.0、m-v7.0、l-v7.0、x-v7.0 | 已实现 | 已实现 | 可通过 `model/download.sh --task segment` 下载 `.hbm` |
@@ -80,7 +82,7 @@ Python X5 使用单个 packed NV12 输入且默认直接拉伸；S Python 使用
 <a id="prerequisites"></a>
 ## 环境前提
 
-主机检查需要 Python 3、NumPy、OpenCV；清单工具还需要 PyYAML。板端推理需要匹配目标系统和 `hbm_runtime`；S 的跟踪/检测 CPU 后处理还需要 SciPy、`lap==0.5.12` 和 `cython-bbox==0.1.5`。转换需要对应 RDK OpenExplorer。历史制品的发布 SHA-256 仍未知；新增转换制品在 active 清单中记录精确摘要。
+主机检查需要 Python 3、NumPy、OpenCV；清单工具还需要 PyYAML。板端推理需要匹配目标系统和 `hbm_runtime`；S 的跟踪/检测 CPU 后处理还需要 SciPy、`lap==0.5.12` 和 `cython-bbox==0.1.5`。转换需要对应 RDK OpenExplorer。历史制品的发布 SHA-256 仍未知；转换制品在 active 清单中记录精确摘要。
 
 <a id="quickstart"></a>
 ## 快速体验
@@ -134,7 +136,7 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s600 --
 
 成功的 Python 检测运行打印 `boxes`、`scores`、`class_ids` 三个 JSON 数组，并保存带框图片。boxes 是原图 XYXY，scores 在 `[0,1]`，class IDs 是 COCO 类别编号。X5 逆变换后框会截断为整数；S 保留浮点坐标。无检测时形状为 `(0,4)`、`(0,)`、`(0,)`。检测数量由模型和输入决定。
 
-实例分割返回原图 XYXY 边框、置信度、连续 COCO 类别索引（0–79）以及每个保留框对应的二值 ROI 掩码。Python CLI 在检测数组之外打印 `mask_shapes` 与 `mask_pixels`；两种运行示例将叠加图保存至 `test_data/result_seg_python.jpg` 和 `test_data/result_seg_cpp.jpg`。实例数量随输入和权重变化，默认上限为 100。这里不提供未经实测的分割精度或性能数字。
+实例分割返回原图 XYXY 边框、置信度、连续 COCO 类别索引（0–79）以及每个保留框对应的二值 ROI 掩码。Python CLI 在检测数组之外打印 `mask_shapes` 与 `mask_pixels`；两种运行示例将叠加图保存至 `test_data/result_seg_python.jpg` 和 `test_data/result_seg_cpp.jpg`。实例数量随输入和权重变化，默认上限为 100。
 
 <a id="entry-points"></a>
 ## 入口索引
@@ -149,47 +151,31 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s600 --
 <a id="historical-performance"></a>
 ## 参考性能
 
-源 X5 参考数据表：
-
-| 模型 | 尺寸 | 参数量 | BPU 吞吐 | Python 后处理 |
-|---|---|---:|---:|---:|
-| YOLOv5s_v2.0 | 640x640 | 7.5 M | 106.8 FPS | 12 ms |
-| YOLOv5m_v2.0 | 640x640 | 21.8 M | 45.2 FPS | 12 ms |
-| YOLOv5l_v2.0 | 640x640 | 47.8 M | 21.8 FPS | 12 ms |
-| YOLOv5x_v2.0 | 640x640 | 89.0 M | 12.3 FPS | 12 ms |
-| YOLOv5n_v7.0 | 640x640 | 1.9 M | 277.2 FPS | 12 ms |
-| YOLOv5s_v7.0 | 640x640 | 7.2 M | 124.2 FPS | 12 ms |
-| YOLOv5m_v7.0 | 640x640 | 21.2 M | 48.4 FPS | 12 ms |
-| YOLOv5l_v7.0 | 640x640 | 46.5 M | 23.3 FPS | 12 ms |
-| YOLOv5x_v7.0 | 640x640 | 86.7 M | 13.1 FPS | 12 ms |
+各规格的 X5 BPU 吞吐量、Python 后处理耗时和 COCO 精度见[评估参考结果](evaluator/README_cn.md#reference-results)。
 
 <a id="license"></a>
 ## 许可
 
-仓库脚本和源示例文档遵循 Apache-2.0。v7.0 上游源码遵循 GPL-3.0，参见[上游声明](conversion/UPSTREAM_NOTICE.md)与[许可](conversion/licenses/YOLOv5-GPL-3.0.txt)。上游 YOLOv5 工程及下载权重遵循各自许可和来源；历史清单中的 `sha256: null (unknown)` 不代表已认证的发布摘要；新增制品保留精确摘要及对应上游模型许可。
+仓库脚本和源示例文档遵循 Apache-2.0。v7.0 上游源码遵循 GPL-3.0，参见[上游声明](conversion/UPSTREAM_NOTICE.md)与[许可](conversion/licenses/YOLOv5-GPL-3.0.txt)。上游 YOLOv5 工程及下载权重遵循各自许可和来源；历史清单中的 `sha256: null (unknown)` 不代表已认证的发布摘要；转换制品保留精确摘要及对应上游模型许可。
 
-<!-- completed-s-converted-20261102 -->
 <a id="converted-s-artifacts"></a>
-## 已完成转换的 S 制品
+## S100 和 S600 的 640×640 检测制品
 
-| 目标 | 规格 | 文件 | 板端 |
+| 目标 | 规格 | 文件 | 运行时 |
 |---|---|---|---|
-| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
-| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | not-run |
-| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | not-run |
+| S100 | `n-v7.0-native-20261102` | `s100/yolov5n_tag_v7.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `n-v7.0-native-20261102` | `s600/yolov5n_tag_v7.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
+| S100 | `s-v2.0-native-20261102` | `s100/yolov5s_tag_v2.0_native_640x640_nashe_nv12_20261102.hbm` | Python |
+| S600 | `s-v2.0-native-20261102` | `s600/yolov5s_tag_v2.0_native_640x640_nashp_nv12_20261102.hbm` | Python |
 
 ```bash
 python3 -m samples.vision.yolov5.model.download --target s100 --variant n-v7.0-native-20261102
 python3 -m samples.vision.yolov5.runtime.python.main --target s100 --variant n-v7.0-native-20261102 --dry-run
 ```
 
-这些 640×640 规格使用拆分 UINT8 Y/UV 输入和三个 NHWC float32 raw head。已核对 Python 绑定和主机对照；板端推理、精度和性能均为 not-run。历史 672×672 C++ 绑定不适用。精确 URL、SHA-256 和模型许可见 `docs/release/s/models.yaml` 及公开 release 清单。
-<!-- /completed-s-converted-20261102 -->
-
-<!-- converted-all-20261103 -->
+这些 640×640 规格使用拆分 UINT8 Y/UV 输入和三个 NHWC float32 raw head。请使用 Python 运行。S 系列 C++ 检测器要求 672×672 输入。精确 URL、SHA-256 和模型许可见 `docs/release/s/models.yaml` 及公开 release 清单。
 
 <a id="converted-s-profiles"></a>
-## 本轮 S 系列转换规格（2026-11-03）
+## S100P 检测模型转换规格
 
-本轮新增的独立规格和显式命令见 [模型准备](model/README_cn.md)。板端精度与性能尚未实测。
+S100P 的专用规格、制品名称和命令见[模型准备](model/README_cn.md#converted-s-profiles)。

@@ -7,7 +7,9 @@
 
 按 X5 或 S 模型协议运行 YOLOv5 目标检测。`YOLOv5Task` 加载所选 Runtime，提供完整的前处理、推理与后处理流程。
 
-新增转换规格 `s-v2.0-native-20261102`、`n-v7.0-native-20261102` 使用独立文件名与精确清单身份。X5 默认 `n-v7.0`、S 默认 `x-672` 均不变。新模型为 640×640，几何为最近邻直接拉伸，三个 NHWC float32 raw head；S 的新 F32 输出不执行旧制品的反量化。新 S 规格仅绑定 Python，历史 C++ S32/672 实现不适用。板端性能、精度和执行状态继续待实测。
+- Python 检测默认在 X5 使用 `n-v7.0`，在 S100/S600 使用 `x-672`。S100P 需显式指定转换规格。
+- `s-v2.0-native-20261102` 和 `n-v7.0-native-20261102` 各有独立的文件名与清单条目。两者均用最近邻插值直接拉伸至 640×640，输出三个 NHWC float32 检测头。
+- S 系列转换模型使用 Python，直接读取 float32 输出，无需反量化。C++ 检测器使用 672×672 输入与 S32 输出。
 
 YOLOv5 v7.0 实例分割使用独立的 `YOLOv5Segmentation` 类，可适配 X5、S100、S100P、S600。n/s/m/l/x 五个分割规格均可按[模型说明](../../model/README_cn.md#segment-preparation)下载。
 
@@ -16,7 +18,8 @@ YOLOv5 v7.0 实例分割使用独立的 `YOLOv5Segmentation` 类，可适配 X5�
 
 ```text
 python/
-├── cli.py  # 发布选择、参数、列表/dry-run 与结果渲染
+├── spec.py  # 模型选择、锚框与步长
+├── cli.py  # 参数、列表/dry-run 与结果渲染
 ├── detection.py  # 张量契约、Runner、解码数学与模型阶段
 ├── segmentation.py  # v7.0 anchor 与 prototype 掩码流程
 ├── main.py  # 命令行入口：构造模型并调用 predict
@@ -26,7 +29,9 @@ python/
 <a id="environment"></a>
 ## 环境
 
-主机需要 Python 3、NumPy 和 OpenCV；板端还需要匹配的 `hbm_runtime`。S 后处理使用元数据中的量化描述，CPU 检查还需要示例列出的依赖。`--help`、`--list-models` 和显式目标板卡的 `--dry-run` 不加载 SDK、不下载模型、不读取板卡身份。X5 绑定一个 packed uint8 NV12 张量 `(640*640*3/2,)`；S 绑定 Y `(1,672,672,1)` 与 UV `(1,336,336,2)`。
+- 主机需要 Python 3、NumPy 和 OpenCV；板端还需要匹配的 `hbm_runtime`。S 后处理使用元数据中的量化描述，CPU 检查还需要示例列出的依赖。
+- `--help`、`--list-models` 和显式目标板卡的 `--dry-run` 不加载 SDK、不下载模型、不读取板卡身份。
+- X5 绑定一个 packed uint8 NV12 张量 `(640*640*3/2,)`；S 的 `x-672` 绑定 Y `(1,672,672,1)` 与 UV `(1,336,336,2)`。
 
 <a id="usage"></a>
 ## 使用
@@ -60,7 +65,11 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target x5 --va
 bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s100 --variant n-v7.0 --model-path samples/vision/yolov5/model/s100/yolov5n-seg.hbm
 ```
 
-`--list-models --task segment` 列出四板五种规格的下载地址和路径；自定义制品通过 `--model-path` 指定，无需 asset ID。各板均采用 640×640 居中 letterbox、填充值 114。X5 使用 packed NV12；S 使用 Y `(1,640,640,1)` 与 UV `(1,320,320,2)` 分离平面。三个 packed head 为 NHWC `(1,80,80,351)`、`(1,40,40,351)`、`(1,20,20,351)`，prototype 为 `(1,160,160,32)`。X5 输出元数据可能包含额外单例轴。整数输出需有效的 SCALE 元数据，并在解码前转换为 F32。显式指定 `--model-path` 时，`--dry-run` 将模型来源标记为 `manual`。
+- `--list-models --task segment` 列出四板五种规格的下载地址和路径；自定义制品通过 `--model-path` 指定，无需 asset ID。
+- 各板均采用 640×640 居中 letterbox、填充值 114。X5 使用 packed NV12；S 使用 Y `(1,640,640,1)` 与 UV `(1,320,320,2)` 分离平面。
+- 三个 packed head 为 NHWC `(1,80,80,351)`、`(1,40,40,351)`、`(1,20,20,351)`，prototype 为 `(1,160,160,32)`。X5 输出元数据可能包含额外单例轴。
+- 整数输出需有效的 SCALE 元数据，并在解码前转换为 F32。
+- 显式指定 `--model-path` 时，`--dry-run` 将模型来源标记为 `manual`。
 
 <a id="parameters"></a>
 ## 参数
@@ -93,7 +102,9 @@ bash samples/vision/yolov5/runtime/python/run.sh --task segment --target s100 --
 <a id="results"></a>
 ## 结果
 
-CLI 打印 `boxes`、`scores`、`class_ids`，并保存到 `--img-save-path`。`YOLOv5Task.infer`（别名 `forward`）原样返回原生输出，不做反量化或 reshape；`postprocess`（别名 `post_process`）在需要时按 S 元数据反量化，然后完成 sigmoid/anchor 解码、阈值和 NMS、几何逆变换。X5 将 XYXY 框传给 OpenCV `NMSBoxes`，该接口按 XYWH 解释。S 使用按类 XYXY NMS，因此两种目标的结果可能不同。
+- CLI 打印 `boxes`、`scores`、`class_ids`，并保存到 `--img-save-path`。
+- `YOLOv5Task.infer`原样返回原生输出，不做反量化或 reshape；`postprocess`在需要时按 S 元数据反量化，然后完成 sigmoid/anchor 解码、阈值和 NMS、几何逆变换。
+- X5 将 XYXY 框传给 OpenCV `NMSBoxes`，该接口按 XYWH 解释。S 使用按类 XYXY NMS，因此两种目标的结果可能不同。
 
 实例分割打印检测数组及各实例的 `mask_shapes` 与 `mask_pixels`，将掩码叠加于原图并保存。单个合成实例的示例输出：
 
@@ -148,9 +159,9 @@ print(result.boxes, result.scores, result.class_ids, [mask.shape for mask in res
 <a id="stage-io"></a>
 ## 三阶段 I/O
 
-- `preprocess(image, resize_type=None)`（别名 `pre_process`）接受 HWC uint8 BGR，返回 `PreparedInput(tensors, context)`；转换为目标 NV12，并把原图高宽和缩放模式放入不可变上下文。
-- `infer(tensors)`（别名 `forward`）校验名称、形状、数据类型和有限值，返回原生输出，不解码、反量化、reshape 或修改。
-- `postprocess(outputs, context, score_thres=None, nms_thres=None)`（别名 `post_process`）消费匹配上下文，返回自有内存的 `DetectionResult(boxes, scores, class_ids)`。
+- `preprocess(image, resize_type=None)`接受 HWC uint8 BGR，返回 `PreparedInput(tensors, context)`；转换为目标 NV12，并把原图高宽和缩放模式放入不可变上下文。
+- `infer(tensors)`校验名称、形状、数据类型和有限值，返回原生输出，不解码、反量化、reshape 或修改。
+- `postprocess(outputs, context, score_thres=None, nms_thres=None)`消费匹配上下文，返回自有内存的 `DetectionResult(boxes, scores, class_ids)`。
 - `predict` 串联同样的阶段；上下文按调用隔离，显式 0 阈值不会被替换。
 
 分割也按照同样阶段执行：`preprocess` 返回具名物理 NV12 张量与不可变图像几何上下文，`infer` 校验并返回自有内存原生数组，`postprocess` 对整数输出应用 SCALE 反量化、解码、按类 NMS，返回自有内存的 `SegmentationResult(boxes, scores, class_ids, masks)`。每个掩码为 uint8 的 0/1 数组，尺寸与原图框整数截断后的 ROI 一致。`predict` 串联三阶段；空结果保留数组的 shape 并返回空掩码列表。

@@ -1,6 +1,7 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
 """YOLOv5 v7 instance segmentation with three packed anchor levels."""
+
 from collections.abc import Mapping
 from numbers import Integral, Real
 from dataclasses import dataclass
@@ -9,9 +10,7 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
-from samples.vision.yolov5.runtime.python.cli import ANCHORS, STRIDES
-from samples.vision.ultralytics_yolo.runtime.python.backend import bind_nv12_inputs
-from samples.vision.ultralytics_yolo.runtime.python.cli import resolve_platform
+from samples.vision.yolov5.runtime.python.spec import ANCHORS, STRIDES
 from utils.py_utils.image import bgr_to_nv12_planes
 from utils.py_utils.platforms import resolve_target
 from utils.py_utils.quantization import dequantize_tensor, validate_scale_quantization
@@ -49,6 +48,30 @@ def _validate_options(score, nms, max_det):
         raise ValueError("max_det must be a positive integer")
 
 
+def _nv12_names(target, meta):
+    """Validate the 640-square input descriptors and return names in plane order."""
+    names = meta.input_names
+    if any(meta.input_dtypes.get(name) not in ("uint8", "nv12") for name in names):
+        raise ValueError("Segmentation inputs require uint8 NV12 data")
+    if target == "x5":
+        # The NCHW descriptor describes pixels, while the SDK consumes packed bytes.
+        if len(names) != 1 or meta.input_shapes.get(names[0]) != (1, 3, 640, 640):
+            raise ValueError("Expected one packed NV12 input with shape (1, 3, 640, 640)")
+        return names
+
+    # S-series runtimes can enumerate the chroma plane before luma.
+    for y, uv in (("images_y", "images_uv"), ("y", "uv")):
+        if len(names) == 2 and set(names) == {y, uv}:
+            if meta.input_shapes.get(y) != (1, 640, 640, 1) or meta.input_shapes.get(uv) != (
+                1,
+                320,
+                320,
+                2,
+            ):
+                raise ValueError("Expected 640x640 Y and 320x320 interleaved UV")
+            return y, uv
+    raise ValueError("Expected split NV12 inputs named images_y/images_uv or y/uv")
+
 
 def letterbox(frame):
     """Resize a BGR frame without changing its aspect ratio.
@@ -59,15 +82,20 @@ def letterbox(frame):
     Returns:
         A padded 640-square image and (left, top, width, height, source_w, source_h).
     """
-    if (not isinstance(frame, np.ndarray) or frame.dtype != np.uint8
-            or frame.ndim != 3 or frame.shape[2] != 3 or not frame.size):
+    if (
+        not isinstance(frame, np.ndarray)
+        or frame.dtype != np.uint8
+        or frame.ndim != 3
+        or frame.shape[2] != 3
+        or not frame.size
+    ):
         raise ValueError("Expected a nonempty uint8 BGR frame")
     h, w = frame.shape[:2]
     ratio = 640 / max(h, w)
     width, height = max(1, round(w * ratio)), max(1, round(h * ratio))
     left, top = (640 - width) // 2, (640 - height) // 2
     canvas = np.full((640, 640, 3), 114, dtype=np.uint8)
-    canvas[top:top + height, left:left + width] = cv2.resize(frame, (width, height))
+    canvas[top : top + height, left : left + width] = cv2.resize(frame, (width, height))
     return canvas, (left, top, width, height, w, h)
 
 
@@ -85,7 +113,9 @@ def bind(outputs):
     Returns:
         Unbatched heads in stride order followed by the prototype.
     """
-    if not isinstance(outputs, Mapping) or not all(isinstance(v, np.ndarray) for v in outputs.values()):
+    if not isinstance(outputs, Mapping) or not all(
+        isinstance(v, np.ndarray) for v in outputs.values()
+    ):
         raise ValueError("Expected a mapping of output tensors")
     expected = OUTPUT_SHAPES
     if len(outputs) != len(expected):
@@ -110,9 +140,14 @@ def _keep_instances(pred, valid, threshold, max_det):
         class_id = int(pred[index, 5])
         kept = kept_by_class.setdefault(class_id, [])
         if kept:
-            intersection = np.prod(np.maximum(
-                np.minimum(boxes[kept, 2:], boxes[index, 2:])
-                - np.maximum(boxes[kept, :2], boxes[index, :2]), 0), axis=1)
+            intersection = np.prod(
+                np.maximum(
+                    np.minimum(boxes[kept, 2:], boxes[index, 2:])
+                    - np.maximum(boxes[kept, :2], boxes[index, :2]),
+                    0,
+                ),
+                axis=1,
+            )
             iou = intersection / (areas[kept] + areas[index] - intersection + 1e-9)
             if np.any(iou >= threshold):
                 continue
@@ -124,7 +159,7 @@ def _keep_instances(pred, valid, threshold, max_det):
     return np.asarray(result, dtype=int)
 
 
-def decode(outputs, geometry, score=.001, nms=.6, max_det=100):
+def decode(outputs, geometry, score=0.001, nms=0.6, max_det=100):
     """Decode a single COCO frame without performing inference or file I/O.
 
     Args:
@@ -138,12 +173,19 @@ def decode(outputs, geometry, score=.001, nms=.6, max_det=100):
         Original-image xyxy boxes, confidences, class IDs and binary ROI masks.
     """
     _validate_options(score, nms, max_det)
-    if (not isinstance(geometry, (tuple, list)) or len(geometry) != 6
-            or not all(isinstance(v, Integral) and not isinstance(v, bool) for v in geometry)):
+    if (
+        not isinstance(geometry, (tuple, list))
+        or len(geometry) != 6
+        or not all(isinstance(v, Integral) and not isinstance(v, bool) for v in geometry)
+    ):
         raise ValueError("Expected six integer letterbox parameters")
     left, top, width, height, w, h = geometry
-    if (min(width, height, w, h) <= 0 or min(left, top) < 0
-            or left + width > 640 or top + height > 640):
+    if (
+        min(width, height, w, h) <= 0
+        or min(left, top) < 0
+        or left + width > 640
+        or top + height > 640
+    ):
         raise ValueError("Invalid letterbox dimensions or padding")
     *heads, proto = bind(outputs)
     anchors = np.asarray(ANCHORS, np.float32).reshape(3, 3, 2)
@@ -155,7 +197,7 @@ def decode(outputs, geometry, score=.001, nms=.6, max_det=100):
         ids = pred[:, 5:85].argmax(1)
         obj = sigmoid(pred[:, 4])
         conf = obj * sigmoid(pred[np.arange(len(ids)), ids + 5])
-        xy = (sigmoid(pred[:, :2]) * 2 - .5 + np.stack((x, y), 1).astype(np.float32)) * stride
+        xy = (sigmoid(pred[:, :2]) * 2 - 0.5 + np.stack((x, y), 1).astype(np.float32)) * stride
         half = (sigmoid(pred[:, 2:4]) * 2) ** 2 * sizes[a] / 2
         # YOLOv5 v7.0 NMS scales all channels after objectness, including mask coefficients.
         rows.append(np.column_stack((xy - half, xy + half, conf, ids, pred[:, 85:] * obj[:, None])))
@@ -171,15 +213,17 @@ def decode(outputs, geometry, score=.001, nms=.6, max_det=100):
     for row, box in zip(det, boxes):
         x1, y1, x2, y2 = box.astype(int)
         # Sample the prototype at original image pixel centres within each ROI.
-        xs = ((np.arange(x1, x2, dtype=np.float32) + .5) * width / w + left) / 4 - .5
-        ys = ((np.arange(y1, y2, dtype=np.float32) + .5) * height / h + top) / 4 - .5
+        xs = ((np.arange(x1, x2, dtype=np.float32) + 0.5) * width / w + left) / 4 - 0.5
+        ys = ((np.arange(y1, y2, dtype=np.float32) + 0.5) * height / h + top) / 4 - 0.5
         # Match OpenCV 4 remap on the boards. OpenCV 5 can interpolate at
         # unrounded positions, changing pixels near the mask threshold.
         xs = np.rint(xs * 32) / 32
         ys = np.rint(ys * 32) / 32
         prob = sigmoid(proto @ row[6:])
-        roi = cv2.remap(prob, *np.meshgrid(xs, ys), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        masks.append((roi > .5).astype(np.uint8))
+        roi = cv2.remap(
+            prob, *np.meshgrid(xs, ys), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+        )
+        masks.append((roi > 0.5).astype(np.uint8))
     return SegmentationResult(boxes, det[:, 4].copy(), det[:, 5].astype(np.int32), masks)
 
 
@@ -190,27 +234,27 @@ class YOLOv5Segmentation:
     and all four outputs by unique logical NHWC shape. Integer output is
     accepted only with validated SCALE metadata. The session is reusable
     for sequential images; prediction results are independently owned.
-
-    Args:
-        model_path: Path to the compiled target-specific artifact.
-        target: Recognized board identity or auto.
-        score_thres: Confidence threshold in [0, 1].
-        nms_thres: Classwise IoU threshold in [0, 1].
-        max_det: Positive maximum number of returned instances.
-
-    Raises:
-        ValueError: Invalid options, unknown target, or incompatible metadata.
-        RuntimeError: Board session cannot load the model.
     """
 
-    def __init__(self, model_path, *, target="auto", score_thres=.25,
-                 nms_thres=.45, max_det=100):
+    def __init__(self, model_path, *, target="auto", score_thres=0.25, nms_thres=0.45, max_det=100):
+        """Load one segmentation model and validate its input and output bindings.
+
+        Args:
+            model_path: Path to the compiled target-specific artifact.
+            target: Recognized board identity or auto.
+            score_thres: Confidence threshold in [0, 1].
+            nms_thres: Classwise IoU threshold in [0, 1].
+            max_det: Positive maximum number of returned instances.
+
+        Raises:
+            ValueError: Invalid options, unknown target, or incompatible metadata.
+            RuntimeError: Board session cannot load the model.
+        """
         from utils.py_utils.runtime import RuntimeSession
 
         _validate_options(score_thres, nms_thres, max_det)
         self.score_thres, self.nms_thres, self.max_det = score_thres, nms_thres, max_det
         self.target = resolve_target(target)
-        profile = resolve_platform(self.target)
         self.session = RuntimeSession(model_path, target=self.target)
         self.session.load()
         runtime = self.session.runtime
@@ -218,9 +262,7 @@ class YOLOv5Segmentation:
             raise ValueError("Expected a standalone segmentation model")
         self.meta = RuntimeMetadata.from_runtime(runtime)
         meta = self.meta
-        self.input_binding = bind_nv12_inputs(
-            profile, meta.model_name, meta.input_names, meta.input_shapes,
-            meta.input_dtypes, input_shape_override=(640, 640))
+        self._input_names = _nv12_names(self.target, meta)
         if len(meta.output_names) != 4 or len(set(meta.output_names)) != 4:
             raise ValueError("Expected four distinct segmentation outputs")
         self.outputs = {}
@@ -230,8 +272,12 @@ class YOLOv5Segmentation:
                 physical = meta.output_shapes.get(name, ())
                 # X5 may expose one or more extra singleton axes. The non-singleton
                 # axes must still appear in HWC order, with a leading batch axis.
-                singleton_layout = (profile.is_packed_input and len(physical) >= 4
-                    and physical[0] == 1 and tuple(d for d in physical if d != 1) == shape[1:])
+                singleton_layout = (
+                    self.target == "x5"
+                    and len(physical) >= 4
+                    and physical[0] == 1
+                    and tuple(d for d in physical if d != 1) == shape[1:]
+                )
                 if physical == shape or singleton_layout:
                     names.append(name)
             if len(names) != 1:
@@ -258,8 +304,12 @@ class YOLOv5Segmentation:
             ValueError: Invalid image.
         """
         canvas, geometry = letterbox(image)
-        tensors = self.input_binding.build(*bgr_to_nv12_planes(canvas))
-        return PreparedSegmentationInput(tensors[self.meta.model_name], geometry)
+        y, uv = bgr_to_nv12_planes(canvas)
+        if self.target == "x5":
+            tensors = {self._input_names[0]: np.concatenate((y.ravel(), uv.ravel()))}
+        else:
+            tensors = {self._input_names[0]: y, self._input_names[1]: uv}
+        return PreparedSegmentationInput(tensors, geometry)
 
     def infer(self, tensors):
         """Run one native input mapping, returning owned native output arrays.
@@ -278,7 +328,7 @@ class YOLOv5Segmentation:
         if not isinstance(tensors, Mapping) or set(tensors) != set(meta.input_names):
             raise ValueError("Input tensor names disagree with segmentation binding")
         for name, value in tensors.items():
-            shape = (614400,) if self.input_binding.packed else meta.input_shapes[name]
+            shape = (614400,) if self.target == "x5" else meta.input_shapes[name]
             if not isinstance(value, np.ndarray) or value.shape != shape or value.dtype != np.uint8:
                 raise ValueError(f"Invalid NV12 tensor {name}")
         result = self.session.run({meta.model_name: tensors})
@@ -292,9 +342,12 @@ class YOLOv5Segmentation:
         if not isinstance(outputs, Mapping) or set(outputs) != set(self.outputs):
             raise ValueError("Output tensor names disagree with segmentation binding")
         for name, value in outputs.items():
-            if (not isinstance(value, np.ndarray) or value.shape != self.meta.output_shapes[name]
-                    or value.dtype != np.dtype(self.meta.output_dtypes[name])
-                    or not np.isfinite(value).all()):
+            if (
+                not isinstance(value, np.ndarray)
+                or value.shape != self.meta.output_shapes[name]
+                or value.dtype != np.dtype(self.meta.output_dtypes[name])
+                or not np.isfinite(value).all()
+            ):
                 raise ValueError(f"Invalid native segmentation output {name}")
 
     def postprocess(self, outputs, context):
@@ -322,7 +375,19 @@ class YOLOv5Segmentation:
         return decode(values, context, self.score_thres, self.nms_thres, self.max_det)
 
     def predict(self, image):
-        """Compose preprocess, infer and postprocess for one uint8 BGR image."""
+        """Segment one image using its own letterbox geometry.
+
+        Args:
+            image: Nonempty uint8 BGR array shaped (H, W, 3).
+
+        Returns:
+            Owned float32 source-pixel XYXY boxes (N, 4), float32 scores (N,),
+            int32 COCO IDs (N,) and N binary uint8 masks cropped to each box.
+
+        Raises:
+            ValueError: Invalid image, tensors or geometry.
+            RuntimeError: The session could not execute the model.
+        """
         prepared = self.preprocess(image)
         outputs = self.infer(prepared.tensors)
         return self.postprocess(outputs, prepared.context)
