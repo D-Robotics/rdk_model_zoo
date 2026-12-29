@@ -2,61 +2,33 @@
 
 # PaddleOCR 模型转换
 
-## Independently rebuilt English PP-OCRv3 S profiles / 新 S 规格
-
-The 2026-11-04 R02 profiles use the official `en_PP-OCRv3_det_infer.tar` and `en_PP-OCRv3_rec_infer.tar` source inference programs and parameters, pinned by their separate SHA-256 values in `export_v3.py` and `converted_targets_20261104.json`. Preprocessing and dictionary are independently checked against PaddleOCR commit `c833dfc9ff04a4bce5749b808c200688b4f7bd3a`. These are distinct from the historical PP-OCRv6 S100 pair described below.
-
-```bash
-# dev-server only; trained official source inference directory already present.
-paddle2onnx --model_dir /path/to/en_PP-OCRv3_det_infer --model_filename inference.pdmodel --params_filename inference.pdiparams --save_file /path/to/raw-det.onnx --opset_version 11
-python3 -m samples.vision.paddle_ocr.conversion.export_v3 --role det --model-dir /path/to/en_PP-OCRv3_det_infer --raw-onnx /path/to/raw-det.onnx --image /path/to/real1.jpg --image /path/to/real2.jpg --image /path/to/real3.jpg --output /path/to/fresh/det-export
-python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration --role det --images /path/to/real-det-images --output /path/to/fresh/det-calibration --count 100
-# Use rec for the recognizer, its official source directory and real word crops.
-# Each accepted S100/nash-e, S100P/nash-m or S600/nash-p target has its own fresh recipe:
-hb_compile -c /path/to/target-specific-config.yaml
-```
-
-Source Paddle Inference CPU versus all ONNX outputs passed on three real CTW1500 training images/word crops plus deterministic random verification at atol1e-4/rtol1e-3. SDK CPU full-output gates passed independently. Calibration uses100 distinct real CTW1500 train images (seed42) and actual annotated word crops. Both calibration and Native runtime use the same pinned BGR producer: detection fixed linear640x640, `/255` and ImageNet mean/std; recognition aspect resize to height48, maxwidth320, `(pixel/255-.5)/.5`, right zero padding. This recognizer has97 classes (blank plus the exact96-character alphabet, including its two space entries). Do not use the18710-class PP-OCRv6 dictionary.
-
-Cached S SDK3.7.0 CPU image: hb_compile3.5.3/HMCT2.6.5/HBDK4.7.5. Each march has an independent INT16 max-percentile0.9999 PTQ/O1 build, one core, two compiler jobs. Runtime inputs are **single normalized BGR F32 NCHW FEATUREMAP** tensors; do not supply NV12, RGB or unnormalized0..255 to these new profiles. Detector output is full F32`[1,1,640,640]`; recognizer output is full F32`[1,40,97]`. Exact model names, asset pairs, IO, checksums, original NodeInfo/OE and compiler receipts are recorded after acceptance. Full Native detection→DB polygons/crops→recognition→CTC is host checked with the actual source graphs. Board smoke, accuracy, Runtime1/2 and C++1/2 remain `not-run`.
-
-The early R01 RGB/preprocessing-mismatch attempts are retained in Workbench and never uploaded. The portable producer here is a subsequent repository entry; the actual original export/calibration producer identities remain in the run evidence. The following recipes preserve historical source deliveries.
-
-
-转换在与目标匹配的 RDK OpenExplorer（OE）环境内的 x86 Linux 主机上
-执行，绝不在板端进行。提供两套完整、按目标分开的配方族——选择与
-目标板匹配的一套：
+在 x86 Linux 主机的 RDK OpenExplorer（OE）环境中转换模型。按板卡和模型版本选择下表中的配置。
 
 | 目标 | 模型族 | 工具链 / march | 随仓配方 | 必须复现的运行时契约 |
 | --- | --- | --- | --- | --- |
 | X5 | PP-OCRv3 英文 | `hb_mapper`，`bayes-e`（OE X5 v1.2.8） | `x5/ptq_yamls/*.yaml` | packed NV12 检测器输入；`[1,40,97,1]` 识别器输出 |
 | S100 | PP-OCRv6 | `hb_compile`，`nash-e`（S OpenExplore） | `s100/*_configs.yaml` | split NV12 检测器输入；`[1,40,18710]` F32 识别器输出；检测器尾部 `Dequantize` |
-
-图文件、输出名、词典与输入协议均按目标区分。不要把 X5 检测器与
-S100 识别器组合，也不能互相替换词典。S100 YAML 也可以把 `march`
-改为 `nash-m`（S100P）或 `nash-p`（S600）重新编译；已发布清单
-行只覆盖 X5（PP-OCRv3）与 S100（PP-OCRv6），S100P/S600 制品需先经
-该编译路径准备后再使用。
+| S100 / S100P / S600 | PP-OCRv3 英文 | `hb_compile`，`nash-e` / `nash-m` / `nash-p` | `recipes/ppocrv3-en-*-r02.yaml` | BGR F32 NCHW 输入，识别输出 `[1,40,97]` |
 
 <a id="source-model"></a>
 ## 源模型
 
-- X5 模型对：PaddleOCR 上游 PP-OCRv3 英文推理模型
-  （`en_PP-OCRv3_det_infer`、`en_PP-OCRv3_rec_infer`）。本仓库**不**
-  提供 PP-OCRv3 导出器；从确切的上游 release 取得导出文件，编译前
-  核对图输入。
-- S100 模型对：PaddleOCR 上游 PP-OCRv6 推理模型，由[导出](#export)
-  中的 Paddle2ONNX opset 19 命令导出。
-- 词典是模型契约的一部分：X5 识别器按固定 96 字符字母表解码；
-  S100 识别器按
-  [`test_data/s100/ppocrv6_dict.txt`](../test_data/s100/ppocrv6_dict.txt)
-  （加 blank 与末尾空格）解码。
+从 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 获取同一版本的检测和识别模型。
+
+- X5 PP-OCRv3 使用英文版 `en_PP-OCRv3_det_infer` 和 `en_PP-OCRv3_rec_infer` 的 ONNX 文件。
+- S 系列 PP-OCRv3 使用 `en_PP-OCRv3_det_infer.tar` 和 `en_PP-OCRv3_rec_infer.tar`。解压后，[导出脚本](export_v3.py) 会分别校验程序和参数文件的 SHA-256。
+- PP-OCRv3 的预处理和词表对应[上游版本](https://github.com/PaddlePaddle/PaddleOCR/tree/c833dfc9ff04a4bce5749b808c200688b4f7bd3a)。英文词表的 96 个字符含两个空格，加入 blank 后共 97 类。
+- S100 PP-OCRv6 使用 Paddle2ONNX opset 19 导出。随仓[词典](../test_data/s100/ppocrv6_dict.txt)加上 blank 和末尾空格，共 18,710 类。
 
 <a id="directory"></a>
 ## 目录结构
 
 ```text
 conversion/
+├── export_v3.py
+├── prepare_v3_calibration.py
+├── recipes/
+├── converted_targets_20261104.json
 ├── s100/  # s100 相关文件
 ├── scripts/  # scripts 相关文件
 ├── x5/  # x5 相关文件
@@ -67,8 +39,7 @@ conversion/
 <a id="toolchain-targets"></a>
 ## 工具链与目标
 
-使用与目标匹配的 OE Docker/工具链，并记录镜像 tag、OE 版本与主机
-日期。
+S 系列 PP-OCRv3 使用 S SDK 3.7.0 CPU 镜像，包含 `hb_compile` 3.5.3、HMCT 2.6.5 和 HBDK 4.7.5。
 
 X5（OE X5 v1.2.8）——下载、加载并启动官方镜像：
 
@@ -80,23 +51,46 @@ docker run -it --rm -v /path/to/rdk_model_zoo:/data openexplorer/ai_toolchain_ub
 
 或在[地瓜开发者社区](https://forum.d-robotics.cc/t/topic/35229)下载离线 Docker 镜像。
 
+将 `OE_IMAGE` 设为本地 S 系列 OE 镜像名。
+
 S（OpenExplore）——启动匹配的 S 系列 OE 容器，在 `/workspace` 工作：
 
 ```bash
 sudo docker run -it --rm --network host --shm-size=15g \
   -v "$(pwd)":/workspace --workdir /workspace \
-  <docker-image-name> /bin/bash
+  "$OE_IMAGE" /bin/bash
 ```
 
 OE 资源入口：<https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview>。
 OE 工具链在线手册：<https://toolchain.d-robotics.cc/>。
 
 `hb_mapper`、`hb_compile`、`hrt_model_exec` 由这些环境提供。随仓
-S100 配方使用 `nash-e`；把 `march` 字段改为 `nash-m`（S100P）或
+S100 PP-OCRv6 配方使用 `nash-e`；把 `march` 字段改为 `nash-m`（S100P）或
 `nash-p`（S600）即可编译其他 S 系列 SoC，输出前缀保持不变。
 
 <a id="export"></a>
 ## 导出
+
+### S 系列 PP-OCRv3
+
+在仓库根目录执行。主机需安装 PaddlePaddle、Paddle2ONNX、ONNX、ONNX Runtime、NumPy 和 OpenCV。用实际模型目录和至少三张图片替换示例路径，输出目录需为新路径。
+
+导出脚本在 CPU 上比较 Paddle Inference 和 ONNX 的完整输出，使用真实输入和固定随机输入，容差为 `atol=1e-4`、`rtol=1e-3`。
+
+```bash
+paddle2onnx --model_dir /path/to/en_PP-OCRv3_det_infer \
+  --model_filename inference.pdmodel --params_filename inference.pdiparams \
+  --save_file /path/to/raw-det.onnx --opset_version 11
+python3 -m samples.vision.paddle_ocr.conversion.export_v3 \
+  --role det --model-dir /path/to/en_PP-OCRv3_det_infer \
+  --raw-onnx /path/to/raw-det.onnx --image /path/to/real1.jpg \
+  --image /path/to/real2.jpg --image /path/to/real3.jpg \
+  --output /path/to/fresh/det-export
+```
+
+导出识别器时，将 `det` 换成 `rec`，选择识别模型目录和真实单词裁剪图。每个输出目录包含 `model.onnx` 和 `source-parity.json`。
+
+### S100 PP-OCRv6
 
 S100 PP-OCRv6 ONNX 导出（上游 PaddlePaddle；克隆与安装在主机、OE
 步骤之前完成，此处涉及联网）：
@@ -127,12 +121,29 @@ paddle2onnx --model_dir ./inference/PP-OCRv6_rec_infer \
 `onnx_model` 字段）：`conversion/onnx/model_detv6.onnx` 与
 `conversion/onnx/model_recv6.onnx`。
 
-X5 PP-OCRv3：本仓库无自有导出器。配方期望来自确切 PP-OCRv3 release
-的 `en_PP-OCRv3_det_infer.onnx` 与 `en_PP-OCRv3_rec_infer.onnx`；
-本示例不把猜测的命令伪装成受支持的 X5 导出配方。
+### X5 PP-OCRv3
+
+将上游的 `en_PP-OCRv3_det_infer.onnx` 和 `en_PP-OCRv3_rec_infer.onnx` 放到 `conversion/x5/`。
 
 <a id="calibration"></a>
 ## 校准
+
+### S 系列 PP-OCRv3
+
+从仓库根目录运行。检测器使用 CTW1500 训练集中的 100 张不同图像，识别器使用按标注裁剪的单词图。脚本以随机种子 42 抽样。识别器请改用 `--role rec` 和独立的输入、输出目录。
+
+```bash
+python3 -m samples.vision.paddle_ocr.conversion.prepare_v3_calibration \
+  --role det --images /path/to/real-det-images \
+  --output /path/to/fresh/det-calibration --count 100
+```
+
+校准和推理共用 [BGR 预处理](../runtime/python/preprocess_v3.py)，每个模型接收一个归一化的 F32 NCHW `featuremap` 张量。
+
+- 检测器用双线性插值缩放到 640×640，除以 255 后按 ImageNet 均值和标准差归一化，输出 `[1,1,640,640]`。
+- 识别器按比例缩放到高 48、宽不超过 320，计算 `(pixel/255-0.5)/0.5` 后在右侧补零，输出 `[1,40,97]`。
+
+### X5 PP-OCRv3 和 S100 PP-OCRv6
 
 识别器合适的校准语料是
 [ICDAR2019-LSVT 数据集](https://ai.baidu.com/broad/introduction?dataset=lsvt)
@@ -166,11 +177,22 @@ python3 scripts/prepare_calibration.py \
 
 检测器张量缩放到 640×640 RGB float32；识别器张量缩放到 320×48
 RGB float32、值域 `[0,1]`，对应运行时的 `no_preprocess` 输入。X5
-输出扩展名 `.rgbchw`，S100 为 `.npy`。每个阶段使用独立的空输出目录。请使用来自模型训练域的代表性图像/裁剪；
-本脚本不决定精度，也不决定所需样本数。
+输出扩展名 `.rgbchw`，S100 为 `.npy`。每个阶段使用独立的空输出目录，图像和文字裁剪图应覆盖实际部署场景。
 
 <a id="compile"></a>
 ## 编译
+
+### S 系列 PP-OCRv3
+
+每个板卡和阶段使用独立目录。将导出的 `model.onnx`、对应的 `calibration/` 目录和 [recipes](recipes/) 下匹配的 YAML 放在一起。以下示例在 S100 检测器目录中执行。
+
+```bash
+hb_compile -c ppocrv3-en-det-s100-r02.yaml
+```
+
+识别器选用 `rec` 配方。按板卡选择 `s100`、`s100p` 或 `s600` 文件。配置采用 INT16 PTQ、`max_percentile: 0.9999`、O1、单核和两个编译任务。输出为 `output/*.hbm`。
+
+### X5 PP-OCRv3 和 S100 PP-OCRv6
 
 X5 PP-OCRv3：在 OE X5 v1.2.8 环境内、放置好两个 ONNX 文件与校准
 目录后，于 `conversion/x5` 执行（输出：`model_output/*.bin`；成功：
@@ -228,17 +250,12 @@ model_output/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm
 | RDK S100P | `nash-m` | `PP-OCRv6_*-deploy_*` |
 | RDK S600 | `nash-p` | `PP-OCRv6_*-deploy_*` |
 
-各平台延迟/FPS 用以下命令获取：
-
-```bash
-hrt_model_exec perf --model_file model_output/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm
-hrt_model_exec perf --model_file model_output/PP-OCRv6_rec_infer-deploy_48x320_rgb.hbm
-```
+性能测试命令见[参考结果](../evaluator/README_cn.md#reference-results)。
 
 <a id="validation"></a>
 ## 转换后验证
 
-上板前逐一检查生成制品（完整记录输出）：
+逐一检查生成的模型文件。
 
 ```bash
 hrt_model_exec model_info --model_file \
@@ -247,9 +264,7 @@ hrt_model_exec model_info --model_file \
   model_output/PP-OCRv6_det_infer-deploy_640x640_nv12.hbm
 ```
 
-把张量名称、形状、数据类型与输出名同所选模型对的契约（见
-[阶段 I/O](../runtime/python/README.md#stage-io)）比对；只登记完整
-引用与元数据都匹配的制品。再在匹配板卡上用运行时与随仓测试图确认。
+对照[阶段 I/O](../runtime/python/README_cn.md#stage-io)核对张量名称、形状和数据类型，再按[运行说明](../runtime/python/README_cn.md#usage)传入两个模型的 ID 和路径，在目标板上运行随仓测试图。
 
 <a id="artifacts"></a>
 ## 产物
@@ -260,14 +275,11 @@ hrt_model_exec model_info --model_file \
 | calibration | 校准目录、图像来源与辅助脚本调用 |
 | checker | `hb_mapper checker` 命令与日志 |
 | compile | 所用 YAML、OE 版本/镜像 tag、`model_output/` 清单 |
-| deployment | [编译](#compile)列出的四个清单文件名 |
+| deployment | [编译](#compile)列出的 BIN 和 HBM 文件 |
 | validation | `hrt_model_exec model_info` 输出、板端运行命令、预测结果 |
 
 <a id="known-gaps"></a>
 ## 补充准备
 
-- 仓库无自有的 PP-OCRv3（X5）导出器；从确切的上游 release 取得 ONNX
-  文件并记录所用 release 身份。
-- 原始校准语料未入库；辅助脚本准备张量但不固定语料与样本数，因此不
-  声明再生成制品与已发布制品等价。
-- 非随仓 march 取值属于未声明的实验。
+- 从上游发布包获取 X5 所需的 ONNX 文件，按目标板卡选择 `march`。
+- 准备与部署场景相符的图像和文字裁剪图。S 系列 PP-OCRv3 的模型名、输入输出及校验值见[模型信息](converted_targets_20261104.json)。

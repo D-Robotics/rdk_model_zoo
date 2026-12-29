@@ -1,28 +1,25 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Readable two-stage PaddleOCR composition.
+"""Detect text, rectify each box and decode the ordered crops with CTC."""
 
-``ocr.py`` owns the complete pipeline locally: the injectable two-stage
-:class:`OCRPipeline`, the pure CTC decoding, the crop/rotate geometry and the
-target-local NV12/tensor input preparation. Physical runners and tensor
-contracts live in ``backend.py``; published pair selection lives in
-``cli.py``.
-"""
-
-import math
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import cv2
 import numpy as np
 
-from samples.vision.paddle_ocr.runtime.python.backend import RuntimeStageRunner
-from samples.vision.paddle_ocr.runtime.python.cli import OCRPair, resolve_pair
+from samples.vision.paddle_ocr.runtime.python.backend import (
+    validate_stage_inputs,
+    validate_stage_output,
+)
+from samples.vision.paddle_ocr.runtime.python.contracts import (
+    MetadataMismatchError,
+    OCRPair,
+    StageContract,
+)
+from samples.vision.paddle_ocr.runtime.python.preprocess_v3 import prepare as prepare_v3
 
-# ======================================================================
-# Pure, finite CTC post-processing for the recognizers.
-# ======================================================================
 
 def ctc_decode_indices(
     indices: np.ndarray,
@@ -33,10 +30,17 @@ def ctc_decode_indices(
 ) -> str:
     """Decode an already-argmaxed CTC index sequence.
 
-    This is the shared primitive used by the canonical recognizer and the
-    legacy compatibility converter.  ``raw=True`` intentionally keeps every
-    class, including blanks, for callers that expose the historical diagnostic
-    string; normal decoding applies the usual blank and repeat collapse.
+    Args:
+        indices: One-dimensional integer array of predicted class IDs.
+        tokens: Class strings with "blank" at index zero.
+        raw: Keep repeats and blanks for diagnostic output.
+        blank_symbol: String to emit for a blank in raw mode.
+
+    Returns:
+        Unicode text in sequence order.
+
+    Raises:
+        ValueError: Invalid indices or token table.
     """
 
     values = np.asarray(indices)
@@ -71,8 +75,7 @@ def ctc_greedy_decode(scores: np.ndarray, tokens: Sequence[str]) -> str:
     """Decode one CTC score tensor using the source-compatible best path.
 
     ``scores`` may be ``[T,V]`` or ``[1,T,V]``.  Class zero is the blank.  A
-    blank resets the repeated-token state, matching both audited Python
-    wrappers; no softmax or other activation is inserted.
+    blank resets the repeated-token state. Argmax uses the model scores directly.
 
     Args:
         scores: Float32 score/logit tensor with one sequence.
@@ -127,7 +130,6 @@ def dilate_contours(
         raise ValueError(f"Unsupported OCR geometry target {target!r}.")
     if not np.isfinite(ratio_prime) or ratio_prime < 0:
         raise ValueError("ratio_prime must be a finite non-negative number.")
-    import cv2
     contours = tuple(contours)
     if not contours:
         return ()
@@ -174,7 +176,6 @@ def get_bounding_boxes(
 
     if not np.isfinite(min_area) or min_area < 0:
         raise ValueError("min_area must be a finite non-negative number.")
-    import cv2
 
     boxes: list[np.ndarray] = []
     for polygon in polygons:
@@ -195,7 +196,6 @@ def crop_and_rotate_image(
 
     if target not in ("x5", "s100"):
         raise ValueError(f"Unsupported OCR geometry target {target!r}.")
-    import cv2
 
     rectangle = cv2.minAreaRect(box)
     box_points = cv2.boxPoints(rectangle).astype(np.intp)
@@ -204,8 +204,8 @@ def crop_and_rotate_image(
     angle = rectangle[2]
 
     if target == "x5" and (width == 0 or height == 0):
-        # This is an observable legacy X5 behavior and is retained as a local
-        # policy.  DetectionResult takes an owned copy before returning it.
+        # X5 falls back to the full source for a degenerate box. DetectionResult
+        # takes an owned copy before returning the crop.
         return image
     src_points = box_points.astype("float32")
     dst_points = np.array(
@@ -228,28 +228,19 @@ def crop_and_rotate_image(
 # ======================================================================
 
 def prepare_detection(image: np.ndarray, pair: OCRPair) -> dict[str, np.ndarray]:
-    """Prepare one BGR image for the selected detector's NV12 protocol.
-
-    X5 uses a single packed ``[1,960,640,1]`` buffer.  S100 exposes separate
-    Y and UV planes.  The resize policy is part of the pair contract: X5 uses
-    linear interpolation and S100 uses area interpolation.
-    """
+    """Pack an NV12 detector image or normalize an S-series BGR feature map."""
 
     _validate_bgr_image(image)
-    import cv2
 
-    if pair.detector.input_protocol == 'bgr_imagenet_f32_nchw':
-        from samples.vision.paddle_ocr.conversion.preprocess_v3 import prepare
-        return {pair.detector.input_names[0]: prepare(image, 'det')}
+    if pair.detector.input_protocol == "bgr_imagenet_f32_nchw":
+        return {pair.detector.input_names[0]: prepare_v3(image, "det")}
+    # NV12 storage includes the UV plane, so resize to the logical image size.
     interpolation = cv2.INTER_LINEAR if pair.target == "x5" else cv2.INTER_AREA
-    resized = cv2.resize(
-        image,
-        (pair.detector.runtime_input_shapes[pair.detector.input_names[0]][2]
-         if pair.target != "x5" else 640,
-         pair.detector.runtime_input_shapes[pair.detector.input_names[0]][1]
-         if pair.target != "x5" else 640),
-        interpolation=interpolation,
-    )
+    if pair.target == "x5":
+        height, width = pair.detector.input_shapes["x"][2:]
+    else:
+        height, width = pair.detector.runtime_input_shapes["x_y"][1:3]
+    resized = cv2.resize(image, (width, height), interpolation=interpolation)
     y, uv = _bgr_to_nv12_planes(resized)
 
     if pair.target == "x5":
@@ -265,14 +256,12 @@ def prepare_detection(image: np.ndarray, pair: OCRPair) -> dict[str, np.ndarray]
 
 
 def prepare_recognition(image: np.ndarray, pair: OCRPair) -> dict[str, np.ndarray]:
-    """Prepare one BGR crop as the audited RGB float32 NCHW input."""
+    """Resize a crop to RGB or normalize and right-pad a BGR feature map."""
 
     _validate_bgr_image(image)
-    import cv2
 
-    if pair.recognizer.input_protocol == 'bgr_norm_pad_f32_nchw':
-        from samples.vision.paddle_ocr.conversion.preprocess_v3 import prepare
-        return {pair.recognizer.input_names[0]: prepare(image, 'rec')}
+    if pair.recognizer.input_protocol == "bgr_norm_pad_f32_nchw":
+        return {pair.recognizer.input_names[0]: prepare_v3(image, "rec")}
     shape = pair.recognizer.runtime_input_shapes["x"]
     height, width = shape[2], shape[3]
     resized = cv2.resize(image, (width, height), interpolation=cv2.INTER_LINEAR)
@@ -302,38 +291,6 @@ def _bgr_to_nv12_planes(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     from utils.py_utils.image import bgr_to_nv12_planes as convert
 
     return convert(image)
-
-# ======================================================================
-# The injectable two-stage composition.
-# ======================================================================
-
-# Copyright (c) 2026 D-Robotics Corporation
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-
-
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
-
-import numpy as np
-
-from samples.vision.paddle_ocr.runtime.python.backend import (
-    StageContract,
-    validate_stage_inputs,
-    validate_stage_output,
-)
-from samples.vision.paddle_ocr.runtime.python.cli import MetadataMismatchError, OCRPair
 
 
 StageRunner = Callable[[Mapping[str, np.ndarray]], Mapping[str, np.ndarray]]
@@ -402,34 +359,258 @@ class OCRResult:
         }
 
 
+@dataclass(frozen=True)
+class DetectionInput:
+    """Detector tensors and the source image borrowed until cropping finishes."""
+
+    tensors: dict[str, np.ndarray]
+    image: np.ndarray
+
+
+def _call_runner(
+    runner: StageRunner,
+    contract: StageContract,
+    inputs: Mapping[str, np.ndarray],
+) -> dict[str, np.ndarray]:
+    """Validate both sides of the SDK or injected runner boundary."""
+    prepared = validate_stage_inputs(contract, inputs)
+    try:
+        outputs = runner(prepared)
+    except Exception as exc:
+        raise RuntimeError(f"{contract.stage} runner call failed: {exc}") from exc
+    if not isinstance(outputs, Mapping):
+        raise MetadataMismatchError(
+            f"{contract.stage} runner must return a flat mapping, got {type(outputs).__name__}."
+        )
+    return validate_stage_output(contract, outputs)
+
+
+class OCRDetector:
+    """Find text regions and return rectified crops in detector order."""
+
+    def __init__(
+        self,
+        pair: OCRPair,
+        runner: StageRunner,
+        *,
+        threshold: float = 0.5,
+        ratio_prime: float = 2.7,
+        min_area: float = 100,
+    ) -> None:
+        """Bind a detector and configure DB contour extraction.
+
+        Args:
+            pair: Detector metadata and target-specific image protocol.
+            runner: Callable mapping named input tensors to a score map.
+            threshold: Score cutoff in [0, 1].
+            ratio_prime: Nonnegative contour expansion ratio.
+            min_area: Minimum polygon area in squared source pixels.
+
+        Raises:
+            TypeError: The detector runner is not callable.
+            ValueError: A numeric setting is nonfinite or out of range.
+        """
+        if not callable(runner):
+            raise TypeError("detector_runner must be callable.")
+        if not np.isfinite(threshold) or not 0 <= threshold <= 1:
+            raise ValueError("threshold must be a finite number in [0, 1].")
+        if not np.isfinite(ratio_prime) or ratio_prime < 0:
+            raise ValueError("ratio_prime must be a finite non-negative number.")
+        if not np.isfinite(min_area) or min_area < 0:
+            raise ValueError("min_area must be a finite non-negative number.")
+        self.pair = pair
+        self.runner = runner
+        self.threshold = float(threshold)
+        self.ratio_prime = float(ratio_prime)
+        self.min_area = float(min_area)
+
+    def preprocess(self, image: np.ndarray) -> DetectionInput:
+        """Prepare the detector inputs and keep this call's crop context.
+
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Source image and named 640x640 inputs, either packed or split
+            uint8 NV12 planes or a normalized float32 (1, 3, 640, 640) BGR tensor.
+
+        Raises:
+            ValueError: Invalid shape, dtype or empty image.
+        """
+        return DetectionInput(prepare_detection(image, self.pair), image)
+
+    def infer(self, prepared: DetectionInput) -> dict[str, np.ndarray]:
+        """Run the detector without applying the score threshold.
+
+        Args:
+            prepared: Image and tensors returned by preprocess.
+
+        Returns:
+            Named float32 score map of shape (1, 1, 640, 640).
+
+        Raises:
+            MetadataMismatchError: Tensor names, shapes, dtypes or values are invalid.
+            RuntimeError: The detector runner failed.
+        """
+        return _call_runner(self.runner, self.pair.detector, prepared.tensors)
+
+    def postprocess(
+        self, outputs: Mapping[str, np.ndarray], image: np.ndarray
+    ) -> DetectionResult:
+        """Restore the score mask to source dimensions and rectify text regions.
+
+        Args:
+            outputs: Named float32 detector map of shape (1, 1, 640, 640).
+            image: Original uint8 BGR array from the same DetectionInput.
+
+        Returns:
+            Owned int64 (4, 2) boxes in source (x, y) pixels, uint8 BGR
+            crops and expanded polygons before area filtering.
+
+        Raises:
+            ValueError: The image or detector output is invalid.
+            RuntimeError: Contour expansion requires pyclipper.
+        """
+        _validate_bgr_image(image)
+        validated = validate_stage_output(self.pair.detector, outputs)
+        raw = validated[self.pair.detector.output_name]
+        # Threshold before scaling back to source pixels, as in the DB decoder.
+        mask = np.where(raw[0, 0] > self.threshold, 255, 0).astype(np.uint8)
+
+        height, width = image.shape[:2]
+        mask = cv2.resize(mask, (width, height), interpolation=cv2.INTER_LINEAR)
+        contours, _ = cv2.findContours(
+            mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        # S-series PP-OCRv3 uses the X5 DB crop policy regardless of the board.
+        geometry = (
+            "x5"
+            if self.pair.detector.input_protocol == "bgr_imagenet_f32_nchw"
+            else self.pair.target
+        )
+        polygons = dilate_contours(
+            contours, target=geometry, ratio_prime=self.ratio_prime
+        )
+        boxes = get_bounding_boxes(polygons, min_area=self.min_area)
+        crops = tuple(
+            crop_and_rotate_image(image, box, target=geometry)
+            for box in boxes
+        )
+        return DetectionResult(boxes=boxes, crops=crops, polygons=polygons)
+
+    def predict(self, image: np.ndarray) -> DetectionResult:
+        """Detect and crop text in a single image.
+
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Ordered source-pixel boxes, crops and expanded polygons.
+
+        Raises:
+            ValueError: Invalid image or tensor data.
+            RuntimeError: Detector execution or contour expansion failed.
+        """
+        prepared = self.preprocess(image)
+        outputs = self.infer(prepared)
+        return self.postprocess(outputs, prepared.image)
+
+
+class OCRRecognizer:
+    """Recognize one rectified word crop with the selected CTC vocabulary."""
+
+    def __init__(
+        self, pair: OCRPair, runner: StageRunner, *, vocabulary_path: str | None = None
+    ) -> None:
+        """Bind the recognizer and defer dictionary loading until first use.
+
+        Args:
+            pair: Recognizer metadata and vocabulary specification.
+            runner: Callable mapping named crop tensors to CTC scores.
+            vocabulary_path: Optional UTF-8 PP-OCRv6 dictionary override.
+
+        Raises:
+            TypeError: The recognizer runner is not callable.
+        """
+        if not callable(runner):
+            raise TypeError("recognizer_runner must be callable.")
+        self.pair = pair
+        self.runner = runner
+        self.vocabulary_path = vocabulary_path
+        self._tokens: tuple[str, ...] | None = None
+
+    def preprocess(self, crop: np.ndarray) -> dict[str, np.ndarray]:
+        """Prepare a single crop with the recognizer's color and resize policy.
+
+        Args:
+            crop: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Named float32 NCHW (1, 3, 48, 320) tensor in RGB [0, 1]
+            or right-padded BGR [-1, 1] for S-series PP-OCRv3.
+
+        Raises:
+            ValueError: Invalid shape, dtype or empty crop.
+        """
+        return prepare_recognition(crop, self.pair)
+
+    def infer(self, inputs: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
+        """Run the recognizer and validate the full score sequence.
+
+        Args:
+            inputs: Named float32 crop tensor returned by preprocess.
+
+        Returns:
+            Named float32 (1, 40, C) scores, with an extra trailing singleton
+            on X5. C is 97 for PP-OCRv3 or 18710 for PP-OCRv6.
+
+        Raises:
+            MetadataMismatchError: Tensor names, shapes, dtypes or values are invalid.
+            RuntimeError: The recognizer runner failed.
+        """
+        return _call_runner(self.runner, self.pair.recognizer, inputs)
+
+    def postprocess(self, outputs: Mapping[str, np.ndarray]) -> str:
+        """Collapse repeated predictions and remove CTC blanks.
+
+        Args:
+            outputs: Named float32 scores for 40 steps in the model layout.
+
+        Returns:
+            Decoded Unicode string, empty for all blanks.
+
+        Raises:
+            ValueError: Invalid output tensor or vocabulary.
+            OSError: The configured vocabulary could not be read.
+        """
+        validated = validate_stage_output(self.pair.recognizer, outputs)
+        raw = validated[self.pair.recognizer.output_name]
+        scores = raw.reshape(1, 40, self.pair.vocabulary.class_count)
+        if self._tokens is None:
+            self._tokens = self.pair.vocabulary.load_tokens(self.vocabulary_path)
+        return ctc_greedy_decode(scores, self._tokens)
+
+    def predict(self, crop: np.ndarray) -> str:
+        """Recognize one text region.
+
+        Args:
+            crop: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Decoded Unicode text for the crop.
+
+        Raises:
+            ValueError: Invalid crop, scores or vocabulary.
+            OSError: The configured vocabulary could not be read.
+            RuntimeError: Recognizer execution failed.
+        """
+        inputs = self.preprocess(crop)
+        outputs = self.infer(inputs)
+        return self.postprocess(outputs)
+
+
 class OCRPipeline:
-    """Compose preparation, an injected detector, crops and an injected rec.
-
-    The callables receive and return flat physical tensor-name mappings.  This
-    keeps host tests independent from ``hbm_runtime`` and makes each stage
-    individually comparable with the original source captures.
-
-    Stage data flow (inference-contract §2), concretized for two-stage OCR:
-
-    - ``Input``: one BGR ``uint8`` image (pipeline level); one crop
-      (recognition stage level).
-    - ``Tensors``: detection — target-specific NV12 mapping (packed on X5,
-      split on S100); recognition — shared RGB float32 NCHW crop tensor.
-    - ``Context``: detection keeps the original image geometry (the mask is
-      resized back to it in ``postprocess_detection``); recognition carries
-      the crop identity through the per-crop loop in ``predict``.
-    - ``RawOutputs``: each stage's validated flat output mapping;
-      ``forward_*`` performs structural validation and container adaptation
-      only — no thresholding, decoding, or file access.
-    - ``Result``: :class:`DetectionResult` (stage) / :class:`OCRResult`
-      (pipeline), owned and ordered.
-
-    Each stage exposes the public three-step interface
-    (``prepare_*`` / ``forward_*`` / ``postprocess_*`` or ``decode_*``);
-    ``run_*`` composes the three steps of one stage and ``predict`` composes
-    detection → ordered cropping → recognition with per-stage, per-crop error
-    attribution.
-    """
+    """Run the detector once and the recognizer once per ordered crop."""
 
     def __init__(
         self,
@@ -442,24 +623,26 @@ class OCRPipeline:
         ratio_prime: float = 2.7,
         min_area: float = 100,
     ) -> None:
-        """Create a pipeline around one finite pair and two runner callables."""
+        """Compose the detector and recognizer from injectable runners.
 
-        if not callable(detector_runner) or not callable(recognizer_runner):
-            raise TypeError("detector_runner and recognizer_runner must be callable.")
-        if not np.isfinite(threshold) or not 0 <= threshold <= 1:
-            raise ValueError("threshold must be a finite number in [0, 1].")
-        if not np.isfinite(ratio_prime) or ratio_prime < 0:
-            raise ValueError("ratio_prime must be a finite non-negative number.")
-        if not np.isfinite(min_area) or min_area < 0:
-            raise ValueError("min_area must be a finite non-negative number.")
+        Args:
+            pair: Matched detector, recognizer and vocabulary.
+            detector_runner: Callable producing a named detection score map.
+            recognizer_runner: Callable producing named CTC scores.
+            vocabulary_path: Optional PP-OCRv6 dictionary override.
+            threshold: Detector score cutoff in [0, 1].
+            ratio_prime: Contour expansion ratio.
+            min_area: Minimum polygon area in squared source pixels.
+
+        Raises:
+            TypeError: Either runner is not callable.
+            ValueError: Invalid detector settings.
+        """
         self.pair = pair
-        self.detector_runner = detector_runner
-        self.recognizer_runner = recognizer_runner
-        self.vocabulary_path = vocabulary_path
-        self.threshold = float(threshold)
-        self.ratio_prime = float(ratio_prime)
-        self.min_area = float(min_area)
-        self._tokens: tuple[str, ...] | None = None
+        self.detector = OCRDetector(
+            pair, detector_runner, threshold=threshold, ratio_prime=ratio_prime, min_area=min_area
+        )
+        self.recognizer = OCRRecognizer(pair, recognizer_runner, vocabulary_path=vocabulary_path)
 
     @classmethod
     def from_models(
@@ -479,11 +662,8 @@ class OCRPipeline:
     ) -> "OCRPipeline":
         """Construct the pipeline with two lazy stage runtimes.
 
-        Builds the lazy detector and recognizer runners for the pair and wraps
-        them in the readable composition, so ``main`` visibly constructs the
-        pipeline and calls ``predict`` instead of creating runners or loading
-        models itself. Runtime factories and prebuilt runtimes are the
-        documented host-test seams.
+        Each runner loads its own SDK session on first use. Applications can
+        reuse the pipeline for successive images.
 
         Args:
             pair: Resolved finite detector/recognizer pair from
@@ -493,7 +673,7 @@ class OCRPipeline:
             ratio_prime: Unclip ratio for box expansion (source default 2.7).
             min_area: Minimum kept contour area (source default 100).
             priority: Optional integer in [0, 255] applied to both stages.
-            bpu_cores: Optional non-empty list of nonnegative BPU core
+            bpu_cores: Optional list of nonnegative BPU core
                 indexes applied to both stages.
             detector_runtime_factory: Optional detector SDK-object factory.
             recognizer_runtime_factory: Optional recognizer SDK-object factory.
@@ -537,117 +717,29 @@ class OCRPipeline:
             min_area=min_area,
         )
 
-    def prepare_detection(self, image: np.ndarray) -> dict[str, np.ndarray]:
-        """Prepare the exact target-specific detector input mapping."""
-
-        return prepare_detection(image, self.pair)
-
-    def prepare_recognition(self, crop: np.ndarray) -> dict[str, np.ndarray]:
-        """Prepare one crop as the shared RGB float32 NCHW input."""
-
-        return prepare_recognition(crop, self.pair)
-
-    def forward_detection(self, inputs: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
-        """Invoke the detector runner and validate its raw output mapping.
-
-        Container adaptation only (inference-contract §3): no thresholding,
-        decoding, drawing, or file access happens here.
-        """
-
-        return self._call_runner(
-            self.detector_runner, self.pair.detector, inputs, "detector"
-        )
-
-    def forward_recognition(self, inputs: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
-        """Invoke the recognizer runner and validate its raw output mapping.
-
-        Container adaptation only (inference-contract §3): no CTC decoding,
-        activation, or file access happens here.
-        """
-
-        return self._call_runner(
-            self.recognizer_runner, self.pair.recognizer, inputs, "recognizer"
-        )
-
-    def run_detection(self, image: np.ndarray) -> DetectionResult:
-        """Run detection and return boxes/crops for independent comparison."""
-
-        _validate_bgr_image(image)
-        try:
-            inputs = self.prepare_detection(image)
-            outputs = self.forward_detection(inputs)
-            return self.postprocess_detection(outputs, image)
-        except Exception as exc:
-            if isinstance(exc, RuntimeError) and str(exc).startswith("detector stage"):
-                raise
-            raise RuntimeError(f"detector stage failed: {exc}") from exc
-
-    def postprocess_detection(
-        self,
-        outputs: Mapping[str, Any],
-        image: np.ndarray,
-    ) -> DetectionResult:
-        """Validate a detector output and expose ordered boxes and crops."""
-
-        _validate_bgr_image(image)
-        validated = validate_stage_output(self.pair.detector, outputs)
-        raw = validated[self.pair.detector.output_name]
-        # The static binding guarantees [1,1,640,640].  Keep the reshape
-        # explicit so an accidental rank-compatible class map cannot slip in.
-        mask = np.where(raw.reshape(1, 640, 640)[0] > self.threshold, 255, 0).astype(
-            np.uint8
-        )
-        import cv2
-
-        height, width = image.shape[:2]
-        mask = cv2.resize(mask, (width, height), interpolation=cv2.INTER_LINEAR)
-        contours, _ = cv2.findContours(
-            mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-        )
-        # This independently converted PP-OCRv3 pair uses the same DB crop
-        # policy on every S chip. Hardware identity remains in self.pair.target.
-        geometry = ("x5" if self.pair.detector.input_protocol == "bgr_imagenet_f32_nchw"
-                    else self.pair.target)
-        polygons = dilate_contours(
-            contours, target=geometry, ratio_prime=self.ratio_prime
-        )
-        boxes = get_bounding_boxes(polygons, min_area=self.min_area)
-        crops = tuple(
-            crop_and_rotate_image(image, box, target=geometry)
-            for box in boxes
-        )
-        return DetectionResult(boxes=boxes, crops=crops, polygons=polygons)
-
-    def run_recognition(self, crop: np.ndarray) -> str:
-        """Run recognition for one crop through the bound recognizer."""
-
-        try:
-            inputs = self.prepare_recognition(crop)
-            outputs = self.forward_recognition(inputs)
-            return self.decode_recognition(outputs)
-        except Exception as exc:
-            if isinstance(exc, RuntimeError) and str(exc).startswith("recognizer stage"):
-                raise
-            raise RuntimeError(f"recognizer stage failed: {exc}") from exc
-
-    def decode_recognition(self, outputs: Mapping[str, Any]) -> str:
-        """Validate and decode one recognizer output without activation."""
-
-        validated = validate_stage_output(self.pair.recognizer, outputs)
-        raw = validated[self.pair.recognizer.output_name]
-        scores = raw.reshape(1, 40, self.pair.vocabulary.class_count)
-        if self._tokens is None:
-            self._tokens = self.pair.vocabulary.load_tokens(self.vocabulary_path)
-        return ctc_greedy_decode(scores, self._tokens)
-
     def predict(self, image: np.ndarray) -> OCRResult:
-        """Run detection, ordered cropping and recognition for one BGR image."""
+        """Detect text and recognize the resulting crops in order.
 
-        detection = self.run_detection(image)
+        Args:
+            image: Nonempty uint8 BGR array of shape (H, W, 3).
+
+        Returns:
+            Owned int64 (4, 2) boxes in source (x, y) pixels and aligned
+            Unicode texts. Empty detections skip the recognizer.
+
+        Raises:
+            ValueError: The input image is invalid.
+            RuntimeError: A stage failed, with the crop index for recognition.
+        """
+        _validate_bgr_image(image)
+        try:
+            detection = self.detector.predict(image)
+        except Exception as exc:
+            raise RuntimeError(f"detector stage failed: {exc}") from exc
         texts: list[str] = []
         for index, crop in enumerate(detection.crops):
             try:
-                texts.append(self.run_recognition(crop))
+                texts.append(self.recognizer.predict(crop))
             except Exception as exc:
                 raise RuntimeError(
                     f"recognizer stage failed for crop {index}: {exc}"
@@ -665,23 +757,8 @@ class OCRPipeline:
 
         return self.predict(image)
 
-    @staticmethod
-    def _call_runner(
-        runner: StageRunner,
-        contract: StageContract,
-        inputs: Mapping[str, Any],
-        stage: str,
-    ) -> dict[str, Any]:
-        prepared = validate_stage_inputs(contract, inputs)
-        try:
-            outputs = runner(prepared)
-        except Exception as exc:
-            raise RuntimeError(f"{stage} runner call failed: {exc}") from exc
-        if not isinstance(outputs, Mapping):
-            raise MetadataMismatchError(
-                f"{stage} runner must return a flat mapping, got {type(outputs).__name__}."
-            )
-        return validate_stage_output(contract, outputs)
 
-
-__all__ = ["DetectionResult", "OCRPipeline", "OCRResult", "StageRunner"]
+__all__ = [
+    "DetectionInput", "DetectionResult", "OCRDetector", "OCRRecognizer",
+    "OCRPipeline", "OCRResult", "StageRunner",
+]

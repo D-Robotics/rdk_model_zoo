@@ -1,3 +1,5 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """Host tests for OCR decoding and the injected two-stage pipeline seam."""
 
 from __future__ import annotations
@@ -59,7 +61,7 @@ class DecodePipelineTests(unittest.TestCase):
             lambda inputs: {"softmax_2.tmp_0": np.zeros((1, 40, 97, 1), dtype=np.float32)},
         )
         image = np.zeros((40, 60, 3), dtype=np.uint8)
-        detection = pipeline.postprocess_detection(
+        detection = pipeline.detector.postprocess(
             {"sigmoid_0.tmp_0": np.zeros((1, 1, 640, 640), dtype=np.float32)}, image
         )
         self.assertEqual(detection.boxes, ())
@@ -72,14 +74,14 @@ class DecodePipelineTests(unittest.TestCase):
         pair = resolve_pair("x5")
         pipeline = OCRPipeline(pair, lambda inputs: {}, lambda inputs: {})
         with self.assertRaises(MetadataMismatchError):
-            pipeline.postprocess_detection(
+            pipeline.detector.postprocess(
                 {"sigmoid_0.tmp_0": np.zeros((1, 1, 640, 639), dtype=np.float32)},
                 np.zeros((40, 60, 3), dtype=np.uint8),
             )
         bad = np.zeros((1, 1, 640, 640), dtype=np.float32)
         bad[0, 0, 0, 0] = np.inf
         with self.assertRaises(MetadataMismatchError):
-            pipeline.postprocess_detection({"sigmoid_0.tmp_0": bad}, np.zeros((40, 60, 3), dtype=np.uint8))
+            pipeline.detector.postprocess({"sigmoid_0.tmp_0": bad}, np.zeros((40, 60, 3), dtype=np.uint8))
 
     def test_both_injected_stages_keep_order_and_result_lifetime_across_calls(self):
         from samples.vision.paddle_ocr.runtime.python.cli import resolve_pair
@@ -106,7 +108,7 @@ class DecodePipelineTests(unittest.TestCase):
         pipeline = OCRPipeline(pair, detector, recognizer)
         # Keep this test independent of optional pyclipper while exercising the
         # public stage composition and returned-array ownership.
-        pipeline.postprocess_detection = lambda outputs, image: DetectionResult(
+        pipeline.detector.postprocess = lambda outputs, image: DetectionResult(
             boxes=(box,), crops=(crop,)
         )
 
@@ -138,7 +140,7 @@ class DecodePipelineTests(unittest.TestCase):
             "samples.vision.paddle_ocr.runtime.python.ocr.dilate_contours",
             return_value=(polygon,),
         ):
-            detection = pipeline.postprocess_detection(
+            detection = pipeline.detector.postprocess(
                 {"sigmoid_0.tmp_0": output}, image
             )
         self.assertEqual(len(detection.boxes), 1)
@@ -163,7 +165,7 @@ class DecodePipelineTests(unittest.TestCase):
             "samples.vision.paddle_ocr.runtime.python.ocr.dilate_contours",
             return_value=(small, large),
         ):
-            detection = pipeline.postprocess_detection(
+            detection = pipeline.detector.postprocess(
                 {"fetch_name_0": np.zeros((1, 1, 640, 640), dtype=np.float32)},
                 np.zeros((64, 80, 3), dtype=np.uint8),
             )

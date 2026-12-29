@@ -1,3 +1,5 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """Stage-contract tests for OCRPipeline (inference-contract §3/§5)."""
 
 from __future__ import annotations
@@ -34,55 +36,71 @@ class StageContractTests(unittest.TestCase):
             lambda inputs: {"sigmoid_0.tmp_0": _detector_mask()},
             lambda inputs: {"softmax_2.tmp_0": _rec_scores()},
         )
-        pipeline.postprocess_detection = lambda outputs, image: DetectionResult(
+        pipeline.detector.postprocess = lambda outputs, image: DetectionResult(
             boxes=(box,), crops=(crop,)
         )
         image = np.zeros((32, 48, 3), dtype=np.uint8)
 
         via_predict = pipeline.predict(image)
 
-        detection = pipeline.run_detection(image)
-        det_outputs = pipeline.forward_detection(pipeline.prepare_detection(image))
+        detection = pipeline.detector.predict(image)
+        det_outputs = pipeline.detector.infer(pipeline.detector.preprocess(image))
         self.assertEqual(
-            len(detection.boxes), len(pipeline.postprocess_detection(det_outputs, image).boxes))
+            len(detection.boxes), len(pipeline.detector.postprocess(det_outputs, image).boxes))
         texts = tuple(
-            pipeline.decode_recognition(
-                pipeline.forward_recognition(pipeline.prepare_recognition(one_crop)))
+            pipeline.recognizer.postprocess(
+                pipeline.recognizer.infer(pipeline.recognizer.preprocess(one_crop)))
             for one_crop in detection.crops
         )
 
         self.assertEqual(via_predict.texts, texts)
         self.assertEqual(via_predict.boxes[0].tolist(), detection.boxes[0].tolist())
 
-    def test_forward_detection_returns_validated_raw_without_decoding(self):
+    def test_detector_keeps_source_context_per_call(self):
+        pipeline = self._pipeline(
+            lambda inputs: {"sigmoid_0.tmp_0": _detector_mask()},
+            lambda inputs: {},
+        )
+        detector = pipeline.detector
+        first = np.zeros((17, 43, 3), dtype=np.uint8)
+        second = np.full((32, 18, 3), 255, dtype=np.uint8)
+        prepared = detector.preprocess(first)
+        other = detector.preprocess(second)
+
+        self.assertIs(prepared.image, first)
+        self.assertIs(other.image, second)
+        self.assertFalse(np.shares_memory(prepared.tensors["x"], other.tensors["x"]))
+        self.assertEqual(detector.postprocess(detector.infer(prepared), prepared.image).boxes, ())
+
+    def test_infer_detection_returns_validated_raw_without_decoding(self):
         raw = _detector_mask(0.25)
         raw[0, 0, 7, 11] = 0.9
         pipeline = self._pipeline(
             lambda inputs: {"sigmoid_0.tmp_0": raw},
             lambda inputs: {"softmax_2.tmp_0": _rec_scores()},
         )
-        inputs = pipeline.prepare_detection(np.zeros((32, 48, 3), dtype=np.uint8))
+        inputs = pipeline.detector.preprocess(np.zeros((32, 48, 3), dtype=np.uint8))
 
-        outputs = pipeline.forward_detection(inputs)
+        outputs = pipeline.detector.infer(inputs)
 
         # Container adaptation only: bit-identical raw tensor, no thresholding
         # to 0/255, no contour extraction, no file access.
         np.testing.assert_array_equal(outputs["sigmoid_0.tmp_0"], raw)
 
-    def test_forward_recognition_returns_validated_raw_without_decoding(self):
+    def test_infer_recognition_returns_validated_raw_without_decoding(self):
         raw = _rec_scores()
         pipeline = self._pipeline(
             lambda inputs: {"sigmoid_0.tmp_0": _detector_mask()},
             lambda inputs: {"softmax_2.tmp_0": raw},
         )
-        inputs = pipeline.prepare_recognition(np.full((7, 11, 3), 23, dtype=np.uint8))
+        inputs = pipeline.recognizer.preprocess(np.full((7, 11, 3), 23, dtype=np.uint8))
 
-        outputs = pipeline.forward_recognition(inputs)
+        outputs = pipeline.recognizer.infer(inputs)
 
         # No CTC decoding, no argmax collapse: raw scores pass through intact.
         np.testing.assert_array_equal(outputs["softmax_2.tmp_0"], raw)
 
-    def test_public_forward_attributes_errors_to_their_stage(self):
+    def test_public_infer_attributes_errors_to_their_stage(self):
         def failing_detector(inputs):
             raise KeyError("det-boom")
 
@@ -91,14 +109,14 @@ class StageContractTests(unittest.TestCase):
 
         det_pipeline = self._pipeline(failing_detector, lambda inputs: {})
         with self.assertRaises(RuntimeError) as ctx:
-            det_pipeline.forward_detection(
-                det_pipeline.prepare_detection(np.zeros((32, 48, 3), dtype=np.uint8)))
+            det_pipeline.detector.infer(
+                det_pipeline.detector.preprocess(np.zeros((32, 48, 3), dtype=np.uint8)))
         self.assertIn("detector", str(ctx.exception))
 
         rec_pipeline = self._pipeline(lambda inputs: {}, failing_recognizer)
         with self.assertRaises(RuntimeError) as ctx:
-            rec_pipeline.forward_recognition(
-                rec_pipeline.prepare_recognition(np.full((7, 11, 3), 9, dtype=np.uint8)))
+            rec_pipeline.recognizer.infer(
+                rec_pipeline.recognizer.preprocess(np.full((7, 11, 3), 9, dtype=np.uint8)))
         self.assertIn("recognizer", str(ctx.exception))
 
     def test_recognizer_failure_keeps_crop_attribution(self):
@@ -116,7 +134,7 @@ class StageContractTests(unittest.TestCase):
             lambda inputs: {"sigmoid_0.tmp_0": _detector_mask()},
             recognizer,
         )
-        pipeline.postprocess_detection = lambda outputs, image: DetectionResult(
+        pipeline.detector.postprocess = lambda outputs, image: DetectionResult(
             boxes=(np.array([[1, 1]], dtype=np.int64),
                    np.array([[2, 2]], dtype=np.int64)),
             crops=(np.full((4, 4, 3), 1, dtype=np.uint8),

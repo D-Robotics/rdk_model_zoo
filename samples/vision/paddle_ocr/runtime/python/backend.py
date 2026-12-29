@@ -1,33 +1,21 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""Physical backend for the PaddleOCR two-stage pipeline.
-
-``backend.py`` owns the coherent SDK surface: the per-stage tensor contracts
-and their binding to observed metadata, the lazy stage runners with
-scheduling validation, and the default runtime factory. Published pair
-identity/listing lives in ``cli.py``; the readable two-stage composition and
-its decode/geometry/input math live in ``ocr.py``.
-"""
+"""Validate PaddleOCR tensor metadata and lazily load each SDK runner."""
 
 import importlib
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Callable, Literal, Mapping, Optional, Sequence
+from typing import Any, Literal
 
-from utils.py_utils.runtime_meta import RuntimeMetadata, canonicalise_dtype
+import numpy as np
 
-from samples.vision.paddle_ocr.runtime.python.cli import (
+from samples.vision.paddle_ocr.runtime.python.contracts import (
     BindingError,
-    StageContract,
     MetadataMismatchError,
     OCRPair,
-    UnsupportedAssetError,
-    resolve_pair,
+    StageContract,
 )
-
-# ======================================================================
-# Per-stage tensor contracts and metadata binding.
-# ======================================================================
-
+from utils.py_utils.runtime_meta import RuntimeMetadata, canonicalise_dtype
 
 
 @dataclass(frozen=True)
@@ -73,17 +61,17 @@ def bind_stage(
 
     if facts.model_name != contract.model_name:
         raise MetadataMismatchError(
-            f"{stage} model name {facts.model_name!r} does not match the audited "
+            f"{stage} model name {facts.model_name!r} does not match the "
             f"name {contract.model_name!r}."
         )
     if tuple(facts.input_names) != tuple(contract.input_names):
         raise MetadataMismatchError(
-            f"{stage} input names {facts.input_names!r} do not match the audited "
+            f"{stage} input names {facts.input_names!r} do not match the "
             f"names {contract.input_names!r}."
         )
     if tuple(facts.output_names) != (contract.output_name,):
         raise MetadataMismatchError(
-            f"{stage} output names {facts.output_names!r} do not match the audited "
+            f"{stage} output names {facts.output_names!r} do not match the "
             f"name {contract.output_name!r}."
         )
     for name in contract.input_names:
@@ -101,7 +89,7 @@ def bind_stage(
         if actual_dtype != contract.input_dtypes[name]:
             raise MetadataMismatchError(
                 f"{stage} input {name!r} dtype {actual_dtype!r} does not match "
-                f"the audited {contract.input_dtypes[name]!r} contract."
+                f"the {contract.input_dtypes[name]!r} contract."
             )
 
     actual_output_shape = facts.output_shapes.get(contract.output_name)
@@ -117,7 +105,7 @@ def bind_stage(
         )
     if actual_output_dtype != "float32":
         raise MetadataMismatchError(
-            f"The OCR pilot accepts only F32 outputs; {stage} reported "
+            f"PaddleOCR accepts only F32 outputs; {stage} reported "
             f"{actual_output_dtype!r}."
         )
     # SDK metadata may retain quantization descriptors for an F32 output.
@@ -152,7 +140,6 @@ def validate_stage_inputs(
             f"{binding.stage} runner inputs {actual_names!r} do not match "
             f"{expected_names!r}."
         )
-    import numpy as np
 
     result: dict[str, Any] = {}
     for name in expected_names:
@@ -183,7 +170,6 @@ def validate_stage_output(
 ) -> dict[str, Any]:
     """Validate one flat F32 output mapping, including finite values."""
 
-    import numpy as np
 
     if tuple(outputs.keys()) != (binding.output_name,):
         raise MetadataMismatchError(
@@ -206,41 +192,6 @@ def validate_stage_output(
             f"{binding.stage} output {binding.output_name!r} contains NaN or infinity."
         )
     return {binding.output_name: value}
-
-# ======================================================================
-# Lazy, metadata-bound stage runners.
-# ======================================================================
-
-# Copyright (c) 2026 D-Robotics Corporation
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-
-
-import importlib
-from collections.abc import Callable, Mapping
-from typing import Any
-
-import numpy as np
-
-from samples.vision.paddle_ocr.runtime.python.backend import (
-    RuntimeMetadata,
-    StageBinding,
-    bind_stage,
-    validate_stage_inputs,
-    validate_stage_output,
-)
-from samples.vision.paddle_ocr.runtime.python.cli import MetadataMismatchError, OCRPair
 
 
 class RuntimeUnavailableError(RuntimeError):
@@ -265,6 +216,19 @@ class RuntimeStageRunner:
         priority: int | None = None,
         bpu_cores: list[int] | None = None,
     ) -> None:
+        """Configure one stage without opening the model or importing the SDK.
+
+        Args:
+            pair: Selected model paths and tensor specifications.
+            stage: Either "detector" or "recognizer".
+            runtime_factory: Optional factory taking the selected model path.
+            runtime: Optional existing SDK instance, exclusive with the factory.
+            priority: Optional scheduling priority in [0, 255].
+            bpu_cores: Optional list of nonnegative BPU core indices.
+
+        Raises:
+            ValueError: Invalid stage, scheduling options or runtime selection.
+        """
         if stage not in ("detector", "recognizer"):
             raise ValueError(f"Unknown OCR stage {stage!r}.")
         if runtime is not None and runtime_factory is not None:

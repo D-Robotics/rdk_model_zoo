@@ -1,3 +1,5 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """Independent colored-pixel and padding checks for the converted PP-OCRv3 pair."""
 from dataclasses import replace
 import unittest
@@ -30,8 +32,8 @@ class V3PreprocessingTests(unittest.TestCase):
         for target in ('s100','s100p','s600'):
             pair = self.pair(target)
             pipeline = OCRPipeline(pair, lambda _: {}, lambda _: {})
-            result = pipeline.postprocess_detection({pair.detector.output_name: np.zeros((1,1,640,640), np.float32)}, image)
+            result = pipeline.detector.postprocess({pair.detector.output_name: np.zeros((1,1,640,640), np.float32)}, image)
             self.assertEqual(result.boxes, ())
             scores = np.zeros((1,40,97), np.float32)
             scores[:,:,0] = 1
-            self.assertEqual(pipeline.decode_recognition({pair.recognizer.output_name:scores}), '')
+            self.assertEqual(pipeline.recognizer.postprocess({pair.recognizer.output_name:scores}), '')
