@@ -53,6 +53,7 @@ double ms(Stamp a, Stamp b) {
 
 void statistics(std::ostream &f, std::vector<double> v) {
     std::sort(v.begin(), v.end());
+    // Use nearest-rank percentiles for the per-frame latency samples.
     auto p = [&](double q) { return v.at(size_t(std::ceil(q*v.size())) - 1); };
     f << "{\"mean\":" << std::accumulate(v.begin(), v.end(), 0.) / v.size()
       << ",\"p50\":" << p(.5) << ",\"p95\":" << p(.95)
@@ -62,6 +63,7 @@ void statistics(std::ostream &f, std::vector<double> v) {
 
 Options parse(int argc, char **argv) {
     Options opt;
+    // Resolve bundled assets from the CMake sample path regardless of the caller's directory.
     fs::path root(SAMPLE_DIR);
     opt.image = root / "test_data/owl.jpg";
     std::string scale = "s", target = "x5";
@@ -78,6 +80,8 @@ Options parse(int argc, char **argv) {
             opt.done = true;
             return opt;
         }
+
+        // Switches above consume no value. All remaining options use a separate token.
         if (++i >= argc) throw std::invalid_argument("Missing value for " + key);
         std::string value = argv[i];
         size_t used = value.size();
@@ -91,12 +95,17 @@ Options parse(int argc, char **argv) {
         else if (key == "--frames") opt.frames = std::stoi(value, &used);
         else if (key == "--warmup") opt.warmup = std::stoi(value, &used);
         else throw std::invalid_argument("Unknown argument " + key);
+        // Reject trailing characters that stoi and stof leave unparsed.
         if (used != value.size()) throw std::invalid_argument("Invalid number for " + key);
     }
+
+    // Zero frames selects single-image mode. Each timed stream needs at least one frame.
     if (target != "x5" || !(opt.threshold > 0 && opt.threshold < 1) ||
         opt.streams < 1 || opt.streams > 2 || opt.frames < 0 || opt.warmup < 1 ||
         (opt.frames < opt.streams && (opt.frames || opt.streams > 1)))
         throw std::invalid_argument("Invalid target, threshold, streams or frame count");
+
+    // Use the same manifest for listing, variant selection and release hash checks.
     auto variants = read(root / "model/variants.json");
     cJSON *row = nullptr;
     std::string name, hash;
@@ -110,11 +119,15 @@ Options parse(int argc, char **argv) {
     }
     if (list) { opt.done = true; return opt; }
     if (name.empty()) throw std::invalid_argument("Unknown variant");
+
+    // Skip release checks for a dry run, but always require an explicit BIN to exist.
     if (opt.model.empty()) {
         opt.model = root / "model" / name;
         if (!opt.dry_run && rdk::sha256_file(opt.model) != hash)
             throw std::runtime_error("Check release BIN: " + opt.model);
     } else if (!fs::is_regular_file(opt.model)) throw std::runtime_error("Missing " + opt.model);
+
+    // Labels follow the fixed order of the 87 embedded text features.
     auto names = read(root / "test_data/classes.json");
     cJSON_ArrayForEach(row, names.get()) {
         if (!cJSON_IsString(row)) throw std::runtime_error("Invalid label");
@@ -130,6 +143,8 @@ void save(const Options &opt, const cv::Mat &image, const Results &results) {
     auto canvas = image.clone();
     std::vector<cv::Rect2d> boxes;
     std::vector<float> scores;
+
+    // Serialize all per-class results as corner pairs before filtering the preview.
     f << "[";
     for (const auto &d : results) {
         if (!boxes.empty()) f << ",";
@@ -141,6 +156,8 @@ void save(const Options &opt, const cv::Mat &image, const Results &results) {
     }
     f << "\n]\n";
     f.close();
+
+    // Suppress competing labels across classes only for the annotated image.
     std::vector<int> keep;
     cv::dnn::NMSBoxes(boxes, scores, 0, 0.5f, keep);
     for (size_t i = 0; i < std::min<size_t>(20, keep.size()); ++i) {
@@ -160,6 +177,8 @@ void save(const Options &opt, const cv::Mat &image, const Results &results) {
 
 void benchmark(const Options &opt, const cv::Mat &image) {
     cv::setNumThreads(cv::getNumberOfCPUs());
+
+    // Give each stream its own SDK buffers and warm it up before timing.
     std::vector<std::unique_ptr<SDDFDetector>> models;
     for (int i = 0; i < opt.streams; ++i) {
         models.emplace_back(std::make_unique<SDDFDetector>(opt.model, opt.threshold));
@@ -168,6 +187,8 @@ void benchmark(const Options &opt, const cv::Mat &image) {
     std::vector<Times> times(opt.frames);
     std::vector<size_t> counts(opt.frames);
     std::vector<std::future<void>> workers;
+
+    // Hold workers at a common gate to exclude thread creation from wall time.
     std::promise<void> start;
     auto gate = start.get_future().share();
     std::vector<std::promise<void>> ready(opt.streams);
@@ -176,6 +197,7 @@ void benchmark(const Options &opt, const cv::Mat &image) {
         workers.emplace_back(std::async(std::launch::async, [&, i, gate] {
             ready[i].set_value();
             gate.get();
+            // Distribute frame indices round-robin so each timing slot has one writer.
             for (int j = i; j < opt.frames; j += opt.streams) {
                 auto t0 = Clock::now();
                 auto input = SDDFDetector::preprocess(image);
@@ -190,11 +212,15 @@ void benchmark(const Options &opt, const cv::Mat &image) {
             }
         }));
     }
+
+    // Measure throughput from gate release to the last completed postprocess call.
     for (auto &r : ready) r.get_future().get();
     auto begin = Clock::now();
     start.set_value();
     for (auto &worker : workers) worker.get();
     double wall = ms(begin, *std::max_element(ends.begin(), ends.end()));
+
+    // Write frame samples and aggregate percentiles outside the timed interval.
     auto csv = writer(fs::path(opt.output) / "frames.csv");
     csv << "frame,stream,preprocess_ms,runtime_ms,postprocess_ms,end_to_end_ms,detections\n";
     for (int j = 0; j < opt.frames; ++j) {
