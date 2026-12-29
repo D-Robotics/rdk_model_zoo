@@ -1,0 +1,235 @@
+schema_version: 1
+registration: pending
+id: sddf/sddf/ov-detect
+name: SDDF
+domain: vision
+source: sddf
+family: sddf
+task: ov-detect
+provider: Zh1fen
+description:
+  zh: SDDF（Specificity-Driven Dynamic Focusing）是面向开放词汇伪装目标检测（OVCOD）的算法。RDK X5 预编译模型将 87 个 OVCOD-D 类别的文本特征离线融合进网络，可在 BPU 上直接完成多尺度分类与检测框回归，提供 S / M / L 三个档位。
+  en: SDDF (Specificity-Driven Dynamic Focusing) targets open-vocabulary camouflaged object detection (OVCOD). The RDK X5 compiled models embed 87 OVCOD-D text features offline for direct multi-scale BPU detection across S, M, and L scales.
+sample_path: samples/vision/sddf
+sample_revision: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+license:
+  name: GPL-3.0
+  url: https://www.gnu.org/licenses/gpl-3.0.html
+  scope: model
+  source: samples/vision/sddf/README.md
+upstream:
+- kind: paper
+  name: SDDF (CVPR 2026)
+  url: https://arxiv.org/abs/2603.26109
+  source: samples/vision/sddf/README.md
+- kind: repository
+  name: Zh1fen/SDDF
+  url: https://github.com/Zh1fen/SDDF
+  source: samples/vision/sddf/README.md
+- kind: repository
+  name: Zh1fen/SDDF-RDKX5
+  url: https://github.com/Zh1fen/SDDF-RDKX5
+  source: samples/vision/sddf/README.md
+- kind: model-card
+  name: Zhan1fen/SDDF
+  url: https://huggingface.co/Zhan1fen/SDDF
+  source: samples/vision/sddf/README.md
+supported_platforms:
+- platform: x5
+  evidence: docs/release/x5/models.yaml
+manifest_tasks:
+- open-vocabulary-object-detection
+inputs:
+- platform: x5
+  source: samples/vision/sddf/evaluator/results.yaml
+  source_id: sddf-s-mixed
+  shape: 640x640
+  format: NV12
+- platform: x5
+  source: samples/vision/sddf/evaluator/results.yaml
+  source_id: sddf-m-mixed
+  shape: 640x640
+  format: NV12
+- platform: x5
+  source: samples/vision/sddf/evaluator/results.yaml
+  source_id: sddf-l-mixed
+  shape: 640x640
+  format: NV12
+usage:
+- source: samples/vision/sddf/README.md
+  lines:
+  - bash samples/vision/sddf/model/download.sh --target x5 --variant s
+  - python3 samples/vision/sddf/runtime/python/main.py --target x5 --variant s
+documented_downloads:
+- platform: x5
+  filename: sddf-s-sf-glu-bpu.bin
+  format: bin
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-s-sf-glu-bpu.bin
+  sha256: 5317f8c6db68f4b405a0763d4942009991fbccd9601a754f6e7d117cf987dff9
+  source: docs/release/x5/models.yaml
+- platform: x5
+  filename: sddf-m-sf-glu-bpu.bin
+  format: bin
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-m-sf-glu-bpu.bin
+  sha256: fa664008e1620ab0ac8d7c5e5b0bc91402acfefae60891684e2eb88b83be914c
+  source: docs/release/x5/models.yaml
+- platform: x5
+  filename: sddf-l-sf-glu-bpu.bin
+  format: bin
+  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-l-sf-glu-bpu.bin
+  sha256: f031ae729b9aa69da76e492d181acd6761ed0a0666b223cb4654a54bb0a57477
+  source: docs/release/x5/models.yaml
+sourced_benchmarks:
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: latency
+  value: 46.248905
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: throughput
+  value: 21.612082
+  unit: fps
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: end-to-end-latency
+  value: 75.673224
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: cpp-throughput
+  value: 13.213985
+  unit: fps
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: ov-map-50-95
+  value: 46.211039
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-s-mixed
+  variant: SDDF-S
+  metric: ov-map-50
+  value: 68.852393
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: latency
+  value: 65.318542
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: throughput
+  value: 15.304781
+  unit: fps
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: end-to-end-latency
+  value: 94.573492
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: cpp-throughput
+  value: 10.573325
+  unit: fps
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: ov-map-50-95
+  value: 50.757344
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-m-mixed
+  variant: SDDF-M
+  metric: ov-map-50
+  value: 69.405296
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: latency
+  value: 94.536560
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: throughput
+  value: 10.575623
+  unit: fps
+  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: end-to-end-latency
+  value: 126.731675
+  unit: ms
+  statistic: mean
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: cpp-throughput
+  value: 7.814651
+  unit: fps
+  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: ov-map-50-95
+  value: 56.252957
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+- platform: x5
+  id: sddf-l-mixed
+  variant: SDDF-L
+  metric: ov-map-50
+  value: 75.924764
+  unit: percent
+  condition: INT8 + INT16 / OVCOD-D test / 4354 images
+  source: samples/vision/sddf/evaluator/results.yaml
+example_image:
+  path: samples/vision/sddf/test_data/inference.jpg
+  source: samples/vision/sddf/test_data/inference.jpg
