@@ -160,7 +160,7 @@ python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" \
 - EPE 分别统计各自检出集和共同检出集。
 - `relative_z_mae` 以手腕为原点，各自按 20 根指骨长度的均方根归一化 Z，再计算非腕点的平均绝对偏差。该值无量纲，仅用于诊断，有别于官方 3D 榜单指标。
 
-与相同 opset 的 FP32 基线相比，`limits` 允许 PCK@0.2、PCK@0.1、AUC 和检出率分别下降最多 4 个百分点（0.04）。`epe_limit` 允许各自检出集的 EPE 增长最多 15%。
+将板端指标与同一数据集、同一 opset 的 FP32 基线对比，可直观查看量化对 PCK、AUC、检出率与检出集 EPE 的影响。
 
 ### 多手评测
 

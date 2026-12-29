@@ -19,7 +19,7 @@ See the [board benchmarks and OE reports](../evaluator/README.md#reference-resul
 <a id="directory"></a>
 ## Files
 
-`download.py` reads the release manifests and checks the downloaded files. Use `--with-image` to include the example photo.
+`download.sh` wraps `download.py`, which reads the release manifests and verifies SHA-256 digests. Use `--with-image` to include the example photo.
 
 <a id="preparation"></a>
 ## Preparation

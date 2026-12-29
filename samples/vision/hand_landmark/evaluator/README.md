@@ -158,7 +158,7 @@ python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" \
 - EPE covers each run’s detections and the shared subset separately.
 - `relative_z_mae` compares wrist-relative Z after scaling each skeleton by the RMS length of its 20 finger bones. This unitless mean absolute difference excludes the wrist and is separate from official 3D leaderboard metrics.
 
-Against the matching FP32 opset, `limits` allows PCK@0.2, PCK@0.1, AUC and detection rate to drop by up to 4 percentage points (0.04) each. `epe_limit` allows a 15% increase in detected-set EPE.
+Compare the board metrics against the matching FP32 opset baseline on the same dataset split to inspect quantization differences across PCK, AUC, detection rate, and detected-set EPE.
 
 ### Multi-hand evaluation
 

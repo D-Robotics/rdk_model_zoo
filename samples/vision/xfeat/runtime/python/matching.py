@@ -11,7 +11,7 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
 from utils.py_utils.runtime_meta import RuntimeMetadata
-from .cli import check_path
+from .spec import check_path
 from .preprocessing import encode
 
 NAMES = ("feats", "keypoints", "reliability")
@@ -319,18 +319,15 @@ def _valid(raw, m, name):
 class XFeat:
     """Extract sparse features with one synchronous board session per worker.
 
-    Call predict once per image and pass both results to match for a pair.
-    Stage outputs own their storage and remain valid after close().
+    Call ``predict`` once per image and pass both results to ``match`` for a pair.
+    Stage outputs own their storage and remain valid after ``close()``.
 
-    Args:
-        model_path: Compiled X5 .bin or S series .hbm file.
-        target: Board ID or "auto" for local detection.
-        max_kpts: Maximum features per image in [1, 307200].
-
-    Raises:
-        FileNotFoundError: The compiled model is missing.
-        ValueError: Board, point limit or tensor metadata is incompatible.
-        RuntimeError: The board SDK cannot load the graph.
+    Attributes:
+        max_kpts: Maximum retained keypoints per image in ``[1, 307200]``.
+        session: Bound ``RuntimeSession`` owning the board graph handle.
+        meta: Normalized tensor metadata read from the loaded graph.
+        names: Ordered NV12 input tensor names.
+        quants: Output quantization descriptors keyed by head name.
     """
 
     def __init__(self, model_path, target="auto", max_kpts=1024):

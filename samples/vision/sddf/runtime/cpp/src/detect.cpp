@@ -1,9 +1,12 @@
+// Copyright (c) 2026 D-Robotics Corporation
+// SPDX-License-Identifier: Apache-2.0
 #include "detect.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 #include <dnn/hb_dnn.h>
 #include <opencv2/dnn.hpp>
 #include <opencv2/imgproc.hpp>
@@ -28,10 +31,23 @@ bool shape(const hbDNNTensorProperties &p, std::array<int, 4> dims) {
            std::equal(dims.begin(), dims.end(), p.alignedShape.dimensionSize);
 }
 
-// Keep the task handle alive through wait and release it even if a later SDK call fails.
+// Move-only RAII guard for an X5 task handle: explicit release() checks the SDK
+// return code on the normal path, while the destructor guarantees cleanup on unwind.
 struct Task {
     hbDNNTaskHandle_t handle{};
-    ~Task() { if (handle) hbDNNReleaseTask(handle); }
+    Task() = default;
+    Task(const Task &) = delete;
+    Task &operator=(const Task &) = delete;
+    ~Task() noexcept {
+        if (handle) {
+            static_cast<void>(hbDNNReleaseTask(handle));
+        }
+    }
+    void release() {
+        if (!handle) return;
+        hbDNNTaskHandle_t current = std::exchange(handle, nullptr);
+        check(hbDNNReleaseTask(current), "release task");
+    }
 };
 
 float expectation(const float *p) {
@@ -167,6 +183,7 @@ RawOutputs SDDFDetector::infer(const PreparedInput &input) {
     auto *outputs = m.out.data();
     check(hbDNNInfer(&task.handle, &outputs, &m.input, m.model, &ctrl), "submit");
     check(hbDNNWaitTaskDone(task.handle, 0), "wait");
+    task.release();
 
     // Invalidate stale CPU lines after the BPU finishes. The graph already emits
     // float32, so each head can be copied directly before the next frame reuses it.

@@ -7,22 +7,9 @@ import json
 import math
 from pathlib import Path
 from utils.py_utils.platforms import resolve_target
+from .spec import check_path
 
 MARCH = {"x5": "bayes-e", "s100": "nash-e", "s100p": "nash-m", "s600": "nash-p"}
-
-
-def check_path(path, target):
-    """Check the model format before loading the board SDK.
-
-    Args:
-        path: Local compiled graph path.
-        target: Resolved board ID, x5, s100, s100p or s600.
-
-    Raises:
-        ValueError: The path lacks the target's .bin or .hbm suffix.
-    """
-    if Path(path).suffix != (".bin" if target == "x5" else ".hbm"):
-        raise ValueError(f"Wrong model suffix for {target}")
 
 
 def build_parser():

@@ -31,11 +31,11 @@ sudo apt install g++ cmake pkg-config libopencv-dev libcjson-dev python3-yaml
 <a id="build"></a>
 ## Build
 
-Build on the X5 from the repository root. CMake requires `-DTARGET_PLATFORM=x5`.
+Build on the X5 from the repository root. CMake requires `-DRDK_TARGET=x5`.
 
 ```bash
 S=samples/vision/sddf
-cmake -S "$S/runtime/cpp" -B "$S/runtime/cpp/build" -DTARGET_PLATFORM=x5 -DCMAKE_BUILD_TYPE=Release
+cmake -S "$S/runtime/cpp" -B "$S/runtime/cpp/build" -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build "$S/runtime/cpp/build" -j4
 ```
 

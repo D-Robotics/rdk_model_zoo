@@ -15,7 +15,7 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
 from utils.py_utils.runtime_meta import RuntimeMetadata
-from .cli import PROFILES, box, check_path
+from .spec import PROFILES, box, check_path
 
 NAMES = ("simcc_x", "simcc_y")
 
@@ -236,21 +236,14 @@ class RTMPose:
     """Estimate one pose at a time with a reusable, synchronous BPU session.
 
     Use one instance per worker. Stage outputs own their storage and remain
-    valid after the next prediction and after close().
+    valid after the next prediction and after ``close()``.
 
-    Args:
-        model_path: Compiled X5 BIN or S-series HBM file.
-        target: Local board ID or "auto" for hardware detection.
-        variant: "body-17", "hand-21" or "wholebody-133".
-
-    Returns:
-        A session whose predict method returns float32 (K, 3) source pixel
-        coordinates and signed peak scores, one row per keypoint.
-
-    Raises:
-        FileNotFoundError: The compiled model is missing.
-        ValueError: The board, profile or graph metadata does not match.
-        RuntimeError: The SDK cannot load the model.
+    Attributes:
+        variant: Active keypoint profile (``body-17``, ``hand-21``, or ``wholebody-133``).
+        session: Bound ``RuntimeSession`` owning the board graph handle.
+        meta: Normalized tensor metadata read from the loaded graph.
+        names: Ordered NV12 input tensor names.
+        quants: Output quantization descriptors keyed by SimCC head name.
     """
 
     def __init__(self, model_path, target="auto", variant="body-17"):

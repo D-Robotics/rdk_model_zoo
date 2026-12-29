@@ -4,59 +4,11 @@
 
 import argparse
 import json
-import math
 from pathlib import Path
 from utils.py_utils.platforms import resolve_target
+from .spec import PROFILES, box, check_path
 
-# Each profile gives crop width, crop height and the number of SimCC rows.
-PROFILES = {
-    "hand-21": (256, 256, 21),
-    "body-17": (192, 256, 17),
-    "wholebody-133": (192, 256, 133),
-}
 MARCH = {"x5": "bayes-e", "s100": "nash-e", "s100p": "nash-m", "s600": "nash-p"}
-
-
-def check_path(path, target):
-    """Check the compiled model extension before opening a session.
-
-    Args:
-        path: Local model path.
-        target: Resolved board ID.
-
-    Raises:
-        ValueError: The suffix is not .bin for X5 or .hbm for S-series.
-    """
-    if Path(path).suffix != (".bin" if target == "x5" else ".hbm"):
-        raise ValueError(f"Wrong model suffix for {target}")
-
-
-def box(values):
-    """Validate one continuous rectangle without clipping it to the frame.
-
-    Args:
-        values: Four source pixel coordinates in a list or tuple.
-
-    Returns:
-        Float (x1, y1, x2, y2) with positive width and height.
-
-    Raises:
-        ValueError: Coordinates are malformed, exceed 1e8 in magnitude or
-            describe an empty region.
-    """
-    if (
-        not isinstance(values, (list, tuple))
-        or len(values) != 4
-        or any(
-            type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 1e8
-            for v in values
-        )
-    ):
-        raise ValueError("Expected four finite pixel coordinates")
-    a, b, c, d = map(float, values)
-    if not (c > a and d > b):
-        raise ValueError("Empty bbox")
-    return a, b, c, d
 
 
 def boxes(value):
