@@ -41,9 +41,9 @@
 | [yoloworld](vision/yoloworld/README_cn.md) | [conversion](vision/yoloworld/conversion/README_cn.md) | [evaluator](vision/yoloworld/evaluator/README_cn.md) |
 | [sddf](vision/sddf/README_cn.md) | [conversion](vision/sddf/conversion/README_cn.md) | [evaluator](vision/sddf/evaluator/README_cn.md) |
 | [fcos](vision/fcos/README_cn.md) | [conversion](vision/fcos/conversion/README_cn.md) | [evaluator](vision/fcos/evaluator/README_cn.md) |
-| [fasterrcnn](vision/fasterrcnn/README_cn.md) | [conversion](vision/fasterrcnn/conversion/README_cn.md) | — |
+| [fasterrcnn](vision/fasterrcnn/README_cn.md) | [conversion](vision/fasterrcnn/conversion/README_cn.md) | [evaluator](vision/fasterrcnn/evaluator/README_cn.md) |
 | [bytetrack](vision/bytetrack/README_cn.md) | [conversion](vision/bytetrack/conversion/README_cn.md) | [evaluator](vision/bytetrack/evaluator/README_cn.md) |
-| [hobot_mot](vision/hobot_mot/README_cn.md) | — | — |
+| [hobot_mot](vision/hobot_mot/README_cn.md) | — | [evaluator](vision/hobot_mot/evaluator/README_cn.md) |
 
 ## 语义分割、提示分割与抠图
 

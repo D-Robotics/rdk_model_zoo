@@ -41,9 +41,9 @@ Find models, conversion instructions, and evaluation programs by task. The table
 | [yoloworld](vision/yoloworld/README.md) | [conversion](vision/yoloworld/conversion/README.md) | [evaluator](vision/yoloworld/evaluator/README.md) |
 | [sddf](vision/sddf/README.md) | [conversion](vision/sddf/conversion/README.md) | [evaluator](vision/sddf/evaluator/README.md) |
 | [fcos](vision/fcos/README.md) | [conversion](vision/fcos/conversion/README.md) | [evaluator](vision/fcos/evaluator/README.md) |
-| [fasterrcnn](vision/fasterrcnn/README.md) | [conversion](vision/fasterrcnn/conversion/README.md) | — |
+| [fasterrcnn](vision/fasterrcnn/README.md) | [conversion](vision/fasterrcnn/conversion/README.md) | [evaluator](vision/fasterrcnn/evaluator/README.md) |
 | [bytetrack](vision/bytetrack/README.md) | [conversion](vision/bytetrack/conversion/README.md) | [evaluator](vision/bytetrack/evaluator/README.md) |
-| [hobot_mot](vision/hobot_mot/README.md) | — | — |
+| [hobot_mot](vision/hobot_mot/README.md) | — | [evaluator](vision/hobot_mot/evaluator/README.md) |
 
 ## Semantic segmentation, prompted segmentation and matting
 
