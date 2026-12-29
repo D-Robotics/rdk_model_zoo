@@ -1,235 +1,738 @@
 schema_version: 1
-registration: pending
 id: sddf/sddf/ov-detect
 name: SDDF
 domain: vision
 source: sddf
+provider: Zh1fen
 family: sddf
 task: ov-detect
-provider: Zh1fen
 description:
-  zh: SDDF（Specificity-Driven Dynamic Focusing）是面向开放词汇伪装目标检测（OVCOD）的算法。RDK X5 预编译模型将 87 个 OVCOD-D 类别的文本特征离线融合进网络，可在 BPU 上直接完成多尺度分类与检测框回归，提供 S / M / L 三个档位。
-  en: SDDF (Specificity-Driven Dynamic Focusing) targets open-vocabulary camouflaged object detection (OVCOD). The RDK X5 compiled models embed 87 OVCOD-D text features offline for direct multi-scale BPU detection across S, M, and L scales.
-sample_path: samples/vision/sddf
-sample_revision: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+  zh: SDDF（Specificity-Driven Dynamic Focusing，CVPR 2026）面向开放词汇伪装目标检测（OVCOD）。RDK X5 预编译模型将 87 个 OVCOD-D 类别的文本特征离线融合进网络，以 INT8/INT16
+    混合精度在 BPU 上直接完成多尺度检测，提供 S / M / L 三个档位。
+  en: SDDF (Specificity-Driven Dynamic Focusing, CVPR 2026) targets open-vocabulary camouflaged object detection (OVCOD).
+    The RDK X5 compiled models embed 87 OVCOD-D text features offline for direct mixed INT8/INT16 BPU detection across S,
+    M, and L scales.
 license:
   name: GPL-3.0
   url: https://www.gnu.org/licenses/gpl-3.0.html
   scope: model
-  source: samples/vision/sddf/README.md
-upstream:
-- kind: paper
-  name: SDDF (CVPR 2026)
-  url: https://arxiv.org/abs/2603.26109
-  source: samples/vision/sddf/README.md
-- kind: repository
-  name: Zh1fen/SDDF
-  url: https://github.com/Zh1fen/SDDF
-  source: samples/vision/sddf/README.md
-- kind: repository
-  name: Zh1fen/SDDF-RDKX5
-  url: https://github.com/Zh1fen/SDDF-RDKX5
-  source: samples/vision/sddf/README.md
-- kind: model-card
-  name: Zhan1fen/SDDF
-  url: https://huggingface.co/Zhan1fen/SDDF
-  source: samples/vision/sddf/README.md
-supported_platforms:
-- platform: x5
-  evidence: docs/release/x5/models.yaml
-manifest_tasks:
-- open-vocabulary-object-detection
-inputs:
-- platform: x5
-  source: samples/vision/sddf/evaluator/results.yaml
-  source_id: sddf-s-mixed
-  shape: 640x640
-  format: NV12
-- platform: x5
-  source: samples/vision/sddf/evaluator/results.yaml
-  source_id: sddf-m-mixed
-  shape: 640x640
-  format: NV12
-- platform: x5
-  source: samples/vision/sddf/evaluator/results.yaml
-  source_id: sddf-l-mixed
-  shape: 640x640
-  format: NV12
-usage:
-- source: samples/vision/sddf/README.md
-  lines:
-  - bash samples/vision/sddf/model/download.sh --target x5 --variant s
-  - python3 samples/vision/sddf/runtime/python/main.py --target x5 --variant s
-documented_downloads:
-- platform: x5
-  filename: sddf-s-sf-glu-bpu.bin
-  format: bin
-  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-s-sf-glu-bpu.bin
-  sha256: 5317f8c6db68f4b405a0763d4942009991fbccd9601a754f6e7d117cf987dff9
-  source: docs/release/x5/models.yaml
-- platform: x5
-  filename: sddf-m-sf-glu-bpu.bin
-  format: bin
-  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-m-sf-glu-bpu.bin
-  sha256: fa664008e1620ab0ac8d7c5e5b0bc91402acfefae60891684e2eb88b83be914c
-  source: docs/release/x5/models.yaml
-- platform: x5
-  filename: sddf-l-sf-glu-bpu.bin
-  format: bin
-  url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf-l-sf-glu-bpu.bin
-  sha256: f031ae729b9aa69da76e492d181acd6761ed0a0666b223cb4654a54bb0a57477
-  source: docs/release/x5/models.yaml
-sourced_benchmarks:
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: latency
-  value: 46.248905
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: throughput
-  value: 21.612082
-  unit: fps
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: end-to-end-latency
-  value: 75.673224
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: cpp-throughput
-  value: 13.213985
-  unit: fps
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: ov-map-50-95
-  value: 46.211039
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-s-mixed
-  variant: SDDF-S
-  metric: ov-map-50
-  value: 68.852393
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: latency
-  value: 65.318542
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: throughput
-  value: 15.304781
-  unit: fps
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: end-to-end-latency
-  value: 94.573492
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: cpp-throughput
-  value: 10.573325
-  unit: fps
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: ov-map-50-95
-  value: 50.757344
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-m-mixed
-  variant: SDDF-M
-  metric: ov-map-50
-  value: 69.405296
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: latency
-  value: 94.536560
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: throughput
-  value: 10.575623
-  unit: fps
-  condition: INT8 + INT16 / hrt_model_exec perf / 1 submission
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: end-to-end-latency
-  value: 126.731675
-  unit: ms
-  statistic: mean
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: cpp-throughput
-  value: 7.814651
-  unit: fps
-  condition: INT8 + INT16 / C++ / 1 stream / 8 OpenCV threads
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: ov-map-50-95
-  value: 56.252957
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-- platform: x5
-  id: sddf-l-mixed
-  variant: SDDF-L
-  metric: ov-map-50
-  value: 75.924764
-  unit: percent
-  condition: INT8 + INT16 / OVCOD-D test / 4354 images
-  source: samples/vision/sddf/evaluator/results.yaml
-example_image:
-  path: samples/vision/sddf/test_data/inference.jpg
-  source: samples/vision/sddf/test_data/inference.jpg
+sample_path: samples/vision/sddf
+sample_revision: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+variants:
+- size: s
+  variant_key: s
+  display_name: SDDF-S
+  input:
+    width: 640
+    height: 640
+    source:
+      format: RGB
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+  model:
+    parameter_count: 15620645
+    gflops: 52.276607744
+    measurement_method: ONNX initializer elements, Conv MAC x 2, batch 1, 640x640
+  platforms:
+  - platform: x5
+    status: converted
+    converted_at: '2026-12-30T00:43:23+08:00'
+    metadata_revision: 1
+    provenance:
+      repository_commit: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+      onnx_sha256: 8b515dc6772266756a69482cb7a2c59c9111ecde21b97a2fd8a4ea859eb0c6b4
+      config_sha256: 020d16ad70520d4636664135f09797294c439df7b0a06a426aadf6555aff91a6
+      source_checkpoint_sha256: 4db57551bd7299f2dddcb0c67577a05d50d6a85288b081558dc215f8d622686a
+      checkpoint_revision: sha256:4db57551bd7299f2dddcb0c67577a05d50d6a85288b081558dc215f8d622686a
+      source_weight_url: https://huggingface.co/Zhan1fen/SDDF/resolve/main/sddf-s.pth
+      toolchain_image: registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_20_x5_gpu:v1.2.8
+      toolchain_image_id: sha256:bb706c129bafb4d36d2c338c957369cc5fdb51e0eb65ad5c927b3fda4023ad3f
+      build_id: sddf-s-x5-c067e1eb72f0
+      precision_policy: mixed INT8/INT16
+    conversion:
+      opset: 11
+      outputs:
+      - name: logits_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 87
+      - name: logits_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 87
+      - name: logits_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 87
+      - name: dist_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 64
+      - name: dist_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 64
+      - name: dist_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 64
+    artifact:
+      name: sddf_s_x5.bin
+      sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+      size_bytes: 15936473
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_s_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/SHA256SUMS
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: packed
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/oe_report_data.json
+    validation:
+      artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+        runtime_1:
+          artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+        runtime_2:
+          artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+        cpp_1:
+          artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+        cpp_2:
+          artifact_sha256: c067e1eb72f02e3b5e8164db132a7d590be27bcd75dd0f6b1aba62cb1384a291
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 1.24.5_(3.15.55 HBRT)
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 8
+      runs_per_condition: 1
+      frames_per_run: 200
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 46.224503
+        observed_min_latency_ms: 45.990002
+        observed_max_latency_ms: 48.466999
+        aggregate_fps: 21.625089
+      - threads: 2
+        average_latency_ms: 85.388069
+        observed_min_latency_ms: 48.730999
+        observed_max_latency_ms: 90.695999
+        aggregate_fps: 23.356906
+      end_to_end:
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 200
+        timed_frames: 200
+        aggregate_wall_ms: 15813.996097
+        throughput_fps: 12.6470247478
+        metrics_ms:
+          preprocess:
+            mean: 13.94227328
+            min: 13.859492
+            max: 17.538688
+            p50: 13.904618
+            p95: 14.008784
+          runtime:
+            mean: 47.97735986
+            min: 47.845789
+            max: 49.4367
+            p50: 47.957039
+            p95: 48.09308
+          postprocess:
+            mean: 17.145812385
+            min: 16.590358
+            max: 17.673438
+            p50: 17.139606
+            p95: 17.215147
+          end_to_end:
+            mean: 79.065445525
+            min: 78.425806
+            max: 84.121578
+            p50: 79.010471
+            p95: 79.263053
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 8584.775306
+        throughput_fps: 23.2970570424
+        metrics_ms:
+          preprocess:
+            mean: 14.427541585
+            min: 14.096117
+            max: 52.788855
+            p50: 14.200742
+            p95: 14.305408
+          runtime:
+            mean: 53.07551895
+            min: 49.497576
+            max: 58.787168
+            p50: 53.148771
+            p95: 53.437103
+          postprocess:
+            mean: 18.13546764
+            min: 17.05594
+            max: 18.746059
+            p50: 18.059602
+            p95: 18.674392
+          end_to_end:
+            mean: 85.638528175
+            min: 81.965086
+            max: 129.614792
+            p50: 85.43699
+            p95: 85.819738
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_s_x5/v1/evidence.json
+    download_command: "wget -O sddf_s_x5.bin \\\n  https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_s_x5.bin"
+    runtime_command: "python3 samples/vision/sddf/runtime/python/main.py \\\n  --target x5 --model sddf_s_x5.bin \\\n  --image\
+      \ samples/vision/sddf/test_data/owl.jpg --output sddf_s_result.jpg"
+- size: m
+  variant_key: m
+  display_name: SDDF-M
+  input:
+    width: 640
+    height: 640
+    source:
+      format: RGB
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+  model:
+    parameter_count: 30564709
+    gflops: 103.075461888
+    measurement_method: ONNX initializer elements, Conv MAC x 2, batch 1, 640x640
+  platforms:
+  - platform: x5
+    status: converted
+    converted_at: '2026-12-30T00:43:23+08:00'
+    metadata_revision: 1
+    provenance:
+      repository_commit: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+      onnx_sha256: 92421a06f6b9a58c878aa7a8220d59717d45495b37b6bad89910188746e1fb6f
+      config_sha256: 39407bb04d49d23f937e84a5b47bc3279cc2bd37eb1c50a64e85e47ba87d7028
+      source_checkpoint_sha256: 37e648a47393d13a1ccb33eecf091df3dd254cd0d7f24791c7a732fa67753c37
+      checkpoint_revision: sha256:37e648a47393d13a1ccb33eecf091df3dd254cd0d7f24791c7a732fa67753c37
+      source_weight_url: https://huggingface.co/Zhan1fen/SDDF/resolve/main/sddf-m.pth
+      toolchain_image: registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_20_x5_gpu:v1.2.8
+      toolchain_image_id: sha256:bb706c129bafb4d36d2c338c957369cc5fdb51e0eb65ad5c927b3fda4023ad3f
+      build_id: sddf-m-x5-d954cf6513c6
+      precision_policy: mixed INT8/INT16
+    conversion:
+      opset: 11
+      outputs:
+      - name: logits_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 87
+      - name: logits_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 87
+      - name: logits_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 87
+      - name: dist_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 64
+      - name: dist_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 64
+      - name: dist_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 64
+    artifact:
+      name: sddf_m_x5.bin
+      sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+      size_bytes: 30878681
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_m_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/SHA256SUMS
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: packed
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/oe_report_data.json
+    validation:
+      artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+        runtime_1:
+          artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+        runtime_2:
+          artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+        cpp_1:
+          artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+        cpp_2:
+          artifact_sha256: d954cf6513c6dabdd1984d919224591e4d7524ce79ee7e1a756524fdac74c8ea
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 1.24.5_(3.15.55 HBRT)
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 8
+      runs_per_condition: 1
+      frames_per_run: 200
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 65.461899
+        observed_min_latency_ms: 65.274002
+        observed_max_latency_ms: 67.654999
+        aggregate_fps: 15.272155
+      - threads: 2
+        average_latency_ms: 123.923828
+        observed_min_latency_ms: 67.991997
+        observed_max_latency_ms: 129.378998
+        aggregate_fps: 16.094999
+      end_to_end:
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 200
+        timed_frames: 200
+        aggregate_wall_ms: 19652.901765
+        throughput_fps: 10.1766142421
+        metrics_ms:
+          preprocess:
+            mean: 13.92773579
+            min: 13.853907
+            max: 17.47631
+            p50: 13.90174
+            p95: 13.982532
+          runtime:
+            mean: 67.199997325
+            min: 67.063919
+            max: 68.963036
+            p50: 67.182792
+            p95: 67.328001
+          postprocess:
+            mean: 17.132282135
+            min: 16.950312
+            max: 17.201228
+            p50: 17.137228
+            p95: 17.167478
+          end_to_end:
+            mean: 98.26001525
+            min: 98.069719
+            max: 103.540949
+            p50: 98.227302
+            p95: 98.37826
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 12453.315972
+        throughput_fps: 16.0599795628
+        metrics_ms:
+          preprocess:
+            mean: 14.45259818
+            min: 14.146364
+            max: 53.003137
+            p50: 14.231197
+            p95: 14.374197
+          runtime:
+            mean: 92.25724242
+            min: 69.202286
+            max: 97.551388
+            p50: 92.386283
+            p95: 92.617073
+          postprocess:
+            mean: 17.511127585
+            min: 17.046187
+            max: 17.697601
+            p50: 17.513852
+            p95: 17.606685
+          end_to_end:
+            mean: 124.220968185
+            min: 104.284864
+            max: 167.944252
+            p50: 124.133832
+            p95: 124.336998
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_m_x5/v1/evidence.json
+    download_command: "wget -O sddf_m_x5.bin \\\n  https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_m_x5.bin"
+    runtime_command: "python3 samples/vision/sddf/runtime/python/main.py \\\n  --target x5 --model sddf_m_x5.bin \\\n  --image\
+      \ samples/vision/sddf/test_data/owl.jpg --output sddf_m_result.jpg"
+- size: l
+  variant_key: l
+  display_name: SDDF-L
+  input:
+    width: 640
+    height: 640
+    source:
+      format: RGB
+      dtype: float32
+      layout: NCHW
+      shape:
+      - 1
+      - 3
+      - 640
+      - 640
+      scale: 0.00392156862745098
+  model:
+    parameter_count: 48495653
+    gflops: 189.75186816
+    measurement_method: ONNX initializer elements, Conv MAC x 2, batch 1, 640x640
+  platforms:
+  - platform: x5
+    status: converted
+    converted_at: '2026-12-30T00:43:23+08:00'
+    metadata_revision: 1
+    provenance:
+      repository_commit: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+      onnx_sha256: 3bdd6f52c95440d1ec315fe5b5ff8b441e89b78e27121be02f4c5817426541c4
+      config_sha256: d9db082bc4a902e3523ded2123e86365203000f84ee84209e24ddae0e36338f1
+      source_checkpoint_sha256: 3e2b44015f871e4a886809665df399d1bb1f88fa469776c9f5a876e69313d0fd
+      checkpoint_revision: sha256:3e2b44015f871e4a886809665df399d1bb1f88fa469776c9f5a876e69313d0fd
+      source_weight_url: https://huggingface.co/Zhan1fen/SDDF/resolve/main/sddf-l.pth
+      toolchain_image: registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_20_x5_gpu:v1.2.8
+      toolchain_image_id: sha256:bb706c129bafb4d36d2c338c957369cc5fdb51e0eb65ad5c927b3fda4023ad3f
+      build_id: sddf-l-x5-eac09ca10415
+      precision_policy: mixed INT8/INT16
+    conversion:
+      opset: 11
+      outputs:
+      - name: logits_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 87
+      - name: logits_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 87
+      - name: logits_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 87
+      - name: dist_8
+        dtype: float32
+        shape:
+        - 1
+        - 80
+        - 80
+        - 64
+      - name: dist_16
+        dtype: float32
+        shape:
+        - 1
+        - 40
+        - 40
+        - 64
+      - name: dist_32
+        dtype: float32
+        shape:
+        - 1
+        - 20
+        - 20
+        - 64
+    artifact:
+      name: sddf_l_x5.bin
+      sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+      size_bytes: 49032153
+      url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_l_x5.bin
+      release_manifest_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/release.json
+      checksums_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/SHA256SUMS
+      format: bin
+      march: bayes-e
+      runtime_input: nv12
+      runtime_dtype: uint8
+      runtime_layout: packed
+    reports:
+      oe_conversion_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/oe_report.html
+      oe_data_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/oe_report_data.json
+    validation:
+      artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+      conversion: passed
+      host_smoke: passed
+      accuracy: not-run
+      board_smoke: passed
+      runtime_1: passed
+      runtime_2: passed
+      cpp_1: passed
+      cpp_2: passed
+      evidence:
+        board_smoke:
+          artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+        runtime_1:
+          artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+        runtime_2:
+          artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+        cpp_1:
+          artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+        cpp_2:
+          artifact_sha256: eac09ca104150809b4c4fde005c6343fc2820e699aff19a65423c7e5d920728b
+          url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+    performance:
+      tool: hrt_model_exec perf
+      implementation: DNN 1.24.5_(3.15.55 HBRT)
+      timing_scope: model_runtime
+      thread_semantics: runtime_submission_concurrency
+      core_id: 0
+      warmup_frames_per_condition: 8
+      runs_per_condition: 1
+      frames_per_run: 200
+      stages:
+        preprocess: not_measured
+        runtime: measured
+        postprocess: not_measured
+        end_to_end: not_measured
+      measurements:
+      - threads: 1
+        average_latency_ms: 94.582382
+        observed_min_latency_ms: 94.443001
+        observed_max_latency_ms: 96.864998
+        aggregate_fps: 10.570764
+      - threads: 2
+        average_latency_ms: 181.947113
+        observed_min_latency_ms: 97.370003
+        observed_max_latency_ms: 188.080994
+        aggregate_fps: 10.962866
+      end_to_end:
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 1
+        runtime_submission_threads: 1
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 200
+        timed_frames: 200
+        aggregate_wall_ms: 26387.718385
+        throughput_fps: 7.57928355464
+        metrics_ms:
+          preprocess:
+            mean: 15.805627155
+            min: 15.725068
+            max: 17.459228
+            p50: 15.7884
+            p95: 15.87465
+          runtime:
+            mean: 97.707717865
+            min: 97.605017
+            max: 97.954016
+            p50: 97.6956
+            p95: 97.824349
+          postprocess:
+            mean: 17.061041055
+            min: 16.80398
+            max: 17.265103
+            p50: 17.058146
+            p95: 17.19377
+          end_to_end:
+            mean: 130.574386075
+            min: 130.277939
+            max: 132.240348
+            p50: 130.560312
+            p95: 130.792728
+      - tool: sddf C++
+        implementation: OpenCV + DNN
+        timing_scope: in_memory_bgr_to_detections
+        pipeline_streams: 2
+        runtime_submission_threads: 2
+        cpu_thread_policy: all_online
+        online_cpu_threads: 8
+        opencv_threads: 8
+        cpu_governor: performance
+        cpu_frequency_mhz: 1500.0
+        bpu_frequency_mhz: 996.0
+        warmup_frames_per_round: 8
+        rounds: 1
+        frames_per_round: 100
+        timed_frames: 200
+        aggregate_wall_ms: 18300.493821
+        throughput_fps: 10.9286668412
+        metrics_ms:
+          preprocess:
+            mean: 15.733833295
+            min: 14.907487
+            max: 52.559807
+            p50: 15.889775
+            p95: 16.107816
+          runtime:
+            mean: 148.10234575
+            min: 98.130806
+            max: 156.316052
+            p50: 147.941457
+            p95: 149.24941
+          postprocess:
+            mean: 17.41730439
+            min: 16.902188
+            max: 17.959767
+            p50: 17.464145
+            p95: 17.680352
+          end_to_end:
+            mean: 181.253483435
+            min: 133.260636
+            max: 226.185753
+            p50: 181.257294
+            p95: 181.587458
+      review:
+        equivalence_status: passed
+        equivalence_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+        report_url: https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/sddf/sddf_l_x5/v1/evidence.json
+    download_command: "wget -O sddf_l_x5.bin \\\n  https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/sddf/sddf_l_x5.bin"
+    runtime_command: "python3 samples/vision/sddf/runtime/python/main.py \\\n  --target x5 --model sddf_l_x5.bin \\\n  --image\
+      \ samples/vision/sddf/test_data/owl.jpg --output sddf_l_result.jpg"

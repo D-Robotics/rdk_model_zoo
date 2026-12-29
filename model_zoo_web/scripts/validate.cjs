@@ -193,22 +193,32 @@ if (preview) {
     }
     if (['demo', 'official'].includes(model.releaseStatus)) {
       const official = model.releaseStatus === 'official';
+      const x5Official = official && model.releasePlatform === 'X5';
       assert.ok(['text-generation', 'vision-language-model', 'speech-recognition'].includes(model.taskId));
-      assert.equal(model.releasePlatform, 'S600');
+      assert.equal(model.releasePlatform, x5Official ? 'X5' : 'S600');
       assert.equal(model.deployment.compileStatus, official ? 'official-precompiled' : 'passed');
-      assert.equal(model.deployment.boardStatus, 'not-run');
-      assert.equal(model.boardMeasurements.status, 'not-run');
-      for (const field of ['ppl', 'ttft_ms', 'decode_tokens_per_second', 'peak_memory_bytes', 'generation_checks', 'environment']) {
-        assert.equal(model.boardMeasurements[field], null, `${model.id}: untested ${field} must stay null`);
+      if (x5Official) {
+        assert.equal(model.deployment.boardStatus, 'measured');
+        assert.equal(model.boardMeasurements.status, 'measured');
+        assert(model.boardMeasurements.ttft_ms > 0);
+        assert(model.boardMeasurements.decode_tokens_per_second > 0);
+      } else {
+        assert.equal(model.deployment.boardStatus, 'not-run');
+        assert.equal(model.boardMeasurements.status, 'not-run');
+        for (const field of ['ppl', 'ttft_ms', 'decode_tokens_per_second', 'peak_memory_bytes', 'generation_checks', 'environment']) {
+          assert.equal(model.boardMeasurements[field], null, `${model.id}: untested ${field} must stay null`);
+        }
       }
       const availability = model.deployment.artifactManifest.availability;
       assert.equal(model.assets.length, availability.package_url ? 1 : 0,
         `${model.id}: downloads must match the published deployment package`);
       for (const asset of model.assets) {
-        assert.equal(availability.kind, official ? 'official-oss' : 'archive');
+        assert.equal(availability.kind, x5Official ? 'web-oss' : official ? 'official-oss' : 'archive');
         assert.equal(availability.verification.status, 'verified');
         assert.equal(availability.verification.method, 'anonymous-https-full-sha256');
-        assert.match(asset.url, official
+        assert.match(asset.url, x5Official
+          ? /^https:\/\/model-zoo-web\.oss-cn-beijing\.aliyuncs\.com\/rdk_x5\/qwen3_5-0_8b\/[A-Za-z0-9][A-Za-z0-9._-]+\.zip$/
+          : official
           ? /^https:\/\/d-robotics-aitoolchain\.oss-cn-beijing\.aliyuncs\.com\/llm\/2\.0\.0\/s600_models\/[A-Za-z0-9][A-Za-z0-9._-]+\.zip$/
           : /^https:\/\/model-zoo-web\.oss-cn-beijing\.aliyuncs\.com\/rdk_s600\/gemma\//);
         assert.equal(asset.url, availability.package_url);
@@ -218,7 +228,7 @@ if (preview) {
       }
       assert.equal(model.benchmark, null, `${model.id}: host results cannot become board benchmarks`);
       if (official) {
-        assert.equal(model.deployment.artifactManifest.source.kind, 'sdk-official');
+        assert.equal(model.deployment.artifactManifest.source.kind, x5Official ? 'x5-multimodal' : 'sdk-official');
         assert.equal(model.deployment.artifactManifest.source.revision, null);
         assert.equal(model.officialBenchmark.source.runtime_concurrency, 1);
         assert.equal(model.officialBenchmark.source.memory_scope, 'linux-plus-ion');
@@ -232,6 +242,7 @@ if (preview) {
           assert(metrics.decode_tokens_per_second_range[0] > 0 && metrics.decode_tokens_per_second_range[1] >= metrics.decode_tokens_per_second_range[0]);
         } else assert(metrics.decode_tokens_per_second > 0);
         if (model.taskId === 'speech-recognition') assert(metrics.rtf > 0);
+        if (x5Official) assert(metrics.vision_ms > 0);
         assert.equal(model.officialBenchmark.metrics.ppl, null);
         assert.equal(model.assets[0].format, 'zip');
       }

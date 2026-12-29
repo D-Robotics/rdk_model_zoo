@@ -1,74 +1,38 @@
 schema_version: 1
-registration: pending
 id: qwen/qwen3-5-0-8b/vlm
-name: Qwen3.5-0.8B (RDK X5)
+name: Qwen3.5-0.8B
 domain: llm
 source: qwen
+provider: Qwen
 family: qwen3-5-0-8b
 task: vlm
-provider: Qwen
 description:
-  zh: 面向 RDK X5 的 Qwen3.5-0.8B 视觉语言模型示例：视觉编码器编译至 X5 BPU 加速（支持 448×448、576×352、352×576 三种分辨率），语言模型通过 llama.cpp 在 CPU 运行，提供命令行问答、终端对话、网页聊天与 Ollama 兼容 API。
-  en: Qwen3.5-0.8B vision-language runtime for RDK X5 combining BPU-accelerated vision encoders (448×448, 576×352, 352×576) with CPU llama.cpp text generation, supporting single-image queries, terminal chat, web UI, and an Ollama-compatible API.
-sample_path: samples/llm/qwen3_5-0_8b
-sample_revision: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+  zh: 面向 RDK X5 的 Qwen3.5-0.8B 视觉语言模型：视觉编码器编译至 X5 BPU 加速（支持 448×448、576×352、352×576 三种分辨率，单图编码 0.91 s），语言模型由 llama.cpp 在 8 核 A55 CPU 上运行（14.9 token/s）。
+  en: Qwen3.5-0.8B vision-language runtime for RDK X5 combining BPU-accelerated vision encoders (448×448, 576×352, 352×576; 0.91 s per image) with CPU llama.cpp text generation (14.9 tokens/s).
 license:
   name: Apache-2.0
-  url: https://www.apache.org/licenses/LICENSE-2.0
-  scope: model
-  source: samples/llm/qwen3_5-0_8b/README.md
-upstream:
-- kind: model-card
-  name: Qwen/Qwen3.5-0.8B
-  url: https://huggingface.co/Qwen/Qwen3.5-0.8B
-  source: samples/llm/qwen3_5-0_8b/README.md
-- kind: model-card
-  name: ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF
-  url: https://huggingface.co/ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF
-  source: samples/llm/qwen3_5-0_8b/README.md
-- kind: repository
-  name: shockley6668/qwen3.5-rdk-x5
-  url: https://github.com/shockley6668/qwen3.5-rdk-x5
-  source: samples/llm/qwen3_5-0_8b/README.md
-supported_platforms:
-- platform: x5
-  evidence: samples/llm/qwen3_5-0_8b/README.md
-manifest_tasks:
-- vision-language-model
-inputs:
-- platform: x5
-  source: samples/llm/qwen3_5-0_8b/README.md
-  source_id: 448×448
-  shape: 448×448
-- platform: x5
-  source: samples/llm/qwen3_5-0_8b/README.md
-  source_id: 576×352
-  shape: 576×352
-- platform: x5
-  source: samples/llm/qwen3_5-0_8b/README.md
-  source_id: 352×576
-  shape: 352×576
-usage:
-- source: samples/llm/qwen3_5-0_8b/README.md
-  lines:
-  - ./model/download_model.sh
-  - PREBUILT=1 ./runtime/cpp/build.sh
-  - ./runtime/cpp/run.sh see test_data/eagle.jpg "What is in this picture?"
-sourced_benchmarks:
-- platform: x5
-  id: Text generation, llama-bench tg32
-  metric: Text generation
-  value: 14.9
-  unit: tokens/s
-  condition: llama-bench tg32
-  source: samples/llm/qwen3_5-0_8b/README.md
-- platform: x5
-  id: Encode one 448×448 picture
-  metric: Encode one 448×448 picture
-  value: 0.91
-  unit: s
-  condition: BPU
-  source: samples/llm/qwen3_5-0_8b/README.md
-example_image:
-  path: samples/llm/qwen3_5-0_8b/test_data/eagle.jpg
-  source: samples/llm/qwen3_5-0_8b/test_data/eagle.jpg
+  url: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
+sample_path: samples/llm/qwen3_5-0_8b
+sample_revision: 3e77e442bebb3ea9a89a7bcff48c65d71b6f0be3
+official_cover:
+  file: model_zoo_web/release/assets/official-oellm/qwen3-5-0-8b.png
+  provenance: model_zoo_web/release/assets/official-oellm/qwen3-5-0-8b.json
+variants:
+- size: qwen3-5-0-8b-s8
+  input:
+    kind: image-text
+    context_length: 4096
+    prefill_chunk_size: 512
+    image_resolution:
+    - 448
+    - 448
+  platforms:
+  - platform: x5
+    status: official
+    model_manifest: samples/llm/qwen3_5-0_8b/model/manifests/qwen3-5-0-8b-x5.json
+    board_result: samples/llm/qwen3_5-0_8b/evaluator/board_results/qwen3-5-0-8b-x5.json
+    official_benchmark: samples/llm/qwen3_5-0_8b/evaluator/official_benchmarks.json
+    artifact: null
+    accuracy: null
+    performance: null
+    reports: null

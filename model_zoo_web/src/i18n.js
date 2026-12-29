@@ -249,6 +249,7 @@
     '官方性能基准': 'Official performance benchmark',
     '使用说明': 'Usage guide',
     '准备模型文件': 'Prepare model files',
+    '下载模型并准备运行环境': 'Download model and prepare runtime',
     '下载解压后准备模型': 'Prepare the downloaded and extracted model',
     '运行文本生成': 'Run text generation',
     '运行图文理解': 'Run image and text inference',

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "model": "qwen3-5-0-8b-s8-x5",
+  "target": "x5",
+  "status": "measured",
+  "measured_on": "2026-12-14",
+  "ttft_ms": 4400,
+  "decode_tokens_per_second": 14.9,
+  "vision_encode_ms": 910,
+  "peak_memory_bytes": 1288490188,
+  "ppl": {
+    "wikitext2": 19.81,
+    "chinese_rdk_docs": 6.99
+  },
+  "vision_cosine": {
+    "448x448": 0.94,
+    "576x352": 0.953,
+    "352x576": 0.951
+  },
+  "generation_checks": "passed",
+  "environment": "RDK X5M 8 GB, RDK OS 3.5.0, CPU 1.5 GHz (8 threads), BPU ION 1.6 GB preset, llama.cpp b13171"
+}

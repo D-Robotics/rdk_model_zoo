@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "id": "qwen3-5-0-8b-s8-x5",
+  "profile": "qwen3-5-0-8b-s8",
+  "family": "qwen3-5-0-8b",
+  "source_id": "qwen",
+  "display_name": "Qwen3.5 0.8B S8 + BPU ViT",
+  "family_name": "Qwen3.5-0.8B",
+  "model_size": "0.8B",
+  "scope": "vlm",
+  "target": "x5",
+  "source": {
+    "kind": "x5-multimodal",
+    "publisher": "D-Robotics",
+    "sdk_version": "RDK OS 3.5.0",
+    "model_id": "Qwen/Qwen3.5-0.8B",
+    "revision": null,
+    "upstream_mirror": "ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF",
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE"
+    }
+  },
+  "conversion": {
+    "sdk": "llama.cpp b13171 + OE v1.2.8",
+    "status": "official-precompiled",
+    "march": "bayes-e",
+    "cores": 1,
+    "compiler": "hb_mapper 1.24.3 (O2) + llama.cpp b13171",
+    "prefill_chunk_size": 512,
+    "context_length": 4096,
+    "precision_policy": "s8 + bpu-vit",
+    "acceleration": "standard"
+  },
+  "input": {
+    "kind": "image-text",
+    "context_length": 4096,
+    "prefill_chunk_size": 512,
+    "image_resolution": [
+      448,
+      448
+    ],
+    "vision_resolutions": [
+      [448, 448],
+      [576, 352],
+      [352, 576]
+    ]
+  },
+  "runtime": {
+    "type": "llama.cpp + X5 BPU",
+    "version": "b13171",
+    "entrypoint": "runtime/cpp/run.sh",
+    "vision_companion_required": false
+  },
+  "availability": {
+    "kind": "web-oss",
+    "name": "qwen3.5-0.8b-rdk-x5.zip",
+    "archive_root": "qwen3.5-0.8b-rdk-x5",
+    "package_url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen3.5-0.8b-rdk-x5.zip",
+    "checksums_url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/SHA256SUMS",
+    "sha256": "e18e0f6a4e77e7fb0c38c7965781ddf00547385612f5228bf93bd1a1b972c601",
+    "size_bytes": 1112840184,
+    "verification": {
+      "status": "verified",
+      "method": "anonymous-https-full-sha256",
+      "checked_at": "2026-12-29T16:21:30+00:00",
+      "zip_crc": "passed"
+    }
+  },
+  "files": [
+    {
+      "name": "qwen3.5-0.8b-x5-s8.gguf",
+      "role": "language-gguf",
+      "bytes": 466293504,
+      "sha256": "3fbfbeeffccd616be9038d2eb4a66817246caecf45536977537b8b17b6d2f1bd",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen3.5-0.8b-x5-s8.gguf",
+      "crc_verified": true
+    },
+    {
+      "name": "mmproj-F16.gguf",
+      "role": "vision-cpu-fallback",
+      "bytes": 204987232,
+      "sha256": "56e4c6cfe73b0c82e3e82bc518d7591997e61d81f723fc41a586f4fa69ea2453",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/mmproj-F16.gguf",
+      "crc_verified": true
+    },
+    {
+      "name": "qwen35_vit_x5_448x448.bin",
+      "role": "vision-bpu",
+      "bytes": 145809734,
+      "sha256": "c345535cc71e8bb93caca0a3177a726e51407cb8a7ad112daa59bece6ccbe850",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen35_vit_x5_448x448.bin",
+      "crc_verified": true
+    },
+    {
+      "name": "qwen35_vit_x5_576x352.bin",
+      "role": "vision-bpu",
+      "bytes": 147120437,
+      "sha256": "7a9decb68deb37d0220b8046b542e017694c47030a4b06b52f534721a6ae6fc6",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen35_vit_x5_576x352.bin",
+      "crc_verified": true
+    },
+    {
+      "name": "qwen35_vit_x5_352x576.bin",
+      "role": "vision-bpu",
+      "bytes": 148627765,
+      "sha256": "c9e72dc756c3ebc9f380209444074e4b53cf0e4621273642de206c28f8a3aa68",
+      "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen35_vit_x5_352x576.bin",
+      "crc_verified": true
+    }
+  ],
+  "prebuilt_runtime": {
+    "name": "qwen35-x5-runtime.tar.gz",
+    "bytes": 29726958,
+    "sha256": "cce068bec271234d6f73a5ac1900cc2d2afcacc360afbeed62260492a09738b2",
+    "url": "https://model-zoo-web.oss-cn-beijing.aliyuncs.com/rdk_x5/qwen3_5-0_8b/qwen35-x5-runtime.tar.gz"
+  },
+  "board_tests": "measured"
+}
