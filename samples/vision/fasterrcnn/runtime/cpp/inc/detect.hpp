@@ -24,10 +24,7 @@
 #include <string>
 #include <vector>
 
-// The shared CPU ByteTrack core from the ByteTrack sample, reused without
-// modification (tracking.hpp is SDK-free when no BYTETRACK_TARGET_* macro is
-// defined, which this sample never defines: the person filter below lives at
-// the detector boundary, exactly like the Python tracking.py).
+// Local CPU association types are part of the public person-tracking API.
 #include "tracking.hpp"
 
 namespace fasterrcnn {
@@ -269,6 +266,13 @@ class FasterRCNN {
     std::vector<float> feat0;
   };
 
+  /// Owned float32 rows for N valid proposals (0 <= N <= 150).
+  struct RawOutputs {
+    std::vector<float> proposals;       ///< N x 4 canvas xyxy pixels.
+    std::vector<float> class_logits;    ///< N x 91 scores including background.
+    std::vector<float> box_regression;  ///< N x 364 box deltas.
+  };
+
   explicit FasterRCNN(const Config& config);
   ~FasterRCNN();
   FasterRCNN(const FasterRCNN&) = delete;
@@ -278,21 +282,23 @@ class FasterRCNN {
   /// half-to-even rounding) and encode the target's NV12 input. Pure
   /// conversion: no SDK call, no instance mutation.
   Prepared preprocess(const Input& input) const;
-  /// Run PartA and return its validated float32 outputs.
-  PartaOutputs infer(const Prepared& prepared) const;
+  /// Run both graphs with CPU RPN and RoIAlign between them. An empty RPN
+  /// result skips PartB. SDK failures throw std::runtime_error.
+  RawOutputs infer(const Prepared& prepared) const;
   /// CPU RPN selection on PartA outputs.
   MiddleResult middle(const PartaOutputs& outputs) const;
   /// RoIAlign the first ``n_valid`` proposals on ``feat0``; the remaining
   /// static-batch rows stay exactly zero.
   std::vector<float> pool(const std::vector<float>& proposals,
                           const std::vector<float>& feat0, int n_valid) const;
-  /// Middle + pool + PartB + tail + original-image mapping.
-  DetectionResult postprocess(const PartaOutputs& outputs,
-                              const LetterboxContext& context) const;
+  /// CPU decoding, class NMS and mapping to source pixels. Mismatched
+  /// row counts or invalid head values throw std::invalid_argument.
+  static DetectionResult postprocess(const RawOutputs& outputs,
+                                     const LetterboxContext& context);
   /// The visible chain: preprocess -> infer -> postprocess.
   DetectionResult predict(const Input& input);
 
-  /// Proposals surviving the RPN of the last postprocess/predict (0 before
+  /// Proposals surviving the RPN of the last infer/predict (0 before
   /// the first call); the Python runtime reports the same count.
   int last_proposals() const;
 
@@ -303,8 +309,7 @@ class FasterRCNN {
 
 // -------------------------------------------------------- person tracking ----
 // Person tracking around the detector, mirroring the Python tracking.py: the
-// shared ByteTrack core is reused without modification and the only adaptation
-// lives at this detector boundary — original COCO ids mean person is label 1,
+// detector preserves original COCO ids, so person is label 1,
 // filtered explicitly (with positive area) before the tracker. One ordered
 // frame stream per instance; reset() discards history but keeps the tracker's
 // id counter monotonic (no id reuse within one stream owner). Not thread safe.
@@ -323,11 +328,11 @@ class PersonTracker {
 
   /// Detector stages without touching tracker state.
   FasterRCNN::Prepared preprocess(const FasterRCNN::Input& input) const;
-  FasterRCNN::PartaOutputs infer(const FasterRCNN::Prepared& prepared) const;
+  FasterRCNN::RawOutputs infer(const FasterRCNN::Prepared& prepared) const;
 
   /// Decode detections, drop non-person labels and zero-area boxes, then
   /// advance the tracker exactly once (including on empty frames).
-  std::vector<bytetrack::Track> postprocess(const FasterRCNN::PartaOutputs& outputs,
+  std::vector<bytetrack::Track> postprocess(const FasterRCNN::RawOutputs& outputs,
                                             const LetterboxContext& context);
 
   /// preprocess -> infer -> postprocess.

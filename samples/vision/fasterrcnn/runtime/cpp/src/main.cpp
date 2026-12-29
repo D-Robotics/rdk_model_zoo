@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
 #else
     throw std::runtime_error(
         "image and video inference require a board target build "
-        "(FRCNN_TARGET x5, s100, s100p or s600); this host build supports "
+        "(RDK_TARGET x5, s100, s100p or s600); this host build supports "
         "--list-models and --dry-run only");
 #endif
   } catch (const std::exception& exc) {

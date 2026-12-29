@@ -2,9 +2,6 @@ English | [简体中文](README_cn.md)
 
 # Faster R-CNN
 
-<!-- tracking-deployment-20261105 -->
-The complete S100 tracking bundle and its validation scope are documented in [tracking deployment](conversion/tracking-20261105.md).
-
 <a id="overview"></a>
 ## Overview
 
@@ -15,11 +12,13 @@ The complete S100 tracking bundle and its validation scope are documented in [tr
 
 ```text
 fasterrcnn/
-├── conversion/       # Weight export, calibration and board compilation
-├── model/            # Published-pair download and install, target metadata, COCO labels
-├── runtime/python/   # main.py, cli.py, detect.py, tracking.py, run.sh
-├── runtime/cpp/      # Three source files, two headers, CMakeLists.txt, run.sh
-└── test_data/        # bus.jpg image input
+├── conversion/       # Export, calibration and compilation recipes
+├── model/            # Pair downloads, board metadata and COCO labels
+├── runtime/python/   # Python detection and person tracking
+├── runtime/cpp/      # C++ detection and person tracking
+├── evaluator/        # Video benchmark and four-board results
+├── test_data/        # Sample image bus.jpg
+└── tests/            # Host numerical regressions and C++ tests
 ```
 
 <a id="support-matrix"></a>
@@ -102,29 +101,20 @@ For S100/S100P/S600, follow the OE container, compilation and installation comma
 
 `bus.jpg` produces 22 detections on X5/S100/S100P and 17 on S600 with the listed model pairs. Results contain original-image `xyxy` boxes, scores and COCO category IDs. Person has ID 1. For video, pass `--video` and `--records`; the runtime writes an annotated MP4 and frame-by-frame track records.
 
-MobileNetV3-Large-320-FPN, 320×320 canvas, up to 150 proposals, 30 ordered 1280×720 frames with about 7–9 active tracks, `--threads 1 --no-encode`. Values are mean wall time. `predict` covers image preprocessing, both BPU graphs, CPU RPN/RoIAlign, detection decoding and person tracking. Tracker time is the CPU association subset of `predict` time. Video decoding and encoding are excluded from these two columns. SDK versions are in the support table.
-
-| Board | Python predict (ms/frame) | C++ predict (ms/frame) | Python tracker (ms/frame) | C++ tracker (ms/frame) |
-| --- | ---: | ---: | ---: | ---: |
-| X5 8 GB | 2168.65 | 218.74 | 6.57 | 0.157 |
-| S100 | 483.81 | 44.71 | 2.10 | 0.041 |
-| S100P | 387.14 | 33.79 | 1.67 | 0.034 |
-| S600 64 GB | 259.27 | 32.56 | 1.51 | 0.033 |
-
-`--threads 2` and `--threads 4` set OpenCV’s CPU thread count for image conversion and resize. The same clip had similar total prediction times at all three settings.
+See the [four-board latency table](evaluator/README.md#reference-results) for Python and C++ prediction and person association times.
 
 <a id="entry-points"></a>
 ## Guides
 
-[Model preparation](model/README.md) · [Python runtime](runtime/python/README.md) · [C++ runtime](runtime/cpp/README.md) · [Conversion](conversion/README.md).
+- [Model preparation](model/README.md) covers published pairs and converted S profiles.
+- The [Python](runtime/python/README.md) and [C++](runtime/cpp/README.md) guides cover detection and tracking interfaces.
+- [Conversion](conversion/README.md) explains weight export and compilation.
+- [Tracking deployment](conversion/tracking-20261105.md) provides the complete S100 bundle.
+- [Video benchmarking](evaluator/README.md#command) covers clip preparation and timing options.
 
 <a id="license"></a>
 ## Licenses
 
-Sample code follows the repository [LICENSE](../../../LICENSE). TorchVision source uses [BSD-3-Clause](https://github.com/pytorch/vision/blob/v0.21.0/LICENSE); weights come from the official COCO_V1 release. ByteTrack and LAP source attribution is in the [ByteTrack sample license notes](../bytetrack/README.md#license) and [C++ third-party licenses](../bytetrack/runtime/cpp/THIRD_PARTY_LICENSES.md). Dataset terms are listed by [COCO](https://cocodataset.org/#termsofuse).
+Sample code follows the repository [LICENSE](../../../LICENSE). TorchVision source uses [BSD-3-Clause](https://github.com/pytorch/vision/blob/v0.21.0/LICENSE). Weights come from the official COCO_V1 release. Dataset terms are listed by [COCO](https://cocodataset.org/#termsofuse).
 
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Independent converted profiles and explicit commands are listed in [model preparation](model/README.md). Board accuracy and performance are not measured yet.
+The Python tracker adapts [ByteTrack](https://github.com/ifzhang/ByteTrack) under the [MIT license](runtime/python/ByteTrack-LICENSE). See [C++ third-party licenses](runtime/cpp/THIRD_PARTY_LICENSES.md) for LAP attribution.

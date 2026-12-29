@@ -19,11 +19,9 @@ ROOT = Path(__file__).resolve().parents[5]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from samples.vision.fasterrcnn.runtime.python.cli import (  # noqa: F401 - build_parser re-exported for the contract checker
-    build_parser,
-)
 from samples.vision.fasterrcnn.runtime.python.cli import (
     BindingError,
+    build_parser,
     dry_run,
     list_models,
     require_pair_files,
@@ -37,18 +35,31 @@ from samples.vision.fasterrcnn.runtime.python.cli import (
 def main(argv=None) -> int:
     """Run list, dry-run, image inference or person video tracking.
 
+    Args:
+        argv: Optional CLI arguments, excluding the program name.
+
     Returns:
         int: 0 on success; 2 for a reported selection, option, IO or
         runtime error.
     """
     args = build_parser().parse_args(argv)
     try:
+        # Listing must work on hosts where no board can be detected.
         if args.list_models:
-            return list_models(args.target,args.variant)
+            return list_models(args.target, args.variant)
+        if (args.dry_run and args.target == "auto" and
+                args.parta_path is None and args.partb_path is None):
+            from utils.py_utils.platforms import detect_target
+
+            # On an unidentified host, preview the available pairs without
+            # selecting a board on the user's behalf.
+            if detect_target() is None:
+                return list_models(args.target, args.variant)
         selection = resolve_selection(args.target, parta_path=args.parta_path,
-                                      partb_path=args.partb_path,variant=args.variant)
+                                      partb_path=args.partb_path, variant=args.variant)
         if args.dry_run:
             return dry_run(selection, args)
+        # Verify the complete pair before allocating either SDK session.
         require_pair_files(selection)
         hashes = verify_pair_hashes(selection)
 
@@ -78,6 +89,7 @@ def main(argv=None) -> int:
             raise FileNotFoundError(f"input image not found or unreadable: {args.input}")
         import time
 
+        # Exclude image IO and rendering from the reported prediction time.
         cpu_started = time.process_time()
         wall_started = time.perf_counter()
         result = task.predict(image)

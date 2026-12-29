@@ -1352,7 +1352,7 @@ struct FasterRCNN::Impl {
 struct FasterRCNN::Impl {
   explicit Impl(const Config&) {
     throw std::runtime_error("Faster R-CNN inference requires a board target build "
-                             "(FRCNN_TARGET x5, s100, s100p or s600)");
+                             "(RDK_TARGET x5, s100, s100p or s600)");
   }
   Prepared preprocess(const Input&) const {
     throw std::runtime_error("Faster R-CNN preprocess requires a board target build");
@@ -1381,8 +1381,20 @@ FasterRCNN::Prepared FasterRCNN::preprocess(const Input& input) const {
   return impl_->preprocess(input);
 }
 
-FasterRCNN::PartaOutputs FasterRCNN::infer(const Prepared& prepared) const {
-  return impl_->run_parta(prepared);
+FasterRCNN::RawOutputs FasterRCNN::infer(const Prepared& prepared) const {
+  const auto features = impl_->run_parta(prepared);
+  auto selected = middle(features);
+  impl_->last_proposals = selected.n_valid;
+  if (selected.n_valid == 0) return {};
+
+  const auto pooled = pool(selected.proposals, features.feat0, selected.n_valid);
+  auto [logits, deltas] = impl_->run_partb(pooled);
+  // Drop the fixed-batch padding before handing owned rows to the caller.
+  const auto rows = static_cast<std::size_t>(selected.n_valid);
+  selected.proposals.resize(rows * 4);
+  logits.resize(rows * kNumClasses);
+  deltas.resize(rows * kNumClasses * 4);
+  return {std::move(selected.proposals), std::move(logits), std::move(deltas)};
 }
 
 MiddleResult FasterRCNN::middle(const PartaOutputs& outputs) const {
@@ -1407,16 +1419,15 @@ std::vector<float> FasterRCNN::pool(const std::vector<float>& proposals,
   return pooled;
 }
 
-DetectionResult FasterRCNN::postprocess(const PartaOutputs& outputs,
-                                        const LetterboxContext& context) const {
-  const MiddleResult selected = middle(outputs);
-  impl_->last_proposals = selected.n_valid;
-  if (selected.n_valid == 0) return DetectionResult{};
-  const std::vector<float> pooled = pool(selected.proposals, outputs.feat0, selected.n_valid);
-  std::vector<float> cls, reg;
-  std::tie(cls, reg) = impl_->run_partb(pooled);
-  DetectionResult result = tail(cls.data(), reg.data(), selected.proposals.data(),
-                                selected.n_valid);
+DetectionResult FasterRCNN::postprocess(const RawOutputs& outputs,
+                                        const LetterboxContext& context) {
+  const auto rows = outputs.proposals.size() / 4;
+  if (rows > kNumProposals || outputs.proposals.size() != rows * 4 ||
+      outputs.class_logits.size() != rows * kNumClasses ||
+      outputs.box_regression.size() != rows * kNumClasses * 4)
+    throw std::invalid_argument("mismatched proposal and PartB row counts");
+  DetectionResult result = tail(outputs.class_logits.data(), outputs.box_regression.data(),
+                                outputs.proposals.data(), static_cast<int>(rows));
   for (std::size_t i = 0; i < result.size(); ++i)
     context.to_original(result.boxes.data() + i * 4);
   return result;
@@ -1424,7 +1435,7 @@ DetectionResult FasterRCNN::postprocess(const PartaOutputs& outputs,
 
 DetectionResult FasterRCNN::predict(const Input& input) {
   const Prepared prepared = preprocess(input);
-  const PartaOutputs outputs = infer(prepared);
+  const RawOutputs outputs = infer(prepared);
   return postprocess(outputs, prepared.context);
 }
 
@@ -1441,12 +1452,12 @@ FasterRCNN::Prepared PersonTracker::preprocess(const FasterRCNN::Input& input) c
   return detector_->preprocess(input);
 }
 
-FasterRCNN::PartaOutputs PersonTracker::infer(const FasterRCNN::Prepared& prepared) const {
+FasterRCNN::RawOutputs PersonTracker::infer(const FasterRCNN::Prepared& prepared) const {
   return detector_->infer(prepared);
 }
 
 std::vector<bytetrack::Track> PersonTracker::postprocess(
-    const FasterRCNN::PartaOutputs& outputs, const LetterboxContext& context) {
+    const FasterRCNN::RawOutputs& outputs, const LetterboxContext& context) {
   const DetectionResult result = detector_->postprocess(outputs, context);
   std::vector<bytetrack::Detection> persons;
   for (std::size_t i = 0; i < result.size(); ++i) {
@@ -1470,7 +1481,7 @@ std::vector<bytetrack::Track> PersonTracker::postprocess(
 
 std::vector<bytetrack::Track> PersonTracker::predict(const FasterRCNN::Input& input) {
   const FasterRCNN::Prepared prepared = preprocess(input);
-  const FasterRCNN::PartaOutputs outputs = infer(prepared);
+  const FasterRCNN::RawOutputs outputs = infer(prepared);
   return postprocess(outputs, prepared.context);
 }
 

@@ -14,6 +14,10 @@
 src/main.cpp  # 创建模型并调用 predict
 src/cli.cpp   # 参数和图片/视频读写
 src/detect.cpp # 检测器、板端 Runtime 和行人跟踪
+src/tracking.cpp  # CPU ByteTrack
+src/lapjv.cpp     # LAP solver
+src/parallel.cpp  # CPU worker pool
+inc/tracking.hpp
 inc/cli.hpp
 inc/detect.hpp
 CMakeLists.txt
@@ -34,7 +38,9 @@ X5 使用 `.bin`，S 系列使用对应板卡的 `.hbm` 组合。
 <a id="dependencies"></a>
 ## 依赖
 
-需要 CMake 3.16 或更高版本、C++17 编译器、OpenCV 开发头文件与库，以及板端 DNN SDK。S 系列还需要 `hbucp`。X5 的 SDK 库目录为 `/usr/lib`，S 系列为 `/usr/hobot/lib`。可通过 CMake 的 `FRCNN_HOBOT_LIB_DIR`、`FRCNN_HOBOT_INCLUDE_DIR` 和 `FRCNN_SYSTEM_HOBOT_INCLUDE_DIR` 指定 SDK 位置。CPU 跟踪器源码位于 ByteTrack Sample。
+需要 CMake 3.16 或更高版本、C++17 编译器、OpenCV 开发头文件与库，以及板端 DNN SDK。S 系列还需要 `hbucp`。X5 的 SDK 库目录为 `/usr/lib`，S 系列为 `/usr/hobot/lib`。
+
+可通过 CMake 的 `FRCNN_HOBOT_LIB_DIR`、`FRCNN_HOBOT_INCLUDE_DIR` 和 `FRCNN_SYSTEM_HOBOT_INCLUDE_DIR` 指定 SDK 位置。
 
 <a id="build"></a>
 ## 板端构建
@@ -42,15 +48,18 @@ X5 使用 `.bin`，S 系列使用对应板卡的 `.hbm` 组合。
 在仓库根目录执行：
 ```bash
 cd samples/vision/fasterrcnn/runtime/cpp
-cmake -S . -B build/x5 -DFRCNN_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/x5 -DRDK_TARGET=x5 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/x5 -j2
 ```
-S100/S100P/S600 将构建目录与 `FRCNN_TARGET` 中的 `x5` 改为对应板卡，选择该板卡的 DNN/UCP 后端。
+S100/S100P/S600 将构建目录与 `RDK_TARGET` 中的 `x5` 改为对应板卡，选择该板卡的 DNN/UCP 后端。
 
 <a id="run"></a>
 ## 运行
 
 在仓库根目录下载 X5 模型。下载环境使用 Python 3.10 或更高版本；其他板卡将 `x5` 换为 `s100`、`s100p` 或 `s600`。
+
+视频示例使用自备的 [people.mp4](../../evaluator/README_cn.md#dataset)。
+
 ```bash
 python3 -m venv .venv-model-download
 . .venv-model-download/bin/activate
@@ -67,7 +76,7 @@ python3 samples/vision/fasterrcnn/model/download.py --target x5
 ./build/x5/fasterrcnn --target x5 \
   --parta-path ../../model/x5/frcnn_mbv3_320_parta.bin \
   --partb-path ../../model/x5/frcnn_mbv3_320_partb.bin \
-  --video ../../../bytetrack/test_data/track_test.mp4 \
+  --video ../../test_data/people.mp4 \
   --save-path people.mp4 --records people.tsv
 ```
 默认命令使用描述文件中的模型组合，自行编译的模型一起指定两个路径。Shell 入口可合并构建与运行：`bash run.sh --target x5 -- --list-models`。
@@ -124,6 +133,8 @@ int main() {
   return 0;
 }
 ```
+`infer` 执行 PartA、CPU 候选区域选择、RoIAlign 和 PartB，返回仅含有效行的 `RawOutputs`。`postprocess` 在 CPU 上解码、执行 NMS 并还原原图坐标。
+
 分阶段调用使用 `preprocess(input)`、`infer(prepared)` 和 `postprocess(outputs, prepared.context)`。构造模型时加载两段文件，销毁时释放 Runtime 资源。`PersonTracker` 使用期间保留检测器实例，并按顺序处理帧；每个独立视频流使用一组模型和跟踪器。
 
 <a id="results-interpretation"></a>

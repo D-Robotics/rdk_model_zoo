@@ -4,7 +4,7 @@
 
 The stage fixtures in ``test_numerics.py`` pin each CPU stage against
 captured TorchVision references; this module exercises what they cannot:
-the *connected* pipeline (``preprocess -> infer -> middle -> pool ->
+the *connected* pipeline (``preprocess -> PartA -> middle -> pool ->
 PartB -> tail -> to_original``) against fake SDK runtimes that replay the
 captured PartA outputs and expose the live tensor metadata the binding
 must validate, plus the RoIAlign malformed-ROI clamp transcribed
@@ -268,9 +268,18 @@ class AssembledPipelineRegressions(unittest.TestCase):
         prepared = task.preprocess(image)
         self.assertEqual(prepared.context.net_size, (320, 240))
         outputs = task.infer(prepared)
-        self.assertEqual(outputs["feat0"].shape, (1, 256, 10, 10))  # PartA layout
+        self.assertEqual((len(parta.received), len(partb.received)), (2, 2))
+        rows = task.last_proposals
+        self.assertEqual(outputs.proposals.shape, (rows, 4))
+        self.assertEqual(outputs.class_logits.shape, (rows, 91))
+        self.assertEqual(outputs.box_regression.shape, (rows, 364))
+        # The SDK may reuse both output buffers immediately after infer().
+        partb._outputs["class_logits"].fill(0)
+        partb._outputs["box_regression"].fill(0)
         staged = task.postprocess(outputs, prepared.context)
         self.assertEqual(result, staged)
+        self.assertEqual(task.postprocess(outputs, prepared.context), staged)
+        self.assertEqual((len(parta.received), len(partb.received)), (2, 2))
         self._assert_fixture_tail(result, prepared.context)
         # The X5 PartB input is the float32 pooled batch: the graph
         # quantizes on chip with its recorded calibration threshold.
@@ -289,7 +298,10 @@ class AssembledPipelineRegressions(unittest.TestCase):
         image = bus_like_image()
         result = task.predict(image)
         prepared = task.preprocess(image)
-        self.assertEqual(result, task.postprocess(task.infer(prepared), prepared.context))
+        outputs = task.infer(prepared)
+        self.assertEqual(len(partb.received), 2)
+        self.assertEqual(result, task.postprocess(outputs, prepared.context))
+        self.assertEqual(len(partb.received), 2)
         self._assert_fixture_tail(result, prepared.context)
         # Split NV12 planes on S.
         self.assertEqual(set(parta.received[-1]), {"images_y", "images_uv"})
@@ -299,8 +311,8 @@ class AssembledPipelineRegressions(unittest.TestCase):
         self.assertEqual(bank.dtype, np.float32)
         self.assertEqual(bank.shape, (1, 256, 1050, 7))
         pooled_back = bank[0].reshape(256, 150, 7, 7).transpose(1, 0, 2, 3)
-        outputs = task.infer(prepared)
-        proposals, n, feat0 = task.middle(outputs)
+        proposals, n, feat0 = task.middle(parta._outputs)
+        np.testing.assert_array_equal(outputs.proposals, proposals[:n])
         np.testing.assert_allclose(
             pooled_back[:n], task.pool(proposals, feat0, n)[:n], atol=1e-6)
 
@@ -325,6 +337,13 @@ class AssembledPipelineRegressions(unittest.TestCase):
                     task.pool(np.zeros((150, 4), dtype=np.float32),
                               np.zeros(bad, dtype=np.float32), 1)
 
+    def test_decode_rejects_misaligned_head_rows(self):
+        task = self._minimal_task("x5")
+        raw = D.RawOutputs(np.zeros((1, 4), np.float32), np.zeros((2, 91), np.float32),
+                           np.zeros((1, 364), np.float32))
+        with self.assertRaisesRegex(ValueError, "row counts"):
+            task.postprocess(raw, D.letterbox_geometry(480, 640))
+
     def test_empty_proposals_skip_partb(self):
         parta, partb = fixture_pair("x5")
         dead = FakeSdkModel("x5", "parta", {
@@ -335,6 +354,7 @@ class AssembledPipelineRegressions(unittest.TestCase):
         task = task_with(dead, partb, selection_for("x5"))
         result = task.predict(bus_like_image())
         self.assertEqual(len(result), 0)
+        self.assertEqual(task.last_proposals, 0)
         self.assertEqual(partb.received, [])               # PartB never ran
 
     def test_poisoned_padding_rows_never_leak(self):

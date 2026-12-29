@@ -15,6 +15,7 @@ main.py       # Entry point
 cli.py        # Options, model selection and image/video IO
 detect.py     # Model initialization and prediction stages
 tracking.py   # Person tracking
+_tracker.py   # CPU ByteTrack
 run.sh        # Shell entry
 ```
 
@@ -33,6 +34,9 @@ python3 -m pip install --no-build-isolation --no-deps lap==0.5.12 cython-bbox==0
 ## Run
 
 Install the target's pair under `model/<target>/` by downloading it or compiling it; see the [model guide](../../model/README.md#preparation). The default command uses the local pair recorded in the target descriptor. For a pair compiled with your own recipe, pass both paths explicitly. From the repository root:
+
+For the video example, prepare your own [people.mp4](../../evaluator/README.md#dataset).
+
 ```bash
 python3 samples/vision/fasterrcnn/model/download.py --target x5
 cd samples/vision/fasterrcnn/runtime/python
@@ -44,7 +48,7 @@ python3 main.py --target x5 \
 python3 main.py --target x5 \
   --parta-path ../../model/x5/frcnn_mbv3_320_parta.bin \
   --partb-path ../../model/x5/frcnn_mbv3_320_partb.bin \
-  --video ../../../bytetrack/test_data/track_test.mp4 \
+  --video ../../test_data/people.mp4 \
   --save-path people.mp4 --records people.tsv
 ```
 `bash run.sh` accepts the same runtime options. On S boards select `s100`, `s100p` or `s600` and use that target’s `.hbm` files.
@@ -112,14 +116,16 @@ For ordered video frames, wrap the detector with `PersonTrackerTask(model)` from
 | Method | Input → output |
 | --- | --- |
 | `preprocess` | HWC BGR uint8 image → `PreparedInput` (320×320 NV12 tensors and letterbox context) |
-| `infer` | Prepared input → PartA float32 objectness (3375), deltas (3375×4), feat0 (1×256×10×10) |
-| `postprocess` | PartA outputs + context → CPU proposals/RoIAlign, PartB inference, final `DetectionResult` |
+| `infer` | Prepared input → PartA, CPU proposal selection and RoIAlign, PartB → `RawOutputs` |
+| `postprocess` | `RawOutputs` and context → CPU decoding, class NMS and source-pixel mapping → `DetectionResult` |
 | `predict` | BGR image → owned boxes/scores/labels in original coordinates |
+
+PartA produces objectness (3375), deltas (3375×4) and feat0 (1×256×10×10). `RawOutputs` owns float32 canvas boxes (N×4), logits (N×91) and deltas (N×364) for valid proposals. Zero proposals skip PartB.
 
 PartB takes float32: X5 `(150,256,7,7)`, S `(1,256,1050,7)`. Reuse one model instance for sequential calls.
 
 <a id="troubleshooting"></a>
 ## Model and input setup
 
-Use `--list-models` to inspect local paths. If either file is missing, download the pair for the chosen target with the [model downloader](../../model/README.md#preparation) or compile it. A descriptor hash error requires checking the file source; pass both paths explicitly for your own compiled pair. If `auto` cannot identify the board, specify `--target`. For tracker import errors, activate the environment containing `lap` and `cython_bbox`.
+Use `--list-models` to inspect local paths. If either file is missing, download the pair for the chosen target with the [model downloader](../../model/README.md#preparation) or compile it. A descriptor hash error requires checking the file source; pass both paths explicitly for your own compiled pair. On an unidentified host, `--dry-run` lists available pairs. Supply `--target` to preview one board. For tracker import errors, activate the environment containing `lap` and `cython_bbox`.
 

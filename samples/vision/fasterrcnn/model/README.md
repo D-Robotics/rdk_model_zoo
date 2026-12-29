@@ -102,7 +102,7 @@ Reference digests are recorded in `frcnn_mbv3_320.json` and the release manifest
 
 `mbv3-320-native-20261103-o1` · S100 / nash-e · OE 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5) · O1.
 
-Select this independent build explicitly. Historical defaults and measurements are retained. Actual HBM outputs are float32.
+Select this float32-output HBM pair explicitly with `--variant`.
 
 | Role | Exact asset ID | SHA-256 | Bytes |
 | --- | --- | --- | ---: |
@@ -114,13 +114,11 @@ python3 samples/vision/fasterrcnn/model/download.py --target s100 --variant mbv3
 python3 samples/vision/fasterrcnn/runtime/python/main.py --target s100 --variant mbv3-320-native-20261103-o1 --input /path/to/image.jpg
 ```
 
-Calibration uses 200 independent COCO training photographs. Board smoke, accuracy, Runtime 1/2 and C++ 1/2 are `not-run`. Source, checkpoint, ONNX, effective configuration, native recipe and complete OE identities are recorded in [converted.json](../conversion/converted.json).
-
-<!-- converted-all-20261103 -->
+Calibration uses 200 independent COCO training photographs. Source, checkpoint, ONNX, effective configuration, native recipe and complete OE identities are recorded in [converted.json](../conversion/converted.json).
 
 ## Converted S profiles (2026-11-03)
 
-These independent profiles passed conversion, complete OE collection and actual HBM metadata binding. Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
+Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
 
 | Target | Native variant | Components | Calibration photographs |
 | --- | --- | --- | ---: |
@@ -132,4 +130,4 @@ python3 samples/vision/fasterrcnn/model/download.py --target s100p --variant mbv
 python3 samples/vision/fasterrcnn/runtime/python/main.py --target s100p --variant mbv3-320-native-20261103-o1 --parta-path /path/to/frcnn_mbv3_320_parta_nashm_native_20261103_o1.hbm --partb-path /path/to/frcnn_mbv3_320_partb_nashm_native_20261103_o1.hbm --input /path/to/image.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Replace both model paths with PartA and PartB from the same board and variant.

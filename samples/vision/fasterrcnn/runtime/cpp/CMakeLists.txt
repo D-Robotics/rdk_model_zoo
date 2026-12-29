@@ -5,30 +5,26 @@ project(fasterrcnn_cpp LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(FRCNN_TARGET "" CACHE STRING "Explicit runtime target: host, x5, s100, s100p or s600")
-set_property(CACHE FRCNN_TARGET PROPERTY STRINGS host x5 s100 s100p s600)
+set(RDK_TARGET "" CACHE STRING "Explicit runtime target: host, x5, s100, s100p or s600")
+set_property(CACHE RDK_TARGET PROPERTY STRINGS host x5 s100 s100p s600)
 
-# The shared CPU ByteTrack core is reused without modification: with no
-# BYTETRACK_TARGET_* macro defined (this sample never defines one) its
-# tracking/lapjv/parallel sources compile SDK-free, and the person filter
-# lives at the detector boundary in detect.cpp.
-set(FRCNN_BYTETRACK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../bytetrack/runtime/cpp")
+string(STRIP "${RDK_TARGET}" RDK_TARGET)
+string(TOLOWER "${RDK_TARGET}" RDK_TARGET)
+if(NOT RDK_TARGET MATCHES "^(host|x5|s100|s100p|s600)$")
+  message(FATAL_ERROR "Set RDK_TARGET explicitly: host, x5, s100, s100p or s600")
+endif()
 
 find_package(Threads REQUIRED)
 add_library(fasterrcnn_core STATIC
-  src/detect.cpp
-  "${FRCNN_BYTETRACK_DIR}/src/tracking.cpp"
-  "${FRCNN_BYTETRACK_DIR}/src/lapjv.cpp"
-  "${FRCNN_BYTETRACK_DIR}/src/parallel.cpp")
-target_include_directories(fasterrcnn_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/inc"
-                                                  "${FRCNN_BYTETRACK_DIR}/inc")
+  src/detect.cpp src/tracking.cpp src/lapjv.cpp src/parallel.cpp)
+target_include_directories(fasterrcnn_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/inc")
 # -ffp-contract=off keeps the C++ arithmetic free of FMA contraction so the
 # host/board builds stay bit-comparable with the Python runtime.
 target_compile_options(fasterrcnn_core PRIVATE -Wall -Wextra -ffp-contract=off)
 target_link_libraries(fasterrcnn_core PUBLIC Threads::Threads)
-# The vendored lap 0.5.12 solver is compiled verbatim; its one unused
+# The vendored lap 0.5.12 solver uses upstream arithmetic; its one unused
 # parameter warning is upstream's, not ours to edit away.
-set_source_files_properties("${FRCNN_BYTETRACK_DIR}/src/lapjv.cpp"
+set_source_files_properties(src/lapjv.cpp
                             PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
 
 add_executable(fasterrcnn src/main.cpp src/cli.cpp)
@@ -45,29 +41,32 @@ foreach(frcnn_tgt fasterrcnn_core fasterrcnn)
 endforeach()
 
 set(FRCNN_IS_BOARD OFF)
-if(NOT FRCNN_TARGET)
-  message(FATAL_ERROR "Set FRCNN_TARGET explicitly: host, x5, s100, s100p or s600")
-elseif(FRCNN_TARGET STREQUAL "host")
-  # SDK-free build: --help/--list-models/--dry-run plus the board-free math
-  # stages exercised by tests/cpp/run_host_checks.py.
-elseif(FRCNN_TARGET STREQUAL "x5")
+if(RDK_TARGET STREQUAL "host")
+  include(CTest)
+  if(BUILD_TESTING)
+    add_executable(fasterrcnn_host_test ../../tests/cpp/stages.cpp)
+    target_link_libraries(fasterrcnn_host_test PRIVATE fasterrcnn_core)
+    target_compile_options(fasterrcnn_host_test PRIVATE -Wall -Wextra)
+    add_test(NAME fasterrcnn_stages COMMAND fasterrcnn_host_test)
+    add_test(NAME fasterrcnn_list COMMAND fasterrcnn --list-models)
+    add_test(NAME fasterrcnn_preview COMMAND fasterrcnn --target s100 --dry-run)
+  endif()
+elseif(RDK_TARGET STREQUAL "x5")
   # X5: HB-DNN .bin models, packed NV12 320x320 input, float pooled PartB
   # (featuremap input; the graph quantizes on chip).
   set(FRCNN_IS_BOARD ON)
   set(FRCNN_BOARD_DEFS FRCNN_TARGET_X5=1 FRCNN_TARGET_NAME="x5")
   set(FRCNN_BOARD_LIBS dnn)
-elseif(FRCNN_TARGET MATCHES "^(s100|s100p|s600)$")
+elseif(RDK_TARGET MATCHES "^(s100|s100p|s600)$")
   # S targets: UCP SDK .hbm models, split NV12 320x320, packed float32 ROI
   # bank. The SoC macro the S backend expects is uppercase (SOC_S100/
   # SOC_S100P/SOC_S600, selecting the 64-byte S600 stride alignment) while
   # the target name reaches the runtime verbatim.
-  string(TOUPPER "${FRCNN_TARGET}" FRCNN_SOC)
+  string(TOUPPER "${RDK_TARGET}" FRCNN_SOC)
   set(FRCNN_IS_BOARD ON)
-  set(FRCNN_BOARD_DEFS FRCNN_TARGET_S=1 FRCNN_TARGET_NAME="${FRCNN_TARGET}"
+  set(FRCNN_BOARD_DEFS FRCNN_TARGET_S=1 FRCNN_TARGET_NAME="${RDK_TARGET}"
                        SOC_${FRCNN_SOC}=1)
   set(FRCNN_BOARD_LIBS dnn hbucp)
-else()
-  message(FATAL_ERROR "FRCNN_TARGET must be host, x5, s100, s100p or s600")
 endif()
 
 if(FRCNN_IS_BOARD)
@@ -80,7 +79,7 @@ if(FRCNN_IS_BOARD)
   # X5 images put libdnn in /usr/lib with the HB-DNN headers under
   # /usr/include/dnn.
   find_package(OpenCV REQUIRED)
-  if(FRCNN_TARGET STREQUAL "x5")
+  if(RDK_TARGET STREQUAL "x5")
     set(FRCNN_HOBOT_LIB_DIR "/usr/lib" CACHE PATH "Board DNN/UCP SDK library directory")
     set(FRCNN_HOBOT_INCLUDE_DIR "/usr/include" CACHE PATH "Board SDK header root")
   else()
@@ -90,7 +89,7 @@ if(FRCNN_IS_BOARD)
   set(FRCNN_SYSTEM_HOBOT_INCLUDE_DIR "/usr/include/hobot" CACHE PATH "System hobot header root")
   set(FRCNN_SDK_INC ${OpenCV_INCLUDE_DIRS} "${FRCNN_HOBOT_INCLUDE_DIR}"
                     "${FRCNN_SYSTEM_HOBOT_INCLUDE_DIR}/dnn")
-  if(FRCNN_TARGET MATCHES "^(s100|s100p|s600)$")
+  if(RDK_TARGET MATCHES "^(s100|s100p|s600)$")
     # The S backend includes "hobot/dnn/hb_dnn.h" relative to the system
     # hobot root on the S images.
     list(APPEND FRCNN_SDK_INC "${FRCNN_SYSTEM_HOBOT_INCLUDE_DIR}")
