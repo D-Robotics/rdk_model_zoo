@@ -51,7 +51,9 @@ python3 samples/vision/dinov2/evaluator/evaluate.py \
   --output-dir outputs/dinov2-relations
 ```
 
-每个输出角色均要求：重复输入 cosine ≥ 0.99999，轻度变换 cosine ≥ 0.95，正例 cosine 减负例 cosine > 0.05。轻度变换为 `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`；patch token 先取均值再计算 cosine。`result.json` 记录阈值、逐角色检查、元数据与输入/模型哈希；逐角色 `.npz` 保存基准、重复、变换、正例和负例特征。所有角色通过时返回 0；关系检查失败或模型/数值错误时记录结果并返回 1。
+每个输出均要求重复输入的余弦相似度 ≥ 0.99999，轻度变换后 ≥ 0.95，正例与负例的相似度之差 > 0.05。轻度变换为 `clip(BGR * 0.9 + 5, 0, 255).astype(uint8)`。patch 特征先取均值再计算相似度。
+
+`result.json` 记录阈值、各项检查、元数据与输入和模型哈希。每个输出的 `.npz` 文件保存基准、重复、变换、正例和负例特征。全部通过时返回 0，关系检查失败或发生模型、数值错误时记录结果并返回 1。
 
 以下性能命令在匹配板卡和目标制品上运行时，可复现记录中的线程/核心设置。
 
@@ -96,7 +98,12 @@ hrt_model_exec perf --model_file ../model/nash-p/dinov2_vits14_224_int16_nashp.h
 <a id="outputs"></a>
 ## 输出
 
-评估结果写入命令中的 `--output-dir`：`result.json`（schema `rdk-model-zoo/embedding-relations/v1`）记录 target、asset ID、模型/输入 SHA-256、轻度变换定义、各 role 的 元数据、判定标准、cosine 数值与逐项检查；同目录下 `cls_feat.npz` 与 `patch_mean.npz` 分别保存该 role 的五个特征数组（`anchor`、`repeat`、`mild`、`positive`、`negative`）。全部 role 通过返回 0；关系不成立或模型/数值错误记录后返回 1。ONNX 精度需另行分别统计 cls_feat/patch_feat 的 cosine（无捆绑实现），用上文的板端复现命令执行。
+评估器在 `--output-dir` 下写入以下文件。
+
+- `result.json`（格式 `rdk-model-zoo/embedding-relations/v1`）记录目标板卡、资产 ID、模型和输入的 SHA-256、轻度变换定义、各输出的元数据、判定标准、余弦相似度和检查结果。
+- `cls_feat.npz` 和 `patch_mean.npz` 分别保存五个特征数组（`anchor`、`repeat`、`mild`、`positive`、`negative`）。
+
+所有输出通过时返回 0。关系不成立或发生模型、数值错误时返回 1。若需另行对比 ONNX，请使用上方板端命令并分别计算 `cls_feat` 和 `patch_feat` 的余弦相似度。
 
 <a id="reference-results"></a>
 ## 参考结果

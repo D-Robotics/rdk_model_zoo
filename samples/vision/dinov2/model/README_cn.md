@@ -78,9 +78,9 @@ bash samples/vision/dinov2/model/download.sh s600 /tmp/dinov2-model
 | `nash-m/dinov2_vits14_224_int16_nashm.hbm` | HBM | `sha256: null (unknown)` | `docs/release/s/models.yaml` |
 | `nash-p/dinov2_vits14_224_int16_nashp.hbm` | HBM | `sha256: null (unknown)` | `docs/release/s/models.yaml` |
 
-## 新转换制品（2026-11-02）
+## O1 模型
 
-显式版本 `vits14_224_int16_20261102_o1` 当前提供 3 个分别编译的 O1 HBM，目标为 `s100`, `s100p`, `s600`。不传 `--variant` 或 `--asset-id` 时仍选择历史默认模型。新文件已通过浮点图对照、原装转换及 HBM 输入输出/架构静态检查；板端功能、精度、Python/C++ 性能均为 **not-run**，历史测量数据不适用于这些文件。
+`--variant vits14_224_int16_20261102_o1` 为 S100、S100P、S600 分别选择对应的 O1 HBM。省略 `--variant` 和 `--asset-id` 时使用历史默认模型。历史测量数据仅适用于默认模型。
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

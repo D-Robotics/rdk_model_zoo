@@ -2,12 +2,12 @@ English | [简体中文](README_cn.md)
 
 # LPRNet conversion
 
-## Rebuilt X5 default PTQ / X5 独立重转
+## X5 Sirius model with default PTQ
 
 The new X5 profile `sirius-68class-bgr-defaultptq-o2-20261104` uses the same pinned trained Sirius checkpoint, 68-class order, full `[1,68,18,1]` output and BGR `(pixel-127.5)/128` input as the S profiles described below. It is independent of the old `lpr.bin`. Select its exact `x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin` asset ID. The old X5 default remains unchanged.
 
 ```bash
-# Run the source export above into a fresh dev-server directory, then convert its 200 NPY tensors.
+# Run the source export in the next section first, then convert its 200 NPY tensors.
 python3 -m samples.vision.lprnet.conversion.prepare_x5_calibration --calibration /path/to/export/calibration --output /path/to/export/calibration-bin
 cp samples/vision/lprnet/conversion/recipes/sirius-68class-x5.yaml /path/to/export/compile-x5.yaml
 # In the cached X5 v1.2.8 toolchain, cwd /path/to/export:
@@ -16,10 +16,12 @@ hb_mapper makertbin --model-type onnx --config compile-x5.yaml
 hb_model_info output/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
 ```
 
-Observed hb_mapper1.24.3 / HBDK3.49.15 / HBRT3.15.55.0; CPU execution inside the exact cached image recorded by digest. SDK **default PTQ**, O2, one core, DDR FEATUREMAP F32 NCHW, no fused preprocessing. The raw calibration files are binary F32 with no NPY header and pass byte-exact round trips. Actual graph is mixed INT8/INT16 BPU plus float CPU, with39 quantized/CPU table rows and two original BPU subgraph reports retained. This is not a pure INT16 conversion. All new board measurements remain `not-run`; native simulation cosines and compiler estimates are diagnostics.
+- The CPU conversion used hb_mapper 1.24.3, HBDK 3.49.15 and HBRT 3.15.55.0 in the image identified by the recorded digest.
+- Use SDK default PTQ, O2, one core and DDR FEATUREMAP float32 NCHW input with external preprocessing. Calibration files contain raw float32 values without NPY headers and round-trip byte for byte.
+- The graph mixes INT8/INT16 BPU operations with floating-point CPU operations. The report includes 39 quantized/CPU rows and two BPU subgraph reports. Use simulation cosine scores and compiler estimates for diagnostics only.
 
 
-## Reproducible Sirius S conversion / 可复现的 S 转换
+## S-series Sirius conversion
 
 The 2026-11-04 S profiles use source commit `7c976664b3f3879efabeaff59c7a117e49d5f29e` from [sirius-ai/LPRNet_Pytorch](https://github.com/sirius-ai/LPRNet_Pytorch) (Apache-2.0), trained checkpoint `weights/Final_LPRNet_model.pth` SHA-256 `d1ca22ca7a251a90702a166c8ad8ce7f05acb39f5ef8055139a33d462716d1ad`. Keep all weights, ONNX and tensors on dev-server.
 
@@ -39,7 +41,7 @@ The exporter verifies the trained checkpoint, source definition and 68-class ord
 
 Calibration uses 200 distinct real plate images, seed42, selected from the pinned source's 1,000-image test directory. This is explicitly a PTQ partition; the other 800 are held out for future accuracy evaluation. BGR linear resize94×24, `(pixel-127.5)/128`, float32 NCHW `.npy`; no duplicated or random calibration. Dataset accuracy is not measured.
 
-`converted_targets_20261104.json` freezes actual source/checkpoint/ONNX/effective-config/recipe hashes, CPU reference gates and compiler receipts. The original Workbench producer and effective configuration remain in the run evidence; this portable exporter is a subsequent repository entry. Compiler ABI and complete originalNodeInfo/OE reports are collected for every artifact. Board smoke, accuracy, Runtime1/2 and C++1/2 are all `not-run`.
+`converted_targets_20261104.json` records source, checkpoint, ONNX, configuration and recipe hashes, CPU comparisons and compiler results. The conversion records include the original Workbench exporter and settings, compiler IO metadata, NodeInfo and OE reports for each artifact. Use the repository exporter to reproduce the workflow.
 
 The following sections preserve the historical X5 delivery; they do not describe the new S checkpoints.
 

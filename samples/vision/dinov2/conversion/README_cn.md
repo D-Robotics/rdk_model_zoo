@@ -51,7 +51,6 @@ sudo docker run -it --rm --gpus all --network host --shm-size=15g \
 
 请显式设置 `HBTL_THREAD_NUM`：已安装的 HBTL Context 有独立的线程数设置，与 `OMP_NUM_THREADS` 和 mapper 的编译参数 `--jobs` 分别生效。上述命令同时启用 OpenMP 被动等待，并关闭 CUDA 浮点对照中的 TF32。
 
-
 ### 准备指定版本的源码与权重
 
 以下在 OE 容器内执行，工作目录为 `samples/vision/dinov2/conversion`。需要网络获取上游材料。新建的 `dinov2/` 为上游源码检出目录。保留 OE 已有 Torch，仅安装固定 ONNX 包：
@@ -79,7 +78,11 @@ printf '%s  %s\n' \
 <a id="export"></a>
 ## 导出（ONNX）
 
-`onnx_export/export_dinov2.py` 校验固定版本的源代码和权重文件，构建 ViT-S/14，固定 224 输入尺寸的位置编码，将 attention 重写为显式 MatMul + Softmax + MatMul，并导出输入 `input` `(1,3,224,224)` float32 和两个输出 `cls_feat`、`patch_feat`。导出器固定随机种子为 0，分别比较未改写的上游模型、注意力/位置编码改写后的模型与 ONNX Runtime 输出。两个输出都必须形状正确、数值有限，满足 `atol=1e-3, rtol=1e-3` 且余弦相似度不低于 `0.99999`，否则停止。可重复传入 `--parity-input normalized.npy` 检查真实预处理张量，并以 `--parity-report host_parity.json` 保存结果。执行：
+`onnx_export/export_dinov2.py` 校验固定版本的源代码和权重文件，构建 ViT-S/14，固定 224 输入尺寸的位置编码，将 attention 重写为显式 MatMul + Softmax + MatMul，并导出输入 `input` `(1,3,224,224)` float32 和两个输出 `cls_feat`、`patch_feat`。
+
+导出器固定随机种子为 0，分别比较未改写的上游模型、注意力/位置编码改写后的模型与 ONNX Runtime 输出。两个输出都必须形状正确、数值有限，满足 `atol=1e-3, rtol=1e-3` 且余弦相似度不低于 `0.99999`，否则停止。
+
+可重复传入 `--parity-input normalized.npy` 检查真实预处理张量，并以 `--parity-report host_parity.json` 保存结果。执行：
 
 ```bash
 # cwd：samples/vision/dinov2/conversion；前置：OE 环境、本地源 clone、已校验 checkpoint
@@ -95,7 +98,10 @@ python3 onnx_export/export_dinov2.py \
 <a id="calibration"></a>
 ## 校准
 
-`mapper.py::prepare_calibration` 从 `--cal-images` 读取 JPG/JPEG/PNG/BMP，将 BGR 转 RGB，bicubic 按比例把短边 resize 到 256，中心 crop 224，执行 `/255` 和 ImageNet mean/std，写出 contiguous float32 NCHW `.npy` tensor，并在临时 workspace 写 `calibration_manifest.json`。源推荐 50 张多样真实照片；随机或合成图片不适合此模型。
+`mapper.py::prepare_calibration` 从 `--cal-images` 读取 JPG、JPEG、PNG 或 BMP。建议使用 50 张内容多样的真实照片。
+
+1. 将 BGR 转为 RGB，使用双三次插值按比例将短边缩放至 256，中心裁剪至 224。
+2. 除以 255，按 ImageNet 均值和标准差归一化，保存连续的 float32 NCHW `.npy` 张量。临时工作目录内同时生成 `calibration_manifest.json`。
 
 使用 featuremap float32 输入、全节点 int16 和 int16 模型输出，`calibration_type` 保持未设置，以使用 hmct 默认的 modelwise 校准搜索。工具会在日志中记录选中的方法；2026-11-02 的三次校准均选中 `max`。下表是固定源版本记录的历史测量，与本次新转换分开记录。
 
@@ -105,7 +111,6 @@ python3 onnx_export/export_dinov2.py \
 python3 mapper.py --cal-images ./cal_images --march nash-e --output-dir ./output
 # 预期：hb_compile 前出现临时 calibration_data_norm/*.npy 和 calibration_manifest.json
 ```
-
 
 ### 量化配置对照（Nash-E 参考数据）
 
@@ -144,7 +149,11 @@ S100P 或 S600 使用 `--march nash-m` 或 `nash-p`。mapper 其他默认值为 
 
 ### 从源码重建独立命名的 O1 版本
 
-mapper 新增 `--optimize-level O1` 和 `--output-prefix`；默认仍为 O2 和历史目标文件名。O1 路径使用新启动的 OE 容器及其内置 ONNX/ONNX Runtime 包；执行上文源码与权重获取命令，跳过包升级命令。用 `python3 -c "import torch, onnx, onnxruntime; print(torch.__version__, onnx.__version__, onnxruntime.__version__)"` 记录实际版本。在该容器环境中，以下命令从固定上游源码、已校验权重和 50 张真实校准图像开始，完成 ONNX 导出与对照、校准及 `hb_compile` 编译，无需私有缓存 BC。
+mapper 新增 `--optimize-level O1` 和 `--output-prefix`；默认仍为 O2 和历史目标文件名。O1 路径使用新启动的 OE 容器及其内置 ONNX/ONNX Runtime 包；执行上文源码与权重获取命令，跳过包升级命令。
+
+用 `python3 -c "import torch, onnx, onnxruntime; print(torch.__version__, onnx.__version__, onnxruntime.__version__)"` 记录实际版本。
+
+在该容器环境中，以下命令从固定上游源码、已校验权重和 50 张真实校准图像开始，完成 ONNX 导出与对照、校准及 `hb_compile` 编译，无需私有缓存 BC。
 
 ```bash
 # cwd：samples/vision/dinov2/conversion；使用上文同一固定源码和权重
@@ -181,9 +190,9 @@ S100P 改用 `--march nash-m` 与前缀 `dinov2_vits14_224_int16_nashm_20261102_
 - 在指定的 OE 容器中执行转换，并准备可下载固定 checkpoint 的网络。使用对应板卡运行模型检查。
 - manifest HBM 哈希为 `sha256: null (unknown)`；下载器打印下载文件的 SHA-256。
 
-## 新转换制品（2026-11-02）
+## O1 模型
 
-显式版本 `vits14_224_int16_20261102_o1` 当前提供 3 个分别编译的 O1 HBM，目标为 `s100`, `s100p`, `s600`。不传 `--variant` 或 `--asset-id` 时仍选择历史默认模型。新文件已通过浮点图对照、原装转换及 HBM 输入输出/架构静态检查；板端功能、精度、Python/C++ 性能均为 **not-run**，历史测量数据不适用于这些文件。
+`--variant vits14_224_int16_20261102_o1` 为 S100、S100P、S600 分别选择对应的 O1 HBM。省略 `--variant` 和 `--asset-id` 时使用历史默认模型。历史测量数据仅适用于默认模型。
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

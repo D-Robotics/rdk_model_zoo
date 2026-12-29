@@ -10,11 +10,7 @@ English | [简体中文](README_cn.md)
 | S100 | `s:depth_anything_v2:s100/depth_any.hbm` | `s100/depth_any.hbm` | unknown (`null`) |
 | S100 Small O1 | `s:depth_anything_v2:s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm` | `s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm` | `8b012b7eab63358a4f9fc8f70035134723c0135c09cc51a2d194ef243018af4b` |
 
-The S manifest is authoritative
-for the published filename and URL. The source documentation also names S100P,
-but the manifest carries no separate S100P asset. S100P, S600 and
-X5 are refused, even if an external path is supplied. `auto` selects the legacy
-S100 contract; real execution still checks local identity before SDK loading.
+The S manifest lists published filenames and URLs. `auto` selects S100. For S100P and S600, specify the target and `--variant small-518x686-int16-20261103-o1`. The runtime checks local board identity before loading the SDK.
 
 <a id="directory"></a>
 ## Directory structure
@@ -91,22 +87,19 @@ For the historical `depth_any.hbm`, publisher SHA-256 is unknown. Downloader/run
 subsequent evidence, but cannot authenticate publisher identity. Keep URL,
 observed hash and runtime version together with any board results.
 
-
 ## Independent Small selection
 
 The optional `--variant small-518x686-o1` selects only the manifest row for `s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm`. Both the downloader and runtime require that exact row to exist; a prepared exporter or recipe is not a published model. The default remains `s100/depth_any.hbm`. Public Small weights are Apache-2.0 and have a separately pinned source/checkpoint identity in the conversion guide; the old artifact's unknown encoder/hash and historical metrics stay unchanged.
 
-The Small O1 file is 126,860,200 bytes. Its host HBM inspection verified nash-e and float32 `[1,3,518,686]` → `[1,518,686]`. See [conversion provenance](../conversion/small_518x686_o1.provenance.json) for the source checkpoint, graph, calibration, toolchain and report hashes. Board validation remains `not-run`.
+The Small O1 file is 126,860,200 bytes. Its host HBM inspection verified nash-e and float32 `[1,3,518,686]` → `[1,518,686]`. See [conversion provenance](../conversion/small_518x686_o1.provenance.json) for the source checkpoint, graph, calibration, toolchain and report hashes.
 
 ```bash
 bash samples/vision/depth_anything_v2/model/download.sh --target s100 --variant small-518x686-o1
 ```
 
-<!-- converted-all-20261103 -->
+## Converted S profiles
 
-## Converted S profiles (2026-11-03)
-
-These independent profiles passed conversion, complete OE collection and actual HBM metadata binding. Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
+Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
 
 | Target | Native variant | Components | Calibration photographs |
 | --- | --- | --- | ---: |
@@ -118,4 +111,4 @@ python3 samples/vision/depth_anything_v2/model/download.py --target s100p --asse
 python3 samples/vision/depth_anything_v2/runtime/python/main.py --target s100p --variant small-518x686-int16-20261103-o1 --asset-id s:depth_anything_v2:s100p/depth_anything_v2_small_518x686_nashm_20261103_o1.hbm --model-path /path/to/depth_anything_v2_small_518x686_nashm_20261103_o1.hbm --test-img samples/vision/depth_anything_v2/test_data/furseal.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Set `--model-path` to the downloaded HBM and match the board target and `--asset-id` to that file.

@@ -73,11 +73,9 @@ logits 使用 `atol=1e-5`。仅当全部检查通过时返回 `0`，两边不一
 <a id="outputs"></a>
 ## 输出
 
-`comparison.json` 用 SHA-256 绑定 `target`、`asset_id`、模型/输入/代码摘要，记录
-两边的实际运行时元数据、`argv`、`cwd`、`started_utc`/`finished_utc` 与
-`return_code`，并逐个列出保存的数组文件及其自身摘要。每个输入、raw logits 与结果
-数组都写入同目录下的独立 `.npy` 文件。执行失败时仍写出带 `error`、
-`return_code: 2`、`passed: false` 的清单。
+- `comparison.json` 记录 `target`、`asset_id`、模型、输入和代码的 SHA-256，以及两边的运行时元数据、`argv`、`cwd`、`started_utc`、`finished_utc` 和 `return_code`。
+- 输入、原始 logits 和结果数组分别存入同目录的 `.npy` 文件。清单列出每个文件及其摘要。
+- 执行失败时，清单保留 `error`、`return_code: 2` 和 `passed: false`。
 
 <a id="reference-results"></a>
 ## 参考结果

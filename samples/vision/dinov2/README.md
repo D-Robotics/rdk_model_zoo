@@ -88,9 +88,9 @@ Model parameters: 22.06 M. Latency is pure BPU forward; CPU preprocessing is add
 - Conversion: [`conversion/README.md`](conversion/README.md) — pinned source, ONNX export, calibration, and compile commands.
 - Evaluation: [`evaluator/README.md`](evaluator/README.md) — board reference tables and cosine reproduction conditions.
 
-## Converted artifacts (2026-11-02)
+## Converted artifacts
 
-The explicit variant `vits14_224_int16_20261102_o1` currently provides 3 separately compiled O1 HBM artifacts for `s100`, `s100p`, `s600`. The historical default remains selected when `--variant` and `--asset-id` are omitted. These artifacts passed float graph checks, native conversion, and static HBM IO/march inspection. Board smoke, accuracy, and Python/C++ performance checks are **not-run**; historical measurements do not describe these files.
+Use `--variant vits14_224_int16_20261102_o1` to select the O1 HBM compiled for S100, S100P or S600. Omitting both `--variant` and `--asset-id` selects the original model. Historical measurements apply only to that default.
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

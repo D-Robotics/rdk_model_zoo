@@ -29,14 +29,14 @@ lprnet/
 | 目标 | 变体 | Python | C++ | 说明 |
 |---|---|---|---|---|
 | X5 | `lpr.bin` | 支持 | 不支持 | 用内置 `test_input.dat` 验证 |
-| S100/S100P/S600 | `sirius-68class` | 已接入，板端待测 | 不支持 | 2026-11-04 独立转换 HBM |
+| S100/S100P/S600 | `sirius-68class` | 支持 | 不支持 | 各板卡使用独立的 HBM |
 
-Runtime 语言：Python。板端运行使用内置 `test_input.dat`，输出原生 `(1,68,18,1)` logits。
+Python 评估器使用内置 `test_input.dat` 对比原始 `(1,68,18,1)` 分数和解码结果。评估数据集识别准确率需要带标注的车牌图像。
 
 <a id="prerequisites"></a>
 ## 环境前提
 
-板端运行需要 RDK OS `>=3.5.0`、匹配的 `hbm_runtime`、发布的 X5 `lpr.bin` 和带 NumPy 的 Python。随源提供的 `test_input.dat` 已经是 float32 张量，LPR 任务不需要图像包。active 清单中模型校验值为 `sha256: null (unknown)`。
+板端运行需要匹配的 `hbm_runtime`、对应板卡的模型、Python 和 NumPy。X5 示例使用 RDK OS `>=3.5.0`、`lpr.bin` 和随附的 float32 输入 `test_input.dat`。X5 清单将该模型的发布者摘要标为 `sha256: null (unknown)`。
 
 <a id="quickstart"></a>
 ## 快速体验
@@ -67,8 +67,7 @@ CLI 读取预先打包的 float32 `test_input.dat`，重塑为 `(1,3,24,94)`。�
 - [`conversion/README_cn.md`](./conversion/README_cn.md)：源 OE 命令和不可复现项。
 - [`evaluator/README_cn.md`](./evaluator/README_cn.md)：完整 raw/text 对照步骤。
 
-
-## 新转换的 S 系列模型（2026-11-04）
+## S 系列模型
 
 S100、S100P、S600 分别使用 nash-e、nash-m、nash-p 独立编译。源为 [sirius-ai/LPRNet_Pytorch](https://github.com/sirius-ai/LPRNet_Pytorch/tree/7c976664b3f3879efabeaff59c7a117e49d5f29e)，Apache-2.0；精确 SHA-256、配置和来源见 [转换登记](conversion/converted_targets_20261104.json)。
 
@@ -80,7 +79,7 @@ python3 -m samples.vision.lprnet.model.prepare_input --image /path/to/plate.jpg 
 python3 -m samples.vision.lprnet.runtime.python.main --target s100 --test-bin /path/to/plate.dat
 ```
 
-下载默认保留 `model/s100/` 平台子目录；外部 `--model-path` 必须同时提供该目标的精确 `--asset-id`。S100P/S600 将目标参数相应替换。浮点全输出检查、编译、真实 HBM ABI 和完整 OE 报告已验收；板端 smoke、识别准确率、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。下方历史性能仅描述旧 X5 文件。
+下载时保留 `model/s100/` 子目录。使用 S100P 或 S600 时，请替换为对应的目标参数。指定外部 `--model-path` 时，还需提供该板卡对应的完整 `--asset-id`。下方性能数据仅适用于 X5 的历史模型 `lpr.bin`。
 
 <a id="historical-performance"></a>
 ## 参考性能

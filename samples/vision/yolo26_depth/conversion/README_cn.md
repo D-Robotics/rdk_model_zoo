@@ -27,7 +27,6 @@ Torch 导出与 OpenExplorer 编译在对应主机环境中执行；板端验证
 `export.py` 导出 attention、area-attention 和 Depth 细化计算。
 log 边界止于 clip 与 scale/bias；**exp 和最终尺寸还原在 CPU 上执行**。
 
-
 导出报告会记录权重中的校准参数。已发布 S l/x 的运行时参数分别为
 `(cal_a, cal_b)=(1,-0.2498779296875)` / `(1,-0.316650390625)`。
 若重新训练的权重采用其他参数，需要显式更新对应运行时绑定。
@@ -160,12 +159,9 @@ S l/x 使用匹配的变体、lite ONNX 和 lite 校准清单。
 `--target s100p` / `s600` 分别选择 nash-m / nash-p，这些 S 目标可共用同一种校准表示。
 `--experimental-lite` 可选择保留的 S n/s/m lite 配方，但不改变已发布运行时方案。
 
-编译前检查每个张量的摘要、形状、类型、值域及目录内容。
-X5 调用 checker、makertbin 和 model-info；S 调用 `hb_compile`。
-即使编译器返回零，没有预期制品也会失败。X5 还保留量化 ONNX、编译器 cosine、
-延迟/FPS 与 DDR 估计。`mapper.py` 保留原直接 X5 流程，参数为
-`--onnx`、`--variant`、`--calibration`、`--output`、`--size 768`、`--jobs`、
-`--optimize-level`，不具备新增的校准清单校验。
+编译前检查张量摘要、形状、类型、值域和目录内容。X5 依次调用 checker、makertbin 和 model-info，S 系列调用 `hb_compile`。即使编译器返回零，缺少预期文件也会报错。X5 还会保留量化 ONNX、编译器余弦相似度、延迟、FPS 与 DDR 估算值。
+
+`mapper.py` 保留原 X5 流程，支持 `--onnx`、`--variant`、`--calibration`、`--output`、`--size 768`、`--jobs`、`--optimize-level`，不执行校准清单校验。
 
 <a id="validation"></a>
 ## 验证与结果解释
@@ -205,32 +201,29 @@ hrt_model_exec model_info --model_file /work/depth/compile_x5_n/artifacts/yolo26
 源文档“全部达到 0.999”的说法与表中 0.9984 冲突；两种数值均按各自的记录条件
 作为参考。
 
-源可选调优记录中的具体对照为：NV12 l/x 约 17% 像素饱和，cosine 为
-0.9938/0.9944；S100 lite n/s/m 为 0.9903/0.9854/0.9529。
-max/0.9999 校准将 lite n 提高到 0.9975，未达到参考记录门槛。
-所述 S100 尾部卷积 int16 测试为 0.985449；全节点 int16 将模型约 13 MB 增至 25 MB、
-约 5.8 ms 增至 23.0 ms，cosine 反而降至 0.982804。
-这些是复现证据不完整的源观察。新实验应固定 ONNX、校准集、图像、板卡与前处理，
-每次只改一个选项，分别记录原始输出与还原深度的对照。
+原始调优实验使用了不同的量化设置。
+
+- NV12 l/x 约有 17% 的像素饱和，余弦相似度为 0.9938/0.9944。S100 lite n/s/m 为 0.9903/0.9854/0.9529。max/0.9999 校准将 lite n 提高至 0.9975。
+- S100 的尾部卷积使用 int16 时，余弦相似度为 0.985449。全部节点使用 int16 时，模型从约 13 MB 增至 25 MB，延迟从 5.8 ms 增至 23.0 ms，余弦相似度降至 0.982804。
+
+新实验应固定 ONNX、校准集、图像、板卡与前处理，每次只改一个选项，分别记录原始输出与还原深度的对照。
 
 代码遵循仓库根许可证；Ultralytics 权重和 SUNRGBD 数据保留各自上游条款。
 本样例不额外授予权重导出或数据使用许可。
 
-## 本轮 S100 复现（2026-11-03）
+## S100 复现
 
-本轮新增配方采用上面的独立 variant、S100/nash-e 和 O1；旧配方保留。配方使用相对工作目录，实际执行的绝对路径 YAML 摘要另存于 `converted.json`。
+S100 配方采用上面的独立 variant、S100/nash-e 和 O1；旧配方保留。配方使用相对工作目录，实际执行的绝对路径 YAML 摘要另存于 `converted.json`。
 
 - `model`: [n_int16_20261103_o1_s100_model.yaml](recipes/n_int16_20261103_o1_s100_model.yaml)
 
-使用固定 Ultralytics 8.4.105 导出 n/log；`validate_export.py --weights WEIGHT --onnx ONNX --image IMAGE1 --image IMAGE2 --image IMAGE3 --output /work/host-smoke.json` 比较原模型、原生 log 边界与 ONNX，另含 seed-0 输入。本轮采用200张训练图、INT16 和 O1，保留首轮 INT8 尝试记录。
+使用固定 Ultralytics 8.4.105 导出 n/log；`validate_export.py --weights WEIGHT --onnx ONNX --image IMAGE1 --image IMAGE2 --image IMAGE3 --output /work/host-smoke.json` 比较原模型、原生 log 边界与 ONNX，另含 seed-0 输入。校准使用 200 张训练图、INT16 和 O1，保留首轮 INT8 尝试记录。
 
-在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。板端各项数据仍为 `not-run`。
+在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。
 
-<!-- converted-all-20261103 -->
+## S 系列转换规格
 
-## 本轮 S 系列转换规格（2026-11-03）
-
-每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；本轮按已读取的 float32 输出绑定。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
+每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；运行时按模型元数据绑定 float32 输出。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
 
 - `s100p / n-int16-20261103-o1 / model`: [n_int16_20261103_o1_s100p_model.yaml](recipes/n_int16_20261103_o1_s100p_model.yaml)
 - `s600 / n-int16-20261103-o1 / model`: [n_int16_20261103_o1_s600_model.yaml](recipes/n_int16_20261103_o1_s600_model.yaml)

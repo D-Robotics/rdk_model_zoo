@@ -5,10 +5,7 @@
 ``Yolo26DepthTask`` owns the model end to end: the immutable per-call depth
 geometry (round/114 letterbox for the NV12 profiles), the published depth
 tensor binding, the lazy SDK transport and the ``predict`` chain
-(``preprocess`` → ``infer`` → ``postprocess``); the established
-``pre_process``/``forward``/``post_process`` names stay thin aliases of those
-implementations.  Published asset selection/listing and evidence rendering
-live in ``cli.py``.
+(``preprocess`` → ``infer`` → ``postprocess``).
 """
 
 from dataclasses import dataclass
@@ -25,7 +22,7 @@ from utils.py_utils.single_array_runner import (
     RuntimeUnavailableError,
     SingleArrayRunner,
 )
-from samples.vision.yolo26_depth.runtime.python.cli import (
+from samples.vision.yolo26_depth.runtime.python.spec import (
     LITE_CALIBRATION,
     ModelSelection,
     resolve_selection,
@@ -34,6 +31,8 @@ from samples.vision.yolo26_depth.runtime.python.cli import (
 
 @dataclass(frozen=True)
 class ImageContext:
+    """Original image size and padding needed to restore this prediction."""
+
     original_height: int
     original_width: int
     profile: str
@@ -199,8 +198,19 @@ def bind_model(selection, metadata):
         )
     return ModelBinding(selection, meta, inp, out, uv_name=uv_name)
 
+
 class RuntimeModelRunner(SingleArrayRunner):
+    """Bind the selected NV12 or RGB input layout to a single depth output."""
+
     def __init__(self, selection, *, runtime_factory=None, runtime=None):
+        """Configure a runner that loads and validates the model on first use.
+
+        Args:
+            selection: Manifest entry, board target and compiled model path.
+            runtime_factory: Optional factory accepting the local path for host tests.
+            runtime: Optional existing runtime to bind without opening a model.
+        """
+        # Local conversions share the tensor contract but have their own bytes.
         if selection.converted_model and runtime_factory is None and runtime is None:
             runtime_factory = _converted_factory(selection)
         super().__init__(
@@ -245,14 +255,19 @@ def _converted_factory(selection):
 
     return create
 
+
 @dataclass(frozen=True)
 class PreparedInput:
+    """Named input tensors paired with geometry for this image only."""
+
     tensors: Mapping[str, np.ndarray]
     context: ImageContext
 
 
 @dataclass(frozen=True)
 class DepthResult:
+    """Calibrated log depth, restored relative depth and optional lite logits."""
+
     log_depth: np.ndarray
     depth_native: np.ndarray
     raw_logit: np.ndarray | None
@@ -280,16 +295,14 @@ class DepthPredictionDetails:
 class Yolo26DepthTask:
     """BGR → profile-specific input → raw F32 → original-size relative depth.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations.
+    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``.
     """
 
     def __init__(self, selection=None, *, runner=None, binding=None, runtime_factory=None):
         """Load the selected artifact and bind it, or accept an injected runner.
 
         Args:
-            selection: ModelSelection from ``model_binding.resolve_selection``;
+            selection: ModelSelection from ``spec.resolve_selection``;
                 construction loads the artifact through the shared SDK adapter
                 (board identity and artifact bytes verified before the SDK is
                 imported) and binds its tensor contract.
@@ -321,17 +334,18 @@ class Yolo26DepthTask:
         """Apply explicit scheduling values to the loaded board runtime."""
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
 
-    # ------------------------------------------------------------------
-    # The three pipeline stages, each public and usable on its own.
-    # ------------------------------------------------------------------
-
     def preprocess(self, image: np.ndarray) -> PreparedInput:
-        """Nonempty BGR uint8 HWC → owned packed/split NV12 or RGB NCHW.
+        """Prepare the selected 768-square input profile.
 
-        Split S inputs keep the bound batch-one Y/UV NHWC plane shapes.
-        NV12 uses INTER_LINEAR letterbox with padding 114; lite uses scale-fill
-        and /255. Geometry is returned with the tensor, never stored on the task.
-        Invalid images or a collapsed letterbox dimension raise ValueError.
+        Args:
+            image: Nonempty uint8 BGR image shaped (H, W, 3).
+
+        Returns:
+            PreparedInput: Geometry and either letterboxed uint8 NV12 (packed
+            or split Y/UV planes) or scaled float32 RGB (1, 3, 768, 768).
+
+        Raises:
+            ValueError: The image is invalid or letterboxing collapses a dimension.
         """
         if (
             not isinstance(image, np.ndarray)
@@ -366,6 +380,7 @@ class Yolo26DepthTask:
                 cv2.BORDER_CONSTANT,
                 value=(114, 114, 114),
             )
+            # S bindings can expose Y and UV separately instead of a packed buffer.
             y, uv = bgr_to_nv12_planes(padded)
             if self.binding.uv_name is not None:
                 tensors = {
@@ -377,16 +392,32 @@ class Yolo26DepthTask:
         return PreparedInput({self.binding.input_name: value}, ctx)
 
     def infer(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Return the runner's raw float32 single-channel tensor without decoding."""
+        """Run the model once and keep its native output layout.
+
+        Args:
+            tensors: Named NV12 planes, packed NV12 or RGB input from preprocess.
+
+        Returns:
+            np.ndarray: Raw float32 tensor with one 192 by 192 depth channel.
+
+        Raises:
+            MetadataMismatchError: The input or output violates the binding.
+        """
         return self.runner(tensors)
 
     def postprocess(self, raw: np.ndarray, context: ImageContext) -> DepthResult:
-        """Raw F32 192-square output → calibrated log map and relative depth.
+        """Decode the log map and restore relative depth to the input size.
 
-        NV12 is already calibrated: exp, resize to 768, crop padding, restore.
-        Lite alone clips [-4,5] and applies source calibration before exp and
-        direct restoration. Wrong tensors/context, NaN/Inf and exp overflow
-        raise ValueError; arrays are owned and no metric-depth claim is made.
+        Args:
+            raw: Native float32 output with one 192 by 192 channel.
+            context: Geometry and profile from the corresponding input.
+
+        Returns:
+            DepthResult: Float32 log map and (H, W) relative depth. The lite
+            profile also retains the original logits before calibration.
+
+        Raises:
+            ValueError: Invalid tensor, mismatched context or nonfinite depth.
         """
         validate_context(context, self.binding.selection)
         shape = self.binding.metadata.output_shapes[self.binding.output_name]
@@ -397,9 +428,11 @@ class Yolo26DepthTask:
             or not np.isfinite(raw).all()
         ):
             raise ValueError("Expected finite float32 output matching the bound shape")
+        # Both NCHW and NHWC outputs reduce to the same single-channel plane.
         plane = raw.reshape(192, 192).copy()
         raw_logit = None
         if context.profile == "lite":
+            # Only lite exports need clipping and the variant-specific affine transform.
             raw_logit = plane.copy()
             a, b = LITE_CALIBRATION[context.variant]
             log_depth = np.clip(plane, -4.0, 5.0) * a + b
@@ -410,20 +443,26 @@ class Yolo26DepthTask:
 
     def predict(self, image: np.ndarray, *, warmup: int = 0,
                 return_details: bool = False):
-        """Run the same three stages once, with no file IO or rendering.
+        """Estimate depth and optionally report one timed inference.
 
-        ``warmup`` (validated before any execution) runs that many unmeasured
-        forwards on the prepared tensors first.  ``return_details=True`` wraps
-        the usual :class:`DepthResult` with this call's prepared input, raw
-        output, the applied warmup count and the one-forward latency; the
-        default return stays the plain :class:`DepthResult` and the timing
-        never includes preprocessing or postprocessing.
+        Args:
+            image: Nonempty uint8 BGR image shaped (H, W, 3).
+            warmup: Number of untimed inferences using the prepared image.
+            return_details: Include the prepared tensors, raw output and timing.
+
+        Returns:
+            DepthResult with float32 (H, W) relative depth, or DepthPredictionDetails
+            with the result, warmup count and inference latency in milliseconds.
+
+        Raises:
+            ValueError: Invalid warmup count, image or depth values.
         """
         if not isinstance(warmup, int) or warmup < 0:
             raise ValueError("warmup must be a nonnegative integer")
         prepared = self.preprocess(image)
         for _ in range(warmup):
             self.infer(prepared.tensors)
+        # Time one full runner call including its owned output copy.
         started = time.perf_counter()
         raw = self.infer(prepared.tensors)
         latency_ms = (time.perf_counter() - started) * 1000
@@ -432,20 +471,3 @@ class Yolo26DepthTask:
             return DepthPredictionDetails(
                 result, prepared, raw, warmup, latency_ms)
         return result
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray, context: ImageContext) -> DepthResult:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(raw, context)

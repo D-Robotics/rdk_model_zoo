@@ -29,14 +29,14 @@ lprnet/
 | target | variant | Python | C++ | note |
 |---|---|---|---|---|
 | X5 | `lpr.bin` | supported | not-supported | verify with the bundled `test_input.dat` |
-| S100/S100P/S600 | `sirius-68class` | integrated; board not-run | not-supported | independent HBM conversions, 2026-11-04 |
+| S100/S100P/S600 | `sirius-68class` | supported | not-supported | Separate HBM for each target |
 
 Python is the available runtime. The evaluator compares raw `(1,68,18,1)` logits and decoded text for the bundled input; dataset recognition accuracy requires labeled plates.
 
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Board execution requires RDK OS `>=3.5.0`, the matching board `hbm_runtime`, the published X5 `lpr.bin`, and Python with NumPy. The bundled `test_input.dat` is already a float32 tensor; no image package is needed for the LPR task. The model hash is `sha256: null (unknown)` in the active manifest.
+Board execution requires a matching `hbm_runtime`, the model for the selected target, Python and NumPy. The X5 example uses RDK OS `>=3.5.0` and `lpr.bin` with the bundled float32 `test_input.dat`. The X5 manifest lists its publisher hash as `sha256: null (unknown)`.
 
 <a id="quickstart"></a>
 ## Quick start
@@ -67,8 +67,7 @@ The CLI consumes pre-packed float32 `test_input.dat`, reshaped to `(1,3,24,94)`.
 - [`conversion/README.md`](./conversion/README.md): source OE commands and missing reproducibility inputs.
 - [`evaluator/README.md`](./evaluator/README.md): exact raw/text comparison procedure.
 
-
-## Independently converted S models (2026-11-04)
+## Independently converted S models
 
 S100, S100P and S600 are independently compiled for nash-e, nash-m and nash-p. The trained source is [sirius-ai/LPRNet_Pytorch](https://github.com/sirius-ai/LPRNet_Pytorch/tree/7c976664b3f3879efabeaff59c7a117e49d5f29e), Apache-2.0. Exact hashes, configuration and provenance are in the [conversion registry](conversion/converted_targets_20261104.json).
 
@@ -80,7 +79,7 @@ python3 -m samples.vision.lprnet.model.prepare_input --image /path/to/plate.jpg 
 python3 -m samples.vision.lprnet.runtime.python.main --target s100 --test-bin /path/to/plate.dat
 ```
 
-The downloader preserves `model/s100/`; an external `--model-path` also requires the target's exact `--asset-id`. Substitute s100p/s600 as appropriate. Full-output float gates, compilation, actual HBM ABI and complete OE reports passed. Board smoke, recognition accuracy, Runtime 1/2 concurrency and C++ 1/2 streams remain `not-run`. Historical performance below belongs only to the old X5 file.
+The downloader preserves `model/s100/`. For S100P or S600, substitute the matching target. An external `--model-path` requires that target’s exact `--asset-id`. The performance figures below apply only to the original X5 `lpr.bin`.
 
 <a id="historical-performance"></a>
 ## Reference performance

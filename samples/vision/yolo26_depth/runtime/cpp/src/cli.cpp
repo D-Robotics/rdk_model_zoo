@@ -26,6 +26,7 @@ RuntimeOptions parse_options(const std::vector<std::string> &args) {
     options.help = true;
     return options;
   }
+  // Also accept the original positional model, image and output arguments.
   if (args.size() == 3 && args[0].rfind("--", 0) != 0) {
     options.model_path = args[0];
     options.image_path = args[1];
@@ -189,6 +190,7 @@ void write_npy(const std::string &path, const std::vector<float> &values,
   std::string header = "{'descr': '<f4', 'fortran_order': False, 'shape': (" +
                        std::to_string(height) + ", " + std::to_string(width) +
                        "), }";
+  // Align the payload after the 10-byte NPY v1 prefix and final newline.
   header.append((64 - (10 + header.size() + 1) % 64) % 64, ' ');
   header += '\n';
   if (header.size() > 65535)

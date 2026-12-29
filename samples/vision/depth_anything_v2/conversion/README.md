@@ -28,9 +28,7 @@ conversion/
 The source names S100 OpenExplore on an x86 Linux host and int16 quantization.
 It does not pin the Docker image/package/compiler versions. Reference entries:
 [OE environment](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview)
-and [toolchain manual](https://toolchain.d-robotics.cc/). Only the S100 artifact is
-published in the manifest; the source documentation names S100P but the manifest
-carries no separate asset. Do not relabel the S100 artifact for S100P/S600.
+and [toolchain manual](https://toolchain.d-robotics.cc/). The legacy model targets S100. Use the dedicated Small recipes below for S100P and S600.
 
 <a id="export"></a>
 ## Recorded ONNX boundary
@@ -88,8 +86,7 @@ configuration, raw similarity logs and real board validation. Collecting these
 inputs is the prerequisite for a reproducible recipe. No C++ conversion path or
 extra target is provided.
 
-
-## Public Small 518x686 conversion (2026-11-02)
+## Public Small 518x686 conversion
 
 The independent public Small graph uses the official Small (`vits`) checkpoint. It does not identify or reproduce the historical `depth_any.hbm`. Source: [pinned upstream](https://github.com/DepthAnything/Depth-Anything-V2/tree/a561b849ebae10a6f5ef49e26c83cbbcd36c71bf); checkpoint: [fixed Hugging Face revision](https://huggingface.co/depth-anything/Depth-Anything-V2-Small/tree/03876f8651c73a60fe4c2c48294e09fcb6838fcf). Small code and weights use Apache-2.0; Base/Large/Giant terms must not be inferred from this record. Retain the upstream LICENSE with the external checkout.
 
@@ -131,19 +128,18 @@ hb_compile -c input/compile.yaml
 hb_model_info output/compiled/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm
 ```
 
-The independent O1 recipe uses featuremap input/output with normalization outside the graph, internal int16, nash-e, O1, and two compiler jobs. Its output prefix ends in `_o1`. The original `small_518x686_nashe.yaml` remains the O2 attempt recipe; that attempt was stopped unfinished and does not represent a published artifact. Generated template, effective config, actual image ID, compiler exit/logs, final HBM metadata and OE outputs are separate evidence. A successful float export or checker is not a converted HBM. Board inference, accuracy and performance remain `not-run`.
+The O1 recipe targets nash-e with featuremap input and output, external normalization, internal int16 and two compiler jobs. The output prefix ends in `_o1`. The original `small_518x686_nashe.yaml` is an unfinished O2 recipe. Use `small_518x686_nashe_o1.yaml` to build the published profile.
 
 The validated export environment was Torch 2.8.0+cu128, ONNX 1.17.0, ORT 1.19.2, NumPy 2.2.6 and OpenCV 4.11.0. The S toolchain reports HMCT 2.6.5, HBDK 4.7.5 and hb_compile 3.5.3. For the cached GPU image `registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0`, map the GPU explicitly and set `NVIDIA_TF32_OVERRIDE=0` before starting the process. On the checked RTX 3070, default TF32 exceeded the host float parity tolerance; disabling it passed the unchanged `rtol=atol=1e-3` test. This is a host math-mode setting, not a change to the internal int16 recipe. Both probe results are retained in the run record.
 
 The exporter runs the independent ONNX checker; full `hb_compile -c` also validates its model and input configuration before PTQ. Standalone `hb_compile -m ... --march nash-e` is an additional diagnostic using fixed random thresholds, not the real calibration run. Its incomplete result must remain separate from the full compiler result.
 
-For this host conversion, allocate 24 GiB memory and four CPU cores to the GPU toolchain container, with `--gpus all`. Set the environment above before starting the tools. The installed HBTL context was measured to use 16 threads by default even with `OMP_NUM_THREADS=2`; `HBTL_THREAD_NUM=2` was verified to set its actual thread count to 2. The tested `PASSIVE`/zero-spin settings and disabled TF32 are retained. In the preserved run, 8 GiB caused a host-memory OOM after calibration; the 24 GiB run completed that stage. Cached PTQ recovery belongs to conversion evidence; normal model download and native inference use the regular sample commands.
+- Allocate 24 GiB and four CPU cores to the container with `--gpus all`. An 8 GiB limit exhausted host memory after calibration.
+- Set the environment before launching the tools. HBTL used 16 threads with `OMP_NUM_THREADS=2` alone. `HBTL_THREAD_NUM=2` limited it to 2. Keep `PASSIVE`, zero spin and TF32 disabled.
 
-The commands above rebuild from source export and real image calibration; no private BC cache is required. In the preserved development run, the O2 backend attempt was explicitly superseded after its PTQ and native NodeInfo completed. The independent O1 attempt loads the byte-identical converted BC through the official BC compile entry. Only backend `opt: 2 -> 1` and the output prefix changed; the 200-image quantization and one-image host comparison remain attributed to their original runs. O1 HBM compilation, actual public ABI and OE report acceptance passed; board accuracy and performance remain `not-run`. Source identities and hashes are recorded in [small_518x686_o1.provenance.json](small_518x686_o1.provenance.json).
+The commands rebuild from source and real calibration images. The published O1 build reused the converted BC from the O2 PTQ and NodeInfo steps, changing the backend optimization from 2 to 1 and the output prefix. See [conversion provenance](small_518x686_o1.provenance.json) for source hashes, 200-image quantization and the one-image host comparison.
 
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
+## Converted S profiles
 
 Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
 

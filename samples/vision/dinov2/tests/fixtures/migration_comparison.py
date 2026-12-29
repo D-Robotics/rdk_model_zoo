@@ -2,15 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Test-only DINOv2 source-parity recipe (no code executes at import).
 
-The constant below holds the exact ``python3 - <<'PY'`` heredoc formerly
-published in ``samples/vision/dinov2/evaluator/README.md`` and
-``README_cn.md`` at commit f773f3542f01 (the two documents' heredocs were
-byte-identical, verified by extraction digest, so a single variant is
-preserved and aliased for both fixture runs). The customer-facing evaluator
-documents no longer carry the migration recipe; it is preserved here so the
-host suite still executes the identical source-vs-unified comparison under
-fake-SDK fixtures. Only ``test_readme_contract.py`` compiles and executes
-these strings.
+Adapted from the bilingual evaluator examples at f773f3542f01. The legacy
+runner uses its original method names, while the maintained embedder uses
+the public preprocess and postprocess stages. The host suite executes this
+comparison under a fake SDK for both languages.
 """
 
 README_MD = r'''from datetime import datetime, timezone
@@ -49,7 +44,7 @@ binding = runner.load()
 runner.set_scheduling_params(priority=0, bpu_cores=[0])
 legacy = Dinov2(Dinov2Config(str(selection.model_path)))
 legacy.set_scheduling_params(priority=0, bpu_cores=[0])
-prepared = DINOv2Embedder(selection, runner=runner).pre_process(image)
+prepared = DINOv2Embedder(selection, runner=runner).preprocess(image)
 old_inputs = legacy.pre_process(image)
 np.testing.assert_array_equal(old_inputs[legacy.model_name]['input'], prepared.tensors['input'])
 np.save(output_dir / 'input.npy', prepared.tensors['input'], allow_pickle=False)
@@ -66,7 +61,7 @@ for name in ('cls_feat', 'patch_feat'):
                                else np.allclose(a, b, rtol=0, atol=1e-5))
     legacy.cfg.output = name
     reference = legacy.post_process(old_raw)
-    candidate = DINOv2Embedder(selection, output=name, runner=runner).post_process(new_raw)
+    candidate = DINOv2Embedder(selection, output=name, runner=runner).postprocess(new_raw)
     np.save(output_dir / ('legacy-result-' + name + '.npy'), reference, allow_pickle=False)
     np.save(output_dir / ('unified-result-' + name + '.npy'), candidate, allow_pickle=False)
     result_ok = reference.shape == candidate.shape and reference.dtype == candidate.dtype and np.allclose(reference, candidate, rtol=0, atol=1e-5)

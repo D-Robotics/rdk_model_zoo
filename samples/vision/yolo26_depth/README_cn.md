@@ -84,24 +84,12 @@ bash samples/vision/yolo26_depth/runtime/python/run.sh --target s600 --variant l
 
 Python 写出 `log_depth.npy`（192×192 F32）、`depth_native.npy`（原图 H×W F32）、
 `depth.png`、`overlay.png` 和 `report.json`；S lite 另写 `raw_logit.npy`。
+
 X5 原生还保留 `depth_native.f32`。绘图采用 2%/98% 分位范围、反向 TURBO，
 叠加权重为原图 0.45 / 深度颜色 0.55。报告包含模型选择和实际本地摘要；SDK 未提供版本时记为 `unknown`。
 精度与米制距离以数值指标为准，可视化图像仅用于快速检查。
 
-以下为 S 系列混合方案的单图参考结果：
-
-| 变体 | 方案 | raw cosine vs FP32 | S100 延迟 ms | S100P 延迟 ms | S600 延迟 ms |
-|---|---|---:|---:|---:|---:|
-| n | NV12 | 0.9996 | — | — | — |
-| s | NV12 | 0.9984 | — | — | — |
-| m | NV12 | 0.9996 | — | — | — |
-| l | lite | 0.9997 | 11.0 | 8.1 | — |
-| x | lite | 0.9997 | 20.6 | 13.7 | 10.8 |
-
-同页“全部通过 ≥0.999”与 s=0.9984 矛盾，两个数值均为已发布的参考记录。其 evaluator
-还有另一组未完整逐行绑定制品的延迟表，不能拼成一套基准。X5 HRT 延迟/FPS 及
-S 另一张表记录在 evaluator README。源图边界描述把 exp/resize 写到图内，
-而可执行源码在 CPU 执行；以可执行源码行为为准。
+S 系列单图余弦相似度、延迟及 X5 HRT 数据见[评估参考结果](evaluator/README_cn.md#reference-results)。指数变换和最终尺寸还原在 CPU 上执行。
 
 <a id="entry-points"></a>
 ## 各入口与集成
@@ -112,8 +100,8 @@ S 另一张表记录在 evaluator README。源图边界描述把 exp/resize 写�
 - [转换](conversion/README_cn.md)：权重边界、校准、实际编译输入及缺口。
 - [评估](evaluator/README_cn.md)：数组格式、协议、指标定义与参考记录表格。
 
-API 集成使用 `RuntimeModelRunner` 加 `Yolo26DepthTask`，`predict` 严格串联
-pre_process → 前向推理 → post_process，不另写一套处理。
+`Yolo26DepthTask.predict` 依次调用 `preprocess`、`infer` 和 `postprocess`。
+
 自转换制品显式组合 `--converted-model`、`--model-path` 及精确 `--asset-id` 契约参照。
 新文件标为 user-converted，不继承发布方摘要或实测精度；S lite 校准系数必须与声明权重一致。
 
@@ -123,9 +111,3 @@ pre_process → 前向推理 → post_process，不另写一套处理。
 ## 许可证
 
 代码遵循仓库[许可证](../../../LICENSE)。Ultralytics 权重和 SUN RGB-D 数据保留各自条款，本目录不附带二者。
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-本轮新增的独立规格和显式命令见 [模型准备](model/README_cn.md)。板端精度与性能尚未实测。

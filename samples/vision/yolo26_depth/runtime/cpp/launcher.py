@@ -76,6 +76,7 @@ def main(argv=None):
             model_path=args.model_path,
             converted_model=args.converted_model,
         )
+        # An asset ID can resolve auto to an S board unsupported by this binary.
         if selection.target != "x5":
             raise ValueError("Native asset contract must target x5")
         if args.warmup < 0:
@@ -128,7 +129,9 @@ def main(argv=None):
         if args.dry_run:
             print(json.dumps(evidence, indent=2))
             return 0
+        # A dry run can preview the command on a host without an X5 SDK.
         require_execution_target("x5")
+        # Publisher checksums apply only to downloaded binaries.
         if selection.converted_model:
             if not model.is_file() or not model.stat().st_size:
                 raise ValueError("Converted model must be a nonempty file")

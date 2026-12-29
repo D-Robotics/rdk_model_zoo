@@ -144,12 +144,24 @@ class LPRNetTests(unittest.TestCase):
             path = Path(temp) / "input.dat"
             source = np.arange(1 * 3 * 24 * 94, dtype=np.float32).reshape(1, 3, 24, 94)
             source.tofile(path)
-            prepared = task.pre_process(path)
-            raw = task.forward(prepared.tensors)
+            prepared = task.preprocess(path)
+            raw = task.infer(prepared.tensors)
             self.assertTrue(np.array_equal(raw, output))
-            explicit = task.post_process(raw)
+            explicit = task.postprocess(raw)
             self.assertEqual(explicit, task.predict(path))
             self.assertEqual(fake.calls[0]["lpr"]["input"].shape, source.shape)
+
+    def test_auto_uses_board_identity_and_rejects_unknown_hosts(self):
+        from samples.vision.lprnet.runtime.python.cli import resolve_selection
+
+        for target in ("x5", "s100", "s100p", "s600"):
+            with self.subTest(target=target), patch(
+                "utils.py_utils.platforms.detect_target", return_value=target
+            ):
+                self.assertEqual(resolve_selection("auto"), resolve_selection(target))
+        with patch("utils.py_utils.platforms.detect_target", return_value=None):
+            with self.assertRaises(ValueError):
+                resolve_selection("auto")
 
     def test_external_model_path_requires_exact_asset_id(self):
         binding = importlib.import_module(
@@ -225,24 +237,12 @@ class ReadableInterfaceTests(unittest.TestCase):
         runner.load()
         return task_mod.LPRNetRecognizer(selection, runner=runner), fake
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
-        task, fake = self.task()
+    def test_only_canonical_stages_are_public(self):
+        task, _ = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(task, name, None)), name)
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "input.dat"
-            np.zeros((1, 3, 24, 94), dtype=np.float32).tofile(path)
-            prepared_new = task.preprocess(path)
-            prepared_old = task.pre_process(path)
-            self.assertEqual(prepared_new.context, prepared_old.context)
-            np.testing.assert_array_equal(
-                prepared_new.tensors["input"], prepared_old.tensors["input"]
-            )
-            np.testing.assert_array_equal(
-                task.infer(prepared_new.tensors), task.forward(prepared_old.tensors)
-            )
-            raw = task.infer(prepared_new.tensors)
-            self.assertEqual(task.postprocess(raw), task.post_process(raw))
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, name), name)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, fake = self.task()
@@ -264,23 +264,13 @@ class ReadableInterfaceTests(unittest.TestCase):
             self.assertEqual(len(fake.calls), calls_before + 1)
             self.assertIsInstance(plate, str)
 
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, fake = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
+    def test_cli_and_model_share_the_same_selection_type(self):
+        from samples.vision.lprnet.runtime.python import cli, spec
+        from samples.vision.lprnet.runtime.python import lprnet as model
 
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "input.dat"
-            np.zeros((1, 3, 24, 94), dtype=np.float32).tofile(path)
-            task.post_process(task.forward(task.pre_process(path).tensors))
-            self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
-            self.assertEqual(len(fake.calls), 1)
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(model.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
 
     def test_predict_equals_canonical_manual_composition(self):
         task, fake = self.task()

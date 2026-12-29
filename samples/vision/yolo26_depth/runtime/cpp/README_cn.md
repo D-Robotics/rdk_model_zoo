@@ -39,7 +39,7 @@ cpp/
 | 目标 | 变体 | 原生状态 |
 |---|---|---|
 | X5 | n/s/m/l/x，已校准 log-depth / NV12 | 已实现 |
-| S100/S100P/S600 | 请使用 Python 运行时 | 无对应原生深度实现；本程序显式拒绝 S 目标 |
+| S100/S100P/S600 | 请使用 Python 运行时 | 原生程序仅支持 X5 |
 
 身份规则与仓库注册表一致：优先 boardinfo `x5`；缺失时查 socinfo `x5u/x5h/x5m`；
 再缺失才匹配设备树 `D-Robotics RDK X5 V1.0`。
@@ -148,11 +148,9 @@ auto result = model.postprocess(raw, prepared.context);
 // model.predict(image) 串联完全相同的三个阶段。
 ```
 
-`infer` 先执行恰好 `DepthOptions::warmup` 次不计时前向推理，再做一次计时前向推理，
-返回已校准原始 log-depth 及 `RunMetadata{latency_ms, warmup}`；计时只覆盖完整前向推理
-（内存复制、缓存操作、SDK 运行、原始输出复制），不含还原阶段。每次调用返回独立拥有的数据，
-不受下一次 predict 影响。模型不可复制；并发处理时为每个工作线程创建独立实例，
-不作出任何 SDK 并发承诺。可选 C++ execution-gate 构造参数仅用于主机测试注入，不暴露为 CLI 绕过选项。
+`infer` 先执行 `DepthOptions::warmup` 次预热，再执行一次计时推理，返回校准后的对数深度和 `RunMetadata{latency_ms, warmup}`。计时包含内存复制、缓存操作、SDK 执行和原始输出复制，不含尺寸还原。
+
+每次调用独立持有输出，后续 `predict` 不会覆盖它。模型不可复制，并发时请为每个线程创建独立实例。构造参数中的执行检查函数仅供主机测试注入。
 
 | 阶段 | 契约 |
 |---|---|

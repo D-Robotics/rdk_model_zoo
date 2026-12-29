@@ -42,7 +42,7 @@ class ConversionTests(unittest.TestCase):
         task = Yolo26DepthTask(
             binding=bind_model(resolve_selection("s100", variant="l"), metadata(True))
         )
-        np.testing.assert_array_equal(lite, task.pre_process(image).tensors["images"])
+        np.testing.assert_array_equal(lite, task.preprocess(image).tensors["images"])
         self.assertEqual(gx, gs)
         self.assertNotEqual(gx, gl)
 

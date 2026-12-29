@@ -14,18 +14,19 @@ Estimate relative depth from a BGR image using Depth Anything V2.
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, previews and result output
+├── spec.py  # Manifest selection by target and variant
 ├── depth_anything_v2.py  # Model initialization and inference stages
 ├── main.py  # CLI entry: construct model and call predict
 ├── run.sh  # Run the sample
 ```
 
-Start with [main.py](main.py): it constructs `DepthEstimator` and calls `predict`. [depth_anything_v2.py](depth_anything_v2.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `DepthEstimator` and calls `predict`. [depth_anything_v2.py](depth_anything_v2.py) contains model initialization and inference stages; [spec.py](spec.py) selects the model and [cli.py](cli.py) handles arguments and results. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
 
-Use compatible S100 `hbm_runtime`, Python, NumPy, OpenCV and PyYAML. Listing and
+Use the selected S-series board’s `hbm_runtime`, Python, NumPy, OpenCV and PyYAML. Listing and
 dry-run work on a host without the board SDK. This runtime installs nothing
 automatically and does not require Torch.
 See [model preparation](../../model/README.md).
@@ -44,7 +45,7 @@ bash samples/vision/depth_anything_v2/runtime/python/run.sh --target s100 \
   --output outputs/depth-anything-default
 ```
 
-Only the last two commands prepare/run a model. Real execution requires S100.
+Only the last two commands prepare/run a model. These examples run on S100.
 The shell helper changes to repository root; direct Python calls resolve user
 paths from current directory. Default image/model paths are sample-relative.
 Output directory and any optional image path must not already exist. The optional
@@ -66,9 +67,9 @@ original dimensions. Use the same mode for reference/candidate comparisons.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--target` | `auto` | auto selects legacy S100 asset; x5/s100p/s600 have no asset and fail |
+| `--target` | `auto` | Defaults to S100. Select S100P or S600 explicitly with a matching Small model. |
 | `--asset-id` | `null` | exact manifest asset ID; omitted selects the legacy asset |
-| `--variant` | `null` | explicit `legacy` or `small-518x686-o1`; omitted keeps the legacy default |
+| `--variant` | `null` | `legacy` or `small-518x686-o1` on S100, `small-518x686-int16-20261103-o1` on S100P/S600 |
 | `--model-path` | `null` | external copy; requires exact asset ID |
 | `--test-img` | `samples/vision/depth_anything_v2/test_data/furseal.jpg` | image decoded as BGR uint8 |
 | `--output` | `outputs/depth_anything_v2` | new output directory |
@@ -79,7 +80,7 @@ original dimensions. Use the same mode for reference/candidate comparisons.
 | `--list-models` | `false` | print matching manifest entries without SDK |
 | `--dry-run` | `false` | resolve selection without download or inference |
 
-With no explicit variant, a `null` path resolves to the historical `model/s100/depth_any.hbm`; O1 resolves to its own manifest path. List and dry-run modes are mutually exclusive. Run inference on the matching S100 board; scheduling defaults to priority 0 and BPU cores `[0]`, without warmup or timing. External models must match the selected input/output contract. The historical asset has no publisher digest; O1 uses its manifest digest.
+With no explicit variant, a `null` path resolves to the historical `model/s100/depth_any.hbm`; O1 resolves to its own manifest path. List and dry-run modes are mutually exclusive. Run inference on the matching S-series board; scheduling defaults to priority 0 and BPU cores `[0]`, without warmup or timing. External models must match the selected input/output contract. The historical asset has no publisher digest; O1 uses its manifest digest.
 
 <a id="results"></a>
 ## Results
@@ -138,7 +139,6 @@ The API returns float depth. For a uint8 display, call `cli.normalize_depth(resu
 | `postprocess` | raw tensor + matching context → float original-size `DepthResult` |
 | `predict` | exactly those three stages once; `return_details=True` additionally returns this call's prepared input and raw output; no timing, rendering or IO |
 
-
 Default input resize is INTER_NEAREST, preserving the actual source helper.
 After BGR→RGB, each pixel's three channels use `(rgb - mean(rgb)) /
 sqrt(var(rgb) + 1e-5)`, then transpose and cast float32. This is **not ImageNet
@@ -158,8 +158,7 @@ an incompatible output to make validation pass.
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-- **S100P or another target rejected:** only S100 has a published asset; run on
-  an S100 board and do not override the board identity.
+- **Unknown asset ID**. Use `--list-models --target s100p` or `--list-models --target s600` to find the matching Small artifact.
 - **Missing SDK/model:** prepare the matching board runtime and model explicitly;
   host dry-run is not an inference test.
 - **Wrong metadata:** inspect the actual artifact/runtime version; internal
@@ -170,7 +169,9 @@ an incompatible output to make validation pass.
   prediction itself indicates an input/model problem to investigate.
 - **Existing output:** choose fresh paths; do not mix partial/stale results.
 
-
 ## Independent public Small binding
 
-`--variant small-518x686-o1` (or its exact asset ID `s:depth_anything_v2:s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm`) selects the independent public Small contract only when its manifest asset exists. The legacy asset remains the default. This selection uses RGB/255, float cubic stretch and ImageNet channel normalization, matching the conversion producer exactly; `--resize-type 1` is refused. The actual O1 HBM exposes float32 `[1,3,518,686]` and `[1,518,686]`, with relative depth and the existing OpenCV linear original-size restoration. It is not a reproduction of upstream's aspect-preserving `infer_image`. Reports identify the selected normalization. Host tests do not establish board compatibility or performance.
+Select the S100 Small model with `--variant small-518x686-o1` or `--asset-id s:depth_anything_v2:s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm`. S100 defaults to the legacy asset.
+
+- Small uses RGB/255, floating-point cubic stretch and ImageNet channel normalization. Use `--resize-type 0`. The report identifies the normalization.
+- The float32 input is `[1,3,518,686]`. OpenCV linear interpolation restores the `[1,518,686]` relative depth to the original image size. Upstream `infer_image` uses different, aspect-preserving geometry.

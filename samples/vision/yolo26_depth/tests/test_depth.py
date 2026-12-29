@@ -117,7 +117,7 @@ class DepthTests(unittest.TestCase):
     def test_nv12_source_preprocess_and_postprocess(self):
         source = source_module()
         task = self.task("s100", "s")
-        prepared = task.pre_process(self.image)
+        prepared = task.preprocess(self.image)
         padded, geometry = source.letterbox(self.image, 768)
         np.testing.assert_array_equal(
             prepared.tensors["images"], source.bgr_to_nv12(padded)
@@ -132,7 +132,7 @@ class DepthTests(unittest.TestCase):
             (23, 37),
             interpolation=cv2.INTER_LINEAR,
         )
-        result = task.post_process(self.raw, prepared.context)
+        result = task.postprocess(self.raw, prepared.context)
         np.testing.assert_array_equal(result.depth_native, expected)
         np.testing.assert_array_equal(result.log_depth, self.raw.squeeze())
         self.assertIsNone(result.raw_logit)
@@ -141,11 +141,11 @@ class DepthTests(unittest.TestCase):
         source = source_module()
         for v in ("l", "x"):
             task = self.task("s600", v)
-            prepared = task.pre_process(self.image)
+            prepared = task.preprocess(self.image)
             np.testing.assert_array_equal(
                 prepared.tensors["images"], source.featuremap(self.image, 768)
             )
-            result = task.post_process(self.raw, prepared.context)
+            result = task.postprocess(self.raw, prepared.context)
             a, b = source.LITE_CALIBRATION[v]
             expected_log = np.clip(self.raw.squeeze(), -4, 5) * a + b
             np.testing.assert_array_equal(result.log_depth, expected_log)
@@ -157,11 +157,11 @@ class DepthTests(unittest.TestCase):
             )
             np.testing.assert_array_equal(result.raw_logit, self.raw.squeeze())
 
-    def test_forward_is_raw_and_nchw_binding_keeps_same_depth(self):
+    def test_infer_is_raw_and_nchw_binding_keeps_same_depth(self):
         raw = self.raw.copy()
         task = self.task(runner=lambda tensors: raw)
-        prepared = task.pre_process(self.image)
-        self.assertIs(task.forward(prepared.tensors), raw)
+        prepared = task.preprocess(self.image)
+        self.assertIs(task.infer(prepared.tensors), raw)
         np.testing.assert_array_equal(raw, self.raw)
         m = metadata()
         m["output_shapes"] = {"output0": [1, 1, 192, 192]}
@@ -175,27 +175,27 @@ class DepthTests(unittest.TestCase):
 
     def test_source_evaluator_counterexample_not_recalibrated(self):
         task = self.task("s100", "s")
-        prepared = task.pre_process(self.image)
-        result = task.post_process(np.zeros_like(self.raw), prepared.context)
+        prepared = task.preprocess(self.image)
+        result = task.postprocess(np.zeros_like(self.raw), prepared.context)
         np.testing.assert_array_equal(
             result.depth_native, np.ones((37, 23), np.float32)
         )
 
     def test_context_is_per_call_and_cross_profile_refused(self):
         task = self.task()
-        a = task.pre_process(self.image)
-        b = task.pre_process(self.image[:11, :7])
+        a = task.preprocess(self.image)
+        b = task.preprocess(self.image[:11, :7])
         self.assertEqual(
-            task.post_process(self.raw, a.context).depth_native.shape, (37, 23)
+            task.postprocess(self.raw, a.context).depth_native.shape, (37, 23)
         )
         self.assertEqual(
-            task.post_process(self.raw, b.context).depth_native.shape, (11, 7)
+            task.postprocess(self.raw, b.context).depth_native.shape, (11, 7)
         )
-        lite = self.task("s600", "l").pre_process(self.image)
+        lite = self.task("s600", "l").preprocess(self.image)
         with self.assertRaises(ValueError):
-            task.post_process(self.raw, lite.context)
+            task.postprocess(self.raw, lite.context)
         with self.assertRaises(ValueError):
-            task.post_process(self.raw, replace(a.context, top=768))
+            task.postprocess(self.raw, replace(a.context, top=768))
 
     def test_invalid_input_output_and_exp_overflow(self):
         task = self.task()
@@ -206,8 +206,8 @@ class DepthTests(unittest.TestCase):
             np.empty((0, 2, 3), np.uint8),
         ):
             with self.assertRaises(ValueError):
-                task.pre_process(image)
-        ctx = task.pre_process(self.image).context
+                task.preprocess(image)
+        ctx = task.preprocess(self.image).context
         for raw in (
             self.raw.astype(np.float64),
             self.raw.squeeze(),
@@ -215,14 +215,14 @@ class DepthTests(unittest.TestCase):
             np.full_like(self.raw, 1000),
         ):
             with self.assertRaises(ValueError):
-                task.post_process(raw, ctx)
+                task.postprocess(raw, ctx)
 
     def test_no_mutable_last_transform_and_predict_equivalence(self):
         task = self.task()
-        p = task.pre_process(self.image)
+        p = task.preprocess(self.image)
         np.testing.assert_array_equal(
             task.predict(self.image).depth_native,
-            task.post_process(task.forward(p.tensors), p.context).depth_native,
+            task.postprocess(task.infer(p.tensors), p.context).depth_native,
         )
         self.assertEqual(set(vars(task)), {"runner", "binding"})
         result = task.predict(self.image)
@@ -243,9 +243,6 @@ class DepthTests(unittest.TestCase):
                 "infer",
                 "postprocess",
                 "predict",
-                "pre_process",
-                "forward",
-                "post_process",
             },
         )
 
@@ -263,8 +260,8 @@ class DepthTests(unittest.TestCase):
         self.assertFalse(runner.loaded)
         binding = runner.load()
         task = Yolo26DepthTask(runner=runner, binding=binding)
-        p = task.pre_process(self.image)
-        raw = task.forward(p.tensors)
+        p = task.preprocess(self.image)
+        raw = task.infer(p.tensors)
         self.assertEqual(set(calls[0]["depth"]), {"images"})
         raw[:] = 0
         self.assertNotEqual(float(self.raw.flat[0]), 0)
@@ -300,23 +297,12 @@ class ReadableInterfaceTests(unittest.TestCase):
         binding = bind_model(selection, metadata(selection.profile == "lite"))
         return Yolo26DepthTask(runner=runner or (lambda tensors: self.raw.copy()), binding=binding)
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_only_canonical_stages_are_public(self):
         task = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(task, name, None)), name)
-        pn = task.preprocess(self.image)
-        po = task.pre_process(self.image)
-        self.assertEqual(vars(pn.context), vars(po.context))
-        np.testing.assert_array_equal(
-            pn.tensors["images"], po.tensors["images"]
-        )
-        np.testing.assert_array_equal(
-            task.infer(pn.tensors), task.forward(po.tensors)
-        )
-        result_new = task.postprocess(self.raw, pn.context)
-        result_old = task.post_process(self.raw, po.context)
-        np.testing.assert_array_equal(result_new.depth_native, result_old.depth_native)
-        np.testing.assert_array_equal(result_new.log_depth, result_old.log_depth)
+        for name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, name), name)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         calls = []
@@ -340,20 +326,13 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(result.depth_native.shape, (37, 23))
 
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
+    def test_cli_and_model_share_the_same_selection_type(self):
+        from samples.vision.yolo26_depth.runtime.python import cli, spec
+        from samples.vision.yolo26_depth.runtime.python import yolo26_depth as model
 
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        prepared = task.pre_process(self.image)
-        task.post_process(task.forward(prepared.tensors), prepared.context)
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
+        self.assertIs(cli.ModelSelection, spec.ModelSelection)
+        self.assertIs(model.ModelSelection, spec.ModelSelection)
+        self.assertIs(cli.resolve_selection, spec.resolve_selection)
 
     def test_predict_equals_canonical_manual_composition(self):
         for target, variant in (("x5", "n"), ("s600", "l")):
@@ -435,7 +414,7 @@ class PredictionDetailsTests(unittest.TestCase):
         self.assertEqual(details.warmup, 0)
         self.assertEqual(len(calls) - before, 1)
 
-    def test_details_warmup_count_and_latency_cover_one_forward_only(self):
+    def test_details_warmup_count_and_latency_cover_one_infer_only(self):
         import time as _time
 
         forward_windows = []

@@ -14,18 +14,19 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、预览与结果输出
+├── spec.py  # 按板卡和规格选择清单模型
 ├── depth_anything_v2.py  # 模型初始化与推理阶段
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 运行示例
 ```
 
-从 [main.py](main.py) 开始：入口构造 `DepthEstimator` 并调用 `predict`。[depth_anything_v2.py](depth_anything_v2.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
+从 [main.py](main.py) 开始：入口构造 `DepthEstimator` 并调用 `predict`。[depth_anything_v2.py](depth_anything_v2.py) 实现模型初始化及推理阶段；[spec.py](spec.py) 选择模型，[cli.py](cli.py) 负责参数和结果输出。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
 
 <a id="environment"></a>
 ## 环境
 
-需要兼容 S100 的 `hbm_runtime`、Python、NumPy、OpenCV、PyYAML。列出和 dry-run
+需要与目标 S 系列板卡兼容的 `hbm_runtime`、Python、NumPy、OpenCV、PyYAML。列出和 dry-run
 可在无板端 SDK 的主机执行；本运行时不做任何自动安装，也不依赖
 Torch。参见[模型准备](../../model/README_cn.md)。
 
@@ -43,7 +44,7 @@ bash samples/vision/depth_anything_v2/runtime/python/run.sh --target s100 \
   --output outputs/depth-anything-default
 ```
 
-只有最后两条准备/执行模型。真实推理需要 S100。shell 先切到仓库根，直接 Python
+只有最后两条准备/执行模型。以下示例使用 S100。shell 先切到仓库根，直接 Python
 调用则从当前目录解析用户路径。默认图片/模型以样例定位。输出目录和额外图片路径
 均必须不存在。额外彩色图片不能占用五个固定输出文件的路径。
 
@@ -63,9 +64,9 @@ python -m samples.vision.depth_anything_v2.runtime.python.main --target s100 \
 
 | 参数 | 默认值 | 含义 |
 | --- | --- | --- |
-| `--target` | `auto` | auto 选择历史 S100 制品；x5/s100p/s600 无制品并报错 |
+| `--target` | `auto` | 默认选择 S100。S100P、S600 需显式指定板卡和匹配的 Small 模型。 |
 | `--asset-id` | `null` | 精确清单 asset ID；不指定时选择历史制品 |
-| `--variant` | `null` | 显式 `legacy` 或 `small-518x686-o1`；不指定时保持历史默认 |
+| `--variant` | `null` | S100 可选 `legacy`、`small-518x686-o1`，S100P/S600 使用 `small-518x686-int16-20261103-o1` |
 | `--model-path` | `null` | 外部副本；需精确 asset ID |
 | `--test-img` | `samples/vision/depth_anything_v2/test_data/furseal.jpg` | 解码为 BGR uint8 的图片 |
 | `--output` | `outputs/depth_anything_v2` | 新输出目录 |
@@ -76,7 +77,7 @@ python -m samples.vision.depth_anything_v2.runtime.python.main --target s100 \
 | `--list-models` | `false` | 列出匹配清单，不加载 SDK |
 | `--dry-run` | `false` | 解析选择，不下载、不推理 |
 
-不指定规格且路径为 `null` 时使用历史 `model/s100/depth_any.hbm`；显式 O1 规格使用其对应清单路径。列出模型和 dry-run 模式互斥。推理在匹配的 S100 板卡上执行，默认调度优先级为 0、BPU 核为 `[0]`；不进行预热或计时。外部模型需符合所选输入输出协议，历史资产的清单未提供发布者摘要，O1 资产按其清单摘要校验。
+不指定规格且路径为 `null` 时使用历史 `model/s100/depth_any.hbm`；显式 O1 规格使用其对应清单路径。列出模型和 dry-run 模式互斥。推理在匹配的 S 系列板卡上执行，默认调度优先级为 0、BPU 核为 `[0]`；不进行预热或计时。外部模型需符合所选输入输出协议，历史资产的清单未提供发布者摘要，O1 资产按其清单摘要校验。
 
 <a id="results"></a>
 ## 结果
@@ -112,12 +113,11 @@ details = task.predict(image, return_details=True)
 print(details.raw.shape, details.result.depth_native.shape)
 ```
 
-`PreparedInput` 携带按名称组织的物理张量和不可变 `ImageContext`。
-`DepthResult` 包含独立存储的浮点 `depth_native` 与其上下文。
-`DepthPredictionDetails`（通过 `return_details=True` 显式开启）把常规结果与单次
-调用的 prepared 输入和原始输出打包返回，归档无需二次推理；默认 `predict` 仍返回
-普通 `DepthResult`，task 不保存上一帧图像或输出。每帧保持匹配上下文，
-task 按当前图片尺寸处理。并发调用使用独立模型实例。
+- `PreparedInput` 包含具名张量和本次输入的不可变几何信息 `ImageContext`。
+- `predict` 默认返回 `DepthResult`，包含独立存储的浮点数组 `depth_native` 和对应的上下文。
+- 设置 `return_details=True` 后，`DepthPredictionDetails` 同时返回结果、预处理输入和原始输出，归档时无需再次推理。
+
+逐帧保留匹配的上下文，并发调用使用独立模型实例。
 
 API 返回浮点深度。显示 uint8 图像时，调用 `cli.normalize_depth(result.depth_native)` 或 `colorize_depth(...)`。每帧结果须保留对应 `ImageContext`，共享推理执行器时须同步访问。
 
@@ -131,15 +131,13 @@ API 返回浮点深度。显示 uint8 图像时，调用 `cli.normalize_depth(re
 | `postprocess` | 原始张量 + 匹配上下文 → 原图尺寸浮点 `DepthResult` |
 | `predict` | 三阶段执行一次；`return_details=True` 额外返回单次调用的 prepared 输入与原始输出；无计时、渲染、IO |
 
-`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
-
 默认输入使用 INTER_NEAREST 缩放。BGR→RGB 后，每像素三
 通道使用 `(rgb - mean(rgb)) / sqrt(var(rgb) + 1e-5)`，再转置并转换 float32。
 这**不是 ImageNet 均值/标准差，也不是 `/255`**，源对 uint8
 以 float64 统计计算，当前保留此顺序。
 
-Letterbox 使用向下取整尺寸、INTER_LINEAR、127填充，灰色填充归一化为零；缩放边
-变成零会显式拒绝。后处理裁去可选填充，用 OpenCV INTER_LINEAR 恢复原图。默认
+Letterbox 使用向下取整尺寸、INTER_LINEAR、127填充，灰色填充归一化为零；缩放后任一边
+为零时会抛出 `ValueError`。后处理裁去可选填充，用 OpenCV INTER_LINEAR 恢复原图。默认
 拉伸恢复与源 Torch `align_corners=False` 具有相同半像素线性几何，但舍入/浮点
 累积可能不同，与 Torch 在浮点舍入内一致。主机解析仿射平面测试检查几何。
 
@@ -150,15 +148,16 @@ Letterbox 使用向下取整尺寸、INTER_LINEAR、127填充，灰色填充归�
 <a id="troubleshooting"></a>
 ## 排查
 
-- **S100P 或其他目标拒绝：** 仅 S100 有制品；请在 S100 板卡上运行，不要
-  覆盖板身份。
+- **找不到制品**。请用 `--list-models --target s100p` 或 `--list-models --target s600` 查询匹配的 Small 模型。
 - **SDK/模型缺失：** 显式准备匹配运行时和模型；主机 dry-run 不是推理测试。
 - **元数据不符：** 检查实际制品/运行时版本，不能根据图内量化文字放行整数输出。
 - **颜色不同：** 先比较浮点数组和前处理模式，逐图显示归一化会隐藏尺度/偏移差异。
 - **恒定图：** 零灰度是明确行为；判断其是否准确需检查输入/模型，数据集精度另行评测。
 - **输出已存在：** 换新路径，不混入部分写入或既有结果。
 
-
 ## 独立公开 Small 绑定
 
-`--variant small-518x686-o1` 或精确 asset ID `s:depth_anything_v2:s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm` 仅在清单存在该制品时可选择。默认仍为历史模型。新绑定使用 RGB/255、浮点 cubic 拉伸和 ImageNet 通道归一化，与转换数据生成器逐元素一致；拒绝 `--resize-type 1`。固定图仍为 float32 `[1,3,518,686]` 输入、`[1,518,686]` 相对深度输出，使用现有 OpenCV linear 恢复原图尺寸，不宣称复现上游保持宽高比的 `infer_image`。结果报告记录所选归一化。主机测试不代表板端兼容性或性能。
+在 S100 上用 `--variant small-518x686-o1` 或 `--asset-id s:depth_anything_v2:s100/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm` 选择 Small，省略时使用历史模型。
+
+- Small 将 RGB 除以 255，使用浮点双三次插值拉伸，再按 ImageNet 通道统计值归一化。请使用 `--resize-type 0`。报告会记录归一化方式。
+- 输入为 float32 `[1,3,518,686]`。OpenCV 通过线性插值将 `[1,518,686]` 的相对深度还原到原图尺寸。上游 `infer_image` 则采用保持宽高比的缩放方式。
