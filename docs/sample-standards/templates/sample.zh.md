@@ -1,6 +1,7 @@
 [English](README.md) | 简体中文
 
-<!-- 使用模板时保留章节锚点，填写 ⟪…⟫，完成后删除引导文字。与英文版本同步维护。 -->
+<!-- 使用模板时保留章节锚点，填写 ⟪…⟫，完成后删除引导文字。与英文版本同步维护。
+风格要求：简短、列表化、面向板卡开发者；单段 ≤ 120 中文字符；禁止在根 README 展开完整多板卡 benchmark 表（统一放 evaluator/README_cn.md）；禁止写入 AI 审计腔或 PR 验收话术。标杆样例见 samples/vision/dstereo/README_cn.md。 -->
 
 # ⟪模型名称⟫（⟪任务⟫）
 
@@ -63,10 +64,10 @@ python3 samples/⟪domain⟫/⟪name⟫/runtime/python/main.py ⟪实际目标�
 <a id="expected-results"></a>
 ## 预期结果
 
-> **必须回答：** 正确运行应看到什么——test_data 的真实输出形态/数值、输出文件路径与
-> 命名。禁止虚构精度数字。
+> **必须回答：** 正确运行应看到什么——单图输出文件路径、可视化效果图与直观结果示例。
+> **禁止**在此处展开完整多板卡性能/精度大表，完整 benchmark 统一放在 `evaluator/README_cn.md` 并在此附链接。
 
-⟪如 test_data/⟪image⟫ 的 Top-5 = […]；结果图写入 ⟪path⟫⟫
+⟪如 test_data/⟪image⟫ 的可视化结果图与输出文件清单；完整板端性能与精度数据见 [evaluator/README_cn.md](evaluator/README_cn.md#reference-results)。⟫
 
 <a id="entry-points"></a>
 ## 入口索引

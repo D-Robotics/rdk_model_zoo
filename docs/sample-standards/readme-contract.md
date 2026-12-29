@@ -19,14 +19,37 @@ README 面向使用者，不包含开发过程、实现意图、测试执行记�
 英文和中文遵循同一口径。下文的固定锚点继续有效；`known-gaps` 可显示为“补充准备”，
 `boundaries` 可显示为“适用范围”，中英文标题按用户操作命名。
 
-## 行文与资料完整性
+## 行文与人类可读性规范（沿用 `rdk_x5` / `rdk_s` 简洁风格）
 
-- 开头简短介绍模型及任务。输入张量、输出结构、板卡组合和 API 细节写在对应章节，不集中堆入导语。
-- 用具体操作说明模型行为、所需依赖和输入输出。
-- 每个 Sample 单独核查各层 README；不能以统一模板替代对实际入口、文件和参数的检查。
-- benchmark 数值及其板卡、模型尺寸、SDK、数据集、测试方法、单位和条件完整保留；不同条件的表格分开呈现。
-- conversion 完整保留来源中的步骤、命令、版本、配置、链接和图示。目录路径可按实际位置调整，不能用概要或历史链接替代配方。
-- 使用模型、板卡及工具链名称组织内容；资料来源通过链接标明。
+README 是写给**板卡开发者**的 3 分钟快速上手手册，不是给审阅机器看的 PR 审计报告。统一仓库标杆样例为 `samples/vision/dstereo/`。
+
+### 核心原则
+
+- **短句、列表、表格优先**：开头 1–2 句说清模型用途 + 短要点列出核心能力与来源链接。每段纯文字控制在 **3 句 / ≤ 120 中文字符**以内（机器门禁硬上限：中文单段 ≤ 220 字，英文单段 ≤ 600 字符）；多条约束必须拆成无序列表或精简表格，严禁出现一整块无换行的“文字墙”。
+- **严格分层，禁止信息倒灌**：
+  - **根 `README*.md`**：只回答“这是什么 → 支持哪些板卡 → 2 条命令怎么跑出结果图 → 去哪个子目录看详情”。
+  - **`evaluator/README*.md`**：集中承载所有多板卡/多变体**完整精度表、延迟/FPS 表、频率温度记录、测速脚本与评测方法**。根 README 禁止直接展开大型 benchmark 表格（≥ 4 行含 FPS/ms/mIoU/mAP/延迟/温度列），只保留 1 句核心摘要并链接至 `evaluator/README_cn.md#reference-results`。
+  - **`model/`、`runtime/`、`conversion/`**：各写各的职责，不跨层级重复粘贴同一段说明。
+- **严禁“AI 审计腔 / 防御性免责声明”进入用户 README**：
+  - 测试执行记录、四态验证标签（`host-verified`、`board-verified`、`not-run`、`export-verified`）、负向枚举清单（例如反复罗列“不支持 x5+v2.4/v3.1/v3.2/s100p，下载脚本和运行时会显式拒绝”）、内部开发进度词（“新增转换已隔离”、“已转换，未板测”、“百图逐像素对照差异像素均为 0”、“不代表视频流水线吞吐，也不代表数据集精度”、“本仓库没有它们的延迟记录”）**只允许写在 PR 描述或评审报告中，严禁写入 Sample README**。
+- **资料完整性保留在正确层级**：
+  - benchmark 数值及其板卡、模型尺寸、SDK、数据集、测试方法、单位和条件完整保留在 `evaluator/README*.md`。
+  - conversion 完整保留来源中的步骤、命令、版本、配置、链接和图示，不能用概要或历史链接替代配方。
+
+### 正反例对比（Do vs Don't）
+
+**反例（禁止 —— AI 防御式文字墙 & 评测倒灌）**：
+> 本 Sample 仅交付 5 组官方预编译制品，不包含训练或量化教程，也不包含 `evaluator/`。在已实测的 S600 `v3.1` 环境中 `HB_DNN_USER_DEFINED_L2M_SIZES` 未设置时可正常运行，实际捕获值会写入 `report.json`；`x5 + v2.4`、`x5 + v3.1`、`s100 + v2.7`、`s600 + v2.7`、版本 `v3.2` 与目标 `s100p` 均不受支持，下载脚本与两套运行时都会显式拒绝。下方表格为 11 次 `predict()` 中位延迟，不代表视频流水线吞吐，也不代表数据集精度……（紧接一大张多板卡延迟表）
+
+**正例（推荐 —— `rdk_x5` / `rdk_s` 简洁工程师风格）**：
+> DStereo 是地瓜机器人自研的双目深度估计算法，输入已极线校正的左右目图像，输出原图分辨率视差图；提供相机焦距与基线时可进一步换算米制深度图。
+>
+> - **核心任务**：双目视差估计与可选米制深度换算
+> - **支持平台**：RDK X5（`v2.7`）、RDK S100 / S600（`v2.4`、`v3.1`）
+> - **运行方式**：提供 Python 与 C++ 双语言推理入口
+> - **模型来源**：[`D-Robotics/hobot_stereonet`](https://github.com/D-Robotics/hobot_stereonet)
+>
+> （随后给出精简目录树、支持矩阵、2 条命令快速体验、效果图，并链接到 [`evaluator/README_cn.md`](evaluator/README_cn.md) 查看完整板端性能数据与测速脚本。）
 
 ## 1. 目的与适用范围
 
@@ -42,11 +65,11 @@ README 面向使用者，不包含开发过程、实现意图、测试执行记�
 | model | `model/README.md` + `README_cn.md` | 必需（有模型制品即有） |
 | runtime/python | `runtime/python/README.md` + `README_cn.md` | 有 python 实现即必需 |
 | runtime/cpp | `runtime/cpp/README.md` + `README_cn.md` | 有 cpp 实现即必需；**未提供 cpp 时不得在任何层级声称双语言支持** |
-| conversion | `conversion/README.md` + `README_cn.md` | 有 conversion 目录即必需；无配方时按 §4.5 写明缺失项 |
-| evaluator | `evaluator/README.md` + `README_cn.md` | 有 evaluator 目录即必需；无评估实现时写明边界 |
+| conversion | `conversion/README.md` + `README_cn.md` | 有 conversion 目录即必需；仅官方闭源预编译制品可省略目录并在根 README 入口索引注明理由 |
+| evaluator | `evaluator/README.md` + `README_cn.md` | **所有 `samples/vision/*` 样例必需**；无开源精度数据集时仍须提供性能测速说明/脚本与完整板端基准表，不得跳过目录将表格堆进根 README |
 
 `not-applicable` 判断只能基于上述适用范围并写明理由（如：`model/` 为 manual 准备、
-`evaluator/` 仅有记录文档）；不允许用 not-applicable 替代 required 检查。
+官方闭源预编译制品无 `conversion/`）；不允许以“无开源精度数据集”为由省略 vision 样例的 `evaluator/`。
 
 ## 2. 双语配对规则
 
@@ -85,7 +108,7 @@ README 面向使用者，不包含开发过程、实现意图、测试执行记�
 | `support-matrix` | 支持矩阵 | 哪些 target（x5/s100/s100p/s600）× variant × 语言（python/cpp）提供实现和对应制品 | 列明可用组合及具体前提 |
 | `prerequisites` | 环境前提 | 需要什么板卡/系统镜像/工具链版本；python 依赖；磁盘与内存约束 | 版本号具体，不写“最新版” |
 | `quickstart` | 快速体验 | **一条**从模型准备到看到结果的完整路径：每条命令给出 cwd、前置文件来源、参数、输出与成功判断 | 命令可逐条复制执行；使用实际脚本和目标选择参数显式准备模型 |
-| `expected-results` | 预期结果 | 正常运行后应看到什么（Top-5 列表示例、检测框数量级、输出文件路径与命名） | 与 test_data 的真实输出一致；不虚构精度数字 |
+| `expected-results` | 预期结果 | 正常运行后应看到什么（单图输出文件路径、视觉效果图、直观输出示例） | 与 test_data 真实输出一致；完整多板卡性能/精度表统一放在 `evaluator/README*.md`，此处仅放链接 |
 | `directory` | 目录职责 | 子目录树 + 每项一句话职责 | 与实际目录一致 |
 | `entry-points` | 入口索引 | model/runtime/conversion/evaluator 各入口链接与一句话说明 | 链接有效；缺项写明理由 |
 | `license` | 许可 | 模型权重与代码的许可约束；与仓库顶层 LICENSE 的关系 | 有专门许可必须显式给出 |

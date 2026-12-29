@@ -110,11 +110,14 @@ Python 公共能力统一放在 `utils/py_utils/`，C/C++ 公共能力统一放�
 
 Shell 不复制 Python 的参数表、模型列表和板卡选择规则，不自动安装依赖或下载模型。模型准备通过 `model/` 中的独立命令完成。
 
-## 8. 注释与接口说明
+## 8. 注释与代码可读性要求
 
-采用 Google-style docstring，说明模块和类的职责、参数、返回值及影响调用者的异常。张量接口写明 shape、dtype、布局和值域；输出说明类别、坐标、分数或序列的语义。
+示例代码面向板卡开发者阅读和二次开发，**严禁生成零注释、高度压缩、充斥单字母变量名的“高尔夫代码”**。可参照 `samples/vision/dstereo/runtime/python/` 作为标杆。
 
-行内注释解释关键算法或平台约束。代码和注释同步更新，普通转发无需逐行复述。
+- **模块头 Docstring**：简要说明模块职责与核心流程（如预处理 → BPU 推理 → 后处理要点）。
+- **Google-style Docstring（强制）**：每个公开类及核心阶段方法（`__init__`、`preprocess`、`infer`、`postprocess`、`predict`）必须具备结构化 docstring，简明写清 `Args:`、`Returns:`（包含张量 `shape`、`dtype`、布局与坐标/单位语义）与 `Raises:`。禁止一句敷衍的空洞 docstring，也禁止把 20 行防御性审计说明堆进 docstring。
+- **英文行内步骤注释（强制）**：非平凡源文件（≥ 60 非空行）必须在关键算法块处提供清晰的英文 `#` 注释，解释“为什么这样做”与张量变换（如 letterbox 几何、NV12 打包、反量化、解码、上采样/NMS 融合、坐标还原、SDK/硬件约束）。机器门禁（`sample_contract/check.py --rule-set golden`）会检查 docstring 结构与最低注释密度。
+- **命名与排版**：使用语义明确的变量名（例如 `disparity`、`weights`、`meta`、`output_dir` 而非 `d`、`p`、`m`、`a`），不同逻辑阶段间保留合理空行；注释随代码同步更新。
 
 ## 9. 阶段名与数据流契约
 

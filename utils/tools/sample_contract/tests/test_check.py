@@ -683,5 +683,66 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rules, {CHECK.RULE_LINKS})
 
 
+class GoldenRuleSetTests(unittest.TestCase):
+    def test_vision_missing_evaluator_is_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "vision" / "demo"
+            sample.mkdir(parents=True)
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_vision_evaluator_dir(report, sample)
+            self.assertEqual(len(report.findings), 1)
+            self.assertEqual(report.findings[0].rule, CHECK.RULE_DIR_EVALUATOR)
+
+    def test_readme_style_catches_wall_of_text_benchmark_table_and_ai_jargon(self):
+        content = (
+            "[English](README.md) | 简体中文\n\n"
+            "# Demo\n\n"
+            + ("这是一段很长很长的说明文字用来测试段落长度上限是否能够准确拦截超长文字墙。") * 8
+            + "\n\n"
+            "该结果不代表视频流水线吞吐，状态为 host-verified。\n\n"
+            "| 模型 | 延迟 (ms) | FPS |\n"
+            "| --- | --- | --- |\n"
+            "| v1 | 10 | 100 |\n"
+            "| v2 | 20 | 50 |\n"
+            "| v3 | 30 | 33 |\n"
+            "| v4 | 40 | 25 |\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            readme = Path(tmp) / "README_cn.md"
+            readme.write_text(content, encoding="utf-8")
+            report = CHECK.SampleReport(path=tmp)
+            CHECK.check_readme_style(report, readme, is_root=True)
+        messages = [f.message for f in report.findings]
+        self.assertTrue(any("prose paragraph" in m for m in messages))
+        self.assertTrue(any("benchmark table" in m for m in messages))
+        self.assertTrue(any("host-verified" in m for m in messages))
+        self.assertTrue(any("不代表视频流水线吞吐" in m for m in messages))
+
+    def test_code_docstring_and_comment_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "vision" / "demo"
+            py_dir = sample / "runtime" / "python"
+            cpp_dir = sample / "runtime" / "cpp" / "src"
+            py_dir.mkdir(parents=True)
+            cpp_dir.mkdir(parents=True)
+            bad_py = (
+                "# license\n" * 15
+                + "class Demo:\n"
+                + "    def preprocess(self, x):\n"
+                + "        '''One line.'''\n"
+                + "        return x\n"
+                + ("x = 1\n" * 65)
+            )
+            (py_dir / "model.py").write_text(bad_py, encoding="utf-8")
+            bad_cpp = "// license\n" * 15 + ("int a = 0;\n" * 65)
+            (cpp_dir / "model.cpp").write_text(bad_cpp, encoding="utf-8")
+            report = CHECK.SampleReport(path=str(sample))
+            CHECK.check_code_docstrings(report, sample)
+            CHECK.check_code_comments(report, sample)
+        rules = [f.rule for f in report.findings]
+        self.assertIn(CHECK.RULE_CODE_DOCSTRING, rules)
+        self.assertEqual(rules.count(CHECK.RULE_CODE_COMMENTS), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
