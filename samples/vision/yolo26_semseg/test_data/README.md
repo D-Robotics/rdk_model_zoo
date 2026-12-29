@@ -5,9 +5,9 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Example input
 
-- `bus.jpg`: single RGB street scene (copied unchanged from [YOLO26 Depth](../../yolo26_depth/test_data/bus.jpg)), used as the default `--test-img` input for Python and C++ single-image verification.
+`bus.jpg` is an RGB street scene copied from [YOLO26 Depth](../../yolo26_depth/test_data/bus.jpg). Both Python and C++ use it as the default `--test-img` input.
 
-Run from `samples/vision/yolo26_semseg` after placing a compiled artifact under `model/<target>/`:
+After [downloading the model](../model/README.md#preparation) into `model/<target>/`, run the following command from `samples/vision/yolo26_semseg`.
 
 ```bash
 bash runtime/python/run.sh --target x5 --variant n --test-img test_data/bus.jpg --output result

@@ -19,12 +19,14 @@
 <a id="directory"></a>
 ## 目录结构
 
-`artifacts.py` 使用 PyYAML 从 `docs/release/{x5,s}/models.yaml` 读取下载地址、大小和 SHA-256，`download.py` 下载并校验模型，`download.sh` 与 `download_model.sh` 转发相同参数。
+- `artifacts.py` 使用 PyYAML 从 `docs/release/{x5,s}/models.yaml` 读取下载地址、大小和 SHA-256。
+- `download.py` 下载并校验模型。
+- `download.sh` 与 `download_model.sh` 向下载程序转发相同参数。
 
 <a id="preparation"></a>
-## 显式准备
+## 下载模型
 
-在本目录执行。前两条命令仅展示发布信息不下载；最后一条命令下载模型或校验已有文件，校验失败时保留原文件。
+在本目录执行。前两条命令显示发布信息。最后一条命令下载模型或校验已有文件，校验失败时保留原文件。
 
 ```bash
 bash download.sh --list-models
@@ -42,7 +44,7 @@ bash download_model.sh --target x5 --variant n
 
 `model/<target>/yolo26{n,s,m,l,x}-sem-ade20k.bpu_{bayese,nashe,nashm,nashp}_640x640_nv12.{bin,hbm}`
 
-可用 --model-path 指定本地制品。
+用 `--model-path` 指定本地模型文件。
 
 <a id="formats-checksums"></a>
 ## 格式与摘要

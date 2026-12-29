@@ -3,11 +3,13 @@ English | [简体中文](README_cn.md)
 # YOLO26 SemSeg · Conversion
 
 <a id="source-model"></a>
-## Source model and graph boundary
+## Source model
 
-On your export host, obtain `yolo26{n,s,m,l,x}-sem-ade20k.pt` from the trusted Ultralytics release, place the selected file in `$WORK_DIR` (e.g. `$HOME/semseg-work`) and set `SHA256` from the release digest. Prepare the [official ADE20K split](../evaluator/README.md#dataset) at `$ADE20K_ROOT` including `images/training`. Use a fresh output path for each export.
+Obtain `yolo26{n,s,m,l,x}-sem-ade20k.pt` from an official [Ultralytics](https://github.com/ultralytics/ultralytics) release. Place the selected checkpoint in `$WORK_DIR` on the export host, for example `$HOME/semseg-work`.
 
-Use a trusted Ultralytics YOLO26 ADE20K .pt and its independently verified SHA-256. Record package versions and revision with the output. [AGPL-3.0](UPSTREAM_NOTICE.md)
+Prepare the [official ADE20K split](../evaluator/README.md#dataset) at `$ADE20K_ROOT` including `images/training`. Use a fresh output path for each export.
+
+Set `SHA256` from the independently obtained release digest and record package versions and the upstream revision with the output. See the [AGPL-3.0 notice](UPSTREAM_NOTICE.md).
 
 <a id="directory"></a>
 ## Directory structure
@@ -112,6 +114,6 @@ Verify batch-eight calibration in the compiler log. Compare the original graph a
 Copy `work/<prefix>/<prefix>.bin` or .hbm into `model/<target>/` on the board. [model](../model/README.md)
 
 <a id="known-gaps"></a>
-## Validation limits
+## Quantization accuracy
 
-All 20 artifacts use the default PTQ recipes. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) show larger quantization drops relative to their FP32 baselines. See the [sample results](../README.md#expected-results) and [evaluator results](../evaluator/README.md#reference-results) for board measurements.
+All 20 artifacts use the default PTQ recipes. S100 n (-2.00 pp mIoU) and X5 x (-2.56 pp mIoU) show larger quantization drops relative to their FP32 baselines. See the [sample output](../README.md#expected-results) and [board measurements](../evaluator/README.md#reference-results).

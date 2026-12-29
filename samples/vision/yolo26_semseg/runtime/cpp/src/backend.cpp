@@ -57,6 +57,8 @@ bool split_properties(hbDNNTensorProperties &p, int h, int w, int channels) {
 #endif
   if (!type_ok)
     return false;
+  // Resolve dynamic NHWC strides (-1) using 64-byte row alignment.
+  // Y has one byte per pixel and UV has two bytes per half-width sample.
   const int64_t row_bytes = static_cast<int64_t>(w) * channels;
   const int64_t aligned_row = (row_bytes + 63) / 64 * 64;
   if (aligned_row > std::numeric_limits<int>::max())
@@ -103,6 +105,7 @@ bool inspect(hbDNNHandle_t model, InputPlan &plan,
         (p.tensorLayout != HB_DNN_LAYOUT_NCHW &&
          p.tensorLayout != HB_DNN_LAYOUT_NHWC))
       return fail("Expected a batch-one packed NV12 input");
+    // X5 describes three logical channels but NV12 occupies 3*H*W/2 bytes.
     const int channel = p.tensorLayout == HB_DNN_LAYOUT_NCHW ? 1 : 3;
     const int height = p.tensorLayout == HB_DNN_LAYOUT_NCHW ? 2 : 1;
     const int width = p.tensorLayout == HB_DNN_LAYOUT_NCHW ? 3 : 2;
@@ -156,6 +159,7 @@ int infer_sync(hbDNNTensor *outputs, hbDNNTensor *inputs, int input_count,
     result = task ? hbDNNWaitTaskDone(task, 0) : -1;
   const int released = task ? hbDNNReleaseTask(task) : 0;
 #else
+  // UCP creates a task first and schedules it separately on a BPU core.
   hbUCPTaskHandle_t task = nullptr;
   int result = hbDNNInferV2(&task, outputs, inputs, model);
   if (result == 0 && !task)
@@ -170,6 +174,7 @@ int infer_sync(hbDNNTensor *outputs, hbDNNTensor *inputs, int input_count,
   }
   const int released = task ? hbUCPReleaseTask(task) : 0;
 #endif
+  // Preserve the first SDK error, including a failed release after success.
   return result != 0 ? result : released;
 }
 InputPlan probe_input_protocol(hbDNNHandle_t model, std::string *error) {
@@ -219,9 +224,12 @@ bool Nv12Input::upload_planes(const InputPlan &plan, const uint8_t *y,
   if (plan_.protocol == InputProtocol::kPackedNv12) {
     auto *destination =
         static_cast<uint8_t *>(YOLO_SYS_MEM(tensors_[0])->virAddr);
+    // The packed X5 buffer places interleaved UV immediately after Y.
     std::memcpy(destination, y, count);
     std::memcpy(destination + count, uv, count / 2);
   } else {
+    // Both compact planes have W bytes per row. The SDK can pad each
+    // plane differently, so advance the destination by its own stride.
     for (int i = 0; i < 2; ++i) {
       const int rows = i == 0 ? plan_.input_h : plan_.input_h / 2;
       const int stride = i == 0 ? plan_.y_stride : plan_.uv_stride;
@@ -234,6 +242,8 @@ bool Nv12Input::upload_planes(const InputPlan &plan, const uint8_t *y,
                     plan_.input_w);
     }
   }
+
+  // Write back the CPU's cached input bytes before the BPU reads them.
   for (int i = 0; i < input_count_; ++i)
     if (!check_ret(
             YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensors_[i]), HB_SYS_MEM_CACHE_CLEAN),

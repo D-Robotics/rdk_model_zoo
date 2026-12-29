@@ -39,6 +39,7 @@ void semantic_argmax(const std::vector<float> &logits, bool chw, int channels,
   if (channels <= 0 || channels > 150 ||
       logits.size() != size_t(channels) * 6400)
     throw std::invalid_argument("Invalid logits");
+  // Group the class scores for each of the 80x80 locations in one row.
   cv::Mat hwc;
   if (chw) {
     cv::transpose(
@@ -77,6 +78,7 @@ void semantic_argmax(const std::vector<float> &logits, bool chw, int channels,
       }
       plane.create(y1 - y0, x1 - x0, CV_32F);
       cv::Mat dst = labels(cv::Rect(x * 8, y * 8, 64, 64));
+      // Resize with the halo, then write only the central 64x64 output tile.
       const cv::Rect core((x - x0) * 8, (y - y0) * 8, 64, 64);
       bool first = true;
       for (int c = 0; c < channels; ++c) {
@@ -93,6 +95,7 @@ void semantic_argmax(const std::vector<float> &logits, bool chw, int channels,
           dst.setTo(c);
           first = false;
         } else {
+          // Visit classes in ID order so a strict comparison keeps the first tie.
           cv::compare(scores(core), best, mask, cv::CMP_GT);
           dst.setTo(c, mask);
           cv::max(best, scores(core), best);
@@ -143,6 +146,7 @@ static OutputPlan bind_output(const hbDNNTensorProperties &p, bool &chw) {
          p.quantizeAxis != (chw ? -3 : -1)) ||
         (z != 0 && z != 1 && z != n) || (z && !p.scale.zeroPointData))
       throw std::invalid_argument("Invalid SCALE");
+    // Expand scalar metadata once so each class has a scale and zero point.
     for (int i = 0; i < 150; i++) {
       float k = p.scale.scaleData[n == 1 ? 0 : i];
       if (!std::isfinite(k) || k <= 0)
@@ -151,6 +155,9 @@ static OutputPlan bind_output(const hbDNNTensorProperties &p, bool &chw) {
       plan.zero.push_back(z ? p.scale.zeroPointData[z == 1 ? 0 : i] : 0);
     }
   }
+
+  // Walk outward from the innermost element. X5 exposes padded extents,
+  // while UCP supplies byte strides directly for each physical dimension.
   for (int i = 3; i >= 1; i--) {
     int extent = d[i];
 #ifdef YOLO_DNN_STACK_X5
@@ -170,6 +177,7 @@ static OutputPlan bind_output(const hbDNNTensorProperties &p, bool &chw) {
   }
   return plan;
 }
+
 struct Yolo26SemSeg::Impl {
   Impl(const std::string &path) { initialize(path); }
 
@@ -234,11 +242,15 @@ struct Yolo26SemSeg::Impl {
   OutputPlan dense_plan;
   bool channels_first = false;
 };
+
 Yolo26SemSeg::Yolo26SemSeg(const std::string &path) : impl_(new Impl(path)) {}
 Yolo26SemSeg::~Yolo26SemSeg() = default;
+
 Yolo26SemSeg::Prepared Yolo26SemSeg::preprocess(const cv::Mat &image) const {
   if (image.empty() || image.type() != CV_8UC3)
     throw std::invalid_argument("Expected BGR pixels");
+
+  // Round up before centering so odd padding falls on the right or bottom.
   double ratio = 640. / std::max(image.rows, image.cols);
   int w = std::min(640, int(std::ceil(image.cols * ratio))),
       h = std::min(640, int(std::ceil(image.rows * ratio)));
@@ -248,6 +260,9 @@ Yolo26SemSeg::Prepared Yolo26SemSeg::preprocess(const cv::Mat &image) const {
   cv::Mat preprocessed(640, 640, CV_8UC3, cv::Scalar::all(114));
   cv::resize(image, preprocessed(cv::Rect((640 - w) / 2, (640 - h) / 2, w, h)),
              cv::Size(w, h));
+
+  // I420 stores Y, U and V consecutively. Retain 640x640 Y and interleave
+  // the two 320x320 chroma planes into NV12 UV pairs for both backends.
   cv::Mat yuv;
   cv::cvtColor(preprocessed, yuv, cv::COLOR_BGR2YUV_I420);
   const uint8_t *y = yuv.ptr<uint8_t>();
@@ -263,8 +278,9 @@ Yolo26SemSeg::Prepared Yolo26SemSeg::preprocess(const cv::Mat &image) const {
   }
   return prepared;
 }
+
 Yolo26SemSeg::RawResult Yolo26SemSeg::infer(const Prepared &prepared) {
-  // Length validation at entry, before any SDK call.
+  // A 2x2 luma block shares one UV pair, so chroma uses half as many bytes.
   const size_t count =
       static_cast<size_t>(impl_->plan.input_h) * impl_->plan.input_w;
   if (prepared.y_plane.size() != count || prepared.uv_plane.size() != count / 2)
@@ -281,7 +297,8 @@ Yolo26SemSeg::RawResult Yolo26SemSeg::infer(const Prepared &prepared) {
                  impl_->model_handle) != 0)
     throw std::runtime_error("Inference failed");
 
-  // Invalidate and take an owned copy of the raw logits.
+  // Discard stale CPU cache lines after the BPU writes. Copy the entire
+  // aligned buffer so its byte strides remain valid after the next frame.
   if (YOLO_SYS_FLUSH(YOLO_SYS_MEM(*output), HB_SYS_MEM_CACHE_INVALIDATE) != 0)
     throw std::runtime_error("Failed to invalidate output cache");
   const auto *bytes =
@@ -298,6 +315,7 @@ Yolo26SemSeg::RawResult Yolo26SemSeg::infer(const Prepared &prepared) {
   raw.transform = prepared.transform;
   return raw;
 }
+
 template <class T>
 static float read_value(const std::vector<uint8_t> &bytes, size_t offset) {
   if (offset > bytes.size() || bytes.size() - offset < sizeof(T))
@@ -306,11 +324,15 @@ static float read_value(const std::vector<uint8_t> &bytes, size_t offset) {
   std::memcpy(&value, bytes.data() + offset, sizeof(T));
   return float(value);
 }
+
 cv::Mat Yolo26SemSeg::postprocess(const RawResult &raw) {
   if (raw.channels != 150)
     throw std::invalid_argument("Expected 150 channels");
   const auto &p = raw.plan;
   std::vector<float> logits(150 * 6400);
+
+  // Follow physical byte strides to skip padding, keeping the original
+  // CHW or HWC axis order in the dense float buffer.
   for (int a = 0; a < (raw.chw ? 150 : 80); a++)
     for (int b = 0; b < 80; b++)
       for (int d = 0; d < (raw.chw ? 80 : 150); d++) {
@@ -335,6 +357,7 @@ cv::Mat Yolo26SemSeg::postprocess(const RawResult &raw) {
         default:
           throw std::invalid_argument("Unknown output type");
         }
+        // Dequantize by class before interpolation so scores share a scale.
         int c = raw.chw ? a : d;
         if (p.type != OutputPlan::F32)
           v = (v - p.zero.at(c)) * p.scale.at(c);
@@ -342,6 +365,8 @@ cv::Mat Yolo26SemSeg::postprocess(const RawResult &raw) {
           throw std::invalid_argument("Nonfinite score");
         logits[(a * 80 + b) * (raw.chw ? 80 : 150) + d] = v;
       }
+
+  // Clone the ID map before its local vector goes out of scope.
   std::vector<uint8_t> labels;
   semantic_argmax(logits, raw.chw, raw.channels, labels);
   return cv::Mat(640, 640, CV_8U, labels.data()).clone();

@@ -43,6 +43,7 @@ def main():
     p.add_argument("--opencv-threads")
     for key in ("warmup", "runs", "rounds"):
         p.add_argument("--" + key)
+    # Catch duplicate keys in both --key=value and --key value forms.
     seen = set()
     for token in sys.argv[1:]:
         key = token.split("=", 1)[0]
@@ -51,6 +52,7 @@ def main():
                 p.error("Duplicate option " + key)
             seen.add(key)
     a = p.parse_args()
+    # Forward only native options, keeping CMake and board selection here.
     extra = []
     if a.benchmark:
         extra.append("--benchmark")
@@ -90,6 +92,7 @@ def main():
         return list_models(a.target)
     target = resolve_target(a.target)
     path = a.model_path or model_path(target, a.variant)
+    # Separate builds by board so cached SDK paths match the chosen model.
     build = HERE / "build" / target
     command = [
         str(build / "yolo26_semseg"),
@@ -102,6 +105,7 @@ def main():
     if a.dry_run:
         print(*command)
         return 0
+    # Listing and previews work on a host. Only execution needs a board.
     require_execution_target(target)
     if not path.is_file() or not a.test_img.is_file():
         p.error("Missing model artifact or image")

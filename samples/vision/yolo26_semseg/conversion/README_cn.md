@@ -3,11 +3,15 @@
 # YOLO26 SemSeg · 转换
 
 <a id="source-model"></a>
-## 源模型与计算图边界
+## 源模型
 
-在导出主机从可信 Ultralytics 发布源获取 `yolo26{n,s,m,l,x}-sem-ade20k.pt`，将所选权重放入 `$WORK_DIR`（如 `$HOME/semseg-work`），按发布摘要设置 `SHA256`。按[官方 ADE20K 数据准备步骤](../evaluator/README_cn.md#dataset)解压到 `$ADE20K_ROOT`，保留 `images/training`。每次导出使用新路径。
+从 [Ultralytics](https://github.com/ultralytics/ultralytics) 官方发布版本获取 `yolo26{n,s,m,l,x}-sem-ade20k.pt`。
 
-使用可信来源的 Ultralytics YOLO26 ADE20K .pt 和独立核验的 SHA-256。随产物记录软件版本和上游修订号。 [AGPL-3.0](UPSTREAM_NOTICE.md)
+将所选权重放入导出主机的 `$WORK_DIR`（如 `$HOME/semseg-work`）。
+
+按[官方 ADE20K 数据准备步骤](../evaluator/README_cn.md#dataset)解压到 `$ADE20K_ROOT`，保留 `images/training`。每次导出使用新路径。
+
+用独立获取的发布摘要设置 `SHA256`，随产物记录软件版本和上游修订号。许可见 [AGPL-3.0](UPSTREAM_NOTICE.md)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -112,6 +116,8 @@ PYTHON
 将 `work/<prefix>/<prefix>.bin` 或 .hbm 复制到板端 `model/<target>/`。 [model](../model/README_cn.md)
 
 <a id="known-gaps"></a>
-## 验证边界
+## 量化精度
 
-全部 20 份制品均采用 default 量化配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）相对浮点基线降幅较大。实测数据见[样例结果](../README_cn.md#expected-results)和[评测器参考结果](../evaluator/README_cn.md#reference-results)。
+全部 20 份制品均采用 default 量化配方。S100 n（-2.00 pp）和 X5 x（-2.56 pp）相对浮点基线降幅较大。
+
+参见[样例输出](../README_cn.md#expected-results)和[完整评测数据](../evaluator/README_cn.md#reference-results)。

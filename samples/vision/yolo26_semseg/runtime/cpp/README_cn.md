@@ -13,7 +13,7 @@
 inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行、SDK 与主入口，run.sh 调用 launcher.py。
 
 <a id="supported-boards"></a>
-## 支持的板卡与验证
+## 支持的板卡
 
 | Target | march | Variant | 运行时 | Artifact |
 |---|---|---|---|---|
@@ -30,9 +30,12 @@ inc/ 提供 semseg.hpp、cli.hpp 和 backend.hpp，src/ 实现阶段、命令行
 <a id="build"></a>
 ## 模型准备与构建
 
-本机构建时 `RDK_TARGET=auto` 调用 Python 的 `resolve_target()`。X5 定义 `RDK_EXPECT_X5`，需要 `dnn/hb_sys.h`。S100、S100P 和 S600 定义 `RDK_EXPECT_UCP`，需要 `hb_ucp_sys.h`。若两套头文件同时可见、均不可见或与目标不符，编译会报错。
+本机构建时，`RDK_TARGET=auto` 调用 Python 的 `resolve_target()`。请在编译器搜索路径中仅保留目标板对应的 SDK。
 
-先将对应编译产物放到 `../../model/<target>/`（见[模型准备](../../model/README_cn.md)），再在本目录执行。交叉编译需显式指定目标与匹配的 sysroot。
+- X5 定义 `RDK_EXPECT_X5`，需要 `dnn/hb_sys.h`。
+- S100、S100P 和 S600 定义 `RDK_EXPECT_UCP`，需要 `hb_ucp_sys.h`。
+
+在本目录[下载模型](../../model/README_cn.md)并构建程序。交叉编译时请显式指定目标和匹配的 sysroot。
 
 ```bash
 bash ../../model/download.sh --target x5
@@ -41,7 +44,9 @@ cmake --build build/x5 -j2
 ```
 
 <a id="run"></a>
-## 运行或只查看解析结果
+## 运行与测速
+
+在本目录执行。`bash run.sh` 默认使用当前板卡的 `n` 模型，将类别图写入 `canvas.png`。下列示例依次预览命令、构建并运行单图推理、测量双流吞吐量。
 
 ```bash
 bash run.sh --target x5 --dry-run
@@ -52,47 +57,33 @@ bash run.sh --target x5 --benchmark --pipeline-streams 2 --warmup 20 --runs 200 
 <a id="parameters"></a>
 ## 参数
 
-`--build` 显式编译。默认复用已构建的程序。原生程序参数按 `--key value` 传入，`--opencv-threads all` 默认使用全部在线 CPU，也可指定正整数。
+`run.sh` 默认复用已构建的程序，`--build` 会先编译再运行。原生程序使用 `--key value` 格式。
 
-`--target auto|x5|s100|s100p|s600` · `--variant n|s|m|l|x` · `--model-path PATH` · `--test-img PATH` · `--list-models` · `--dry-run` · `--no-save`
+- `--target` 可选 `auto`（默认）、`x5`、`s100`、`s100p`、`s600`。在主机上用 `--dry-run` 预览命令时请指定板卡。
+- `--variant` 可选 `n`（默认）、`s`、`m`、`l`、`x`。用 `--list-models` 查看发布清单，或用 `--model-path` 指定本地模型。
+- `--test-img` 默认为 `test_data/bus.jpg`。单图模式下 `--output` 默认为 `canvas.png`。请使用新文件名。
+- `--opencv-threads` 默认为 `all`（所有在线 CPU），也可指定正整数。
 
-默认选择 auto、n 与 test_data/bus.jpg。主机检查时显式选择目标板。 --output 默认 canvas.png。测速默认单流，每轮预热 20 次，每流 200 帧，共 3 轮。--no-save 仅向终端输出测速 JSON。
+`--benchmark` 默认使用单流（`--pipeline-streams 1`），可设为 2。每轮每流预热 20 帧（`--warmup`），计时 200 帧（`--runs`），共 3 轮（`--rounds`）。
+
+`--json` 指定新报告路径，默认打印到终端。`--no-save` 关闭文件写入，测速时仍向终端输出 JSON。
 
 测速可传入 64 位十六进制的 `--runtime-source-sha256` 和 `--executable-sha256`。报告原样记录调用方提供的摘要。
 
 <a id="interface-lifecycle"></a>
 ## API、阶段与资源生命周期
 
-每个 Yolo26SemSeg 实例独占 SDK 张量，析构时释放。preprocess 输入 CV_8UC3，infer 返回自含字节、步长与量化参数的结果，postprocess 输出 CV_8U。predict 串联各阶段。
+每个 `Yolo26SemSeg` 实例独占 SDK 张量，析构时释放。每路使用独立实例。`predict` 依次调用以下三个阶段。
+
+- `preprocess` 接收 `CV_8UC3` BGR 图像，生成 Y 和交错 UV 平面。
+- `infer` 返回独立的输出字节副本、步长和量化参数。
+- `postprocess` 还原得分并解码为 `CV_8U` 类别图。
 
 <a id="results-interpretation"></a>
-## 输出与验证边界
+## 结果解读
 
-640×640 PNG 中 ID 为 0–149。JSON 记录各阶段毫秒数及总帧数除以实际耗时得到的 FPS，不含图像读写。
+单图模式输出 640×640 单通道 PNG，像素值为类别 ID 0–149，含填充区。可直接与 Python 的 `canvas.png` 比较。
 
-全部 20 组目标板/变体组合均在 ADE20K val 全量 2,000 张验证图（584,497,884 有效像素）上完成板端实测，并在百图 Python/C++ 逐像素对照（差异像素均为 0）及单/双路 Runtime 和 C++ 端到端测速中全部通过。
+测速报告中的 `metrics_ms` 记录各阶段耗时（毫秒）。`throughput_fps` 是所有流的总帧数除以实际计时秒数，排除图像文件读写。
 
-Runtime 为 1/2 提交线程的三轮 FPS 中位数。C++ 为 1/2 路从内存 BGR 到类别图的总 FPS，不含文件读写。CPU 和 BPU 均使用 performance 模式。温度范围涵盖各轮前后所有热区的采样值。
-
-| YOLO26 | 平台 | Runtime FPS (1 / 2) | C++ FPS (1 / 2) | CPU / BPU (MHz) | 温度 (°C) |
-|---|---|---|---|---|---|
-| n | X5 | 108.81 / 172.72 | 14.18 / 27.35 | 1500 / 996 | 50.72–55.60 |
-| n | S100 | 864.93 / 1131.16 | 63.52 / 73.76 | 1500 / 1000 | 50.24–54.83 |
-| n | S100P | 1081.20 / 1452.93 | 82.76 / 96.83 | 2000 / 1500 | 47.67–55.02 |
-| n | S600 | 1564.66 / 2475.00 | 134.72 / 235.87 | 2100 / 1500 | 42.84–48.91 |
-| s | X5 | 63.24 / 80.40 | 15.78 / 27.52 | 1500 / 996 | 50.86–55.16 |
-| s | S100 | 515.41 / 603.15 | 59.36 / 68.82 | 1500 / 1000 | 49.50–55.02 |
-| s | S100P | 699.10 / 831.43 | 78.27 / 91.17 | 2000 / 1500 | 47.67–55.75 |
-| s | S600 | 993.98 / 1304.68 | 127.54 / 226.65 | 2100 / 1500 | 43.22–50.58 |
-| m | X5 | 31.33 / 35.05 | 12.72 / 24.37 | 1500 / 996 | 52.62–58.34 |
-| m | S100 | 233.41 / 250.20 | 51.82 / 64.64 | 1500 / 1000 | 49.69–56.49 |
-| m | S100P | 318.25 / 344.94 | 67.70 / 85.44 | 2000 / 1500 | 46.94–55.94 |
-| m | S600 | 461.02 / 519.24 | 111.34 / 211.72 | 2100 / 1500 | 42.28–52.99 |
-| l | X5 | 23.78 / 25.96 | 11.23 / 21.66 | 1500 / 996 | 55.45–60.19 |
-| l | S100 | 186.74 / 198.03 | 49.61 / 65.49 | 1500 / 1000 | 51.16–58.52 |
-| l | S100P | 258.18 / 275.71 | 66.02 / 84.30 | 2000 / 1500 | 46.94–55.94 |
-| l | S600 | 373.44 / 411.14 | 105.32 / 202.22 | 2100 / 1500 | 42.10–52.99 |
-| x | X5 | 11.64 / 12.13 | 6.88 / 12.20 | 1500 / 996 | 56.87–62.39 |
-| x | S100 | 97.07 / 100.41 | 39.63 / 71.38 | 1500 / 1000 | 50.24–58.50 |
-| x | S100P | 136.40 / 141.39 | 53.50 / 92.47 | 2000 / 1500 | 46.94–58.69 |
-| x | S600 | 183.02 / 191.59 | 81.72 / 159.31 | 2100 / 1500 | 42.66–54.66 |
+[评测参考结果](../../evaluator/README_cn.md#reference-results)列出了各板卡的单路与双路帧率及 Python 与 C++ 类别图对比结果。
