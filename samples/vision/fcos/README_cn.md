@@ -90,10 +90,10 @@ X5 参考记录（x5-v1.1.3）；完整条件见[评估说明](evaluator/README_
 <a id="entry-points"></a>
 ## 入口索引
 
-- [model/README.md](model/README.md) — 三个精确 X5 制品与准备步骤。
-- [runtime/python/README.md](runtime/python/README.md) — CLI 和三阶段 API（`preprocess`、`infer`、`postprocess`；`predict` 负责串联）。
-- [conversion/README.md](conversion/README.md) — 源材料与缺失配方边界。
-- [evaluator/README.md](evaluator/README.md) — 板端对照评估器与运行记录格式。
+- [model/README_cn.md](model/README_cn.md) — 三个精确 X5 制品与准备步骤。
+- [runtime/python/README_cn.md](runtime/python/README_cn.md) — CLI 和三阶段 API（`preprocess`、`infer`、`postprocess`；`predict` 负责串联）。
+- [conversion/README_cn.md](conversion/README_cn.md) — 源材料与缺失配方边界。
+- [evaluator/README_cn.md](evaluator/README_cn.md) — 板端对照评估器与运行记录格式。
 
 <a id="license"></a>
 ## 许可

@@ -15,12 +15,13 @@ python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── classification.py  # Model initialization and inference stages
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, model previews and result output
+├── spec.py  # Manifest selection and target support
 ├── main.py  # CLI entry: construct model and call predict
 └── run.sh  # Run the sample
 ```
 
-Start with [main.py](main.py): it constructs `R3D18Classifier` and calls `predict`. [classification.py](classification.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `R3D18Classifier` and calls `predict`. [classification.py](classification.py) contains model initialization and inference stages; [spec.py](spec.py) resolves manifest entries and [cli.py](cli.py) handles arguments and output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
@@ -49,7 +50,7 @@ The same command from the runtime directory is:
 bash run.sh --target s100 --asset-id s:3dresnet:s100/r3d_18.hbm
 ```
 
-`run.sh` forwards the same CLI arguments.
+`run.sh` forwards the same CLI arguments. Relative paths resolve from the directory where you invoke the script.
 
 <a id="parameters"></a>
 ## Parameters
@@ -106,7 +107,7 @@ from pathlib import Path
 import numpy as np
 
 repo = Path.cwd()
-binding_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.cli")
+binding_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.spec")
 task_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.classification")
 labels_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.cli")
 
@@ -137,7 +138,6 @@ assert explicit_result.labels == composed_result.labels
 | `infer(tensors)` | Validates one actual input name, five-dimensional shape, F32 finite values, and one actual runtime output name; returns raw F32 scores without softmax or file I/O. |
 | `postprocess(outputs)` | Validates the actual output name, bound 400-score shape, F32 dtype, and finite values; delegates softmax/Top-K to `utils.py_utils.classification.topk_from_scores`. |
 | `predict(clip)` | Runs `preprocess` → `infer` → `postprocess` in order and returns a `ClassificationResult`; it does not keep context in task state. |
-
 
 The input clip is already RGB and normalized. The task performs no image or video decoding, resizing, or normalization.
 

@@ -12,7 +12,8 @@
 
 ```text
 python/
-├── cli.py  # 发布选择、参数、列表/dry-run 与结果渲染
+├── cli.py  # 参数、模型预览与结果输出
+├── spec.py  # 从发布清单选择模型和目标板卡
 ├── fcos.py  # 张量契约、Runner 与模型阶段
 ├── main.py  # 命令行入口：构造模型并调用 predict
 └── run.sh  # 定位 Python 入口并转发参数
@@ -78,7 +79,7 @@ python3 samples/vision/fcos/runtime/python/main.py \
 import cv2
 import numpy as np
 from samples.vision.fcos.runtime.python.fcos import FCOSTask
-from samples.vision.fcos.runtime.python.cli import resolve_selection
+from samples.vision.fcos.runtime.python.spec import resolve_selection
 
 selection = resolve_selection("x5", asset_id="x5:fcos:fcos_efficientnetb0_detect_512x512_bayese_nv12.bin")
 task = FCOSTask(selection)
@@ -95,7 +96,6 @@ print(result.boxes, result.scores, result.class_ids)
 - `postprocess`：原始数组和上下文 → `sqrt(sigmoid(cls_max)*sigmoid(center))`、stride 框解码、源 OpenCV NMS 和原图结果。direct 缩放使用独立的宽高比例；letterbox 会减去冻结的上/左 padding，再按实际整数 resized 宽高反向缩放并裁剪。
 - 量化：FCOS 遵循源的 `dequantize_outputs` 路径；即使运行时数组是 F32，只要观察到 SCALE descriptor 也会应用它。每个输出必须有可检查的 descriptor，缺失或未知 descriptor 会拒绝，不能只按数据类型选择 raw-F32 路径。
 - `predict` 每次严格按上述三阶段串联一次。
-- `pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
 
 <a id="troubleshooting"></a>
 ## 故障排查

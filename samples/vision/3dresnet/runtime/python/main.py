@@ -4,7 +4,7 @@
 """R3D-18 video classification entry.
 
 Parse arguments, build the classifier, call ``predict``, and print the result.
-``cli.py`` holds options, model selection, and the report.
+``cli.py`` holds options, model previews, and the report.
 ``classification.py`` holds preprocess, infer, and postprocess.
 ``--list-models`` and ``--dry-run`` do not load the board SDK.
 """

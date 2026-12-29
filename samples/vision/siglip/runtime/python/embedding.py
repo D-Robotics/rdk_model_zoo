@@ -5,7 +5,7 @@
 ``SigLIPEmbedder`` owns the packed dual-submodel contract end to end:
 construction loads both submodel bindings through the sample's lazy runner,
 and each ``predict`` call runs preprocess -> infer -> postprocess visible in
-this file. Catalog selection and reporting live in ``cli.py``.
+this file. Manifest selection lives in ``spec.py`` and reporting in ``cli.py``.
 """
 
 from dataclasses import dataclass, replace
@@ -15,7 +15,7 @@ import numpy as np
 from utils.py_utils.runtime_meta import RuntimeMetadata, MetadataMismatchError
 from utils.py_utils.model_runner import _default_runtime_factory
 
-from samples.vision.siglip.runtime.python.cli import SUBMODELS, VARIANTS, ModelSelection
+from .spec import SUBMODELS, VARIANTS, ModelSelection, resolve_selection
 
 
 class ModelBinding:
@@ -32,6 +32,15 @@ class ModelBinding:
     def __init__(self, selection: ModelSelection, model_name: str,
                  input_shape: tuple[int, ...], output_shape: tuple[int, ...],
                  output_dtype: str):
+        """Store the selected graph's validated tensor metadata.
+
+        Args:
+            selection: Manifest entry and requested packed submodel.
+            model_name: Runtime name of the pooler or patch encoder.
+            input_shape: Float32 NCHW image shape (1, 3, size, size).
+            output_shape: Pooled (1, D) or (1, 1, D), or patch (1, N, D).
+            output_dtype: Native numeric dtype of the feature tensor.
+        """
         self.selection = selection
         self.model_name = model_name
         self.input_shape = input_shape
@@ -57,8 +66,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         MetadataMismatchError: Submodel, tensor, shape, or dtype contract
             fails.
     """
-    from samples.vision.siglip.runtime.python.cli import resolve_selection
-
     expected = resolve_selection(selection.target, variant=selection.variant,
         asset_id=selection.asset.reference, model_path=selection.model_path,
         submodel=selection.submodel, image_size=selection.image_size)
@@ -71,6 +78,7 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
     input_shape = (1, 3, size, size)
     if m.input_names != ('_input_0',) or m.input_shapes.get('_input_0') != input_shape or m.input_dtypes.get('_input_0') != 'float32':
         raise MetadataMismatchError(f'SigLIP input must be _input_0 F32 {input_shape}.')
+    # The pooler may retain a singleton token axis in the packed export.
     allowed = ((1, dim), (1, 1, dim)) if selection.submodel == 'pooler_output' else ((1, count, dim),)
     shape = m.output_shapes.get('_output_0')
     dtype = m.output_dtypes.get('_output_0')
@@ -87,6 +95,14 @@ class RuntimeModelRunner:
     """
 
     def __init__(self, selection, *, runtime=None, runtime_factory=None):
+        """Configure lazy binding for both packed SigLIP submodels.
+
+        Args:
+            selection: Manifest entry, target and local model path.
+            runtime: Optional runtime instance to use directly.
+            runtime_factory: Optional callable taking the model path string
+                when no runtime instance is supplied.
+        """
         self.selection = selection
         self._runtime = runtime
         self._factory = runtime_factory
@@ -106,6 +122,7 @@ class RuntimeModelRunner:
         try:
             if self._runtime is None:
                 self._runtime = (self._factory or _default_runtime_factory())(str(self.selection.model_path))
+            # Verify both packed graphs before exposing either one for inference.
             bindings = {}
             for name in SUBMODELS:
                 metadata = RuntimeMetadata.from_runtime(self._runtime, model_name=name)
@@ -205,6 +222,7 @@ def prepare_image(image: np.ndarray, size: int) -> PreparedInput:
     rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     resized = cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_AREA)
     dh, dw = size - nh, size - nw
+    # Odd padding leaves the extra pixel on the bottom or right.
     padding = (dh // 2, dh - dh // 2, dw // 2, dw - dw // 2)
     padded = cv2.copyMakeBorder(resized, *padding, cv2.BORDER_CONSTANT, value=(127, 127, 127))
     tensor = np.transpose(padded, (2, 0, 1))[None].astype(np.float32)
@@ -227,7 +245,7 @@ class SigLIPEmbedder:
         """Load the compiled model and validate both packed submodels.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             runner: Optional injected runner (host-test seam); defaults to
                 the lazy dual-submodel runner with the board-identity gate.
 
@@ -299,6 +317,7 @@ class SigLIPEmbedder:
             raise ValueError('SigLIP output shape/dtype differs from bound metadata.')
         if not np.isfinite(result).all():
             raise ValueError('SigLIP output contains NaN or Inf.')
+        # The SDK may reuse its output buffer on the next prediction.
         return result.copy()
 
     def predict(self, image: np.ndarray) -> np.ndarray:
@@ -333,18 +352,6 @@ class SigLIPEmbedder:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> Mapping[str, np.ndarray]:
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, outputs: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
 
     def __call__(self, image: np.ndarray) -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

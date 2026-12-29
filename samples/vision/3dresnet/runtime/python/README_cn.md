@@ -15,12 +15,13 @@ python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
 ├── classification.py  # 模型初始化与推理阶段
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、模型预览与结果输出
+├── spec.py  # 从发布清单选择模型和目标板卡
 ├── main.py  # 命令行入口：构造模型并调用 predict
 └── run.sh  # 运行示例
 ```
 
-从 [main.py](main.py) 开始：入口构造 `R3D18Classifier` 并调用 `predict`。[classification.py](classification.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
+从 [main.py](main.py) 开始：入口构造 `R3D18Classifier` 并调用 `predict`。[classification.py](classification.py) 实现模型初始化及推理阶段；[spec.py](spec.py) 根据发布清单选择模型，[cli.py](cli.py) 负责参数和结果输出。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
 
 <a id="environment"></a>
 ## 环境
@@ -48,6 +49,8 @@ python3 samples/vision/3dresnet/runtime/python/main.py \
 # cwd：samples/vision/3dresnet/runtime/python
 bash run.sh --target s100 --asset-id s:3dresnet:s100/r3d_18.hbm
 ```
+
+`run.sh` 原样转发命令行参数。相对路径以调用脚本时所在的目录为准。
 
 <a id="parameters"></a>
 ## 参数
@@ -102,7 +105,7 @@ from pathlib import Path
 import numpy as np
 
 repo = Path.cwd()
-binding_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.cli")
+binding_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.spec")
 task_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.classification")
 labels_mod = importlib.import_module("samples.vision.3dresnet.runtime.python.cli")
 
@@ -133,8 +136,6 @@ assert explicit_result.labels == composed_result.labels
 | `infer(tensors)` | 校验实际 input name、五维形状、F32 finite 值和唯一实际 output name；返回 raw F32 score，不做 softmax 或文件 I/O。 |
 | `postprocess(outputs)` | 校验实际 output name、400-score 形状、F32 和 finite；委托 `utils.py_utils.classification.topk_from_scores` 执行 softmax/Top-K。 |
 | `predict(clip)` | 按顺序串联 `preprocess` → `infer` → `postprocess` 并返回 `ClassificationResult`；不把上下文存入 task 状态。 |
-
-`pre_process(clip)`、`forward(tensors)`、`post_process(outputs)` 分别是上述三个阶段的别名。
 
 输入片段已经是 RGB 且已经归一化；task 不做视频/图像解码、缩放或归一化。
 

@@ -185,14 +185,14 @@ class ShuffledDictAcceptanceTests(unittest.TestCase):
         def legacy_side(selection, image, **kwargs):
             binding = importlib.import_module(TASK).bind_model(selection, metadata)
             task = fcos_mod.FCOSTask(runner=lambda tensors: raw, binding=binding)
-            prepared = task.pre_process(image)
+            prepared = task.preprocess(image)
             return {
                 "metadata": RuntimeMetadata.from_mapping(metadata),
                 "inputs": {key: value.copy() for key, value in prepared.tensors.items()},
                 "raw": {key: value.copy() for key, value in raw.items()},
                 "result": dict(zip(
                     ("boxes", "scores", "class_ids"),
-                    task.post_process(raw, prepared.context).as_tuple(),
+                    task.postprocess(raw, prepared.context).as_tuple(),
                 )),
             }
 
