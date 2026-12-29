@@ -19,7 +19,7 @@
 | 改动后逐条文件↔检查证据关联 | 关联表引用真实命令/输出/评审来源；禁止"文档已更新"一行代替 |
 | conversion/evaluator 可复现而非占位 | 真实入口、版本/配置、边界说明 |
 | README 支持声明与全局索引、Manifest、download/CLI/构建映射一致 | 根/分类索引交叉核对结果；发布资产（task/variant/size/input/board）与运行时覆盖分开判断；variant×size 覆盖结论及来源（仅本次触及文档时） |
-| 样例文档风格与目录归位（`--rule-set golden`） | 对标 `samples/vision/dstereo`：无文字墙（中文单段 ≤ 220 字 / 英文 ≤ 600 字符）、无 AI 审计腔/四态标签/PR 过程话术；vision 样例具备 `evaluator/` 且完整多板卡 benchmark 表位于 `evaluator/README*.md`，通过 `R-DIR-EVALUATOR` 与 `R-README-STYLE` |
+| 样例文档风格与目录归位（`--rule-set golden`） | 对标 `samples/vision/dstereo`：`## 算法与来源` 直观写清任务背景、应用场景、算法特点与官方来源；无文字墙（中文单段 ≤ 220 字 / 英文 ≤ 600 字符）、无 AI 审计腔/四态标签/PR 过程话术；vision 样例具备 `evaluator/` 且完整多板卡 benchmark 表位于 `evaluator/README*.md`，通过 `R-DIR-EVALUATOR` 与 `R-README-STYLE` |
 | 双语全文与代码块复核 | EN/CN 语义对照、无截断句、无重复段；改动前后可执行代码块比对，命令变化说明理由 |
 | 根/类别索引及双语同步 | 仅在本次影响或明确要求时更新；只使用已存在索引，不新建空文档 |
 | 数据与产物未误提交 | git diff 文件列表与 ignore 策略 |

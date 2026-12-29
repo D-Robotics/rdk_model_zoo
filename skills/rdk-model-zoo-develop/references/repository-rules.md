@@ -30,7 +30,7 @@
 | MZ-INDEX-01 | sample 增删改名或平台能力变化同步目标分支已存在/明确要求的根及分类索引 | README 双语、清单、路径 |
 | MZ-DOC-02 | 双语、run.sh/main 默认参数、输出目录和目录树语义一致；没有实现的不宣称支持 | 全链交叉对照 |
 | MZ-SUP-01 | 发布资产（task/variant/size/input/board 与 Manifest 条目）与运行时覆盖分开判断：资产缺失不等于硬件或 runtime 不支持；manual/BSP/共用模型等显式路线按其条件算支持 | 完整 Manifest、download/模型准备映射、CLI 与构建守卫分支 |
-| MZ-DOC-03 | 样例 README 必须遵循历史 `rdk_x5`/`rdk_s` 简洁工程师风格（统一标杆 `samples/vision/dstereo`）：短句列表优先、中文单段 ≤ 220 字 / 英文 ≤ 600 字符、根 README 禁止展开大型 benchmark 表（统一放 `evaluator/README*.md`）、严禁写入 AI 审计腔/四态标签/PR 验收过程叙述/重复负向拒绝清单；双语语义一致、句子完整、段落不重复 | 改动前后全文对照、源码/Manifest 证据、`--rule-set golden` |
+| MZ-DOC-03 | 样例 README 必须遵循历史 `rdk_x5`/`rdk_s` 简洁工程师风格（统一标杆 `samples/vision/dstereo`）：`## 算法与来源` 须直观讲清任务背景、应用场景、算法特点与官方来源（不写文字墙，也不得过度压缩成干瘪的一句 I/O 描述）；短句列表优先、中文单段 ≤ 220 字 / 英文 ≤ 600 字符、根 README 禁止展开大型 benchmark 表（统一放 `evaluator/README*.md`）、严禁写入 AI 审计腔/四态标签/PR 验收过程叙述/重复负向拒绝清单；双语语义一致、句子完整、段落不重复 | 改动前后全文对照、源码/Manifest 证据、`--rule-set golden` |
 
 ## 技术正确性检查（工程检查，不自动等同格式规则）
 
