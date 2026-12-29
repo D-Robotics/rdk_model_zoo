@@ -12,10 +12,11 @@ Detect the wake word on S100. `KWS.from_model` initializes the runtime; `predict
 
 ```text
 python/
-├── cli.py  # Published selection, arguments, audio loading and reports
+├── cli.py  # Arguments, audio loading and probability reports
 ├── kws.py  # MDTC frontend, tensor binding, runner and model stages
 ├── main.py  # Command-line entry: construct the model and call predict
-└── run.sh  # Locate the Python entry and forward arguments
+├── run.sh  # Locate the Python entry and forward arguments
+└── spec.py  # Published asset identity and host-safe selection
 ```
 
 <a id="environment"></a>
@@ -103,7 +104,7 @@ print(score)
 
 `infer` performs one shared runner call and returns raw output; it has no sigmoid, dequantization, file access or reduction. The runner validates names/shapes/dtypes/finite values and copies SDK output so it survives later calls. `postprocess` validates the bound output, applies shared SCALE conversion only to integer data, requires probabilities in [0,1] and returns their maximum. Float output is not transformed even if metadata carries a vestigial quant descriptor. No additional sigmoid is applied.
 
-`predict` composes the stages. `pre_process`, `forward` and `post_process` are aliases for `preprocess`, `infer` and `postprocess`. Call one instance serially. `kws.py` provides the MDTC frontend, scoring and runtime initialization; `cli.py` reads audio, selects the model and writes reports.
+`predict` composes `preprocess`, `infer`, and `postprocess`. Call one instance serially. `kws.py` provides the MDTC frontend, scoring and runtime initialization; `spec.py` resolves published assets; `cli.py` reads audio and writes reports.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

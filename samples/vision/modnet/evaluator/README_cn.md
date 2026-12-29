@@ -62,11 +62,9 @@ matte，并报告每个张量的 shape/dtype/finite 检查与 `max_abs_diff`。�
 <a id="outputs"></a>
 ## 输出
 
-`comparison.json` 用 SHA-256 绑定 `target`、`asset_id`、模型/图像/代码摘要，记录两边
-的实际运行时元数据、`argv`、`cwd`、`started_utc`/`finished_utc` 与 `return_code`，
-并逐个列出保存的数组文件及其摘要。每个输入、raw matte 与结果 matte 都写入独立
-`.npy`。执行失败时仍写出带 `error`、`return_code: 2`、`passed: false` 的清单。
-合成图是独立的视觉制品，不参与 matte 张量对照。
+- `comparison.json`：记录 `target`、`asset_id`、模型/图像/代码 SHA-256、两边运行时元数据、`argv`、`cwd`、`started_utc`/`finished_utc`、`return_code` 及所有保存数组的摘要。
+- `.npy` 数组：输入张量、raw matte 与最终 matte 各自单独保存；执行失败时仍输出带 `error`、`return_code: 2`、`passed: false` 的清单。
+- 合成图：作为独立视觉产物输出，不参与 matte 张量对照。
 
 <a id="reference-results"></a>
 ## 参考结果

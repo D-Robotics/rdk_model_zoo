@@ -23,7 +23,10 @@ from utils.py_utils.quantization import dequantize_tensor, validate_scale_quanti
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import SingleArrayRunner
 
-from samples.vision.unetmobilenet.runtime.python.cli import ModelSelection
+from samples.vision.unetmobilenet.runtime.python.spec import (
+    ModelSelection,
+    resolve_selection,
+)
 
 INPUT_HEIGHT = 1024
 INPUT_WIDTH = 2048
@@ -72,8 +75,7 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         ValueError: The selection does not match the manifest identity.
         MetadataMismatchError: Model, tensor, geometry, or dtype contract fails.
     """
-    from samples.vision.unetmobilenet.runtime.python.cli import resolve_selection
-
+    # Re-verify that the supplied selection still matches the registered manifest entry.
     resolved = resolve_selection(selection.target, asset_id=selection.asset.reference,
                                  model_path=selection.model_path if selection.explicit_model_path else None)
     if selection != resolved:
@@ -81,6 +83,7 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
     meta = metadata if isinstance(metadata, RuntimeMetadata) else RuntimeMetadata.from_mapping(metadata)
     if meta.model_names != (meta.model_name,) or len(meta.input_names) != 2 or len(meta.output_names) != 1:
         raise MetadataMismatchError('UnetMobileNet requires one model, split Y/UV and one logits tensor')
+    # Identify Y and UV input tensors by their fixed 2048x1024 split-NV12 shapes.
     y = [name for name in meta.input_names if meta.input_shapes.get(name) == (1, INPUT_HEIGHT, INPUT_WIDTH, 1)]
     uv = [name for name in meta.input_names if meta.input_shapes.get(name) == (1, INPUT_HEIGHT // 2, INPUT_WIDTH // 2, 2)]
     if len(y) != 1 or len(uv) != 1 or any(meta.input_dtypes.get(name) != 'uint8' for name in meta.input_names):
@@ -207,6 +210,7 @@ class UnetMobileNetSegmenter:
                 or image.shape[2] != 3 or image.dtype != np.uint8
                 or not all(image.shape[:2])):
             raise ValueError('Expected nonempty BGR uint8 HWC input')
+        # Resize directly to model geometry and pack contiguous Y/UV planes.
         resized = cv2.resize(image, (self.binding.input_width, self.binding.input_height),
                              interpolation=cv2.INTER_AREA)
         y, uv = bgr_to_nv12_planes(resized)
@@ -256,6 +260,7 @@ class UnetMobileNetSegmenter:
                 or context.original_width <= 0):
             raise ValueError('A valid per-call ImageContext is required')
         scores = raw
+        # Decode scaled int32 logits in float64 to preserve full 32-bit ordering.
         if raw.dtype == np.int32:
             scores = dequantize_tensor(raw, meta.output_quants[name], dtype='float64')
         labels = np.argmax(scores[0], axis=-1).astype(np.int32)
@@ -295,18 +300,6 @@ class UnetMobileNetSegmenter:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray, context: ImageContext) -> np.ndarray:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(raw, context)
 
     def __call__(self, image: np.ndarray) -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

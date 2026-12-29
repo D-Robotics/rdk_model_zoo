@@ -14,9 +14,10 @@ Generate a Cityscapes 19-class segmentation mask with U-Net and MobileNet.
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, image IO and overlay/report output
 ├── main.py  # CLI entry: construct model and call predict
 ├── run.sh  # Run the sample
+├── spec.py  # Published asset identity and target selection
 └── unetmobilenet.py  # Model initialization and inference stages
 ```
 
@@ -99,7 +100,9 @@ print(mask.shape, mask.dtype)  # original image height/width, int32
 <a id="stage-io"></a>
 ## Stage IO
 
-preprocess accepts nonempty BGR uint8 HWC, stretches with INTER_AREA to 2048×1024, creates Y uint8 [1,1024,2048,1] and UV uint8 [1,512,1024,2], and freezes original geometry per call. No CPU normalization or letterbox. infer returns raw [1,H,W,19] int32/F32 unchanged. postprocess accepts bound geometry/dtype and finite values. Explicit NONE int32 scores compare without float rounding; SCALE uses validated positive scales/offsets and float64 affine decoding, fixing the source assumption that raw integer argmax always preserves order. F32 is not dequantized again. Lowest class ID wins exact ties. IDs resize directly to original dimensions with INTER_NEAREST; no coloring or file IO occurs. Missing integer quantization metadata fails explicitly.
+- `preprocess`: accepts nonempty BGR uint8 HWC, stretches with `INTER_AREA` to 2048×1024, emits `Y` uint8 `[1,1024,2048,1]` and `UV` uint8 `[1,512,1024,2]`, and freezes per-call original geometry (no CPU normalization or letterbox).
+- `infer`: returns raw `[1,H,W,19]` `int32` or `float32` logits unchanged.
+- `postprocess`: validates shape/dtype/finiteness; explicit `NONE` `int32` compares directly, `SCALE` applies float64 affine dequantization before argmax, `float32` passes through, ties pick the lowest class ID, and `INTER_NEAREST` restores original image size without coloring or file IO. Missing integer quantization metadata fails explicitly.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

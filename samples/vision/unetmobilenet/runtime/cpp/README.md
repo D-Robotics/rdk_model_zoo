@@ -93,7 +93,10 @@ The binary accepts kebab-case and the underscore aliases (--model_path, --test_i
 
 `UnetMobileNet` (segment.hpp/segment.cpp) owns the packed/model handles, the two split NV12 input buffers and the score output buffer. Constructing it checks the requested target against the embedded build target (an injectable gate for tests; the default reads /sys/class/boardinfo before any SDK call), validates priority 0..255 and bpu-core -1 or 0..3, then validates input counts, split-NV12 geometry/order, row pitch, byte strides, output rank/type and score capacity/quantization metadata before any allocation. Destruction frees only acquired resources, so a failed constructor leaks nothing.
 
-The public stages are preprocess(image) -> owned Y/UV Mats plus a per-call ImageContext, infer(prepared) -> an owned RawScores copy (padded bytes and descriptor untouched by later calls), and postprocess(raw, context) -> original-resolution CV_32S class IDs; predict(image) composes exactly those three. score_spec() exposes the bound output descriptor. Every SDK result is checked, including submit/wait/release; the finished task is released exactly once on the success path and a task guard covers every exceptional path. The model is noncopyable and not thread-safe; use separate instances per thread.
+- `preprocess(image)`: returns owned Y/UV `cv::Mat` planes plus a per-call `ImageContext`.
+- `infer(prepared)`: returns an owned `RawScores` copy (padded bytes and descriptor untouched by later calls).
+- `postprocess(raw, context)`: returns original-resolution `CV_32S` class IDs; `predict(image)` composes all three stages, and `score_spec()` exposes the bound descriptor.
+- Lifecycle: every SDK return code is checked (including submit/wait/release), finished tasks release once on success and via a guard on exceptions; instances are noncopyable and not thread-safe.
 
 `cli.cpp` owns rendering and report IO only: parse_options/print_help, load_image, render_overlay (19-color palette, alpha blend) and save_results (overlay, uint8 PNG mask, JSON report). main.cpp constructs the model, calls predict once and hands the result to save_results; no model or SDK work lives in the CLI module.
 

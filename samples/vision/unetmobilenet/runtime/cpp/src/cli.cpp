@@ -28,6 +28,7 @@ CliOptions parse_options(const std::vector<std::string>& args) {
     std::map<std::string,std::string> values{{"--alpha-f","0.75"},{"--img-save-path","result.jpg"},
         {"--mask-save-path","unetmobilenet_mask.png"},{"--report-path","unetmobilenet_cpp_report.json"},
         {"--priority","0"},{"--bpu-core","-1"},{"--target",""},{"--model-path",""},{"--test-img",""}};
+    // Normalize legacy underscore flags to kebab-case before matching.
     for(std::size_t i=0;i<args.size();++i) {
         std::string flag=args[i];
         std::replace(flag.begin(),flag.end(),'_','-');
@@ -86,6 +87,7 @@ cv::Mat render_overlay(const cv::Mat& image,const cv::Mat& labels,double alpha_f
     if(image.empty() || image.type()!=CV_8UC3 || labels.type()!=CV_32S || labels.size()!=image.size())
         throw std::invalid_argument("Overlay requires original-sized BGR image and int32 labels");
     if(!std::isfinite(alpha_f) || alpha_f<0 || alpha_f>1)throw std::invalid_argument("alpha-f must be 0..1");
+    // Map 19 Cityscapes class IDs using the preserved source BGR palette.
     static const cv::Vec3b colors[19]={
         {56,56,255},{151,157,255},{31,112,255},{29,178,255},{49,210,207},
         {10,249,72},{23,204,146},{134,219,61},{52,147,26},{187,212,0},
@@ -103,6 +105,7 @@ cv::Mat render_overlay(const cv::Mat& image,const cv::Mat& labels,double alpha_f
 }
 
 void save_results(const CliOptions& options,const cv::Mat& image,const cv::Mat& labels,const ScoreSpec& scores) {
+    // Persist overlay image, lossless 8-bit class mask, and JSON metadata report.
     const auto overlay=render_overlay(image,labels,options.alpha_f);
     cv::Mat png;labels.convertTo(png,CV_8U);
     parent_directory(options.img_save_path);

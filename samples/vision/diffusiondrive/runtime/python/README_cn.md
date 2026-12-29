@@ -12,10 +12,11 @@
 
 ```text
 python/
-├── cli.py  # 选择、参数、NPZ 特征 IO、输出目录与渲染
+├── cli.py  # 参数、NPZ 特征 IO、输出目录与渲染
 ├── diffusiondrive.py  # 张量契约、仿射变换与模型阶段
 ├── main.py  # 命令行入口：构造模型并调用 predict
-└── run.sh  # 定位 Python 入口并转发参数
+├── run.sh  # 定位 Python 入口并转发参数
+└── spec.py  # 发布资产身份与主机侧目标选择
 ```
 
 从 [main.py](main.py) 开始：入口构造 `DiffusionDrivePlanner` 并调用 `predict`。[diffusiondrive.py](diffusiondrive.py) 实现模型初始化及推理阶段；[cli.py](cli.py) 负责参数、模型选择和结果交付。模型初始化会加载 Runtime，应用可复用同一个实例执行多次预测。
@@ -112,10 +113,9 @@ details = task.predict(features, return_details=True)
 assert set(details.physical) == set(features) and set(details.raw) == set(details.result) | {"agent_labels"}
 ```
 
-`DiffusionDriveDetails`（通过 `return_details=True` 显式开启）将解码结果与单次
-调用的物理输入、原始输出打包返回，归档 `physical_inputs.npz`/`raw_outputs.npz`
-无需二次推理；默认 `predict` 仍只返回解码映射，task 不保存上一次输出。
-结果独立持有数组。模型初始化 Runtime；并发处理时为每个工作线程创建独立模型实例。它不接受原始相机/LiDAR 传感器数据替代准备后的特征张量。
+- `DiffusionDriveDetails`（通过 `return_details=True` 开启）打包返回单次调用的解码结果、物理输入和原始输出，归档 `physical_inputs.npz`/`raw_outputs.npz` 无需二次推理。
+- 默认 `predict` 仅返回解码映射，实例不缓存历史输出，且返回数组独立持有内存。
+- 模型构造即初始化 Runtime，并发线程应使用独立实例；输入须为预处理特征张量，不支持原始传感器数据。
 
 <a id="stage-io"></a>
 ## 阶段 IO 与量化
@@ -127,11 +127,14 @@ assert set(details.physical) == set(features) and set(details.raw) == set(detail
 | `postprocess` | 精确匹配元数据的四份原始数组 | 独立解码六数组结果 |
 | `predict` | 逻辑特征 | 组合上述三阶段；`return_details=True` 额外返回单次调用的物理输入与原始输出 |
 
-`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
-
 逻辑输入：camera `[1,3,256,1024]`、lidar `[1,1,256,256]`、status `[1,8]`、noise `[1,20,8,2]`。源输出名称/形状：trajectory `[1,8,3]`、agent_states `[1,30,5]`、agent_labels `[1,30]`、bev_semantic_map `[1,7,128,256]`。绑定要求单模型和精确名称集合，名称顺序不影响绑定。
 
-物理类型可为 int8/uint8/int16/uint16/int32/uint32/float16/float32，须通过真实元数据和变换校验。整数要求显式正且有限的 SCALE 描述，输入 scale 只能是逐张量。浮点空量化信息表示类型转换/直通，NONE 描述允许值为零的零点占位；非空浮点 SCALE 保持源仿射行为。输出支持逐轴 scale，长度须匹配轴；单个零点广播到全部通道，支持逐通道零点广播。整数零点须为范围内整数。绑定保留变换值快照，不深拷贝 SDK 描述对象。
+物理量化契约：
+
+- 支持类型：`int8`/`uint8`/`int16`/`uint16`/`int32`/`uint32`/`float16`/`float32`，须通过实际 HBM 元数据校验。
+- 整数张量需提供正且有限的 `SCALE` 参数，输入仅支持逐张量 scale，整数零点须落在类型范围内。
+- 浮点空量化或 `NONE`（允许零值占位）表示直通/类型转换；非空浮点 `SCALE` 沿用源仿射计算。
+- 输出支持逐轴 scale 与标量零点广播，绑定阶段只快照数值而不深拷贝 SDK 描述对象。
 
 输入量化使用 float32 `rint(x/scale + zero)`；最终整数转换前用 float64 边界裁剪，避免 int32/uint32 上界回绕。缺少整数 scale、元数据错误、非有限输入/结果均失败。输出先反量化，再执行 sigmoid（logits 裁剪 [-60,60]）、Agent 阈值和通道轴 BEV argmax。不插入未说明的传感器归一化、随机噪声或新规划算法。真实 HBM 元数据在板端加载时校验。
 

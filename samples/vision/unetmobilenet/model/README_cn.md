@@ -43,7 +43,8 @@ bash samples/vision/unetmobilenet/model/download.sh --target s600
 <a id="local-paths"></a>
 ## 本地路径
 
-运行时默认按示例位置解析 model/<目标板卡>/unet_mobilenet_1024x2048_nv12.hbm，不依赖 cwd。下载器 --output-dir 修改根目录，但保留目标子目录。使用已有 /opt 副本时，同时指定 --model-path /opt/hobot/model/s100/basic/unet_mobilenet_1024x2048_nv12.hbm 与 --asset-id s:unetmobilenet:s100/unet_mobilenet_1024x2048_nv12.hbm，且目标须一致。
+- 默认路径：按示例位置解析 `model/<目标板卡>/unet_mobilenet_1024x2048_nv12.hbm`，与当前工作目录无关；下载器 `--output-dir` 仅改根目录并保留目标子目录。
+- 外部副本：使用 `/opt` 已有模型时，须同时指定 `--model-path /opt/hobot/model/s100/basic/unet_mobilenet_1024x2048_nv12.hbm` 与 `--asset-id s:unetmobilenet:s100/unet_mobilenet_1024x2048_nv12.hbm`，且与目标板卡一致。
 
 <a id="formats-checksums"></a>
 ## 格式与校验值

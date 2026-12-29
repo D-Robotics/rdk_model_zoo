@@ -49,17 +49,17 @@ class CanonicalStageTests(unittest.TestCase):
             runner, binding, frontend=lambda w, c: np.zeros((373, 80), np.float32)
         ), calls
 
-    def test_canonical_stages_match_legacy_aliases(self):
+    def test_canonical_stages_expose_single_pipeline(self):
         raw = np.array([[[0.25], [0.985]]], np.float32)
         task, _ = self.make_task(raw)
         wave = np.ones(10, np.float32)
-        np.testing.assert_array_equal(
-            task.preprocess(wave, 16000)["features"],
-            task.pre_process(wave, 16000)["features"],
-        )
+        prepared = task.preprocess(wave, 16000)
+        self.assertEqual(prepared["features"].shape, (1, 373, 80))
         feed = {"features": np.zeros((1, 373, 80), np.float32)}
-        self.assertIs(task.infer(feed), task.forward(feed))
-        self.assertEqual(task.postprocess(raw), task.post_process(raw))
+        self.assertIs(task.infer(feed), raw)
+        self.assertAlmostEqual(task.postprocess(raw), 0.985, places=6)
+        for legacy_name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, legacy_name))
 
     def test_predict_equals_explicit_canonical_chain(self):
         raw = np.array([[[0.25], [0.985]]], np.float32)
@@ -161,7 +161,7 @@ class ContractTests(unittest.TestCase):
             runner, binding, frontend=lambda w, c: np.zeros((373, 80), np.float32)
         )
         self.assertIs(
-            task.forward({"features": np.zeros((1, 373, 80), np.float32)}), raw
+            task.infer({"features": np.zeros((1, 373, 80), np.float32)}), raw
         )
         self.assertAlmostEqual(
             task.predict(np.ones(10, np.float32), 16000), 0.985, places=6
@@ -173,7 +173,7 @@ class ContractTests(unittest.TestCase):
             np.full_like(raw, np.nan),
         ):
             with self.assertRaises(ValueError):
-                task.post_process(value)
+                task.postprocess(value)
 
     def test_integer_output_requires_scale_and_decodes_before_max(self):
         selection = resolve_selection("s100")
@@ -190,7 +190,7 @@ class ContractTests(unittest.TestCase):
         )
         task = KWS(lambda x: None, binding)
         self.assertAlmostEqual(
-            task.post_process(np.array([[[10], [90]]], np.int8)), 0.9, places=6
+            task.postprocess(np.array([[[10], [90]]], np.int8)), 0.9, places=6
         )
 
     def test_host_modes_do_not_load_sdk_or_frontend(self):

@@ -29,6 +29,7 @@ def main(argv=None):
     args.audio_file = args.audio_file.expanduser()
     args.output_dir = args.output_dir.expanduser()
     try:
+        # Keep --list-models NumPy-free and SDK-free on any host.
         if args.list_models:
             return run_list_models(args.target)
         if args.dry_run and args.target == "auto":
@@ -36,6 +37,7 @@ def main(argv=None):
         selection = resolve_selection(
             args.target, asset_id=args.asset_id, model_path=args.model_path
         )
+        # Validate fixed MDTC frontend parameters before dry-run or execution.
         from samples.speech.kws.runtime.python.kws import Config, validate_config
 
         config = Config(
@@ -48,6 +50,7 @@ def main(argv=None):
             raise ValueError("threshold must be finite in [0,1]")
         if args.dry_run:
             return run_dry_run(selection)
+        # Verify physical target identity before loading audio or the board SDK.
         from utils.py_utils.platforms import require_execution_target
 
         require_execution_target(selection.target)
@@ -57,6 +60,7 @@ def main(argv=None):
         audio, rate = load_audio(args.audio_file)
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ValueError("Output directory must be new")
+        # Construct the task once, apply scheduling, run one prediction, and save.
         task = KWS.from_model(selection, config)
         task.set_scheduling_params(priority=args.priority, bpu_cores=args.bpu_cores)
         score = task.predict(audio, rate)

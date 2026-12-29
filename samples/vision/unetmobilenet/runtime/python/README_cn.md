@@ -14,9 +14,10 @@
 python/
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、模型选择与结果交付
+├── cli.py  # 参数、图像 IO 与叠加图/报告交付
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 运行示例
+├── spec.py  # 发布资产身份与目标选择
 └── unetmobilenet.py  # 模型初始化与推理阶段
 ```
 
@@ -99,7 +100,9 @@ print(mask.shape, mask.dtype)  # original image height/width, int32
 <a id="stage-io"></a>
 ## 阶段 I/O
 
-preprocess 接收非空 BGR uint8 HWC，以 INTER_AREA 拉伸到 2048×1024，产生 Y uint8 [1,1024,2048,1]、UV uint8 [1,512,1024,2]，并逐次保存不可变的原图尺寸；不做 CPU 归一化或 letterbox。infer 原样返回 [1,H,W,19] int32/F32。postprocess 校验绑定的几何／数据类型和有限数值。显式 NONE int32 直接比较，避免浮点舍入；SCALE 校验正 scale／offset 后以 float64 仿射解码，支持各通道使用不同量化参数。F32 不重复反量化；精确平局取最小类别 ID。类别图直接以 INTER_NEAREST 恢复原图尺寸，不绘图或读写文件。缺失整数量化元数据时明确拒绝。`pre_process`、`forward`、`post_process` 分别是 `preprocess`、`infer`、`postprocess` 的别名。
+- `preprocess`：接收非空 BGR uint8 HWC，以 `INTER_AREA` 拉伸至 2048×1024，输出 `Y` uint8 `[1,1024,2048,1]` 与 `UV` uint8 `[1,512,1024,2]`，并逐次保存不可变原图尺寸（不做 CPU 归一化或 letterbox）。
+- `infer`：原样返回 `[1,H,W,19]` 的 `int32` 或 `float32` 分数张量。
+- `postprocess`：校验绑定几何/类型与有限值；显式 `NONE` `int32` 直接比较，`SCALE` 以 float64 仿射解码，F32 不重复反量化，平局取最小类别 ID，经 `INTER_NEAREST` 恢复原图尺寸（不绘图或读写文件）。缺失整数量化元数据时报错。
 
 <a id="troubleshooting"></a>
 ## 故障排查

@@ -72,7 +72,7 @@ class DiffusionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resolve_selection(target)
         with patch(
-            "samples.vision.diffusiondrive.runtime.python.cli.resolve_target",
+            "samples.vision.diffusiondrive.runtime.python.spec.resolve_target",
             side_effect=ValueError("unknown"),
         ):
             with self.assertRaises(ValueError):
@@ -89,7 +89,7 @@ class DiffusionTests(unittest.TestCase):
         raw = arrays("reference_outputs.npz")
         binding = bind_model(resolve_selection("s600"), metadata())
         task = DiffusionDrivePlanner(resolve_selection("s100p"), runner=StubRunner(binding, raw))
-        prepared = task.pre_process(features)
+        prepared = task.preprocess(features)
         for name in features:
             np.testing.assert_array_equal(prepared[name], features[name])
         result = task.predict(features)
@@ -110,7 +110,7 @@ class DiffusionTests(unittest.TestCase):
         m = metadata(True)
         binding = bind_model(resolve_selection("s100p"), m)
         features = arrays("reference_inputs.npz")
-        actual = DiffusionDrivePlanner(resolve_selection("s100p"), runner=StubRunner(binding)).pre_process(features)
+        actual = DiffusionDrivePlanner(resolve_selection("s100p"), runner=StubRunner(binding)).preprocess(features)
         for name, value in features.items():
             expected = np.clip(
                 np.rint(value / float(np.float32(0.02))), -32768, 32767
@@ -165,11 +165,11 @@ class DiffusionTests(unittest.TestCase):
             {**f, "status": np.full((1, 8), np.nan, np.float32)},
         ):
             with self.assertRaises(ValueError):
-                task.pre_process(invalid)
+                task.preprocess(invalid)
         raw = arrays("reference_outputs.npz")
         raw["trajectory"][0, 0, 0] = np.inf
         with self.assertRaises(ValueError):
-            task.post_process(raw)
+            task.postprocess(raw)
         for threshold in (-0.1, 1.1, float("nan")):
             with self.assertRaises(ValueError):
                 DiffusionDrivePlanner(resolve_selection('s600'), agent_score_threshold=threshold, runner=StubRunner(b))
@@ -210,7 +210,7 @@ class DiffusionTests(unittest.TestCase):
             schedules, [{"priority": {"plan": 0}, "bpu_cores": {"plan": [0]}}]
         )
         self.assertTrue(result["agent_mask"].all())
-        owned = task.forward(task.pre_process(features))
+        owned = task.infer(task.preprocess(features))
         raw["trajectory"].fill(100)
         self.assertFalse(owned["trajectory"].any())
         m["input_quants"]["status"].scale[0] = 99
@@ -293,7 +293,7 @@ class DiffusionTests(unittest.TestCase):
             features = arrays(inp)
             raw = arrays(out)
             old = source.post_process({"plan": raw})
-            new = task.post_process(raw)
+            new = task.postprocess(raw)
             self.assertEqual(set(old), set(new))
             for name in old:
                 np.testing.assert_array_equal(
@@ -319,7 +319,7 @@ class DiffusionTests(unittest.TestCase):
         features = arrays("reference_inputs.npz")
         raw = arrays("reference_outputs.npz")
         task = DiffusionDrivePlanner(resolve_selection("s600"), runner=StubRunner(binding, raw))
-        for name, value in task.pre_process(features).items():
+        for name, value in task.preprocess(features).items():
             np.testing.assert_array_equal(value, features[name])
         np.testing.assert_array_equal(
             task.predict(features)["trajectory"], raw["trajectory"]
@@ -341,9 +341,6 @@ class DiffusionTests(unittest.TestCase):
                 "infer",
                 "postprocess",
                 "predict",
-                "pre_process",
-                "forward",
-                "post_process",
                 "set_scheduling_params",
             },
         )
@@ -358,22 +355,18 @@ class ReadableInterfaceTests(unittest.TestCase):
         binding = bind_model(resolve_selection("s600"), metadata())
         return DiffusionDrivePlanner(resolve_selection("s600"), runner=StubRunner(binding, raw)), features, raw
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist_without_legacy_aliases(self):
         task, features, raw = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(task, name, None)), name)
+        for legacy_name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, legacy_name), legacy_name)
         pn = task.preprocess(features)
-        po = task.pre_process(features)
-        self.assertEqual(set(pn), set(po))
-        for name in pn:
-            np.testing.assert_array_equal(pn[name], po[name])
-        self.assertEqual(set(task.infer(pn)), set(task.forward(po)))
-        for name in ("trajectory", "agent_labels"):
-            np.testing.assert_array_equal(task.infer(pn)[name], task.forward(po)[name])
-        for name in ("trajectory", "agent_scores"):
-            np.testing.assert_array_equal(
-                task.postprocess(raw)[name], task.post_process(raw)[name]
-            )
+        self.assertEqual(set(pn), set(features))
+        self.assertEqual(set(task.infer(pn)), set(raw))
+        decoded = task.postprocess(raw)
+        self.assertIn("trajectory", decoded)
+        self.assertIn("agent_scores", decoded)
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         raw = arrays("reference_outputs.npz")
@@ -403,20 +396,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
         self.assertEqual(len(counting.calls), 1)
         self.assertIn("trajectory", result)
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, features, raw = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        task.post_process(task.forward(task.pre_process(features)))
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
 
     def test_predict_equals_canonical_manual_composition(self):
         task, features, raw = self.task()

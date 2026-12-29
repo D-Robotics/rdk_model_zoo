@@ -23,7 +23,11 @@ from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import SingleArrayRunner
 
-from samples.vision.modnet.runtime.python.cli import ModelSelection
+from samples.vision.modnet.runtime.python.spec import (
+    BindingError,
+    ModelSelection,
+    resolve_selection,
+)
 
 INPUT_SHAPE = (1, 3, 512, 512)
 OUTPUT_SHAPE = (1, 1, 512, 512)
@@ -66,8 +70,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         BindingError: The selection does not match the exact manifest asset.
         MetadataMismatchError: Model, tensor, geometry, or dtype contract fails.
     """
-    from samples.vision.modnet.runtime.python.cli import BindingError, resolve_selection
-
     # Re-resolve before accepting a caller-created selection.  MODNet's asset is
     # manual, so its manifest identity and explicit path must remain inseparable.
     resolved = resolve_selection(
@@ -178,6 +180,7 @@ def resize_with_padding(image: np.ndarray, target_size: int) -> tuple[np.ndarray
     height, width = image.shape[:2]
     if height <= 0 or width <= 0 or target_size <= 0:
         raise ValueError("Image and target size must be positive.")
+    # Scale the longest side to target_size and center-pad with zeros.
     scale = target_size / max(height, width)
     resized_width = int(width * scale)
     resized_height = int(height * scale)
@@ -197,6 +200,7 @@ def preprocess_image(image: np.ndarray) -> tuple[np.ndarray, GeometryContext]:
     """Return the runtime/calibration RGB tensor and its restore geometry."""
     if image is None:
         raise ValueError("Input image is None.")
+    # Convert OpenCV BGR to RGB normalized into [-1, 1] matching MODNet training.
     rgb = cv2.cvtColor(np.asarray(image), cv2.COLOR_BGR2RGB)
     normalized = (rgb.astype(np.float32) - 127.5) / 127.5
     padded, context = resize_with_padding(normalized, REF_SIZE)
@@ -285,6 +289,7 @@ class MODNetMatting:
         value = np.asarray(raw)
         if value.shape != (1, 1, context.target_size, context.target_size) or value.dtype != np.float32:
             raise ValueError(f"Expected raw float32 matte (1,1,{context.target_size},{context.target_size}), got {value.shape}/{value.dtype}.")
+        # Crop out centered letterbox padding and restore original image dimensions.
         matte = (value[0, 0] * 255).astype(np.uint8)
         unpadded = matte[
             context.pad_y:context.pad_y + context.resized_height,
@@ -324,18 +329,6 @@ class MODNetMatting:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, image: np.ndarray) -> PreparedInput:
-        """Delegate to preprocess with the same input and error contract."""
-        return self.preprocess(image)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Delegate to infer with the same input and error contract."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray, context: GeometryContext) -> np.ndarray:
-        """Delegate to postprocess with the same input and error contract."""
-        return self.postprocess(raw, context)
 
     def __call__(self, image: np.ndarray) -> np.ndarray:
         """Delegate to predict with the same input and error contract."""

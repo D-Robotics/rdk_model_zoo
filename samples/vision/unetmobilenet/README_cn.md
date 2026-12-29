@@ -37,7 +37,9 @@ SDK 编译／推理、数据集精度和性能在板端环境执行，参见 [Py
 <a id="prerequisites"></a>
 ## 环境前提
 
-S100 或 S600 及其匹配的板端镜像；Python 使用 hbm_runtime，C++ 使用 DNN/UCP 头文件与库。S OS/SDK 版本由部署环境选择。Python 3.10+、NumPy、OpenCV-Python、PyYAML；原生编译需要 C++17、CMake 3.16+ 和 OpenCV 开发库。运行时不安装依赖或下载权重。模型大小和峰值内存以实际加载为准；若输出为全分辨率，19 通道 int32 分数本身约占 152 MiB，float64 解码还需额外内存。
+- 硬件与 SDK：S100 或 S600 及对应系统镜像，Python 需 `hbm_runtime`，C++ 需板端 DNN/UCP 头文件与库。
+- 依赖环境：Python 3.10+、NumPy、OpenCV-Python、PyYAML；原生编译需 C++17、CMake 3.16+ 和 OpenCV 开发库。
+- 内存提示：全分辨率 19 通道 int32 分数约占 152 MiB，float64 解码需额外缓冲；运行时不自动安装依赖或下载权重。
 
 <a id="quickstart"></a>
 ## 快速体验

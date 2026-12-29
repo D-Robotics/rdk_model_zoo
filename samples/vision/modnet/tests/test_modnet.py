@@ -128,14 +128,14 @@ class MODNetTests(unittest.TestCase):
         task = task_mod.MODNetMatting(selection, runner=runner)
         image_a = np.zeros((80, 160, 3), dtype=np.uint8)
         image_b = np.zeros((240, 100, 3), dtype=np.uint8)
-        prepared_a1 = task.pre_process(image_a)
-        prepared_b = task.pre_process(image_b)
-        prepared_a2 = task.pre_process(image_a)
+        prepared_a1 = task.preprocess(image_a)
+        prepared_b = task.preprocess(image_b)
+        prepared_a2 = task.preprocess(image_a)
         self.assertNotEqual(prepared_a1.context, prepared_b.context)
         self.assertEqual(prepared_a1.context, prepared_a2.context)
-        self.assertEqual(task.post_process(matte, prepared_a1.context).shape, image_a.shape[:2])
-        self.assertEqual(task.post_process(matte, prepared_b.context).shape, image_b.shape[:2])
-        self.assertEqual(task.post_process(matte, prepared_a2.context).shape, image_a.shape[:2])
+        self.assertEqual(task.postprocess(matte, prepared_a1.context).shape, image_a.shape[:2])
+        self.assertEqual(task.postprocess(matte, prepared_b.context).shape, image_b.shape[:2])
+        self.assertEqual(task.postprocess(matte, prepared_a2.context).shape, image_a.shape[:2])
 
     def test_task_uses_source_normalization_and_owned_raw_result(self):
         runtime_mod = importlib.import_module("samples.vision.modnet.runtime.python.modnet")
@@ -146,12 +146,12 @@ class MODNetTests(unittest.TestCase):
         runner = runtime_mod.create_runner(selection, runtime=FakeRuntime(raw))
         task = task_mod.MODNetMatting(selection, runner=runner)
         image = np.array([[[0, 10, 20]]], dtype=np.uint8)
-        prepared = task.pre_process(image)
+        prepared = task.preprocess(image)
         self.assertEqual(prepared.tensors["input"].dtype, np.float32)
         expected_rgb = np.array([20, 10, 0], dtype=np.float32)
         expected = (expected_rgb - 127.5) / 127.5
         self.assertTrue(np.allclose(prepared.tensors["input"][0, :, 0, 0], expected))
-        result = task.forward(prepared.tensors)
+        result = task.infer(prepared.tensors)
         self.assertIsNot(result, raw)
         self.assertTrue(np.array_equal(result, raw))
 
@@ -215,25 +215,18 @@ class ReadableInterfaceTests(unittest.TestCase):
         runner = runtime_mod.create_runner(selection, runtime=runtime)
         return task_mod.MODNetMatting(selection, runner=runner), runtime
 
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist_without_legacy_aliases(self):
         task, runtime = self.task()
         for name in ("preprocess", "infer", "postprocess", "predict"):
             self.assertTrue(callable(getattr(task, name, None)), name)
+        for legacy_name in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, legacy_name), legacy_name)
         image = np.zeros((80, 160, 3), dtype=np.uint8)
-        prepared_new = task.preprocess(image)
-        prepared_old = task.pre_process(image)
-        self.assertEqual(prepared_new.context, prepared_old.context)
-        np.testing.assert_array_equal(
-            prepared_new.tensors["input"], prepared_old.tensors["input"]
-        )
-        np.testing.assert_array_equal(
-            task.infer(prepared_new.tensors), task.forward(prepared_old.tensors)
-        )
-        matte = runtime.matte
-        np.testing.assert_array_equal(
-            task.postprocess(matte, prepared_new.context),
-            task.post_process(matte, prepared_old.context),
-        )
+        prepared = task.preprocess(image)
+        self.assertEqual(prepared.tensors["input"].shape, (1, 3, 512, 512))
+        raw = task.infer(prepared.tensors)
+        np.testing.assert_array_equal(raw, runtime.matte)
+        self.assertEqual(task.postprocess(raw, prepared.context).shape, image.shape[:2])
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, runtime = self.task()
@@ -252,23 +245,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
         self.assertEqual(len(runtime.calls), calls_before + 1)
         self.assertEqual(matte.shape, image.shape[:2])
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, runtime = self.task()
-        routed = []
-        for canonical in ("preprocess", "infer", "postprocess"):
-            original = getattr(task, canonical)
-
-            def spy(*args, _original=original, _canonical=canonical, **kwargs):
-                routed.append(_canonical)
-                return _original(*args, **kwargs)
-
-            setattr(task, canonical, spy)
-        image = np.zeros((80, 160, 3), dtype=np.uint8)
-        prepared = task.pre_process(image)
-        task.post_process(task.forward(prepared.tensors), prepared.context)
-        self.assertEqual(routed, ["preprocess", "infer", "postprocess"])
-        self.assertEqual(len(runtime.calls), 1)
 
     def test_predict_equals_canonical_manual_composition_across_geometries(self):
         task, runtime = self.task()
