@@ -5,11 +5,13 @@
 <a id="overview"></a>
 ## 算法与来源
 
-YOLO26 ReID 从单张行人裁剪图提取 512 维单位向量。两个向量的点积就是余弦相似度，数值越大，行人外观越相似。
+**行人重识别（Person Re-Identification, ReID）** 用于在跨摄像头、不同视角或不同时刻的画面中，判断多张行人图像是否属于同一目标，常接在行人检测器之后，应用于多目标跟踪、跨镜检索与机器人行人跟随等场景。
 
-- **模型来源** [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics)
-- **MSMT17 训练版** `n`（默认）、`s`、`m`、`l`、`x`
-- **Market-1501 微调版** `n-market`、`s-market`、`m-market`、`l-market`、`x-market`
+YOLO26 ReID 基于 [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics) 主干网络构建，将单张行人裁剪图映射为 512 维 L2 归一化外观特征向量；两个向量的点积即为余弦相似度，数值越接近 1 表示外观越相似。
+
+- **多档规模**：提供 `n / s / m / l / x` 五档尺寸，覆盖低延迟实时部署到高精度检索。
+- **两组权重**：`MSMT17` 训练版（`n` 默认）侧重跨场景通用泛化，`Market-1501` 微调版（`n-market` 等）在该数据集场景下精度更高。
+- **平台与语言**：覆盖 RDK X5 / S100 / S100P / S600 全系列 BPU 推理，提供 Python 与 C++ 双语言实现。
 
 <a id="directory"></a>
 ## 目录结构
@@ -62,7 +64,7 @@ bash samples/vision/yolo26_reid/runtime/python/run.sh --target x5 --variant n
 
 程序先打印板卡和模型路径，再输出含 512 个浮点数的 JSON 数组。成功时退出码为 0，数组保存到 `result/embedding.json`。再次运行时，用 `--output` 指定新目录或加 `--no-save` 只看终端输出。
 
-两组权重在四款板卡上的 [Market-1501 检索精度与单、双路 FPS](evaluator/README_cn.md#reference-results) 见评测说明。
+两组权重在四款板卡上的 [Market-1501 检索精度与板端吞吐（FPS）](evaluator/README_cn.md#reference-results) 见评测说明。
 
 <a id="entry-points"></a>
 ## 入口索引

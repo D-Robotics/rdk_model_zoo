@@ -5,11 +5,13 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-YOLO26 ReID turns a single person crop into a 512-dimensional unit vector. Compare two vectors by their dot product to rank people by visual similarity.
+**Person Re-Identification (ReID)** matches pedestrian crops across different cameras, viewpoints, or timestamps to determine whether they belong to the same person. It typically runs downstream of a person detector in multi-object tracking, cross-camera retrieval, and robot person-following pipelines.
 
-- **Source** [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics)
-- **MSMT17 training** `n` (default), `s`, `m`, `l`, `x`
-- **Market-1501 fine-tuning** `n-market`, `s-market`, `m-market`, `l-market`, `x-market`
+YOLO26 ReID adapts the [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics) backbone to map a single person crop into a 512-dimensional L2-normalized appearance embedding. The dot product of two embeddings gives their cosine similarity, with values closer to 1 indicating a stronger visual match.
+
+- **Five model scales**: `n`, `s`, `m`, `l`, and `x` spanning low-latency edge deployment to higher retrieval accuracy.
+- **Two weight families**: `MSMT17` pretrained weights (`n` default) target cross-scene generalization; `Market-1501` fine-tuned weights (`*-market`) optimize accuracy on Market-1501.
+- **Boards & runtimes**: Python and C++ BPU inference across RDK X5, S100, S100P, and S600.
 
 <a id="directory"></a>
 ## Directory structure
