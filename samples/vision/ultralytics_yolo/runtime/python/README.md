@@ -212,12 +212,17 @@ given, must not conflict with `metadata.yaml`.
 
 ```bash
 # Host dry-run (requires PyYAML; no hbm_runtime or onnxruntime required)
-python samples/vision/ultralytics_yolo/runtime/python/main.py \
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
+  --platform x5 \
+  --model-path /path/to/yolo26n_rdk_model --dry-run
+
+# Or via run.sh (omit positional task so metadata.yaml infers --task)
+bash samples/vision/ultralytics_yolo/runtime/python/run.sh \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model --dry-run
 
 # On an RDK X5 board (detect/seg/pose/obb require onnxruntime for tail.onnx)
-python samples/vision/ultralytics_yolo/runtime/python/main.py \
+python3 samples/vision/ultralytics_yolo/runtime/python/main.py \
   --platform x5 \
   --model-path /path/to/yolo26n_rdk_model/yolo26n.bin \
   --test-img samples/vision/ultralytics_yolo/test_data/bus.jpg \

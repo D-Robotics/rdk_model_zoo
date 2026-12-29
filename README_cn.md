@@ -85,6 +85,7 @@ python3 main.py \
 
 - **一套目录适配全系板卡**：RDK X5 与 S 系列共用同一份 `samples/` 目录，通过 `--target` 或 `--platform` 参数切换目标硬件。
 - **支持部署自己的训练模型**：每个示例均附带 ONNX 导出、OpenExplorer 量化编译（`.bin` / `.hbm`）与校准说明。
+- **RDK X5 支持 Ultralytics 一键导出**：除多板卡原生转换链路外，RDK X5 还支持 Ultralytics 官方 [`format="rdk"` 本地一键导出与 Ultralytics Platform 云端导出](./samples/vision/ultralytics_yolo/conversion/README_cn.md#ultralytics-rdk-export)，并可由 [Python Runtime 直接加载运行](./samples/vision/ultralytics_yolo/runtime/python/README_cn.md#rdk-bundle)。
 - **兼顾易读性与高性能**：Python 入口遵循清晰的 `preprocess -> infer -> postprocess` 结构；需要极限吞吐与低时延时可直接使用原生 C++ 入口。
 
 ---
@@ -116,7 +117,7 @@ python3 main.py \
 | **具身 VLA** | 2 个 | 上游 ACT 与 Pi0 集成（固定 Git 子模块） | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 | **机器人运控** | 1 个 | HIMLoco 足式机器人运动控制策略（Unitree Go2） | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
-使用本地编译的模型进行实例分割时，请参阅 [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README_cn.md#segment-support) 和 [YOLOv9 c/e 直接输出 LTRB](./samples/vision/ultralytics_yolo/README_cn.md#v9-direct-seg)。两组模型均需手动准备制品。
+闭集实例分割扩展支持 [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README_cn.md#segment-support) 与 [YOLOv9 c/e 直接输出 LTRB](./samples/vision/ultralytics_yolo/README_cn.md#v9-direct-seg)（均已提供预编译下载与本地转换流程）。
 
 <details>
 <summary><b>展开完整模型列表（按类别与支持平台）</b></summary>
@@ -286,7 +287,7 @@ rdk_model_zoo/
 | 分类 | 文档与入口 |
 | :--- | :--- |
 | **用户手册** | [RDK X 系列用户手册](https://developer.d-robotics.cc/rdk_x_doc/RDK) · [RDK S 系列用户手册](https://developer.d-robotics.cc/rdk_s_doc/RDK) · [Model Zoo 用户手册](https://developer.d-robotics.cc/model_zoo_doc/model_zoo_intro) |
-| **算法工具链** | [X5 OE 手册](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S 系列 OE 手册](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_doc/index.html) |
+| **算法工具链** | [X5 OE 手册](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S 系列 OE 手册](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM 手册](https://developer.d-robotics.cc/oe_llm_doc/index.html) · [Ultralytics RDK 官方导出（X5）](https://docs.ultralytics.com/integrations/rdk/) |
 | **模型索引** | [在线模型目录](https://d-robotics.github.io/rdk_model_zoo/) · [按任务选择示例](./samples/README_cn.md) · [VLA 总览](./samples/vla/README_cn.md) |
 | **开发规范** | [仓库规范指南](./docs/Model_Zoo_Repository_Guidelines.md) · [Runtime 规范](./docs/sample-standards/runtime-code.md) · [README 规范](./docs/sample-standards/readme-contract.md) · [示例架构](./docs/architecture/model-examples.md) |
 | **接口与制品** | [源码参考](./docs/source_reference/README_cn.md) · [Python API 指南](./docs/Python_API_User_Guide.md) · [UCP 指南](./docs/UCP_User_Guide.md) · [版本与制品清单](./docs/release) |

@@ -85,6 +85,7 @@ Every sample follows the same four-stage workflow from upstream weights to verif
 
 - **One layout across all boards** — X5 and S-series boards share the same `samples/` directory, using `--target` / `--platform` to select hardware.
 - **Full conversion recipes included** — Each sample documents ONNX export, OpenExplorer quantization (`.bin` / `.hbm`), and calibration steps so you can deploy your own fine-tuned weights.
+- **One-step YOLO export for RDK X5** — Alongside the multi-board native conversion pipeline, RDK X5 also supports Ultralytics official [`format="rdk"` local export and Ultralytics Platform cloud export](./samples/vision/ultralytics_yolo/conversion/README.md#ultralytics-rdk-export) with direct [Python runtime support](./samples/vision/ultralytics_yolo/runtime/python/README.md#rdk-bundle).
 - **Readable Python & fast C++** — Python runtimes follow a clean `preprocess -> infer -> postprocess` pattern; C++ runtimes target peak edge throughput.
 
 ---
@@ -116,7 +117,7 @@ All four boards run **RDK OS** (`>= 3.5.0` recommended for RDK X5; match the boa
 | **VLA** | 2 | Upstream ACT & Pi0 integrations (pinned Git submodules) | [`samples/vla/README.md`](./samples/vla/README.md) |
 | **Robotics** | 1 | HIMLoco legged locomotion policy (Unitree Go2) | [`samples/robotics/himloco`](./samples/robotics/himloco) |
 
-For instance segmentation with locally compiled models, see [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README.md#segment-support) and [YOLOv9 c/e with direct LTRB outputs](./samples/vision/ultralytics_yolo/README.md#v9-direct-seg). Both require manual artifact preparation.
+For closed-set instance segmentation, see [YOLOv5 v7.0 n/s/m/l/x](./samples/vision/yolov5/README.md#segment-support) and [YOLOv9 c/e with direct LTRB outputs](./samples/vision/ultralytics_yolo/README.md#v9-direct-seg) (precompiled downloads and local conversion recipes included).
 
 <details>
 <summary><b>Expand full model list (by category and platform)</b></summary>
@@ -286,7 +287,7 @@ rdk_model_zoo/
 | Category | Links |
 | :--- | :--- |
 | **User Manuals** | [RDK X Series](https://developer.d-robotics.cc/rdk_x_doc/RDK) · [RDK S Series](https://developer.d-robotics.cc/rdk_s_doc/RDK) · [Model Zoo Manual](https://developer.d-robotics.cc/model_zoo_doc/model_zoo_intro) |
-| **OE Toolchains** | [X5 OE](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S Series OE](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM](https://developer.d-robotics.cc/oe_llm_doc/index.html) |
+| **OE Toolchains** | [X5 OE](https://developer.d-robotics.cc/oe_x5_doc/cn/index.html) · [S Series OE](https://developer.d-robotics.cc/oe_s_doc/index.html) · [S100 OE LLM](https://developer.d-robotics.cc/oe_llm_s100p_doc/index.html) · [S600 OE LLM](https://developer.d-robotics.cc/oe_llm_doc/index.html) · [Ultralytics RDK Export (X5)](https://docs.ultralytics.com/integrations/rdk/) |
 | **Model Discovery** | [Web Model Catalog](https://d-robotics.github.io/rdk_model_zoo/) · [Task-Indexed Guide](./samples/README.md) · [VLA Overview](./samples/vla/README.md) |
 | **Repo Standards** | [Repository Guidelines](./docs/Model_Zoo_Repository_Guidelines.md) · [Runtime Standard](./docs/sample-standards/runtime-code.md) · [README Contract](./docs/sample-standards/readme-contract.md) · [Architecture](./docs/architecture/model-examples.md) |
 | **API & Releases** | [Source Reference](./docs/source_reference/README.md) · [Python API Guide](./docs/Python_API_User_Guide.md) · [UCP Guide](./docs/UCP_User_Guide.md) · [Release Manifests](./docs/release) |
