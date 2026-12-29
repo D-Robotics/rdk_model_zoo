@@ -191,6 +191,8 @@ For closed-set instance segmentation, see [YOLOv5 v7.0 n/s/m/l/x](./samples/visi
 | Vision-Language Model | Gemma4-E2B (native C++) | S100/S100P/S600 | [`samples/llm/gemma4-e2b`](./samples/llm/gemma4-e2b) |
 | Text Generation | MiniCPM5-2B (native C++) | S100/S100P/S600 | [`samples/llm/minicpm5-2b`](./samples/llm/minicpm5-2b) |
 | Vision-Language Model | Qwen3.5-0.8B (llama.cpp + BPU vision encoder) | X5 | [`samples/llm/qwen3_5-0_8b`](./samples/llm/qwen3_5-0_8b) |
+| Embodied VLA | ACT (upstream LeRobot submodule) | S100/S600 | [`samples/vla/README.md`](./samples/vla/README.md) |
+| Embodied VLA | Pi0 (upstream LeRobot submodule) | S600 | [`samples/vla/README.md`](./samples/vla/README.md) |
 
 Some samples are archival or reference implementations, or require a local detector, C++ runtime, or user-supplied model files; check each sample's support table for exact requirements.
 
@@ -217,7 +219,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # Keyword spotting
 │   │   └── paraformer/          # Paraformer speech recognition
 │   ├── vla/                     # Upstream VLA integrations (ACT / Pi0, pinned submodules)
-│   └── vision/                  # 51 computer vision & multimodal samples
+│   └── vision/                  # 56 computer vision & multimodal samples
 │       ├── 3dresnet/            # Video action classification
 │       ├── bytetrack/           # Multi-object tracking
 │       ├── clip/                # Image-text multimodal matching
@@ -226,9 +228,6 @@ rdk_model_zoo/
 │       ├── diffusiondrive/      # End-to-end driving planning
 │       ├── dinov2/              # Vision feature encoder
 │       ├── dstereo/             # Stereo depth estimation
-│       ├── hand_landmark/       # Palm detection and 21 hand landmarks
-│       ├── rtmpose/             # Top-down Pose Estimation
-│       ├── xfeat/               # Local Feature Extraction and Matching
 │       ├── edgenext/            # Image classification
 │       ├── efficient_sam/       # Promptable image segmentation
 │       ├── efficientformer/     # Image classification
@@ -240,6 +239,7 @@ rdk_model_zoo/
 │       ├── fastvit/             # Image classification
 │       ├── fcos/                # Object detection
 │       ├── googlenet/           # Image classification
+│       ├── hand_landmark/       # Palm detection and 21 hand landmarks
 │       ├── hgnetv2/             # Image classification
 │       ├── hobot_mot/           # Multi-object tracking (CPU IOU 2.0)
 │       ├── lanenet/             # Lane detection
@@ -258,6 +258,7 @@ rdk_model_zoo/
 │       ├── repvit/              # Image classification
 │       ├── resnet/              # Image classification
 │       ├── resnext/             # Image classification
+│       ├── rtmpose/             # Top-down pose estimation
 │       ├── sddf/                # Open-vocabulary camouflaged object detection
 │       ├── siglip/              # Vision-language encoder
 │       ├── ultralytics_yolo/    # Detect / Seg / Pose / Cls / OBB (YOLOv5u–YOLO26)
@@ -265,6 +266,7 @@ rdk_model_zoo/
 │       ├── unetmobilenet/       # Semantic segmentation
 │       ├── vargconvnet/         # Image classification
 │       ├── vit/                 # Image classification
+│       ├── xfeat/               # Local feature extraction and matching
 │       ├── yolo26_depth/        # Monocular depth estimation
 │       ├── yolo26_reid/         # Person re-identification
 │       ├── yolo26_semseg/       # Semantic Segmentation
