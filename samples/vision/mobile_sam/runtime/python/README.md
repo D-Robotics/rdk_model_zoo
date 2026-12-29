@@ -115,7 +115,21 @@ assert result["mask"].shape == (512, 512)
 <a id="stage-io"></a>
 ## Stage I/O
 
-Each stage has its own three methods, exposed with the spellings `preprocess`/`infer`/`postprocess` on the local `MobileSAMEncoder`/`MobileSAMDecoder` views in [pipeline.py](pipeline.py). Encoder `preprocess` validates BGR HWC input, applies the source ImageNet mean/std normalization and returns an owned contiguous RGB NCHW float32 tensor plus immutable per-call geometry context; encoder `infer` sends it and preserves the metadata-validated native embedding; encoder `postprocess` owns a float32 copy. Decoder `preprocess` owns the embedding and box context; decoder `infer` sends the decoder tensors and preserves native `low_res_masks`/`iou_predictions`; decoder `postprocess` casts accepted native numeric arrays to owned float32, selects the greatest IoU, resizes raw logits to `512x512`, and thresholds at `>0`. `predict(image, box=...)` composes `encoder.preprocess → encoder.infer → encoder.postprocess → decoder.preprocess → decoder.infer → decoder.postprocess` (also readable as `encode_image` followed by `decode_masks`), forwarding the per-call box prompt and attributing failures to the failing stage via `StageError` before any successor runs. No implicit dequantization occurs. The decoder box follows actual metadata: S uses `[1,4]`, while X5 accepts `[1,4]` or `[1,4,1,1]`; masks are `[1,3,H,W]` with positive observed `H/W`, and IoU is `[1,3]` or `[1,3,1,1]`.
+In [pipeline.py](pipeline.py), `predict(image, box=...)` calls `encode_image` and then `decode_masks`. If a step fails, `StageError` identifies the failing stage and the pipeline stops.
+
+**`MobileSAMEncoder`**
+
+1. `preprocess` validates the BGR HWC image, converts it to RGB and resizes it to 512x512. It uses float32 to normalize RGB channels with ImageNet means and standard deviations. The result includes a contiguous NCHW tensor and immutable image shape information.
+2. `infer` runs the encoder and checks the native embedding against the model metadata.
+3. `postprocess` copies the embedding to a float32 array.
+
+**`MobileSAMDecoder`**
+
+1. `preprocess` copies the embedding and records the inputs for this call. Supply the box in the resized 512x512 image’s coordinates. Model metadata sets its shape to `[1,4]` on S and `[1,4]` or `[1,4,1,1]` on X5.
+2. `infer` returns `low_res_masks` and `iou_predictions` in their native dtypes.
+3. `postprocess` copies both outputs to float32, selects the highest predicted IoU and resizes that candidate’s logits to `512x512` with bilinear interpolation. Pixels with logits `> 0` form the mask.
+
+The runtime reads tensor names and output dimensions from the model metadata.
 
 | Bound output | X5 | S100 / S100P / S600 |
 | --- | --- | --- |
@@ -123,7 +137,14 @@ Each stage has its own three methods, exposed with the spellings `preprocess`/`i
 | Decoder masks | `[1,3,128,128]` | `[1,3,H,W]`; positive H/W read from actual metadata |
 | Decoder IoU | `[1,3,1,1]` | `[1,3]` or `[1,3,1,1]`, as observed |
 
-Accepted native output dtypes are `float16`, `float32`, `int8`, `uint8`, `int16`, `int32`; each array must exactly match its observed metadata. The outputs are cast to float32 without dequantization. IoU is the model's predicted mask-quality score, not a ground-truth dataset measurement. Result fields are `mask` (owned bool `[512,512]`), `iou` (float), `mask_index` (integer 0–2), and `low_res_masks` (owned float32 `[1,3,H,W]`). PNG files encode false/true as 0/255. Use a separate model instance for each concurrent worker.
+Native outputs must match the model metadata exactly. Supported dtypes are `float16`, `float32`, `int8`, `uint8`, `int16` and `int32`. Both stages cast outputs to float32 without dequantization.
+
+- `mask` is a separate boolean array of shape `[512,512]`. The PNG stores false as 0 and true as 255.
+- `iou` is the predicted quality score (float). Measuring dataset accuracy requires ground-truth masks.
+- `mask_index` is the selected candidate’s index (integer 0–2).
+- `low_res_masks` is a float32 copy of all three candidates’ logits with shape `[1,3,H,W]`.
+
+Use a separate model instance for each concurrent worker.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting

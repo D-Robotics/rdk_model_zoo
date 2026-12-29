@@ -7,7 +7,11 @@ This directory provides the conversion scripts for the MobileSAM image encoder a
 <a id="source-model"></a>
 ## Source model
 
-The upstream source is [ChaoningZhang/MobileSAM](https://github.com/ChaoningZhang/MobileSAM), with checkpoint `weights/mobile_sam.pt`. Upstream commit and checkpoint digest are not pinned. The encoder consumes `normalized_images` `(1,3,512,512)` float32 RGB NCHW and emits `image_embeddings` `(1,256,32,32)` float32. The decoder consumes `image_embeddings` `(1,256,32,32)` and runtime `boxes` `(1,4)` float32, then emits `low_res_masks` `(1,3,128,128)` and `iou_predictions` (decoder metadata must confirm its final rank).
+The upstream [ChaoningZhang/MobileSAM](https://github.com/ChaoningZhang/MobileSAM) project uses `weights/mobile_sam.pt`. The reference recipe does not pin the upstream commit or checkpoint digest.
+
+- The encoder takes `normalized_images` as float32 RGB NCHW `(1,3,512,512)` and returns float32 `image_embeddings` of shape `(1,256,32,32)`.
+- The decoder takes `image_embeddings` and runtime float32 `boxes` of shape `(1,4)`.
+- The decoder returns `low_res_masks` of shape `(1,3,128,128)` and `iou_predictions`. Check the decoder metadata for the final IoU tensor rank.
 
 Preprocessing is RGB resize to 512×512 followed by ImageNet normalization in channel order: mean `[123.675,116.28,103.53]`, standard deviation `[58.395,57.12,57.375]`. The source default box is `[185,120,380,445]` in the 512-pixel coordinate system. The decoder box remains a runtime input; it is not baked into the ONNX graph.
 
@@ -143,9 +147,13 @@ Encoder calibration uses 20 to 50 representative RGB images. The decoder's calib
   python3 scripts/quantize.py --target s100 --config configs/s100/mobile_sam_decoder_512_nashe_config.yaml
   ```
 
-`--embedding` must be a raw float32 array with exactly `1×256×32×32` (262144) values — an encoder output, not an image or an `.npy` file; any other value count fails the reshape. The operator preparation applied to that raw float tensor is fixed by the script: each of the `--num` samples scales the embedding by `1.0 + (index - num // 2) * 0.001` and jitters the box by `(index % 5) - 2` pixels on both axes, writing float32 calibration tensors; the int16 target precision is applied later by `set_all_nodes_int16` in the committed configs. The box prompt is a runtime input, so the decoder calibration keeps both the `image_embeddings` and `boxes` inputs.
+- Pass raw float32 encoder output to `--embedding`. Reshaping requires exactly `1×256×32×32` (262144) values. Images and `.npy` files are unsupported.
+- For each of the `--num` samples, the script multiplies the embedding by `1.0 + (index - num // 2) * 0.001` and shifts the box by `(index % 5) - 2` pixels along both axes.
+- The box is a runtime input, so calibration writes both `image_embeddings` and `boxes` as float32. At compile time, `set_all_nodes_int16` sets the target precision to int16.
 
-The dump example uses the committed `../test_data/dogs.jpg` after ONNX export, so its input exists. Replace it with a representative calibration photograph for actual quantization. The helper can consume either target's float encoder ONNX with the same tensor protocol. The `calibration_images/` set is user-supplied, not bundled. Scaling one embedding and jittering boxes preserves the source demonstration recipe; build the real calibration set from representative photographs. Only size 512 is covered by the committed configurations and runtime; changing exporter `--size` also requires corresponding new configurations and runtime bindings.
+- After ONNX export, the example extracts an embedding from the bundled `../test_data/dogs.jpg`. The dump helper uses the same tensor format for X5 and S float ONNX encoders.
+- The example scales one embedding and shifts its box. For quantization, put representative photographs in your own `calibration_images/` directory. Generate an embedding for each image and pair it with the corresponding box.
+- The supplied configurations and runtime support only size 512. If you change the exporter's `--size`, update the compiler configurations and runtime bindings too.
 
 <a id="compile"></a>
 ## Compile
@@ -240,7 +248,11 @@ python3 samples/_shared/sam_conversion.py --sample mobile_sam --repo /path/to/up
 
 Each photograph produces its own encoder input and real embedding; decoder calibration consumes these embeddings. MobileSAM requires real non-crowd COCO boxes. This run selected 198 images from the frozen 200, excluding `000000090026.jpg` and `000000440484.jpg`; supply that selected image directory, not the unfiltered 200-image directory.
 
-From the working directory in the matching OE 3.7.0 container, run `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml` for each component. Board checks remain `not-run`.
+In the matching OE 3.7.0 container, run the following command from the working directory once per component.
+
+`HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`
+
+Board verification is pending for this profile.
 
 <!-- converted-all-20261103 -->
 

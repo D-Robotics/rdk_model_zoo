@@ -104,7 +104,9 @@ S100、S100P、S600 分别将 `--target` 改为对应值，输出名使用 `effi
 <a id="calibration"></a>
 ## 校准
 
-编码器校准必须使用真实 RGB 图片，输入为 `/255` 后的 float32 RGB CHW `(1,3,512,512)`；源 producer 要求至少 20 个输出文件。图片不足时 producer 会重复源路径补足；准备至少 20 张互不相同的代表性图片，才能满足独立代表性要求。解码器校准必须从真实的 `(1,256,32,32)` float32 编码器嵌入特征开始，该嵌入特征由浮点 ONNX 编码器或已编译编码器路径产生。固定 prompt 已在解码器内，不生成额外 prompt 张量。
+- 准备至少 20 张不同的、有代表性的 RGB 照片。脚本要求至少生成 20 个校准文件，图片不足时会重复使用已有路径。
+- 编码器输入为 RGB 像素值除以 255 后的 float32 NCHW 张量，形状为 `(1,3,512,512)`。
+- 解码器校准使用浮点 ONNX 编码器或已编译编码器输出的 float32 嵌入特征，形状为 `(1,256,32,32)`。提示点已固定在解码器中，无需生成额外的提示张量。
 
 ```bash
 python3 scripts/prepare_calibration.py --target x5 \
@@ -131,7 +133,9 @@ python3 scripts/prepare_efficient_decoder_calibration.py --target s100 \
 
 这会生成匹配 S YAML 的 `./calibration_data/batched_images/*.npy` 和 `./decoder_calibration/image_embeddings/*.npy`。dump 辅助脚本运行导出的浮点 ONNX 编码器并使用源 RGB `/255` 变换；它需要主机 `onnxruntime`（`pip install onnxruntime`）。
 
-dump 示例在 ONNX 导出后使用已提交的 `../test_data/dogs.jpg`，输入文件可直接定位；实际量化应换成有代表性的校准图片。该辅助脚本按相同张量协议读取两类目标的浮点编码器 ONNX。`calibration_images/` 数据集由用户准备，仓库不提供。实际校准请从代表性图片生成多份嵌入特征。提交配置与运行时仅覆盖 size 512；改变导出 `--size` 还需要对应的新配置与运行时模型绑定。
+- 导出 ONNX 后，示例用仓库中的 `../test_data/dogs.jpg` 提取嵌入特征。X5 和 S 系列的浮点编码器 ONNX 使用相同的张量格式。
+- 缩放单份嵌入特征仅用于演示。实际量化时，请自行准备 `calibration_images/`，用有代表性的照片替换示例图片，逐图生成嵌入特征。
+- 现有配置和运行时仅支持尺寸 512。若更改导出参数 `--size`，请同步更新编译配置和运行时模型绑定。
 
 <a id="compile"></a>
 ## 编译
@@ -240,7 +244,13 @@ python3 samples/_shared/sam_conversion.py --sample efficient_sam --repo /path/to
   --images /path/to/calibration-images --count 200 --output /work/calibration
 ```
 
-每张图生成独立的 encoder 输入及真实 embedding；解码器校准读取这些 embedding。在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。板端各项数据仍为 `not-run`。
+每张照片分别生成一份编码器输入和对应的嵌入特征。解码器校准使用这些嵌入特征。
+
+在匹配的 OE 3.7.0 容器中，进入工作目录，分别编译编码器和解码器。
+
+`HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`
+
+该规格尚未进行板端实测。
 
 <!-- converted-all-20261103 -->
 

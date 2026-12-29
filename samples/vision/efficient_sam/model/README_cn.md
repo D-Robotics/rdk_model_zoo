@@ -70,7 +70,9 @@ python3 samples/vision/efficient_sam/model/download.py --target s100 --variant v
 python3 samples/vision/efficient_sam/runtime/python/main.py --target s100 --variant vitt-512-int16-20261103-o1 --test-img samples/vision/efficient_sam/test_data/dogs.jpg
 ```
 
-校准图片数量：200；输入来自独立的 COCO 训练图片。板端 smoke、精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。源码、checkpoint、ONNX、实际配置、原生配方与完整 OE 的摘要见 [converted.json](../conversion/converted.json)。
+校准使用 200 张不同的 COCO 训练图片。源码、权重、ONNX、实际配置、原生配方和完整 OE 的摘要见 [converted.json](../conversion/converted.json)。
+
+板端功能、数据集精度、Runtime 1 路或 2 路并发和 C++ 单流或双流性能尚未实测。
 
 <!-- converted-all-20261103 -->
 
@@ -88,4 +90,6 @@ python3 samples/vision/efficient_sam/model/download.py --target s100p --variant 
 python3 samples/vision/efficient_sam/runtime/python/main.py --target s100p --variant vitt-512-int16-20261103-o1 --encoder-model-path /path/to/efficient_sam_vitt_encoder_512x512_nashm_int16_20261103_o1.hbm --encoder-asset-id s:efficient_sam:nash-m/efficient_sam_vitt_encoder_512x512_nashm_int16_20261103_o1.hbm --decoder-model-path /path/to/efficient_sam_vitt_decoder_512_nashm_int16_20261103_o1.hbm --decoder-asset-id s:efficient_sam:nash-m/efficient_sam_vitt_decoder_512_nashm_int16_20261103_o1.hbm --test-img samples/vision/efficient_sam/test_data/dogs.jpg
 ```
 
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+请将示例路径替换为同一规格下编码器和解码器的实际路径。默认模型保持不变，已有测量结果仍对应原来的模型。
+
+这些规格的板端功能、数据集精度、Runtime 1 路或 2 路并发和 C++ 单流或双流性能尚未实测。
