@@ -5,7 +5,10 @@
 <a id="source-model"></a>
 ## 源模型
 
-使用固定的 PyTorch [源码](../third_party/README.md) 和 [官方 x1.0 Market1501 权重](https://drive.google.com/file/d/1vduhq5DpN2q1g4fYEZfPI17MJeh9qyrA/view)，下载到 /inputs/osnet_x1_0_market1501.pth。权重 SHA-256 为 2809d3227f7d078f6045f7feb874a34d0684f0e0057b264b99adccf7d4519154；源码 SHA-256 为 c7c1c29187d6330f859c91da229271531920464c7011aec13842a086b2263cae，原上游 Git commit 未知。
+使用固定的 PyTorch [源码](../third_party/README.md) 和 [官方 x1.0 Market1501 权重](https://drive.google.com/file/d/1vduhq5DpN2q1g4fYEZfPI17MJeh9qyrA/view)，下载到 `/inputs/osnet_x1_0_market1501.pth`。
+
+- 权重 SHA-256 为 2809d3227f7d078f6045f7feb874a34d0684f0e0057b264b99adccf7d4519154
+- 源码 SHA-256 为 c7c1c29187d6330f859c91da229271531920464c7011aec13842a086b2263cae，原上游 Git commit 未知。
 
 <a id="directory"></a>
 ## 目录
@@ -15,7 +18,9 @@ prepare.py 导出空间头、准备校准和基础配置，并派生后段 INT8 
 <a id="toolchain-targets"></a>
 ## 工具链与目标
 
-在已有 openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310 环境执行：hb_mapper 1.24.3、HBDK 3.49.15、PyTorch 1.13.0+cpu、ONNX 1.12.0、ONNX Runtime 1.16.2，及 NumPy/Pillow/PyYAML。目标为 X5 bayes-e。/repo 挂载完整仓库、/inputs 挂载准备好的文件、/work 为新的可写目录。脚本不创建容器，也未提供 nash-e/nash-p 配方或 S 系列制品。
+在已有 openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310 环境执行：hb_mapper 1.24.3、HBDK 3.49.15、PyTorch 1.13.0+cpu、ONNX 1.12.0、ONNX Runtime 1.16.2，及 NumPy/Pillow/PyYAML。
+
+目标为 X5 bayes-e。/repo 挂载完整仓库、/inputs 挂载准备好的文件、/work 为新的可写目录。
 
 <a id="export"></a>
 ## 导出
@@ -31,7 +36,11 @@ python3 /repo/samples/vision/osnet/conversion/prepare.py prepare \
 <a id="calibration"></a>
 ## 校准
 
-按评测说明准备 Market-1501-v15.09.15 的 bounding_box_train/query/bounding_box_test。上述 prepare 命令以 seed=20261029 选择 128 张训练图，训练与 query 身份不得重叠，并检查 12936/3368/15913 的划分规模。校准张量为平面 RGB float32 [0,255]；融合均值为 123.675,116.28,103.53，缩放系数为 0.0171247538316637,0.0175070028011204,0.0174291938997821。Runtime 使用不同的有符号 RGB-minus-128 字节。
+按评测说明准备 Market-1501-v15.09.15 的 bounding_box_train/query/bounding_box_test。上述 prepare 命令以 seed=20261029 选择 128 张训练图，训练与 query 身份不得重叠，并检查 12936/3368/15913 的划分规模。
+
+校准张量为平面 RGB float32 [0,255]。
+
+融合均值为 123.675,116.28,103.53，缩放系数为 0.0171247538316637,0.0175070028011204,0.0174291938997821。Runtime 使用不同的有符号 RGB-minus-128 字节。
 
 <a id="compile"></a>
 ## 编译
@@ -50,7 +59,9 @@ hb_mapper makertbin --config /work/runs/spatial-rgb/config.yaml --model-type onn
 <a id="validation"></a>
 ## 检查产物
 
-检查编译日志和 quant-info。在 X5 用下方原生命令查看模型信息；登记新制品身份后，再用 evaluator/main.py 采集完整 Market1501 特征。新编译不能继承原 BIN 摘要或指标。matching.OSNet 库接口接受符合合同的自定义模型，普通 CLI 刻意只选择已登记制品。
+检查编译日志和 quant-info。在 X5 用下方原生命令查看模型信息；登记新制品身份后，再用 evaluator/main.py 采集完整 Market1501 特征。
+
+为新 BIN 计算 SHA-256 并重新评测。`matching.OSNet` 接受符合张量要求的自定义模型，CLI 使用已登记的制品。
 
 ```bash
 hrt_model_exec model_info --model_file=/work/runs/spatial-rgb-late8/compiled/osnet_x1_0.bin
@@ -59,19 +70,19 @@ hrt_model_exec model_info --model_file=/work/runs/spatial-rgb-late8/compiled/osn
 <a id="artifacts"></a>
 ## 产物
 
-/work/weights/osnet_x1_0_spatial.onnx 为源图；/work/runs/<variant>/config.yaml 为编译配置；compiled/osnet_x1_0.bin 为 X5 部署模型。为每个源码/权重配对保留 export.json、calibration_manifest.json、完整编译报告和后续板测结果。
+/work/weights/osnet_x1_0_spatial.onnx 为源图；`/work/runs/<variant>/config.yaml` 为编译配置；compiled/osnet_x1_0.bin 为 X5 部署模型。为每个源码/权重配对保留 export.json、calibration_manifest.json、完整编译报告和后续板测结果。
 
 <a id="known-gaps"></a>
 ## 补充准备
 
-自行准备精确权重、按数据集权限取得的完整 Market1501 和匹配 OE 环境。回读 TAR 包含部署模型、固定输入和结果，不包含原转换工作区。准备脚本拒绝已有校准/输出目录，请使用新工作目录。小规格、S100、S600 需要分别适配和评估。
+准备上述权重、按许可取得的完整 Market1501 数据集和匹配的 OE 工具链。请使用空工作目录，以便新建校准和输出目录。
 
 ### 复用现有 BIN 并建立新的 FP32 基线
 
-`export` 使用固定源码和 checkpoint，核验空间头等价性并导出 FP32 ONNX，不创建校准数据或重编译 BIN。要求完整 query/gallery；收据明确标注 float_baseline_only，不代表恢复了原转换目录。`prepare` 仍要求独立的完整训练集，并生成 128 张校准数据及 PTQ 配置。
+`export` 使用固定源码和 checkpoint，核验空间头等价性并导出 FP32 ONNX，不创建校准数据或重编译 BIN。要求完整 query/gallery。`prepare` 仍要求独立的完整训练集，并生成 128 张校准数据及 PTQ 配置。
 
 ```bash
 python3 samples/vision/osnet/conversion/prepare.py export --weights /absolute/market1501.pth --dataset /absolute/Market1501 --workspace /absolute/new/export-run
 ```
 
-S 系列使用各平台私有候选包中的 HBM，按 SHA256SUMS 和 artifacts.json 校验后以 --model-path 指定；X5 回读 ZIP/TAR 不含这些 HBM。命令、校准和固定输入要求见 [S 系列 Workbench 流程](../evaluator/S_SERIES_cn.md)。
+S 系列使用 `prepare.py export-s` 和 `prepare_s.py`，按板卡选择 nash-e（S100）、nash-m（S100P）或 nash-p（S600）。详见 [S 系列转换和校准](../evaluator/S_SERIES_cn.md)及[预编译模型](../model/README_cn.md)。

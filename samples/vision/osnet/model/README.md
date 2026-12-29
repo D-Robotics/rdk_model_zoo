@@ -5,7 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="artifacts"></a>
 ## Artifacts
 
-Four technically accepted OSNet x1.0 models are hosted on Archive. Models, manifests and OE reports passed authenticated readback and anonymous HTTPS verification on 2026-11-02. Native download URLs are registered in `docs/release/{x5,s}/models.yaml`; models remain research-only. Source integration and formal website release approval are pending. [Upload receipt](../evaluator/evidence/2026-11-02-archive-upload.json).
+Archive provides these four OSNet x1.0 research models. Download URLs and SHA-256 values are in `docs/release/{x5,s}/models.yaml`.
 
 | Target | Variant | File |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Four technically accepted OSNet x1.0 models are hosted on Archive. Models, manif
 | s100p | s100p-f32-int16 | osnet_x1_0_nashm_256x128_f32_int16.hbm |
 | s600 | s600-f32-int16 | osnet_x1_0_nashp_256x128_f32_int16.hbm |
 
-Other historical X5 identities remain in artifacts.json; failed INT8 experiments are not recommended release models.
+For `spatial-rgb-int16.bin` and `spatial-rgb.bin`, use the corresponding `--variant` with a private X5 bundle.
 
 <a id="directory"></a>
 ## Directory
@@ -35,12 +35,12 @@ Existing bundles can also be imported offline. `--candidate-dir` accepts the del
 
 ```bash
 python3 samples/vision/osnet/model/download.py --target x5 \
-  --candidate-dir /absolute/path/accepted-delivery
+  --candidate-dir /absolute/path/osnet-bundle
 ```
 
 ```bash
 python3 samples/vision/osnet/model/download.py --target s600 \
-  --candidate-dir /absolute/path/accepted-delivery/s600
+  --candidate-dir /absolute/path/osnet-bundle/s600
 ```
 
 `--download --target TARGET` reads the native manifest and verifies its pinned SHA-256. The public X5 filename differs from the local `spatial-rgb-late8.bin` cache name; their bytes are identical. Existing X5 private ZIP/TAR imports remain available:
@@ -65,4 +65,4 @@ Default destination: `samples/vision/osnet/model/<registered filename>`. Use `--
 
 Candidate platform, SHA-256 and actual model bytes must match artifacts.json. A delivery filename may differ from the registered local cache name. Different existing files are not replaced. Published downloads use the same protection in the shared assets utility.
 
-See [artifacts.json](artifacts.json) for full identities and failed experiments, and the [license review](../third_party/LICENSE_REVIEW.md) for scope.
+See [artifacts.json](artifacts.json) for all registered filenames and SHA-256 values, and the [license review](../third_party/LICENSE_REVIEW.md) for scope.

@@ -15,7 +15,7 @@ prepare.py exports the spatial head, prepares calibration and base configs, and 
 <a id="toolchain-targets"></a>
 ## Toolchain and targets
 
-Run in an existing openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310 environment: hb_mapper 1.24.3, HBDK 3.49.15, PyTorch 1.13.0+cpu, ONNX 1.12.0 and ONNX Runtime 1.16.2, with NumPy/Pillow/PyYAML. Target: X5 bayes-e. /repo must map the complete repository, /inputs the prepared files, /work a new writable workspace. These scripts do not create a container. No nash-e/nash-p recipe or S-series binary is provided.
+Run in an existing openexplorer/ai_toolchain_ubuntu_20_x5_cpu:v1.2.8-py310 environment: hb_mapper 1.24.3, HBDK 3.49.15, PyTorch 1.13.0+cpu, ONNX 1.12.0 and ONNX Runtime 1.16.2, with NumPy/Pillow/PyYAML. Target: X5 bayes-e. /repo must map the complete repository, /inputs the prepared files, /work a new writable workspace.
 
 <a id="export"></a>
 ## Export
@@ -50,7 +50,9 @@ Configs use latency/O3/jobs=8. The accuracy-first config requests set_all_nodes_
 <a id="validation"></a>
 ## Validate artifacts
 
-Inspect compiler logs and quant-info. On X5, use the native model-info command below, then collect full Market1501 features using evaluator/main.py after registering the newly verified artifact identity. A new build does not inherit original BIN hashes or measured scores. The library matching.OSNet accepts matching custom tensor contracts; the normal CLI selects only registered artifacts.
+Inspect compiler logs and quant-info. On X5, use the native model-info command below, then collect full Market1501 features using evaluator/main.py after registering the newly verified artifact identity.
+
+Compute the SHA-256 and measure accuracy for each new BIN. The `matching.OSNet` API accepts custom models with compatible tensors. The CLI requires a registered artifact.
 
 ```bash
 hrt_model_exec model_info --model_file=/work/runs/spatial-rgb-late8/compiled/osnet_x1_0.bin
@@ -59,19 +61,19 @@ hrt_model_exec model_info --model_file=/work/runs/spatial-rgb-late8/compiled/osn
 <a id="artifacts"></a>
 ## Artifacts
 
-/work/weights/osnet_x1_0_spatial.onnx is the source graph; /work/runs/<variant>/config.yaml is the compile config; compiled/osnet_x1_0.bin is the X5 deployment model. Keep export.json, calibration_manifest.json, full compiler report and subsequent board results with each source/weight pair.
+/work/weights/osnet_x1_0_spatial.onnx is the source graph; `/work/runs/<variant>/config.yaml` is the compile config; compiled/osnet_x1_0.bin is the X5 deployment model. Keep export.json, calibration_manifest.json, full compiler report and subsequent board results with each source/weight pair.
 
 <a id="known-gaps"></a>
 ## Additional preparation
 
-Provide the exact checkpoint, complete separately licensed Market1501 dataset, and matching OE environment yourself. The recovery TAR contains deployed models/fixtures/results, not the original conversion workspace. Preparation refuses occupied calibration/output directories; use a new workspace. Smaller widths, S100 and S600 require separate adaptation and accuracy evaluation.
+Use the checkpoint above, the licensed Market1501 dataset and the matching OE toolchain. Start with an empty workspace so the calibration and output directories are new.
 
 ### Reuse an existing BIN with a new FP32 baseline
 
-`export` uses the pinned source and checkpoint, verifies the spatial head, and exports FP32 ONNX without creating calibration data or rebuilding the BIN. It requires the complete query/gallery splits. Its receipt explicitly says `float_baseline_only`; this does not recover the original conversion archive. The `prepare` command continues to require the independent full training split.
+`export` uses the pinned source and checkpoint, verifies the spatial head, and exports FP32 ONNX without creating calibration data or rebuilding the BIN. It requires the complete query/gallery splits. The `prepare` command continues to require the independent full training split.
 
 ```bash
 python3 samples/vision/osnet/conversion/prepare.py export --weights /absolute/market1501.pth --dataset /absolute/Market1501 --workspace /absolute/new/export-run
 ```
 
-S-series HBMs come from target-specific private candidate bundles. Verify SHA256SUMS and artifacts.json, then pass --model-path; the X5 recovery ZIP/TAR does not contain these HBMs. See [S-series Workbench workflow](../evaluator/S_SERIES.md) for commands, calibration and fixed-input requirements.
+For S-series, use `prepare.py export-s` and `prepare_s.py` with nash-e (S100), nash-m (S100P) or nash-p (S600). See [S-series conversion and calibration](../evaluator/S_SERIES.md) and [precompiled models](../model/README.md).

@@ -19,11 +19,11 @@ python3 samples/vision/osnet/evaluator/main.py \
   --dataset /absolute/Market1501 --output-dir /absolute/new-capture --capture-only
 ```
 
-S100P/S600 需同时替换 target/backend 和 variant。主机调用 evaluator 的 `--capture-dir ... --dataset ... --output-dir ...` 对保存的完整特征打分。主机打分回执中的 board_test=not-run 表示该进程没有执行板端推理；板端 capture.json 单独记录真实推理、模型 SHA 和特征 SHA。
+S100P/S600 需同时替换 target/backend 和 variant。主机调用 evaluator 的 `--capture-dir ... --dataset ... --output-dir ...` 对保存的完整特征打分。板端 `capture.json` 记录模型和特征的 SHA-256。
 
 Runtime 使用安装的 `hrt_model_exec perf`、合法 F32 固定输入、`--core_id 1`，分别实测并发 1/2，每种条件 3 轮，每轮总计 200 帧。先核对板端帮助。3.13.6 的布尔 warmup 只忽略首帧，因此单独运行 20 帧设备预热，计时轮使用 `--enable_warmup=false`，明确记录跨进程预热口径。吞吐用 profiler 的真实帧数和墙钟，不能用并发延迟倒数推算。
 
-C++ 使用 UCP，每个 worker 独占模型和缓冲区，编译参数包含 `-DOSNET_UCP -I/usr/hobot/include -L/usr/hobot/lib -ldnn -lhbucp`。原生程序命令：
+C++ 使用 UCP，每个 worker 独占模型和缓冲区。请按 [CMake 构建说明](../runtime/cpp/README_cn.md#build) 将 `RDK_TARGET` 设为 `s100`、`s100p` 或 `s600`，再运行以下命令。
 
 ```bash
 osnet --benchmark MODEL.hbm images.dat reference.f32 result.json 1 20 200 3
@@ -32,9 +32,9 @@ osnet --benchmark MODEL.hbm images.dat reference.f32 result.json 2 20 200 3
 
 私有 fixture 含 32 张已解码裁剪图和精确 resize 参考字节；reference.f32 由相同 HBM 的 Python SDK 独立生成。每个 worker 在计时前验证全部 32 张。每轮每流预热 20 帧、计时 200 帧，3 轮合计 600/1,200 帧。前处理包含 resize 和 F32 归一化，Runtime 包含 UCP、cache 和输出拷贝，后处理为 L2；保存同帧四阶段数据及共同墙钟吞吐。JPEG 解码、检测和检索不计时。run.sh 支持 TARGET、VARIANT、MODEL_PATH、FIXTURE_DIR、BENCHMARK、STREAMS、WARMUP、RUNS、ROUNDS。
 
-测量前、中、后保存板型、OS/kernel、Runtime/HBRT、CPU 在线核数、governor/频率、BPU 频率和温度，不修改时钟策略。S100P 根分区空间有限，数据使用已有 `/mnt/ssd`。连接路径为本机 Mac → Tailscale dev-s600 → S100/S100P；S600 直接使用 dev-s600。
+测量前、中、后保存板型、OS/kernel、Runtime/HBRT、CPU 在线核数、governor/频率、BPU 频率和温度，不修改时钟策略。S100P 根分区空间有限，数据使用已有 `/mnt/ssd`。
 
-执行前在板端 campaign 中冻结源码归档和控制脚本 SHA。`evaluator/stage_s.py --workspace WB --build-id BUILD_ID` 检查全量精度、模型/数据/源码身份、原生烟测、6 轮 Runtime、两种 C++ 流水线、原始统计和环境证据，保留原始 OE HTML、节点 CSV 和编译 JSON。候选包包含模型、release.json、报告和 SHA256SUMS，路径为 `releases/models/osnet/osnet/reid/x1.0/TARGET`。技术验收通过后仍不自动批准发布。
+执行前在板端 campaign 中冻结源码归档和控制脚本 SHA。`evaluator/stage_s.py --workspace WB --build-id BUILD_ID` 检查全量精度、模型/数据/源码身份、原生烟测、6 轮 Runtime、两种 C++ 流水线、原始统计和环境证据，保留原始 OE HTML、节点 CSV 和编译 JSON。候选包包含模型、release.json、报告和 SHA256SUMS，路径为 `releases/models/osnet/osnet/reid/x1.0/TARGET`。
 
 [英文流程及官方参考文档](S_SERIES.md)。本次查阅的官方网页正文和板端工具帮助随私有 Workbench 证据归档。
 
