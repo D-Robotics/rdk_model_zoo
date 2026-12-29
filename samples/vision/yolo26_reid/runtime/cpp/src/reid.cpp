@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026, D-Robotics.
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +18,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -170,17 +170,9 @@ struct Yolo26ReID::Impl {
     if (plan.input_h != 448 || plan.input_w != 448)
       throw std::invalid_argument("Expected 448x448 NV12");
     output_plan = bind_output(output_properties);
-    if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+    input.allocate(model_handle, plan);
     if (output_owner.allocate(output_properties) != 0)
       throw std::runtime_error("Failed to allocate output tensor");
-
-    std::cerr << "[INFO] Model name: " << model_name << std::endl;
-    std::cerr << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
   // Reverse destruction order frees all tensor storage before the model.
@@ -232,10 +224,9 @@ Yolo26ReID::RawResult Yolo26ReID::infer(const Prepared &prepared) {
     throw std::invalid_argument(
         "prepared input does not match the NV12 contract");
 
-  if (!impl_->input.upload_planes(
-          impl_->plan, prepared.y_plane.data(), prepared.y_plane.size(),
-          prepared.uv_plane.data(), prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+  impl_->input.upload_planes(impl_->plan, prepared.y_plane.data(),
+                             prepared.y_plane.size(), prepared.uv_plane.data(),
+                             prepared.uv_plane.size());
 
   // Wait for completion before reading the device output on the CPU.
   hbDNNTensor *output = &impl_->output_owner.tensor;

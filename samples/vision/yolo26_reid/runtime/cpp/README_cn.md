@@ -12,8 +12,8 @@
 
 ```text
 cpp/
-├── inc/            # reid.hpp, cli.hpp, backend.hpp
-├── src/            # main.cpp, reid.cpp, cli.cpp, backend.cpp
+├── inc/            # reid.hpp, cli.hpp
+├── src/            # main.cpp, reid.cpp, cli.cpp, backend.cpp, backend.hpp
 ├── CMakeLists.txt  # 选择板卡和 SDK
 ├── launcher.py     # 定位模型和可执行文件
 └── run.sh          # 启动 launcher.py
@@ -78,7 +78,7 @@ bash run.sh --target x5 --variant n --benchmark --pipeline-streams 2 \
 | `--variant` | str | `n` | 选择 n、s、m、l、x，微调版加 `-market` 后缀 |
 | `--model-path` | Path | `null` | 指定本地模型文件 |
 | `--test-img` | Path | `samples/vision/yolo26_reid/test_data/person.jpg` | 输入 BGR 行人裁剪图 |
-| `--output` | Path | `embedding.json` | 单图 JSON 输出路径，须以 `.json` 结尾 |
+| `--output` | Path | `embedding.json` | 单图输出文件，须以 `.json` 结尾且尚不存在，例如 `person.json` |
 | `--list-models` | flag | `false` | 列出发布地址、摘要、大小与路径并退出 |
 | `--dry-run` | flag | `false` | 仅解析并打印命令，不执行 |
 | `--no-save` | flag | `false` | 将结果或测速 JSON 打印到标准输出 |
@@ -91,8 +91,6 @@ bash run.sh --target x5 --variant n --benchmark --pipeline-streams 2 \
 | `--rounds` | int | `3` | 计时轮数（不小于 1） |
 | `--opencv-threads` | int / all | `all` | OpenCV 线程数或 `all`（全部在线 CPU） |
 | `--resize-type` | int | `0` | 直接拉伸至 448×448（仅模式 0） |
-| `--runtime-source-sha256` | str | `null` | 调用方提供的 64 位十六进制摘要，原样写入测速 JSON |
-| `--executable-sha256` | str | `null` | 调用方提供的 64 位十六进制摘要，原样写入测速 JSON |
 
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期
@@ -124,4 +122,4 @@ const std::vector<double> embedding = model.predict(image);
 
 - `metrics_ms` 给出预处理、推理、后处理及端到端的均值、p50、p95、最小值与最大值，单位为毫秒。
 - `throughput_fps` 为 `timed_frames × 1000 / aggregate_wall_ms`。计时从内存中的 BGR 图像开始，到输出归一化特征结束，不含文件读写。
-- `model_sha256` 由程序读取模型计算，源码和可执行文件的可选摘要按传入值记录。各板卡数据见[参考结果](../../evaluator/README_cn.md#reference-results)。
+- `model_sha256` 由程序读取模型计算。各板卡数据见[参考结果](../../evaluator/README_cn.md#reference-results)。

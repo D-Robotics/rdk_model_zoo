@@ -55,7 +55,7 @@ bash run.sh --target x5 --variant n --test-img ../../test_data/person.jpg --no-s
 | `--variant` | str | `n` | Choose n, s, m, l, x, n-market, s-market, m-market, l-market or x-market |
 | `--model-path` | Path | `null` | Local artifact override |
 | `--test-img` | Path | `samples/vision/yolo26_reid/test_data/person.jpg` | Input BGR person crop |
-| `--output` | Path | `result` | New directory receiving `embedding.json` |
+| `--output` | Path | `result` | New output directory. For example, `--output crops` creates `crops/embedding.json`. |
 | `--list-models` | flag | `false` | Print release URLs, hashes, sizes and paths and exit |
 | `--dry-run` | flag | `false` | Resolve and print the target and path without loading the SDK |
 | `--no-save` | flag | `false` | Disable directory and file output |
@@ -115,4 +115,4 @@ The arrays returned by `infer` and `predict` remain valid after another call or 
 
 - **Missing file** Check `--test-img` and rerun the [model download](../../model/README.md#preparation) for your target.
 - **Invalid descriptor** Check the NV12 layout, feature dimensions and quantization metadata against the table above.
-- **`FileExistsError`** Choose a new `--output` directory or add `--no-save`.
+- **Output directory already exists** Choose a new `--output` directory or add `--no-save`.

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Stretch a person crop, run NV12 inference and L2-normalize the embedding."""
 
 from collections.abc import Mapping
@@ -6,11 +9,10 @@ import cv2
 import numpy as np
 
 from utils.py_utils.image import bgr_to_nv12_planes
+from utils.py_utils.platforms import resolve_target
 from utils.py_utils.quantization import validate_scale_quantization, dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
 from utils.py_utils.runtime_meta import canonicalise_dtype
-
-from .cli import resolve_platform
 
 
 def _dtype(value):
@@ -52,17 +54,14 @@ def _bind_inputs(field, packed):
 class Yolo26ReID:
     """Extract one person descriptor per crop using a reusable BPU session.
 
-    Args:
-        model_path: Local X5 BIN or S-series HBM file.
-        target: Board identifier or "auto" for local detection.
-        resize_type: Use 0 to stretch each crop to 448×448 pixels.
-
-    Returns:
-        A model whose predict method returns a unitless float64 (1, 512) vector.
-
-    Raises:
-        ValueError: Invalid configuration or model metadata.
-        RuntimeError: The board SDK cannot load the model.
+    Attributes:
+        session: Board runtime session, or None after close().
+        model_name: Name of the loaded graph.
+        inputs: Tensor names in packed NV12 or split Y, UV upload order.
+        output: Name of the 512-value embedding tensor.
+        shape: Raw output dimensions before flattening.
+        dtype: NumPy dtype of the raw output.
+        quant: SCALE metadata for integer embeddings.
     """
 
     def __init__(self, model_path, target="auto", resize_type=0):
@@ -84,8 +83,9 @@ class Yolo26ReID:
             raise ValueError("Only stretch resize_type=0 is supported")
 
         # RuntimeSession checks the local board before loading the SDK.
-        profile = resolve_platform(target)
-        self.session = RuntimeSession(model_path, target=profile.target)
+        target = resolve_target(target)
+        packed = target == "x5"
+        self.session = RuntimeSession(model_path, target=target)
         try:
             self.session.load()
             runtime = self.session.runtime
@@ -103,7 +103,7 @@ class Yolo26ReID:
                         return data
                 return {}
 
-            self.inputs = _bind_inputs(field, profile.packed)
+            self.inputs = _bind_inputs(field, packed)
             (self.output,) = field("output_names")
             if not all(
                 isinstance(name, str) and name.strip()
@@ -115,7 +115,7 @@ class Yolo26ReID:
             self.shape = tuple(field("output_shapes").get(self.output, ()))
             dtype = _dtype(field("output_dtypes", "output_dtype").get(self.output))
             allowed = ("float32", "int8", "int16", "int32")
-            if not profile.packed:
+            if not packed:
                 allowed += ("uint8",)
             if (
                 self.shape not in ((1, 512), (1, 512, 1, 1), (1, 1, 1, 512))

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Local ReID artifact selection and command-line options."""
 
 import argparse
@@ -15,17 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 class Platform(NamedTuple):
     """Describe a board's model filename and NV12 input layout.
 
-    Args:
+    Attributes:
         target: Board identifier used as the model directory.
         march: Architecture token in the filename.
         extension: Compiled format without the leading dot.
         packed: True for a single NV12 buffer, False for Y and UV tensors.
-
-    Returns:
-        An immutable board profile.
-
-    Raises:
-        TypeError: A required field is missing.
     """
 
     target: str

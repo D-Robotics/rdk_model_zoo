@@ -55,7 +55,7 @@ bash run.sh --target x5 --variant n --test-img ../../test_data/person.jpg --no-s
 | `--variant` | str | `n` | 可选 n、s、m、l、x 或 n-market、s-market、m-market、l-market、x-market |
 | `--model-path` | Path | `null` | 指定本地模型文件 |
 | `--test-img` | Path | `samples/vision/yolo26_reid/test_data/person.jpg` | 输入 BGR 行人裁剪图 |
-| `--output` | Path | `result` | 写入 `embedding.json` 的新目录 |
+| `--output` | Path | `result` | 新建的输出目录。例如，`--output crops` 会生成 `crops/embedding.json`。 |
 | `--list-models` | flag | `false` | 列出发布地址、摘要、大小与路径并退出 |
 | `--dry-run` | flag | `false` | 仅解析并打印目标板与路径，不加载 SDK |
 | `--no-save` | flag | `false` | 只打印结果 |
@@ -115,4 +115,4 @@ finally:
 
 - **找不到文件** 检查 `--test-img`，并为当前板卡重新[下载模型](../../model/README_cn.md#preparation)。
 - **张量不匹配** 按上文检查 NV12 布局、特征维度和量化参数。
-- **`FileExistsError`** 用 `--output` 指定新目录，或加 `--no-save`。
+- **输出目录已存在** 用 `--output` 指定新目录，或加 `--no-save`。
