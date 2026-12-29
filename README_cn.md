@@ -191,6 +191,8 @@ python3 main.py \
 | 视觉-语言模型 | Gemma4-E2B（原生 C++） | S100/S100P/S600 | [`samples/llm/gemma4-e2b`](./samples/llm/gemma4-e2b) |
 | 文本生成 | MiniCPM5-2B（原生 C++） | S100/S100P/S600 | [`samples/llm/minicpm5-2b`](./samples/llm/minicpm5-2b) |
 | 视觉-语言模型 | Qwen3.5-0.8B（llama.cpp + BPU 视觉编码器） | X5 | [`samples/llm/qwen3_5-0_8b`](./samples/llm/qwen3_5-0_8b) |
+| 具身 VLA | ACT（上游 LeRobot 子模块） | S100/S600 | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
+| 具身 VLA | Pi0（上游 LeRobot 子模块） | S600 | [`samples/vla/README_cn.md`](./samples/vla/README_cn.md) |
 
 部分 Sample 为归档或参考实现，或需要本地检测模型、C++ 运行时或自行提供模型文件；具体要求见各 Sample 的支持表。
 
@@ -217,7 +219,7 @@ rdk_model_zoo/
 │   │   ├── kws/                 # 关键词检测
 │   │   └── paraformer/          # Paraformer 语音识别
 │   ├── vla/                     # 上游 VLA 集成（ACT / Pi0，固定 Git 子模块）
-│   └── vision/                  # 51 个计算机视觉与多模态示例
+│   └── vision/                  # 56 个计算机视觉与多模态示例
 │       ├── 3dresnet/            # 视频动作分类
 │       ├── bytetrack/           # 多目标跟踪
 │       ├── clip/                # 图文多模态匹配
@@ -226,9 +228,6 @@ rdk_model_zoo/
 │       ├── diffusiondrive/      # 端到端规划驾驶
 │       ├── dinov2/              # 视觉特征编码
 │       ├── dstereo/             # 双目深度估计
-│       ├── hand_landmark/       # 手掌检测与 21 点手部关键点
-│       ├── rtmpose/             # 自顶向下姿态估计
-│       ├── xfeat/               # 局部特征提取与匹配
 │       ├── edgenext/            # 图像分类
 │       ├── efficient_sam/       # 提示式图像分割
 │       ├── efficientformer/     # 图像分类
@@ -240,6 +239,7 @@ rdk_model_zoo/
 │       ├── fastvit/             # 图像分类
 │       ├── fcos/                # 目标检测
 │       ├── googlenet/           # 图像分类
+│       ├── hand_landmark/       # 手掌检测与 21 点手部关键点
 │       ├── hgnetv2/             # 图像分类
 │       ├── hobot_mot/           # 多目标跟踪（CPU IOU 2.0）
 │       ├── lanenet/             # 车道线检测
@@ -258,6 +258,7 @@ rdk_model_zoo/
 │       ├── repvit/              # 图像分类
 │       ├── resnet/              # 图像分类
 │       ├── resnext/             # 图像分类
+│       ├── rtmpose/             # 自顶向下姿态估计
 │       ├── sddf/                # 开放词汇伪装目标检测
 │       ├── siglip/              # 视觉-语言编码
 │       ├── ultralytics_yolo/    # 检测 / 分割 / 姿态 / 分类 / 旋转框（YOLOv5u–YOLO26）
@@ -265,6 +266,7 @@ rdk_model_zoo/
 │       ├── unetmobilenet/       # 语义分割
 │       ├── vargconvnet/         # 图像分类
 │       ├── vit/                 # 图像分类
+│       ├── xfeat/               # 局部特征提取与匹配
 │       ├── yolo26_depth/        # 单目深度估计
 │       ├── yolo26_reid/         # 行人重识别
 │       ├── yolo26_semseg/       # 语义分割
