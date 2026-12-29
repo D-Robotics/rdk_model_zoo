@@ -10,8 +10,9 @@
 | S100 | `s:asr:s100/asr.hbm` | `model/s100/asr.hbm` |
 | S600 | `s:asr:s600/asr.hbm` | `model/s600/asr.hbm` |
 
-URL 来自[当前 S 清单](../../../../docs/release/s/models.yaml)，清单没有发布方 SHA-256
-字段。X5/S100P 没有制品。本地 SHA-256 摘要用于识别下载后的字节。
+[S 系列清单](../../../../docs/release/s/models.yaml)提供以上两个单输入模型的 URL，其发布方 SHA-256 均为 `null`。本地摘要用于识别下载的字节。X5 和 S100P 无对应制品。
+
+带掩码的 S100 XLSR53 有独立的发布方 SHA-256 和下载入口，见[制品与运行命令](../conversion/README_cn.md#artifacts)。
 
 <a id="directory"></a>
 ## 目录结构
@@ -57,7 +58,7 @@ bash samples/speech/asr/runtime/python/run.sh --target s600 \
 <a id="formats-checksums"></a>
 ## 运行契约
 
-要求严格单个具名模型、一个 float32 `[1,30000]` 输入和一个 `[1,T,3503]` 输出，T 为正。张量名称和 T 读取实际 SDK metadata；float32 logits 保持原值，整数 logits 必须有有效 SCALE 描述符，经共享反量化后 argmax。NaN/Inf 或非法张量拒绝。无需增加不改变有限 float argmax 的 softmax。
+每个 `asr.hbm` 必须包含单个具名模型、一个 float32 `[1,30000]` 输入和一个 `[1,T,3503]` 输出，T 为正。张量名称和 T 读取实际 SDK metadata；float32 logits 保持原值，整数 logits 必须有有效 SCALE 描述符，经共享反量化后 argmax。NaN/Inf 或非法张量拒绝。无需增加不改变有限 float argmax 的 softmax。
 
 推理使用 HBM 部署制品；ONNX 或训练权重需按[转换说明](../conversion/README_cn.md)
 准备并编译。

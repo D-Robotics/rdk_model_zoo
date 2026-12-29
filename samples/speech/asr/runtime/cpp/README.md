@@ -30,13 +30,17 @@ The native workflow supports S100 and S600, fixed-vocabulary ASR and complete-fi
 ## Dependencies
 C++17, CMake >=3.18, libsndfile and libsamplerate headers/libraries; the CLI additionally uses `nlohmann/json.hpp`. WAV PCM/float support depends on the installed libsndfile build; other format availability depends on its enabled codecs. No OpenCV or gflags is required.
 
-Real inference also requires the matching UCP SDK: `dnn/hb_dnn.h`, `hb_ucp.h`, `hb_ucp_sys.h`, `libdnn` and `libhbucp`. The launcher requires Python 3.10+, NumPy and PyYAML for shared selection utilities, but not Python audio/SciPy or `hbm_runtime`. Dependencies and model preparation are explicit; the launcher does not install or download them.
+Real inference also requires the matching UCP SDK: `dnn/hb_dnn.h`, `hb_ucp.h`, `hb_ucp_sys.h`, `libdnn` and `libhbucp`. The launcher requires Python 3.10+ and PyYAML for shared selection utilities, but not Python audio/SciPy or `hbm_runtime`. Dependencies and model preparation are explicit; the launcher does not install or download them.
 
 <a id="build"></a>
 ## Build
-On the matching board, `run.sh --build` verifies identity/model/input before configuring a Release build with `ASR_BUILD_SDK=ON`, `ASR_BUILD_CLI=ON`, tests OFF, then builds and runs `asr_demo`. It retains build logs. Model loading still checks observed metadata. An existing binary can be selected with `--binary`; it must be executable.
+On the matching board, `run.sh --build` checks the board, model and inputs, then passes the resolved `s100` or `s600` to CMake. Direct CMake builds require `-DRDK_TARGET=s100` or `-DRDK_TARGET=s600`. CMake rejects `auto`.
 
-For library users, SDK and CLI builds default OFF. `asr_frontend` and `asr_model` build without vendor headers; the UCP binding inside `src/asr.cpp` is compiled only with SDK ON, and `asr_demo` requires both SDK and CLI ON. A CLI request without SDK is rejected. Cross compilation needs the appropriate compiler/sysroot. Custom installations may set `ASR_DNN_INCLUDE`, `ASR_UCP_INCLUDE`, `ASR_UCP_SYS_INCLUDE`, `ASR_DNN_LIBRARY`, `ASR_UCP_LIBRARY`, `ASR_JSON_INCLUDE`, or an installation prefix through CMake. Simultaneously visible X5/UCP headers are rejected.
+The launcher configures a Release build in `build/<target>` with `ASR_BUILD_SDK=ON`, `ASR_BUILD_CLI=ON` and tests off. It retains build logs and runs `asr_demo`. Use `--binary` to select an existing executable. Loading still checks the target and tensor metadata.
+
+- Library builds default to SDK and CLI off. Both `asr_frontend` and `asr_model` build without vendor headers. Only SDK builds compile the UCP binding in `src/asr.cpp`. Building `asr_demo` requires both SDK and CLI on. Enabling CLI alone fails.
+- Cross compilation requires a target compiler and sysroot. Builds reject simultaneously visible X5 and UCP headers.
+- For custom installations, specify a CMake installation prefix or set `ASR_DNN_INCLUDE`, `ASR_UCP_INCLUDE`, `ASR_UCP_SYS_INCLUDE`, `ASR_DNN_LIBRARY`, `ASR_UCP_LIBRARY` and `ASR_JSON_INCLUDE`.
 
 <a id="run"></a>
 ## Run
@@ -90,24 +94,39 @@ The native `asr_demo` accepts the following separate interface. Required means n
 ## Interface and resource lifecycle
 `AudioReader` exclusively owns its libsndfile handle. `next(AudioChunk&)` returns owned interleaved float data, source rate/channels, frame offset and index; clean EOF clears output and returns false, errors throw. Reads use `ceil(30000 × source_rate / 16000)` frames. It does not normalize or infer.
 
-`ASR` (`inc/asr.hpp`, defined in `src/asr.cpp`) contains construction/configuration and four stage methods; the same header also carries the decode contract (`DecodeMode`, `validate_vocabulary`, `decode_ids`, `decode_logits`, `source_chunk_size`, `normalize_and_pad`). Two constructors exist: an injectable one taking a Runner, observed positive output-step count, ordered 3503-token vocabulary and decoder mode (default Legacy, which concatenates per-frame argmax tokens verbatim and removes only `<pad>`), and a native one taking a `SdkModel` plus the mandatory preflight gate and vocabulary: the model then owns its UCP runner and observed metadata (`metadata()` exposes it; SDK-free library builds reject native construction). `main` constructs the named model and calls `predict` per chunk.
+`ASR` is declared in `inc/asr.hpp` and implemented in `src/asr.cpp`. `main` constructs the model and calls `predict` per chunk. The header also defines `DecodeMode`, `validate_vocabulary`, `decode_ids`, `decode_logits`, `source_chunk_size` and `normalize_and_pad`.
+
+- The injectable constructor takes a Runner, the observed positive output-step count, an ordered 3503-token vocabulary and the decoder mode (default Legacy).
+- The native constructor takes an `SdkModel`, a mandatory preflight callback and the vocabulary. The model owns its UCP runner and exposes observed metadata through `metadata()`. SDK-free library builds reject native construction.
+
+**Per-chunk processing**
 
 - `preprocess(AudioChunk)` validates finite data, averages channels, independently resamples with `SRC_SINC_BEST_QUALITY`, normalizes with variance plus 1e-5, then pads to 30000. It returns owned floats and valid sample count. Empty, malformed, overlong and sub-target-sample chunks are rejected.
 - `infer(PreparedChunk)` validates fixed finite input and invokes the runner once, returning owned raw logits.
 - `postprocess(raw)` checks `[1,T,3503]`, finite values and decodes. Legacy (default) concatenates per-frame argmax tokens verbatim, keeps repeats and `|`, and removes only `<pad>`. CTC collapses adjacent IDs, removes blank 0, renders the Wav2Vec2 word delimiter `|` as a space and trims surrounding whitespace.
 - `predict(AudioChunk)` composes the stages exactly once and returns an owned `Prediction` (decoded text plus the valid target sample count the report records). Audio files, vocabulary parsing and report saving remain outside the task: `RunWorkspace` in `src/cli.cpp` owns the report lifecycle (output reservation, metadata/chunk records, completion re-hashing, `result.json`/`failed.json`).
 
-`SdkRunner` requires `make_preflight(model_digest, vocabulary_path)` before any SDK call. Preflight verifies exact local target (including S100P aliases), model bytes and the fixed vocabulary SHA. `load_vocabulary` parses the same hash-checked bytes into 3503 ordered tokens. The native adapter accepts one named model with an unquantized FLOAT32 `[1,30000]` input and `[1,T,3503]` output, validating positive allocation, nonoverlapping float-aligned strides and T before allocation; integer SCALE outputs are supported by the [Python runtime](../python/README.md).
+`SdkRunner` requires `make_preflight(model_digest, vocabulary_path)` before any SDK call. Preflight verifies exact local target (including S100P aliases), model bytes and the fixed vocabulary SHA. `load_vocabulary` parses the same hash-checked bytes into 3503 ordered tokens.
 
-Input padding is cleared and floats copied through observed strides. Cache clean, synchronous UCP task execution and output invalidation are checked; outputs are copied to owned compact vectors. Model/tensor owners unwind partial initialization, including error returns with a nonnull allocation. Success with a null allocation is rejected. Cleanup is a non-throwing destructor path: acquired tensors and the model handle are released with `hbDNNRelease`/free calls, with no return-code check or error reporting. Do not concurrently reuse an SDK instance; a Runner capturing it must not outlive it.
+The native adapter accepts one named model with an unquantized FLOAT32 `[1,30000]` input and `[1,T,3503]` output, validating positive allocation, nonoverlapping float-aligned strides and T before allocation; integer SCALE outputs are supported by the [Python runtime](../python/README.md).
+
+Input padding is cleared and floats copied through observed strides. Cache clean, synchronous UCP task execution and output invalidation are checked; outputs are copied to owned compact vectors.
+
+Model/tensor owners unwind partial initialization, including error returns with a nonnull allocation. Success with a null allocation is rejected. Cleanup is a non-throwing destructor path: acquired tensors and the model handle are released with `hbDNNRelease`/free calls, with no return-code check or error reporting. Do not concurrently reuse an SDK instance; a Runner capturing it must not outlive it.
 
 <a id="results-interpretation"></a>
 ## Results and interpretation
-Launcher exit 0 requires the child to exit 0 **and** a completed `native-sdk` report whose identities, tensor metadata, chunk geometry and combined text validate. Its new directory contains `launch-report.json`, raw `configure/build/native.stdout.log` and `.stderr.log` for processes actually run, and native results in `result/`. The launch record includes exact argv/cwd, UTC process intervals/return codes, binary/model/audio/vocabulary/report hashes and publisher-checksum status. Preparation-only output explicitly says inference was not executed.
+Launcher exit 0 requires the child to exit 0 **and** a completed `native-sdk` report whose identities, tensor metadata, chunk geometry and combined text validate.
 
-`result/result.json` (`rdk-model-zoo/asr-native-run/v1`) records backend, target/asset, hashes, decoder/frontend/configuration, observed model/tensor metadata and `chunks`. Each chunk has index, original frame offset/count/rate, valid target samples and decoded text; `text` concatenates the full file without extra separators. Failures after native output creation write `failed.json` with completed chunks and error; the launcher retains logs and marks failure. If report storage itself fails, stderr preserves the error. Inputs are hashed again at completion to detect changes during the run. Confidence and timestamp fields are not produced.
+Its new directory contains `launch-report.json`, raw `configure/build/native.stdout.log` and `.stderr.log` for processes actually run, and native results in `result/`. The launch record includes exact argv/cwd, UTC process intervals/return codes, binary/model/audio/vocabulary/report hashes and publisher-checksum status. Dry-run output records `executed: false`.
 
-Windows are independent: language-model, overlap and decoder/resampler state does not cross boundaries. All output frames of the padded final window are decoded because model metadata supplies no valid-frame count. Python Fourier and native sinc frontends use different algorithms, especially on short windows. The [upstream simple API](https://libsndfile.github.io/libsamplerate/api_simple.html) describes the native resampler. Reference performance figures and their measurement conditions are in the [evaluator guide](../../evaluator/README.md).
+`result/result.json` (`rdk-model-zoo/asr-native-run/v1`) records backend, target/asset, hashes, decoder/frontend/configuration, observed model/tensor metadata and `chunks`. Each chunk has index, original frame offset/count/rate, valid target samples and decoded text; `text` concatenates the full file without extra separators.
+
+Failures after native output creation write `failed.json` with completed chunks and error; the launcher retains logs and marks failure. If report storage itself fails, stderr preserves the error. Inputs are hashed again at completion to detect changes during the run. Confidence and timestamp fields are not produced.
+
+Windows are independent: language-model, overlap and decoder/resampler state does not cross boundaries. All output frames of the padded final window are decoded because model metadata supplies no valid-frame count.
+
+Python Fourier and native sinc frontends use different algorithms, especially on short windows. The [upstream simple API](https://libsndfile.github.io/libsamplerate/api_simple.html) describes the native resampler. Reference performance figures and their measurement conditions are in the [evaluator guide](../../evaluator/README.md).
 
 ## Troubleshooting
 Identity mismatch: use the exact supported board. Missing model: prepare it per [model guide](../../model/README.md). SDK configure failure: provide matching vendor headers/libraries and compiler. Vocabulary mismatch: use the bundled vocabulary. Tensor-contract error: inspect the artifact and SDK descriptors against the FLOAT32 input and stride requirements. Existing output: choose another directory.

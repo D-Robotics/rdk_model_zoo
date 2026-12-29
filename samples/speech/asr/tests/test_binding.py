@@ -50,17 +50,18 @@ class CanonicalStageTests(unittest.TestCase):
 
         return ASR(runner, binding, vocabulary, decode_mode=decode_mode), calls
 
-    def test_canonical_stages_match_legacy_aliases(self):
+    def test_prediction_details_belong_to_each_call(self):
         raw = np.zeros((1, 2, 3), np.int32)
         raw[0, 0, 1] = 2
-        task, _ = self.make_task(raw)
+        task, calls = self.make_task(raw)
         wave = np.ones(20, np.float32)
-        first = task.preprocess(wave, 16000)
-        second = task.pre_process(wave, 16000)
-        np.testing.assert_array_equal(first.tensor, second.tensor)
-        self.assertEqual(first.valid_samples, second.valid_samples)
-        self.assertIs(task.infer({"audio": first.tensor}), task.forward({"audio": first.tensor}))
-        self.assertEqual(task.postprocess(raw), task.post_process(raw))
+        first = task.predict(wave, 16000, return_details=True)
+        second = task.predict(wave[:5], 16000, return_details=True)
+        self.assertEqual(first.text, "a")
+        self.assertEqual(first.prepared.valid_samples, 20)
+        self.assertEqual(second.prepared.valid_samples, 5)
+        self.assertIs(first.prepared.tensor, calls[0]["audio"])
+        self.assertFalse(np.shares_memory(first.prepared.tensor, second.prepared.tensor))
 
     def test_predict_equals_explicit_canonical_chain(self):
         raw = np.zeros((1, 3, 3), np.int32)
@@ -144,9 +145,9 @@ class BindingTests(unittest.TestCase):
             task.predict(np.ones(20, np.float32), 16000), vocabulary[5] * 3
         )
         self.assertEqual(len(calls), 1)
-        self.assertIs(task.forward(calls[0]), raw)
+        self.assertIs(task.infer(calls[0]), raw)
         legacy = ASR(runner, binding, vocabulary, decode_mode="legacy")
-        self.assertEqual(legacy.post_process(raw), vocabulary[5] * 3)
+        self.assertEqual(legacy.postprocess(raw), vocabulary[5] * 3)
         meta32 = metadata()
         meta32["output_dtypes"] = {"logits": "int32"}
         meta32["output_quants"] = {
@@ -166,11 +167,11 @@ class BindingTests(unittest.TestCase):
         )
         ctc32 = ASR(lambda tensors: raw32, binding32, vocabulary, decode_mode="ctc")
         self.assertEqual(
-            ctc32.post_process(raw32), vocabulary[1] + vocabulary[5]
+            ctc32.postprocess(raw32), vocabulary[1] + vocabulary[5]
         )
         legacy32 = ASR(lambda tensors: raw32, binding32, vocabulary, decode_mode="legacy")
         self.assertEqual(
-            legacy32.post_process(raw32), vocabulary[1] + vocabulary[5] * 3
+            legacy32.postprocess(raw32), vocabulary[1] + vocabulary[5] * 3
         )
 
 

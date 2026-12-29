@@ -16,12 +16,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from utils.py_utils.assets import sha256_file, verify_asset_file
 from utils.py_utils.platforms import require_execution_target
-from samples.speech.asr.runtime.python.cli import (
+from samples.speech.asr.runtime.python.spec import (
     SAMPLE_DIR,
+    SHA256,
+    load_vocabulary,
     list_available_assets,
     resolve_selection,
 )
-from samples.speech.asr.runtime.python.cli import load_vocabulary, SHA256
 
 
 def build_parser():
@@ -100,6 +101,7 @@ def validate_report(report, record):
             or size <= 0
         ):
             raise ValueError("Invalid native allocation metadata")
+        # Walk from the innermost float outwards to reject overlapping rows.
         span = 4
         for dimension, stride in reversed(list(zip(dimensions, strides))):
             if (
@@ -142,6 +144,7 @@ def validate_report(report, record):
         rate = chunk["source_rate"]
         if chunk["source_frames"] > (30000 * rate + 15999) // 16000:
             raise ValueError("Native chunk exceeds fixed window")
+        # Round the source duration to the nearest 16 kHz sample using integers.
         capacity = min(30000, (chunk["source_frames"] * 16000 * 2 + rate) // (2 * rate))
         if chunk["valid_target_samples"] > capacity:
             raise ValueError("Native valid length exceeds resampling capacity")
@@ -165,6 +168,7 @@ def run_logged(argv, name, output, record):
         "stdout_log": name + ".stdout.log",
         "stderr_log": name + ".stderr.log",
     }
+    # Persist the command before launch so even a failed spawn is traceable.
     record["processes"].append(run)
     write_record(output, record)
     try:
@@ -260,6 +264,7 @@ def main(argv=None):
         if args.dry_run:
             print(json.dumps(record, indent=2))
             return 0
+        # Check the local board before creating files or invoking CMake.
         record["detected_target"] = require_execution_target(selection.target)
         model = selection.model_path
         if not model.is_file() or model.stat().st_size == 0:
@@ -297,6 +302,7 @@ def main(argv=None):
                     "-B",
                     str(build_dir),
                     "-DCMAKE_BUILD_TYPE=Release",
+                    f"-DRDK_TARGET={selection.target}",
                     "-DASR_BUILD_SDK=ON",
                     "-DASR_BUILD_CLI=ON",
                     "-DASR_BUILD_TESTS=OFF",
@@ -320,6 +326,7 @@ def main(argv=None):
         if (output / "result").is_symlink() or path.is_symlink() or not path.is_file():
             raise ValueError("Native process returned success without result.json")
         report = json.loads(path.read_text())
+        # A successful child exit alone cannot establish which inputs ran.
         validate_report(report, record)
         if sha256_file(audio) != record["audio_sha256"] or sha256_file(model) != digest:
             raise ValueError("Input/model changed during native run")

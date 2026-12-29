@@ -4,7 +4,6 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(ASR_SANITIZERS "Enable ASan/UBSan" ON)
 enable_testing()
-get_filename_component(ASR_YOLO_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../vision/ultralytics_yolo/runtime/cpp" ABSOLUTE)
 get_filename_component(ASR_SHARED_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../utils/c_utils" ABSOLUTE)
 # src/asr.cpp owns preflight, the model task and the UCP binding, so every
 # binary that links it also links the audio frontend (src/frontend.cpp) and
@@ -49,11 +48,12 @@ if(ASR_AUDIO_TESTS)
 endif()
 
 add_executable(test_sdk test_sdk.cc ../src/asr.cpp ../src/frontend.cpp
-  "${ASR_SHARED_CPP}/platform_identity.cc" "${ASR_YOLO_CPP}/src/backend.cpp")
-target_include_directories(test_sdk BEFORE PRIVATE "${ASR_YOLO_CPP}/test/fake_dnn_io/ucp")
-target_include_directories(test_sdk PRIVATE ../inc "${ASR_YOLO_CPP}" "${ASR_YOLO_CPP}/inc" "${ASR_SHARED_CPP}" ${ASR_SAMPLERATE_INCLUDE})
+  "${ASR_SHARED_CPP}/platform_identity.cc")
+target_include_directories(test_sdk PRIVATE ../inc "${ASR_SHARED_CPP}" ${ASR_SAMPLERATE_INCLUDE})
 target_link_libraries(test_sdk PRIVATE ${ASR_SAMPLERATE_LIBRARY})
-target_compile_definitions(test_sdk PRIVATE TEST_TENSOR_AWARE_INFER=1 ASR_ENABLE_UCP=1)
+# Inject the local API double only into this target, even on SDK-equipped hosts.
+target_compile_definitions(test_sdk PRIVATE ASR_ENABLE_UCP=1 TEST_DNN_UCP=1 RDK_DNN_SKIP_SDK_INCLUDES=1)
+target_compile_options(test_sdk PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/fake_ucp.hpp")
 target_compile_options(test_sdk PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 if(ASR_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(test_sdk PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
