@@ -53,6 +53,17 @@ both bodies, so every in-file link keeps resolving.
     invocation across eight legacy vision downloaders, fixed broken
     runtime/conversion commands and README anchors across samples, and
     updated root sample counts (`56` vision samples).
+  - Full-repository Golden Contract alignment (PR #265–#300): brought all
+    65 maintained samples to zero delivery and golden contract violations
+    with zero exemptions; unified bilingual sample/subdirectory READMEs and
+    moved detailed benchmark tables into per-sample `evaluator/` guides
+    (including newly structured `fasterrcnn` and `hobot_mot` evaluator
+    guides); standardized Python `preprocess`/`infer`/`postprocess`/`predict`
+    stages and C++ `RDK_TARGET` CMake gating plus shared `utils/c_utils`
+    RAII helpers; decoupled cross-sample runtime imports (`yolov5`, `asr`,
+    `bytetrack`). Post-refactor checks were host-verified (static contract,
+    Python unit tests, and fake-SDK CTest) with existing measured board
+    benchmark data preserved verbatim.
 
 ## model-zoo-v2.0.1 — 2026-11-24
 
