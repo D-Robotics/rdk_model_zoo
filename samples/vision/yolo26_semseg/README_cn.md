@@ -33,7 +33,7 @@ yolo26_semseg/
 
 四款板卡均支持 `n / s / m / l / x` 五档模型，输入统一为 letterbox 640×640 NV12 图像。
 
-| 板卡 | march | 变体 | 运行时 | 制品格式 |
+| 板卡 | 目标架构 | 变体 | 运行时 | 制品格式 |
 | --- | --- | --- | --- | --- |
 | `x5` | bayes-e | `n / s / m / l / x` | Python / C++ | `bayese` · `.bin` |
 | `s100` | nash-e | `n / s / m / l / x` | Python / C++ | `nashe` · `.hbm` |

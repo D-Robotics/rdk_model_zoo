@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Exercise the native parser, SDK lifecycle and aggregate timing records."""
 
 import subprocess
@@ -27,7 +30,10 @@ def check():
             )
 
         for args in [("-h",), ("--help", "--bad"), ("--bad", "-h", "--bad"), ("--bad", "--help")]:
-            if b"--model-path" not in run(*args).stdout:
+            help_text = run(*args).stdout
+            if b"--runtime-source-sha256" in help_text or b"--executable-sha256" in help_text:
+                raise AssertionError("Unexpected digest flags in native help")
+            if b"--model-path" not in help_text:
                 raise AssertionError("Missing native help")
         run("--no-save")
         report = run(

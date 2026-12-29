@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Make YOLO26's fixed spatial attention reshapes accept calibration batches.
 
 The exported model keeps a static batch-1 input/output contract. Only named

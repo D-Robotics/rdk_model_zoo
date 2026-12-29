@@ -15,7 +15,9 @@
  * limitations under the License.
  */
 
+#include <opencv2/core.hpp>
 #include <string>
+
 namespace yolo {
 /** Timing controls for private per-stream pipelines. */
 struct BenchmarkOptions {
@@ -37,6 +39,10 @@ struct Options {
 };
 /** Parse strict native flags and reject conflicting benchmark controls. */
 Options parse(int argc, char **argv);
-/** Run one prediction or benchmark independent streams on a decoded frame. */
-int execute(const Options &);
+/** Check the destination, set OpenCV threads and decode one BGR image. */
+cv::Mat load_image(const Options &options);
+/** Write the padded class IDs to a new PNG. */
+void save_labels(const std::string &path, const cv::Mat &labels);
+/** Measure independent streams on a shared, decoded frame. */
+int benchmark(const Options &options, const cv::Mat &image);
 } // namespace yolo

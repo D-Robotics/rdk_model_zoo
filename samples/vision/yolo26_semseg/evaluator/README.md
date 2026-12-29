@@ -24,7 +24,12 @@ Use the official ADEChallengeData2016 split with 2,000 images/validation/*.jpg a
 <a id="directory"></a>
 ## Directory structure
 
-Use `eval_ade20k.py eval` to measure accuracy and `eval_ade20k.py parity` to compare Python and C++ masks. Keep reports outside this directory.
+```text
+evaluator/
+└── eval_ade20k.py          # Measure ADE20K accuracy or compare Python and C++ masks
+```
+
+Use `eval` for accuracy and `parity` for mask comparisons. Save reports outside this directory.
 
 <a id="environment"></a>
 ## Environment

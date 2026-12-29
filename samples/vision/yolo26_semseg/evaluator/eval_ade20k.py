@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Stream ADE20K validation or compare Python and native 640-square class IDs."""
 
 import argparse

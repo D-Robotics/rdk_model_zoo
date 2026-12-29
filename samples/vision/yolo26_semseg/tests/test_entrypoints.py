@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """CLI discovery runs without board SDKs."""
 
 from dataclasses import replace
@@ -26,7 +29,10 @@ class Entry(TestCase):
                 ["--dry-run", "--target", "s100p"],
             ):
                 out = subprocess.check_output(["bash", ROOT / script, *args], text=True)
-                if args[0] == "--list-models":
+                if args[0] == "--help" and script == "runtime/cpp/run.sh":
+                    self.assertNotIn("--runtime-source-sha256", out)
+                    self.assertNotIn("--executable-sha256", out)
+                elif args[0] == "--list-models":
                     self.assertEqual(out.count("https://model-zoo-web."), 20)
                     self.assertEqual(out.count("sha256="), 20)
                     self.assertEqual(out.count("size_bytes="), 20)
@@ -37,6 +43,16 @@ class Entry(TestCase):
                             out,
                             r"rdk_s100p/yolo26_semseg/\S+ sha256=[a-f0-9]{64} size_bytes=\d+",
                         )
+
+        # An existing directory fails before attempting to open a board session.
+        process = subprocess.run(
+            ["bash", ROOT / "runtime/python/run.sh", "--target", "x5", "--output", ROOT],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(process.returncode, 1)
+        self.assertIn("Output already exists", process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
 
     def test_rejects_incomplete_manifest(self):
         path = Path("x5/yolo26n-sem-ade20k.bpu_bayese_640x640_nv12.bin")

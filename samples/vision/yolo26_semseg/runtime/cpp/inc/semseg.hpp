@@ -1,4 +1,9 @@
+// Copyright (c) 2026 D-Robotics Corporation
+// SPDX-License-Identifier: Apache-2.0
+
 #pragma once
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <opencv2/core.hpp>
 #include <string>
@@ -23,13 +28,13 @@ struct OutputPlan {
   std::vector<float> scale, zero;
 };
 
-/** Own one reusable SDK session and its tensors. Use one instance per stream. */
+/** Own a reusable SDK session and tensors. Use one instance per stream. */
 class Yolo26SemSeg {
   struct Impl;
   std::unique_ptr<Impl> impl_;
 
 public:
-  /** Compact uint8 Y (640x640) and interleaved UV (320x320x2) with frame geometry. */
+  /** Compact uint8 Y (640x640), UV (320x320x2) and frame geometry. */
   struct Prepared {
     std::vector<uint8_t> y_plane, uv_plane;
     ImageTransform transform;
@@ -41,6 +46,7 @@ public:
     OutputPlan plan;
     bool chw;
     int channels;
+    // For mapping padded canvas IDs back to the original frame.
     ImageTransform transform;
   };
 

@@ -10,7 +10,13 @@
 <a id="directory"></a>
 ## 目录结构
 
-run.sh 调用 main.py，cli.py 选择制品，semseg.py 实现推理阶段。
+```text
+python/
+├── run.sh                  # 将参数转交给 main.py
+├── main.py                 # 加载模型并执行单图推理
+├── cli.py                  # 解析参数、选择模型并保存 PNG 图像
+└── semseg.py               # 准备 NV12 输入、执行推理并解码类别图
+```
 
 <a id="environment"></a>
 ## 环境

@@ -1,4 +1,8 @@
+// Copyright (c) 2026 D-Robotics Corporation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "backend.hpp"
+#include "semseg.hpp"
 #include <atomic>
 #include <cstdlib>
 #include <opencv2/imgproc.hpp>
@@ -75,10 +79,11 @@ int hbDNNGetOutputTensorProperties(hbDNNTensorProperties *p, void *, int) {
 #endif
   return 0;
 }
+static bool fail_allocation = false;
 int test_allocate(TestMemory *m, int n) {
   *m = {calloc(1, n), n};
   active++;
-  return 0;
+  return fail_allocation ? -42 : 0;
 }
 int test_free(TestMemory *m) {
   free(m->virAddr);
@@ -118,6 +123,17 @@ int main(int argc, char **argv) {
     return status;
   }
   using Model = yolo::Yolo26SemSeg;
+  // Even a failed SDK allocation can hand ownership of a buffer to the model.
+  fail_allocation = true;
+  try {
+    Model model("fake");
+    std::abort();
+  } catch (const std::runtime_error &error) {
+    if (active || std::string(error.what()).find("-42") == std::string::npos)
+      std::abort();
+  }
+  fail_allocation = false;
+
   Model::RawResult saved;
   {
     Model model("fake");
@@ -127,6 +143,9 @@ int main(int argc, char **argv) {
         frame.transform.scale_y != 195. / 101 || frame.transform.shift_y != 222)
       std::abort();
     saved = model.infer(frame);
+    if (saved.transform.shift_y != frame.transform.shift_y ||
+        saved.transform.scale_y != frame.transform.scale_y)
+      std::abort();
     if (cv::countNonZero(model.predict(source) != Model::postprocess(saved)))
       std::abort();
     fail_wait = true;

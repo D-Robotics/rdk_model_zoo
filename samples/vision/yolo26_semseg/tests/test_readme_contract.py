@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Keep six bilingual page outlines synchronized with YOLO26 Depth."""
 
 from unittest import TestCase

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Regression cases for ID handling, streaming metrics and output safety."""
 
 import tempfile, hashlib

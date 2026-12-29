@@ -19,7 +19,16 @@ Run `bash download.sh --list-models` for all 20 published URLs, SHA-256 digests 
 <a id="directory"></a>
 ## Directory structure
 
-`artifacts.py` reads URLs, sizes and SHA-256 digests from `docs/release/{x5,s}/models.yaml` using PyYAML. `download.py` downloads and verifies models. `download.sh` and `download_model.sh` forward the same options.
+```text
+model/
+├── artifacts.py            # Read release URLs, sizes and SHA-256 digests
+├── download.py             # Download and verify the selected model
+├── download.sh             # Run the downloader
+├── download_model.sh       # Accept the same options as download.sh
+└── <target>/               # Board-specific files created by the downloader
+```
+
+The downloader uses PyYAML to read the manifests in `docs/release/{x5,s}/models.yaml`.
 
 <a id="preparation"></a>
 ## Download a model

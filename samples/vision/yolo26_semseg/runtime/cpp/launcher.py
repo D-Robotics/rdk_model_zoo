@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Resolve board identity before building the native executable."""
 
 import argparse
@@ -19,44 +22,44 @@ from utils.py_utils.platforms import resolve_target, require_execution_target
 
 def main():
     """Forward benchmark flags unchanged after target selection."""
-    p = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         allow_abbrev=False,
         description=__doc__,
         epilog="Native options include --benchmark --pipeline-streams 1|2 --runs N --rounds N --warmup N --json FILE --output FILE.png --no-save",
     )
-    p.add_argument("--target", choices=["auto", *MARCH], default="auto")
-    p.add_argument("--variant", choices=list("nsmlx"), default="n")
-    p.add_argument("--model-path", type=Path)
-    p.add_argument("--test-img", type=Path, default=ROOT / "test_data/bus.jpg")
-    p.add_argument("--dry-run", action="store_true")
-    p.add_argument("--list-models", action="store_true")
-    p.add_argument(
+    parser.add_argument("--target", choices=["auto", *MARCH], default="auto")
+    parser.add_argument("--variant", choices=list("nsmlx"), default="n")
+    parser.add_argument("--model-path", type=Path)
+    parser.add_argument("--test-img", type=Path, default=ROOT / "test_data/bus.jpg")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--list-models", action="store_true")
+    parser.add_argument(
         "--build", action="store_true", help="Configure and compile before running"
     )
-    p.add_argument("--benchmark", action="store_true")
-    p.add_argument("--no-save", action="store_true")
-    p.add_argument("--output", type=Path)
-    p.add_argument("--json", type=Path)
-    p.add_argument("--runtime-source-sha256")
-    p.add_argument("--executable-sha256")
-    p.add_argument("--pipeline-streams", choices=("1", "2"))
-    p.add_argument("--opencv-threads")
+    parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--no-save", action="store_true")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--runtime-source-sha256", help=argparse.SUPPRESS)
+    parser.add_argument("--executable-sha256", help=argparse.SUPPRESS)
+    parser.add_argument("--pipeline-streams", choices=("1", "2"))
+    parser.add_argument("--opencv-threads")
     for key in ("warmup", "runs", "rounds"):
-        p.add_argument("--" + key)
+        parser.add_argument("--" + key)
     # Catch duplicate keys in both --key=value and --key value forms.
     seen = set()
     for token in sys.argv[1:]:
         key = token.split("=", 1)[0]
         if key.startswith("--"):
             if key in seen:
-                p.error("Duplicate option " + key)
+                parser.error("Duplicate option " + key)
             seen.add(key)
-    a = p.parse_args()
+    args = parser.parse_args()
     # Forward only native options, keeping CMake and board selection here.
     extra = []
-    if a.benchmark:
+    if args.benchmark:
         extra.append("--benchmark")
-    if a.no_save:
+    if args.no_save:
         extra.append("--no-save")
     for key in (
         "output",
@@ -69,15 +72,15 @@ def main():
         "runs",
         "rounds",
     ):
-        value = getattr(a, key)
+        value = getattr(args, key)
         if value is None:
             continue
-        if key not in ("output", "opencv_threads") and not a.benchmark:
-            p.error(key + " requires --benchmark")
+        if key not in ("output", "opencv_threads") and not args.benchmark:
+            parser.error(key + " requires --benchmark")
         if key.endswith("sha256") and not re.fullmatch("[0-9a-fA-F]{64}", value):
-            p.error("Invalid digest for " + key)
-        if key == "output" and (a.benchmark or value.suffix != ".png"):
-            p.error("--output requires PNG in single-image mode")
+            parser.error("Invalid digest for " + key)
+        if key == "output" and (args.benchmark or value.suffix != ".png"):
+            parser.error("--output requires PNG in single-image mode")
         if key in ("warmup", "runs", "rounds", "opencv_threads") and not (
             key == "opencv_threads" and value == "all"
         ):
@@ -86,12 +89,12 @@ def main():
                 or not value.isdecimal()
                 or not (int(key != "warmup") <= int(value) <= 2147483647)
             ):
-                p.error("Invalid " + key)
+                parser.error("Invalid " + key)
         extra.extend(["--" + key.replace("_", "-"), str(value)])
-    if a.list_models:
-        return list_models(a.target)
-    target = resolve_target(a.target)
-    path = a.model_path or model_path(target, a.variant)
+    if args.list_models:
+        return list_models(args.target)
+    target = resolve_target(args.target)
+    path = args.model_path or model_path(target, args.variant)
     # Separate builds by board so cached SDK paths match the chosen model.
     build = HERE / "build" / target
     command = [
@@ -99,17 +102,17 @@ def main():
         "--model-path",
         str(path),
         "--test-img",
-        str(a.test_img),
+        str(args.test_img),
         *extra,
     ]
-    if a.dry_run:
+    if args.dry_run:
         print(*command)
         return 0
     # Listing and previews work on a host. Only execution needs a board.
     require_execution_target(target)
-    if not path.is_file() or not a.test_img.is_file():
-        p.error("Missing model artifact or image")
-    if a.build:
+    if not path.is_file() or not args.test_img.is_file():
+        parser.error("Missing model artifact or image")
+    if args.build:
         subprocess.run(
             [
                 "cmake",
@@ -124,7 +127,7 @@ def main():
         )
         subprocess.run(["cmake", "--build", build, "-j2"], check=True)
     if not Path(command[0]).is_file():
-        p.error("Native executable unavailable, use --build")
+        parser.error("Native executable unavailable, use --build")
     return subprocess.call(command)
 
 

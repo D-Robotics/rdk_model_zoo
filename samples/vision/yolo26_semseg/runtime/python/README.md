@@ -10,7 +10,13 @@ Run NV12 inference and restore class IDs to the source image.
 <a id="directory"></a>
 ## Directory structure
 
-run.sh invokes main.py. cli.py selects the artifact and semseg.py implements the stages.
+```text
+python/
+├── run.sh                  # Forward arguments to main.py
+├── main.py                 # Load the model and predict one frame
+├── cli.py                  # Parse arguments, select models and save PNGs
+└── semseg.py               # Prepare NV12 inputs, run inference and decode class IDs
+```
 
 <a id="environment"></a>
 ## Environment
