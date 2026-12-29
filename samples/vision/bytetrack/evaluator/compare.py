@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 from utils.py_utils.platforms import require_execution_target
 from samples.vision.bytetrack.runtime.python.cli import resolve_selection
-from samples.vision.yolov5.evaluator.compare import _hash
+from utils.py_utils.assets import sha256_file as _hash
 
 
 def compare_captures(left_dir,right_dir):

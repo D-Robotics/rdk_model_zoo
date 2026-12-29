@@ -722,7 +722,7 @@ struct ByteTrackModel::ModelImpl {
 ByteTrackModel::ByteTrackModel(const Options& options)
     : model_impl_(std::make_unique<ModelImpl>()) {
   // The detector gate requires cfg.target to equal the compiled build
-  // identity, which CMake derives from BYTETRACK_TARGET (x5/s100/s100p/s600).
+  // identity, which CMake derives from RDK_TARGET (x5/s100/s100p/s600).
   yolov5::Yolov5::Config cfg;
   cfg.target = BYTETRACK_TARGET_NAME;
   cfg.model_path = options.model_path;

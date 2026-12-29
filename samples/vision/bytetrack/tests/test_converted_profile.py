@@ -3,8 +3,8 @@ import json
 from pathlib import Path
 import unittest
 from samples.vision.bytetrack.runtime.python.cli import resolve_selection
-from samples.vision.yolov5.runtime.python.detection import bind_model
-from samples.vision.yolov5.runtime.python.cli import BYTETRACK_CONVERTED_VARIANTS
+from samples.vision.bytetrack.runtime.python.detection import bind_model
+from samples.vision.bytetrack.runtime.python.spec import BYTETRACK_CONVERTED_VARIANTS
 
 class ConvertedByteTrackTests(unittest.TestCase):
     def test_all_three_targets_bind_the_independently_collected_raw_head_contracts(self):
@@ -40,5 +40,6 @@ class ConvertedByteTrackTests(unittest.TestCase):
         self.assertEqual(dict(binding.output_quants),{})
         self.assertEqual(resolve_selection('s100',asset_id=selection.asset.reference).variant,variant)
         with self.assertRaises(ValueError):resolve_selection('s600',asset_id=selection.asset.reference)
-        from samples.vision.yolov5.runtime.python.cli import resolve_selection as detector_selection
-        with self.assertRaises(ValueError):detector_selection('s100',asset_id=selection.asset.reference)
+        from dataclasses import replace
+        with self.assertRaises(ValueError):
+            bind_model(replace(selection, consumer="yolov5"), facts)

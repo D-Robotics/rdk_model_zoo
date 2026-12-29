@@ -126,7 +126,7 @@ CliOptions parse_cli(int argc, char** argv) {
 #if defined(BYTETRACK_TARGET_X5) || defined(BYTETRACK_TARGET_S)
     opt.mode = CliOptions::Mode::Video;
 #else
-    bad("video mode requires a board build (BYTETRACK_TARGET=x5|s100|s100p|s600)");
+    bad("video mode requires a board build (RDK_TARGET=x5|s100|s100p|s600)");
 #endif
   else
     bad("unknown mode: " + mode);

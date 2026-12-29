@@ -30,6 +30,7 @@ int_t _ccrrt_dense(const uint_t n, cost_t *cost[],
 
     PRINT_COST_ARRAY(v, n);
     PRINT_INDEX_ARRAY(y, n);
+    // A row chosen by several columns keeps only the last column in index order.
     NEW(unique, boolean, n);
     memset(unique, TRUE, n);
     {
@@ -51,6 +52,7 @@ int_t _ccrrt_dense(const uint_t n, cost_t *cost[],
         if (x[i] < 0) {
             free_rows[n_free_rows++] = i;
         } else if (unique[i]) {
+            // Transfer the smallest alternative reduced cost to the assigned column.
             const int_t j = x[i];
             cost_t min = LARGE;
             for (uint_t j2 = 0; j2 < n; j2++) {

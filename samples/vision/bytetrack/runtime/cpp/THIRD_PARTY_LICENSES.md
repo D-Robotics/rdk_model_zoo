@@ -2,12 +2,12 @@
 
 ## lap (linear assignment, Jonker-Volgenant)
 
-- `inc/lapjv.h`, `src/lapjv.cpp` are the verbatim C++ sources shipped inside
+- `inc/lapjv.h`, `src/lapjv.cpp` are based on the C++ sources shipped inside
   the `lap` 0.5.12 source distribution (PyPI sdist `lap-0.5.12.tar.gz`,
   sha256 `570b414ea7ae6c04bd49d0ec8cdac1dc5634737755784d44e37f9f668bab44fd`,
   directory `_lapjv_cpp/`), which is the same solver the Python baseline
   reaches through `lap.lapjv(cost, extend_cost=True, cost_limit=thresh)`.
-  No modification; the wrapper semantics around `lapjv_internal` (the
+  Only explanatory comments were added to the solver. The wrapper semantics around `lapjv_internal` (the
   (rows+cols) cost_limit/2 padding, the zero bottom-right block and the -1
   mapping for assignments into the padding) are re-implemented in
   `src/tracking.cpp` following `lap/_lapjv.pyx` from the same distribution.

@@ -5,7 +5,7 @@
 This file owns the model end to end: the fixed tensor metadata binding, the
 lazy X5 runtime adapter that returns native raw tensors unchanged, and the
 ``YOLOWorldTask`` stages (preprocess → infer → postprocess → predict).
-Published-asset selection and listing live in ``cli.py``.
+Published-asset selection and listing live in ``spec.py``.
 """
 from __future__ import annotations
 from collections.abc import Mapping as ABCMapping
@@ -17,11 +17,13 @@ import cv2
 import numpy as np
 from utils.py_utils.model_runner import _default_runtime_factory
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
-from samples.vision.yoloworld.runtime.python.cli import ModelSelection
+from .spec import ModelSelection, resolve_selection
 
 
 @dataclass(frozen=True)
 class ModelBinding:
+    """Verified SDK model and tensor names for the X5 image and text protocol."""
+
     selection: ModelSelection
     model_name: str
     image_input_name: str
@@ -34,7 +36,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | dict[str, 
     """Bind observed metadata to the fixed source protocol without guessing names."""
     # Re-resolve the manifest first: a caller-created ModelSelection (for example
     # a forged same-shape publication row) must not be trusted at this boundary.
-    from samples.vision.yoloworld.runtime.python.cli import resolve_selection
     resolved = resolve_selection(
         selection.target, model_path=selection.model_path, asset_id=selection.asset.reference
     )
@@ -81,6 +82,13 @@ class RuntimeModelRunner:
     """Load hbm_runtime only on execution and preserve both raw output arrays."""
     def __init__(self, selection: ModelSelection, *, runtime: Any = None,
                  runtime_factory: Callable[[str], Any] | None = None):
+        """Configure lazy loading for the two-input X5 detector.
+
+        Args:
+            selection: Published model and its local path.
+            runtime: Optional existing SDK-compatible runtime.
+            runtime_factory: Optional callable accepting the model path.
+        """
         self.selection, self._runtime, self._runtime_factory = selection, runtime, runtime_factory
         self.binding: ModelBinding | None = None
         self.metadata: RuntimeMetadata | None = None
@@ -148,7 +156,8 @@ class RuntimeModelRunner:
         flat = outputs.get(binding.model_name, outputs)
         if not isinstance(flat, ABCMapping) or set(flat) != {binding.score_output_name, binding.box_output_name}:
             raise MetadataMismatchError("Runtime output names changed from the bound protocol.")
-        score = np.asarray(flat[binding.score_output_name]); box = np.asarray(flat[binding.box_output_name])
+        score = np.asarray(flat[binding.score_output_name])
+        box = np.asarray(flat[binding.box_output_name])
         if score.shape not in ((1, 8400, 32), (1, 8400, 32, 1)) or box.shape not in ((1, 8400, 4), (1, 8400, 4, 1)) or score.dtype != np.float32 or box.dtype != np.float32:
             raise MetadataMismatchError("Runtime outputs must preserve native F32 score/box shapes (logical [1,8400,32] and [1,8400,4], with an optional terminal singleton).")
         if not np.isfinite(score).all() or not np.isfinite(box).all():
@@ -158,6 +167,8 @@ class RuntimeModelRunner:
 
 @dataclass(frozen=True)
 class DetectionContext:
+    """Original pixel dimensions, inverse resize scale and vocabulary IDs per slot."""
+
     original_height: int
     original_width: int
     scale: float
@@ -166,11 +177,15 @@ class DetectionContext:
 
 @dataclass(frozen=True)
 class PreparedInput:
+    """Image and text tensors paired with the geometry and prompts from one call."""
+
     tensors: Mapping[str, np.ndarray]
     context: DetectionContext
 
 @dataclass(frozen=True)
 class DetectionResult:
+    """Original-pixel XYXY boxes, confidences, vocabulary IDs and requested prompts."""
+
     boxes: np.ndarray
     scores: np.ndarray
     class_ids: np.ndarray
@@ -188,6 +203,20 @@ class YOLOWorldTask:
     def __init__(self, selection, vocabulary: Mapping[str, Sequence[float]],
                  *, score_thres: float = 0.05, nms_thres: float = 0.45,
                  runner=None, runtime_factory=None):
+        """Bind the detector and snapshot the offline vocabulary in class ID order.
+
+        Args:
+            selection: Published X5 model selection for the default runner.
+            vocabulary: Mapping of names to finite 512-element embeddings.
+            score_thres: Minimum accepted prompt score in [0, 1].
+            nms_thres: IoU suppression threshold per prompt slot in [0, 1].
+            runner: Optional runner that supplies an existing binding on load.
+            runtime_factory: Optional callable that opens a runtime by path.
+
+        Raises:
+            ValueError: Invalid vocabulary, thresholds or model metadata.
+            TypeError: The default runner did not receive a model selection.
+        """
         if not vocabulary:
             raise ValueError("Offline vocabulary must not be empty.")
         # Own a read-only snapshot: a caller that mutates its own embedding array
@@ -238,7 +267,20 @@ class YOLOWorldTask:
         return values, ids, np.asarray(rows, dtype=np.float32).reshape(1, 32, 512, 1)
 
     def preprocess(self, image: np.ndarray, prompts: Sequence[str]) -> PreparedInput:
-        """Letterbox one BGR image to the 640 canvas, build the RGB tensor and tokenized prompts, and return prepared tensors with the per-call context."""
+        """Resize into the top-left of a zero-filled canvas and pack prompt embeddings.
+
+        Args:
+            image: BGR array (H, W, 3) of uint8 or float32 values in [0, 255].
+            prompts: One to 32 offline vocabulary entries in slot order.
+
+        Returns:
+            PreparedInput with float32 RGB (1, 3, 640, 640), float32 text
+            (1, 32, 512, 1) and the corresponding geometry and slot mapping.
+
+        Raises:
+            ValueError: Invalid image or prompt count.
+            KeyError: A prompt is absent from the offline vocabulary.
+        """
 
         if not isinstance(image, np.ndarray) or image.ndim != 3 or image.shape[2] != 3 or image.shape[0] <= 0 or image.shape[1] <= 0:
             raise ValueError("image must be a nonempty HxWx3 BGR array")
@@ -259,7 +301,18 @@ class YOLOWorldTask:
                                                  self.binding.text_input_name: text}), context)
 
     def infer(self, prepared: PreparedInput | Mapping[str, np.ndarray]):
-        """Execute the bound runner on prepared tensors and return the raw output arrays."""
+        """Execute one image and text pair without decoding.
+
+        Args:
+            prepared: PreparedInput or its named image and text tensor mapping.
+
+        Returns:
+            Named float32 scores (1, 8400, 32) and boxes (1, 8400, 4).
+            The SDK may retain a final singleton axis on either tensor.
+
+        Raises:
+            MetadataMismatchError: The runner observes unexpected tensors.
+        """
 
         tensors = prepared.tensors if isinstance(prepared, PreparedInput) else prepared
         return self.runner(tensors)
@@ -271,11 +324,14 @@ class YOLOWorldTask:
             indices = np.flatnonzero(classes == cls)
             order = indices[np.argsort(scores[indices])[::-1]]
             while len(order):
-                current = int(order[0]); keep.append(current)
+                current = int(order[0])
+                keep.append(current)
                 if len(order) == 1: break
                 rest = order[1:]
-                xx1 = np.maximum(boxes[current, 0], boxes[rest, 0]); yy1 = np.maximum(boxes[current, 1], boxes[rest, 1])
-                xx2 = np.minimum(boxes[current, 2], boxes[rest, 2]); yy2 = np.minimum(boxes[current, 3], boxes[rest, 3])
+                xx1 = np.maximum(boxes[current, 0], boxes[rest, 0])
+                yy1 = np.maximum(boxes[current, 1], boxes[rest, 1])
+                xx2 = np.minimum(boxes[current, 2], boxes[rest, 2])
+                yy2 = np.minimum(boxes[current, 3], boxes[rest, 3])
                 inter = np.maximum(0, xx2 - xx1) * np.maximum(0, yy2 - yy1)
                 area = np.maximum(0, boxes[current, 2]-boxes[current, 0]) * np.maximum(0, boxes[current, 3]-boxes[current, 1])
                 rest_area = np.maximum(0, boxes[rest, 2]-boxes[rest, 0]) * np.maximum(0, boxes[rest, 3]-boxes[rest, 1])
@@ -284,9 +340,22 @@ class YOLOWorldTask:
         return keep
 
     def postprocess(self, outputs: Mapping[str, np.ndarray], context: DetectionContext) -> DetectionResult:
-        """Decode raw outputs into boxes, scores and prompt names using the per-call context."""
+        """Suppress overlapping detections per slot and restore original coordinates.
 
-        score_raw = np.asarray(outputs[self.binding.score_output_name]); box_raw = np.asarray(outputs[self.binding.box_output_name])
+        Args:
+            outputs: Named native float32 score and box arrays from infer.
+            context: Geometry and vocabulary slot mapping for this image.
+
+        Returns:
+            DetectionResult with float32 XYXY boxes (N, 4) in original pixels,
+            float32 scores (N,) and int32 vocabulary IDs (N,), including N = 0.
+
+        Raises:
+            ValueError: A native tensor has the wrong dtype or shape.
+        """
+
+        score_raw = np.asarray(outputs[self.binding.score_output_name])
+        box_raw = np.asarray(outputs[self.binding.box_output_name])
         if score_raw.shape not in ((1, 8400, 32), (1, 8400, 32, 1)) or box_raw.shape not in ((1, 8400, 4), (1, 8400, 4, 1)) or score_raw.dtype != np.float32 or box_raw.dtype != np.float32:
             raise ValueError("Raw outputs must preserve native F32 logical score/box shapes.")
         if score_raw.ndim == 4: score_raw = score_raw[..., 0]
@@ -296,7 +365,9 @@ class YOLOWorldTask:
         mask = scores >= self.score_thres
         if not np.any(mask):
             return DetectionResult(np.empty((0,4), np.float32), np.empty((0,), np.float32), np.empty((0,), np.int32), context.prompts)
-        boxes = box_raw[0, mask].copy(); scores = scores[mask].copy(); slots = slots[mask].astype(np.int32)
+        boxes = box_raw[0, mask].copy()
+        scores = scores[mask].copy()
+        slots = slots[mask].astype(np.int32)
         keep = self._nms(boxes, scores, slots, self.nms_thres)
         boxes, scores, slots = boxes[keep], scores[keep], slots[keep]
         boxes *= context.scale
@@ -306,19 +377,19 @@ class YOLOWorldTask:
         return DetectionResult(boxes, scores, ids, context.prompts)
 
     def predict(self, image: np.ndarray, prompts: Sequence[str]) -> DetectionResult:
-        """Chain preprocess, infer and postprocess for one image and its prompts."""
+        """Detect the requested vocabulary entries in one image.
+
+        Args:
+            image: BGR array (H, W, 3) of uint8 or float32 values in [0, 255].
+            prompts: One to 32 names from the offline vocabulary.
+
+        Returns:
+            DetectionResult with original-pixel boxes, scores and vocabulary IDs.
+
+        Raises:
+            ValueError: The image, prompt list or raw outputs are invalid.
+            KeyError: A prompt is absent from the vocabulary.
+        """
 
         prepared = self.preprocess(image, prompts)
         return self.postprocess(self.infer(prepared), prepared.context)
-
-    def pre_process(self, image: np.ndarray, prompts: Sequence[str]) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image, prompts)
-
-    def forward(self, prepared: PreparedInput | Mapping[str, np.ndarray]):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(prepared)
-
-    def post_process(self, outputs: Mapping[str, np.ndarray], context: DetectionContext) -> DetectionResult:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs, context)

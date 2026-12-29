@@ -20,21 +20,17 @@ class CanonicalStageTests(unittest.TestCase):
 
         return HimLocoTask(runner), calls
 
-    def test_canonical_stages_match_legacy_aliases(self):
+    def test_only_canonical_stages_expose_the_policy_tensors(self):
         task, _ = self.make_task()
+        for alias in ("pre_process", "forward", "post_process"):
+            self.assertFalse(hasattr(task, alias))
         values = np.arange(270, dtype=np.float32)
-        first = task.preprocess(values)
-        second = task.pre_process(values)
-        np.testing.assert_array_equal(
-            first.tensors["obs_history"], second.tensors["obs_history"]
-        )
-        self.assertTrue(first.tensors["obs_history"].flags.c_contiguous)
-        raw = task.infer(first.tensors)
-        np.testing.assert_array_equal(
-            raw.tensors["actions"], task.forward(second.tensors).tensors["actions"]
-        )
-        legacy = task.post_process(task.forward(first.tensors))
-        np.testing.assert_array_equal(task.postprocess(raw).actions, legacy.actions)
+        prepared = task.preprocess(values)
+        tensor = prepared.tensors["obs_history"]
+        self.assertTrue(tensor.flags.c_contiguous)
+        np.testing.assert_array_equal(tensor, values.reshape(1, 270))
+        raw = task.infer(prepared.tensors)
+        np.testing.assert_array_equal(task.postprocess(raw).actions, raw.tensors["actions"])
 
     def test_predict_equals_explicit_canonical_chain(self):
         task, calls = self.make_task()
@@ -70,8 +66,8 @@ class PolicyTests(unittest.TestCase):
         )
         task = HimLocoTask(runner)
         values = np.arange(270, dtype=np.float32)
-        prepared = task.pre_process(values)
-        explicit = task.post_process(task.forward(prepared.tensors))
+        prepared = task.preprocess(values)
+        explicit = task.postprocess(task.infer(prepared.tensors))
         result = task.predict(values)
         np.testing.assert_array_equal(explicit.actions, result.actions)
         self.assertGreaterEqual(result.latency_ms, 0)
@@ -79,9 +75,9 @@ class PolicyTests(unittest.TestCase):
     def test_raw_actions_are_not_clipped_scaled_or_normalized(self):
         actions = np.linspace(-20, 20, 12, dtype=np.float32).reshape(1, 12)
         task = HimLocoTask(lambda feed: {"actions": actions})
-        raw = task.forward(task.pre_process(np.zeros(270)).tensors)
+        raw = task.infer(task.preprocess(np.zeros(270)).tensors)
         np.testing.assert_array_equal(raw.tensors["actions"], actions)
-        result = task.post_process(raw)
+        result = task.postprocess(raw)
         np.testing.assert_array_equal(result.actions, actions)
         actions.fill(0)
         self.assertNotEqual(float(result.actions[0, 0]), 0)
@@ -89,7 +85,7 @@ class PolicyTests(unittest.TestCase):
     def test_preparation_owns_data_and_preserves_history_order(self):
         source = np.arange(270, dtype=np.float32).reshape(6, 45)
         task = HimLocoTask(lambda feed: {})
-        prepared = task.pre_process(source)
+        prepared = task.preprocess(source)
         source.fill(9)
         np.testing.assert_array_equal(
             prepared.tensors["obs_history"],
@@ -99,11 +95,11 @@ class PolicyTests(unittest.TestCase):
 
     def test_raw_results_do_not_share_last_call_latency(self):
         task = HimLocoTask(lambda feed: {"actions": np.zeros((1, 12), np.float32)})
-        feed = task.pre_process(np.zeros(270)).tensors
-        first = task.forward(feed)
-        second = task.forward(feed)
-        self.assertEqual(task.post_process(first).latency_ms, first.latency_ms)
-        self.assertEqual(task.post_process(second).latency_ms, second.latency_ms)
+        feed = task.preprocess(np.zeros(270)).tensors
+        first = task.infer(feed)
+        second = task.infer(feed)
+        self.assertEqual(task.postprocess(first).latency_ms, first.latency_ms)
+        self.assertEqual(task.postprocess(second).latency_ms, second.latency_ms)
 
     def test_invalid_inputs_fail_before_runner(self):
         runner = Mock()

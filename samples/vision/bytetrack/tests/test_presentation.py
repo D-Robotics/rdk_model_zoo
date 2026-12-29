@@ -31,6 +31,7 @@ for argv in (['--help'], ['--list-models'], ['--list-models', '--target', 'x5'],
         except SystemExit as exc:
             status = exc.code
     assert status == 0, (argv, status)
+    assert not any(name.startswith("samples.vision.yolov5.") for name in sys.modules)
     assert not any(name.split('.')[0] in {'numpy', 'cv2', 'hbm_runtime'} for name in sys.modules), argv
 """
         result = subprocess.run([sys.executable, '-c', script], cwd=ROOT,

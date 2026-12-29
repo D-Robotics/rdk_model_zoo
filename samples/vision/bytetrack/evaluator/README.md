@@ -14,6 +14,7 @@ This tool compares detection and tracking outputs from two implementations using
 evaluator/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
+├── source_reference.py  # Load the pinned reference detector
 ├── capture.py  # Record per-frame inference and tracks
 └── compare.py  # Compare two runs
 ```
@@ -73,6 +74,47 @@ Each run saves frame images, model inputs, and outputs as `.npy` files. `capture
 | ByteTrack paper MOTA | MOT17 test / V100 | 80.3 | paper |
 | ByteTrack paper IDF1 | MOT17 test / V100 | 77.3 | paper |
 | ByteTrack paper throughput | V100 GPU | about 30 FPS | paper |
+
+<a id="python-performance"></a>
+### Tracking computation
+
+The following board measurements, recorded on 2026-10-12, cover only `BYTETracker.update`. Both boards use the same synthetic motion sequences, including low-score detections, occlusion and empty frames. Each tier has 100 warmup frames followed by 1200 recorded frames, repeated twice. The person count is the generated maximum; active tracks are the mean output count. Latency statistics combine both repeats.
+
+| Board | Maximum people | Mean active tracks | Mean / P95 latency (ms) | CPU time (ms/frame) | Single-core budget at 30 FPS | Single-core budget at 60 FPS |
+|---|---:|---:|---:|---:|---:|---:|
+| X5 | 5 | 4.6 | 4.46 / 5.29 | 4.43 | 13.3% | 26.6% |
+| X5 | 20 | 18.2 | 12.91 / 14.50 | 12.86 | 38.6% | 77.2% |
+| X5 | 50 | 44.6 | 30.12 / 33.93 | 30.02 | 90.1% | 180.1% |
+| X5 | 100 | 90.7 | 60.51 / 68.04 | 60.34 | 181.0% | 362.0% |
+| S100 | 5 | 4.6 | 1.47 / 1.72 | 1.46 | 4.4% | 8.7% |
+| S100 | 20 | 18.2 | 3.60 / 4.00 | 3.57 | 10.7% | 21.4% |
+| S100 | 50 | 44.6 | 7.63 / 8.64 | 7.58 | 22.7% | 45.5% |
+| S100 | 100 | 90.7 | 14.71 / 16.45 | 14.63 | 43.9% | 87.8% |
+
+Single-core budget = CPU milliseconds/frame × FPS ÷ 10. A value of 100% uses one full CPU core; values above 100% exceed the frame rate this configuration can sustain. Divide by 8 on X5 or 6 on S100 to express use as a share of all CPU cores.
+
+Environment: Ubuntu 22.04, Python 3.10.12, NumPy 1.26.4, lap 0.5.13, cython-bbox 0.1.5, and one BLAS/OpenMP thread. X5 uses SciPy 1.10.1; S100 uses 1.15.3. Both CPUs have a 1.5 GHz frequency limit and use system frequency scaling. Some S100 samples ran at 1.125 GHz, with background load present.
+
+Tracking-process memory (RSS) is about 49–63 MiB on X5 and 69–85 MiB on S100. This includes the Python interpreter, libraries, input sequences, and timing records. Initial use after loading these items is 46.8 MiB and 68.9 MiB, respectively. Person-count tiers run sequentially in the same process.
+
+### Video pipeline
+
+The input is this Sample's `track_test.mp4`, at 1280×720 and 30 FPS. Each of two repeats processes 300 recorded frames after 30 warmup frames. The table averages both repeats, using default detection and tracking thresholds and OpenCV `mp4v` output.
+
+| Stage | X5: YOLOv5n v7.0 640 (ms/frame) | S100: YOLOv5x 672 (ms/frame) |
+|---|---:|---:|
+| Video decode | 7.99 | 2.92 |
+| Detection preprocessing | 2.52 | 2.59 |
+| Model Runtime call | 22.28 | 24.05 |
+| Detection postprocessing | 19.55 | 36.78 |
+| Person filtering and tracker update | 6.60 | 3.01 |
+| Drawing | 2.50 | 1.36 |
+| Video encoding and writing | 70.56 | 21.31 |
+| Total | 132.02 | 92.03 |
+
+X5 and S100 average 5.72 and 10.94 active tracks, using the detectors named in the table. Processing speed including video output is about 7.5 FPS and 10.8 FPS. Process CPU use is about 125% and 104% of one core, or 15.7% and 17.4% across all cores. CPU use includes encoder shutdown; stage timings cover frame processing. Peak RSS during frame processing is 146.9 MiB and 163.9 MiB; whole-process peaks are 146.9 MiB and 191.6 MiB. Memory figures include detection, tracking, and video I/O.
+
+X5 uses HBRT 3.15.55.0 with a model built for 3.15.54.0. S100 uses UCP 3.13.6. Model and SDK versions affect runtime behavior.
 
 ### Reference tracking effects
 

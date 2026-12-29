@@ -14,7 +14,7 @@
 ///    keeps the instance-local ID counter monotonic so IDs are never reused.
 ///  - bytetrack::ByteTrackModel -- board builds only (BYTETRACK_TARGET_X5 or
 ///    BYTETRACK_TARGET_S, i.e. x5/s100/s100p/s600). Named end-to-end model
-///    composing the existing YOLOv5 C++ runtime (yolov5::Yolov5, unmodified)
+///    composing the local YOLOv5 detector (yolov5::Yolov5)
 ///    with ByteTracker: preprocess -> infer -> postprocess -> predict,
 ///    mirroring the Python ByteTrackTask stages. Not thread safe: one video
 ///    stream per instance.
@@ -35,7 +35,7 @@
 #include <vector>
 
 #if defined(BYTETRACK_TARGET_X5) || defined(BYTETRACK_TARGET_S)
-// detect.hpp is the committed YOLOv5 C++ contract this model composes with.
+// detect.hpp is the local YOLOv5 C++ contract this model composes with.
 // It is SDK-free (standard library only); the board SDK headers stay inside
 // the .cpp translation units (detect.cpp / tracking.cpp board section).
 #include "detect.hpp"

@@ -15,7 +15,9 @@ python/
 ├── tracker_backend/  # 轨迹关联、卡尔曼滤波与匹配
 ├── README.md  # 英文说明
 ├── README_cn.md  # 中文说明
-├── cli.py  # 参数、检测模型选择与结果预览
+├── cli.py  # 参数与结果预览
+├── spec.py  # 清单制品选择与本地路径
+├── detection.py  # YOLOv5 检测器与张量校验
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── run.sh  # 运行示例
 └── tracking.py  # 模型初始化与推理阶段

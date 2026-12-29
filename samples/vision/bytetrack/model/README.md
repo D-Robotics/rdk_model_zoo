@@ -9,7 +9,7 @@ python3 -m samples.vision.bytetrack.model.download --target s100 --variant yolov
 python3 -m samples.vision.bytetrack.runtime.python.main --target s100 --variant yolov5x-v7-672-nv12-int16-cpuptq-o1-20261104-r02 --input /path/to/video.mp4 --output /path/to/result.mp4
 ```
 
-These profiles use raw F32 heads. New board accuracy/performance checks are not-run. The tables and default commands below describe historical deliveries.
+These profiles use raw F32 heads. The tables and default commands below describe historical deliveries.
 
 <a id="artifacts"></a>
 ## Artifacts

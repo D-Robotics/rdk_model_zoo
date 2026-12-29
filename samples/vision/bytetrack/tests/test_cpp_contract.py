@@ -9,7 +9,7 @@ main.cpp) with the system compiler in C++17 and exercises the behavioural
 harness, the production replay CLI on a generated BTCPP1 file, and the
 timing harness. The board video path (ByteTrackModel over the YOLOv5 API)
 needs no SDK headers in its own translation units and is compile-checked
-against the real yolov5 headers here; the BPU run itself stays a board
+against the local detector headers here; the BPU run itself stays a board
 activity.
 """
 
@@ -31,8 +31,7 @@ RUN_TIMEOUT = 120
 ROOT = Path(__file__).resolve().parents[4]
 CPP = ROOT / "samples" / "vision" / "bytetrack" / "runtime" / "cpp"
 TESTS_CPP = ROOT / "samples" / "vision" / "bytetrack" / "tests" / "cpp"
-YOLOV5_INC = ROOT / "samples" / "vision" / "yolov5" / "runtime" / "cpp" / "inc"
-YOLOV5_DETECT = ROOT / "samples" / "vision" / "yolov5" / "runtime" / "cpp" / "src" / "detect.cpp"
+YOLOV5_DETECT = CPP / "src" / "detect.cpp"
 
 REPLAY_MAGIC = b"BTCPP1\0\0"
 RECORDS_HEADER = "frame\tlane\ttrack_id\tx1\ty1\tx2\ty2\tscore\n"
@@ -142,7 +141,7 @@ class ByteTrackCppContract(unittest.TestCase):
     def test_cmake_requires_an_explicit_target(self):
         cmake = (CPP / "CMakeLists.txt").read_text()
         # The target must be an explicit cache variable, never board probing.
-        self.assertIn("BYTETRACK_TARGET", cmake)
+        self.assertIn("RDK_TARGET", cmake)
         self.assertIn("FATAL_ERROR", cmake)
         self.assertNotIn("/sys/class", cmake)
         for token in ("host", "x5", "s100", "s100p", "s600"):
@@ -201,7 +200,7 @@ class ByteTrackCppContract(unittest.TestCase):
             result = subprocess.run(
                 ["c++", "-std=c++17", "-Wall", "-Wextra", "-Wpedantic", "-fsyntax-only",
                  *["-D" + d for d in macros.split()], "-I", str(CPP / "inc"),
-                 "-I", str(YOLOV5_INC), str(CPP / "src" / "tracking.cpp")],
+                 str(CPP / "src" / "tracking.cpp")],
                 capture_output=True, text=True, timeout=COMPILE_TIMEOUT)
             self.assertEqual(result.returncode, 0, macros + ": " + result.stderr)
 
@@ -225,7 +224,7 @@ class ByteTrackCppContract(unittest.TestCase):
             result = subprocess.run(
                 ["c++", "-std=c++17", "-Wall", "-Wextra", "-Wpedantic",
                  *["-D" + d for d in macros.split()], "-I", str(CPP / "inc"),
-                 "-I", str(YOLOV5_INC), "-c", str(source), "-o", str(obj)],
+                 "-c", str(source), "-o", str(obj)],
                 capture_output=True, text=True, timeout=COMPILE_TIMEOUT)
             self.assertEqual(result.returncode, 0, macros + ": " + result.stderr)
 
@@ -446,7 +445,7 @@ class ByteTrackCppContract(unittest.TestCase):
         self.assertEqual(summary["img"], [1080, 1920])
         self.assertEqual(summary["n_frames_file"], 40)
 
-    def test_s_adapter_contract_of_the_committed_yolov5_file(self):
+    def test_s_adapter_contract_of_the_local_detector(self):
         # ByteTrack's board video path composes this exact translation unit.
         # Two properties the four-target delivery depends on (each verified
         # behaviorally on the boards): the S adapter's target whitelist

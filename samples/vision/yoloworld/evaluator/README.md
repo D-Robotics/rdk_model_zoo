@@ -56,6 +56,7 @@ result array. The manifest binds the run to `target`, `asset_id`, model, image,
 vocabulary and code SHA-256 digests, the observed runtime metadata for both
 sides, the prompt list, thresholds, `argv`, `cwd`, `started_utc`/`finished_utc`
 and `return_code`, and lists every saved array file with its own digest.
+
 Inputs and class IDs must be exactly equal; raw tensors use `atol=1e-5`, boxes
 `1e-4` and scores `1e-5`. A failed run still writes the manifest with `error`,
 `return_code: 2` and `passed: false`. No output is overwritten.

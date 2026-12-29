@@ -12,7 +12,7 @@ import numpy as np
 
 from samples.vision.bytetrack.runtime.python.cli import resolve_selection
 from samples.vision.bytetrack.runtime.python.tracking import ByteTrackTask
-from samples.vision.yolov5.runtime.python.detection import bind_model, YOLOv5Task, resized_image
+from samples.vision.bytetrack.runtime.python.detection import bind_model, YOLOv5Task, resized_image
 from utils.py_utils.assets import sha256_file
 
 

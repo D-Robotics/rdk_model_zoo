@@ -26,7 +26,7 @@ def calibrate(args):
     import cv2
     import numpy as np
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-    from samples.vision.yolov5.runtime.python.detection import resized_image
+    from utils.py_utils.preprocess import resized_image
     source = args.images.resolve()
     manifest = json.loads((source / 'manifest.json').read_text())
     assert manifest['count'] == 200 and manifest['seed'] == 42 and (len(manifest['images']) == 200)
@@ -46,7 +46,7 @@ def calibrate(args):
         normalized = out/'normalized'/(p.stem+'.npy')
         np.save(normalized, x/np.float32(255))
         rows.append({'source': str(p), 'source_sha256': row['sha256'], 'tensor': str(dest), 'sha256': sha(dest), 'shape': list(x.shape), 'dtype': 'float32', 'min': float(x.min()), 'max': float(x.max()), 'normalized_tensor': {'path':str(normalized), 'sha256':sha(normalized), 'shape':list(x.shape), 'dtype':'float32'}})
-    report = {'count': 200, 'seed': 42, 'source_manifest_sha256': sha(source / 'manifest.json'), 'runtime_preprocess_sha256': sha(Path(__file__).resolve().parents[4] / 'samples/vision/yolov5/runtime/python/detection.py'), 'geometry': 'S stretch INTER_NEAREST', 'color': 'RGB', 'normalization': 'raw0..255 files are export references only; S PTQ uses normalized0..1 NPY', 'ptq_calibration_directory':str(out/'normalized'), 'ptq_normalization':'RGB float32 NCHW /255; runtime NV12 mean/scale is separate', 'images': rows}
+    report = {'count': 200, 'seed': 42, 'source_manifest_sha256': sha(source / 'manifest.json'), 'runtime_preprocess_sha256': sha(Path(__file__).resolve().parents[4] / 'utils/py_utils/preprocess.py'), 'geometry': 'S stretch INTER_NEAREST', 'color': 'RGB', 'normalization': 'raw0..255 files are export references only; S PTQ uses normalized0..1 NPY', 'ptq_calibration_directory':str(out/'normalized'), 'ptq_normalization':'RGB float32 NCHW /255; runtime NV12 mean/scale is separate', 'images': rows}
     (out / 'calibration-manifest.json').write_text(json.dumps(report, indent=2) + '\n')
 
 def export(args):
