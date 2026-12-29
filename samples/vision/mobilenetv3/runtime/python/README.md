@@ -93,17 +93,13 @@ Defaults above are the values defined in `build_parser` ([cli.py](cli.py)).
 
 The command prints the stable Top-K as class IDs, scores, and labels
 (`ClassificationResult(class_ids, scores, labels)`), and writes an
-annotated image only when `--img-save-path` is given. X5 receives the packed
-NV12 buffer as the flat 1-D uint8 array of `H*W*3/2` bytes
-(224x224 -> 75,264 bytes);
-S100/S100P/S600 receive Y `(1,224,224,1)` and UV `(1,112,112,2)` uint8
-arrays (every variant is 224x224 on every target).
-The published artifacts return raw logits; the task applies a stable
-softmax before Top-K on both platforms.
-Output shapes follow the rank rule: any singleton-batch/spatial spelling
-that squeezes to `(1000,)` binds (the published artifacts declare the
-`raw_f32` transform; quantized artifacts would require a declared `dequant`
-contract).
+annotated image only when `--img-save-path` is given.
+
+S100/S100P/S600 receive Y `(1,224,224,1)` and UV `(1,112,112,2)` uint8 arrays (every variant is 224x224 on every target).
+
+The runtime applies a numerically stable softmax to the raw logits before selecting the Top-K classes.
+
+The output must reduce to `(1000,)` after removing dimensions of size 1. Published artifacts use `raw_f32`. Integer outputs require `dequant` and matching quantization metadata.
 
 <a id="integration-example"></a>
 ## Integration example
@@ -146,7 +142,7 @@ steps.
 | Stage | Input | Output |
 | --- | --- | --- |
 | `preprocess` (`pre_process`) | image path or one BGR `uint8` array (any size) | `PreparedInput.tensors` (target-shaped NV12 tensors) + `PreparedInput.transform` (frozen per-call resize context, including the crop offsets) |
-| `infer` (`forward`) | `PreparedInput` | raw output dict (X5 F32 `[1,1000,1,1]`; S F32 `[1,1000]`) — raw SDK tensors before score processing |
+| `infer` (`forward`) | `PreparedInput` | raw output dict (S-series F32 `[1,1000]`) — raw SDK tensors before score processing |
 | `postprocess` (`post_process`) | raw outputs (no context: classification consumes no geometry) | `ClassificationResult(class_ids, scores, labels)`, stable descending Top-K under the declared score policy |
 | `predict` | image path or BGR `uint8` array | chains the three stages, same `ClassificationResult` |
 
@@ -158,5 +154,5 @@ steps.
 | `Pillow is required for resize_type 2` | Install Pillow in the board's Python environment (`python3 -m pip install pillow`). |
 | `Cannot identify this board` | Select a target supported by the sample and run inference on the matching board. |
 | `model_path requires --asset-id` | Pass the exact qualified reference from `--list-models` with `--asset-id`. |
-| input shape or dtype mismatch | Check that the artifact reference and target use the expected packed X5 or split S tensor layout. |
+| input shape or dtype mismatch | Check the board and artifact selection, then verify the shapes and data types of the separate Y and UV inputs. |
 | output differs from a reference run | Compare the same artifact, image, resize mode, Top-K, and raw output before changing score semantics. |

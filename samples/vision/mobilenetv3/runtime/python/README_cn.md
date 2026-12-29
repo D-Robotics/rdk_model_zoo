@@ -27,9 +27,13 @@ python/
 ## 环境
 
 在目标板卡的 Python 环境运行，需要与板卡匹配的 `hbm_runtime`、NumPy、
-OpenCV-Python 和 Pillow；读取 Manifest 需要 PyYAML。Pillow 用于已发布模型
+OpenCV-Python 和 Pillow；读取 Manifest 需要 PyYAML。
+
+Pillow 用于已发布模型
 所需的“短边缩放 + 中心裁剪”前处理中的抗锯齿双三次缩放（板卡镜像缺少时用
-`python3 -m pip install pillow` 安装）。`hbm_runtime` 只存在于板卡镜像
+`python3 -m pip install pillow` 安装）。
+
+`hbm_runtime` 只存在于板卡镜像
 中并被懒加载——`--help`、`--list-models`、`--dry-run` 与主机 unittest 套件
 均不需要它。主机侧测试依赖见 sample 的 `requirements-host.txt`。
 
@@ -88,11 +92,13 @@ S100P、S600 替换为对应的 `s:` 引用（例如
 ## 结果
 
 命令打印稳定的 Top-K（`ClassificationResult(class_ids, scores, labels)`），
-仅当给出 `--img-save-path` 时写出标注图像。X5 收到 packed NV12 的 一维 uint8 缓冲（`H*W*3/2` 字节；224x224 即 75,264 字节）；S100/S100P/S600 收到 Y `(1,224,224,1)` 与 UV
-`(1,112,112,2)` uint8 数组（所有变体在所有平台上都是 224x224）。
-发布制品返回原始 logits；任务在 Top-K 前施加数值稳定的 softmax（两个平台一致）。
-输出 shape 遵循 rank 规则：任何能 squeeze 到 `(1000,)` 的单例批次/空间拼写
-均可绑定（发布制品声明 `raw_f32` 变换；量化制品需要显式 `dequant` 契约）。
+仅当给出 `--img-save-path` 时写出标注图像。
+
+S100/S100P/S600 收到 Y `(1,224,224,1)` 与 UV `(1,112,112,2)` uint8 数组（各变体均为 224x224）。
+
+模型输出原始 logits。运行时先计算数值稳定的 softmax，再选出 Top-K。
+
+移除大小为 1 的维度后，输出应为 `(1000,)`。发布模型使用 `raw_f32`，整数输出需要 `dequant` 和匹配的量化元数据。
 
 <a id="integration-example"></a>
 ## 集成示例
@@ -135,7 +141,7 @@ print(result.class_ids, result.scores, result.labels)
 | 阶段 | 输入 | 输出 |
 | --- | --- | --- |
 | `preprocess`（`pre_process`） | 图像路径或一张任意尺寸的 BGR `uint8` 图 | `PreparedInput.tensors`（目标形状的 NV12 张量）+ `PreparedInput.transform`（本次调用的冻结缩放上下文，包含裁剪偏移） |
-| `infer`（`forward`） | `PreparedInput` | 原始输出字典（X5 F32 `[1,1000,1,1]`；S F32 `[1,1000]`），保留 SDK 原始张量 |
+| `infer`（`forward`） | `PreparedInput` | 原始输出字典（S 系列 F32 `[1,1000]`），保留 SDK 原始张量 |
 | `postprocess`（`post_process`） | 原始输出（分类不消耗几何上下文） | `ClassificationResult(class_ids, scores, labels)`，按声明的分数策略做稳定降序 Top-K |
 | `predict` | 图像路径或 BGR `uint8` 图 | 串联三阶段，返回同一 `ClassificationResult` |
 
@@ -147,5 +153,5 @@ print(result.class_ids, result.scores, result.labels)
 | `Pillow is required for resize_type 2` | 在板卡的 Python 环境安装 Pillow（`python3 -m pip install pillow`）。 |
 | `Cannot identify this board` | 先用显式 target 做 dry-run，再只在匹配的板卡上执行；显式 target 不是硬件证据。 |
 | `model_path requires --asset-id` | 从 `--list-models` 复制完整引用；不要用裸文件名。 |
-| 输入 shape 或 dtype 不匹配 | 核对制品引用与运行时 metadata；不要互换 X5 packed 与 S split 制品。 |
+| 输入 shape 或 dtype 不匹配 | 核对板卡与制品是否匹配，检查 Y 和 UV 两个输入张量的形状和数据类型。 |
 | 输出与旧实现不一致 | 先固定相同制品、图像、缩放方式、Top-K 比较 raw 输出，再考虑分数语义。 |

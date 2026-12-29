@@ -3,40 +3,18 @@ English | [简体中文](README_cn.md)
 # MobileNetV3 evaluation
 
 For the pinned timm checkpoint workflow, use [`evaluate.py`](evaluate.py) and the [shared host workflow](../../../../utils/tools/classification/README.md). It records the exact checkpoint, center-crop preprocessing, batch-one logits, and full-dataset evaluation inputs. The existing artifact commands below keep their own preprocessing and outputs.
+
 Use the bundled image for a single-image classification check. For dataset accuracy, prepare the matching validation set and per-image ground-truth class indices, then compare those indices with the runtime’s Top-1 class IDs.
 
-
-## Pinned board evaluation
-
-`evaluate_board.py` loads one compiled model and evaluates every image in the
-frozen ImageNetV2 MatchedFrequency manifest. Use the matching artifact for the
-board (S100, S100P or S600 `.hbm`), with NV12 `bt601_video` input
-and float32 logits, and select the checkpoint's preprocessing with
-`--variant` (`v3-large-100` or `v3-small-100`). The evaluator uses PIL bicubic
-shorter-edge resize (256 for large, 256 for small) and a center crop to the model input (224),
-followed by the sample's OpenCV NV12 conversion; this is the same geometry
-the runtime applies with `--resize-type 2`. The required campaign binds
-labels, geometry and the expected 10,000 images; every image and model hash is
-checked.
-
-```bash
-python3 samples/vision/mobilenetv3/evaluator/evaluate_board.py \
-  --target s100 --variant v3-large-100 \
-  --model samples/vision/mobilenetv3/model/s100/mobilenetv3_large_100_nashe_224x224_nv12.hbm \
-  --model-sha256 <sha256-from-model/README.md> \
-  --campaign /path/to/campaign.json --manifest /path/to/manifest.json \
-  --data-root /path/to/imagenetv2/images --output /path/to/new-evaluation
-```
-
-The new output directory contains full predictions, tensor metadata, three
-fixed-input outputs and `evaluation.json` with Top-1/Top-5 and source hashes.
-For C++ performance timing and its image boundary, see
-[the benchmark instructions](../../../../utils/tools/classification/cpp/README.md).
-
 <a id="dataset"></a>
-
 ## Dataset
-The functional check uses the bundled test image. Dataset-level accuracy uses ImageNet ILSVRC2012 validation (50,000 images, 1,000 classes). Prepare a ground-truth mapping from each image to its zero-based model class index and compare it with the runtime’s Top-1 class ID. `datasets/imagenet/imagenet_classes.names` maps output indices to display names; per-image truth comes from the dataset annotations. See [ImageNet preparation](../../../../datasets/imagenet/README.md).
+
+- Use the bundled image for single-image classification.
+- `evaluate_board.py` uses ImageNetV2 MatchedFrequency (10,000 images).
+- The per-image procedure below uses the ImageNet ILSVRC2012 validation set (50,000 images, 1,000 classes).
+
+Compare the zero-based class index from each image's annotation with the runtime's Top-1 class ID.
+`datasets/imagenet/imagenet_classes.names` maps class indices to display names. See [ImageNet preparation](../../../../datasets/imagenet/README.md).
 
 <a id="directory"></a>
 ## Directory structure
@@ -88,6 +66,37 @@ class IDs and raw scores before label formatting; expect identical IDs
 and scores within 1e-5. Comparing results across S100, S100P and S600 is
 not a same-board comparison.
 
+### ImageNetV2 board evaluation
+
+`evaluate_board.py` loads one compiled model and evaluates every image in the
+frozen ImageNetV2 MatchedFrequency manifest.
+
+Use the matching artifact for the board (S100, S100P or S600 `.hbm`), with NV12 `bt601_video` input
+and float32 logits, and select the checkpoint's preprocessing with
+`--variant` (`v3-large-100` or `v3-small-100`).
+
+The evaluator uses PIL bicubic shorter-edge resize (256 for large, 256 for small) and a center crop to the model input (224),
+followed by the sample's OpenCV NV12 conversion; this is the same geometry
+the runtime applies with `--resize-type 2`.
+
+The campaign specifies the label order, preprocessing geometry, and expected count of 10,000 images. The evaluator checks the SHA-256 digest of each image and the model.
+
+Run from the repository root. Use the [model checksum](../model/README.md#formats-checksums) for `--model-sha256` and replace the campaign, manifest, dataset, and output paths.
+
+```bash
+python3 samples/vision/mobilenetv3/evaluator/evaluate_board.py \
+  --target s100 --variant v3-large-100 \
+  --model samples/vision/mobilenetv3/model/s100/mobilenetv3_large_100_nashe_224x224_nv12.hbm \
+  --model-sha256 <sha256-from-model/README.md> \
+  --campaign /path/to/campaign.json --manifest /path/to/manifest.json \
+  --data-root /path/to/imagenetv2/images --output /path/to/new-evaluation
+```
+
+The new output directory contains full predictions, tensor metadata, three
+fixed-input outputs and `evaluation.json` with Top-1/Top-5 and source hashes.
+For C++ performance timing and its image boundary, see
+[the benchmark instructions](../../../../utils/tools/classification/cpp/README.md).
+
 <a id="metrics"></a>
 ## Metrics
 
@@ -110,11 +119,15 @@ output, image path, resize type, and command line.
 <a id="reference-results"></a>
 ## Reference results
 
-Accuracy of the published models, measured with the pinned board evaluation
-above on the complete ImageNetV2 MatchedFrequency set (10,000 images). This is
-not the ILSVRC2012 validation set, so the values are not comparable with
-ImageNet-1k validation figures. "FP32" is the ONNX export of the same
-checkpoint on the same crops.
+All numbers were measured on real boards with the published artifacts
+(INT16 activations with INT8 weights, 224x224, batch 1). The models are 5.48 M parameters / 0.43 GFLOPs (Large-100) and 2.54 M parameters / 0.11 GFLOPs (Small-100);
+GFLOPs counts Conv and Gemm multiply-accumulates as two operations.
+
+**Accuracy.** Top-1 / Top-5 over the complete ImageNetV2 MatchedFrequency set
+(10,000 images, 1,000 classes). This is not the ILSVRC2012 validation set, so
+the values are not comparable with ImageNet-1k validation figures. "FP32" is
+the ONNX export of the same checkpoint evaluated on the same crops; "Board" is
+the compiled model on the matching board.
 
 | Model | Target | FP32 Top-1 | Board Top-1 | FP32 Top-5 | Board Top-5 |
 | --- | --- | --- | --- | --- | --- |
@@ -125,10 +138,42 @@ checkpoint on the same crops.
 | MobileNetV3-Small-100 | S100P | 54.47% | 53.29% | 77.49% | 76.50% |
 | MobileNetV3-Small-100 | S600 | 54.47% | 53.44% | 77.49% | 76.65% |
 
-Latency and throughput of the same artifacts, with the measurement
-conditions, are in the [sample README](../README.md#performance). 
-The X5 and X3 figures below belong to earlier builds (different weights and
-preprocessing) and record those builds; MobileNetV3 is no longer published for X5.
+MobileNetV3 is published for S100, S100P and S600 only, with INT16 activations
+and INT8 weights. Its hard-swish and squeeze-and-excitation activations differ
+by up to about 100x between channels, so INT8 activations lose 18% (Large) to
+nearly all (Small) of the FP32 Top-1.
+
+The X5 toolchain cannot run MobileNetV3's
+stride-2 depthwise convolutions and SE pooling in INT16, and no X5 configuration
+kept the loss under 5%, so there is no X5 build. INT16 makes the model runtime
+1.5-2.1x slower than an INT8 build of the same model.
+
+**Speed.** Runtime numbers come from `hrt_model_exec perf` on BPU core 0 (the
+model only: no preprocessing or postprocessing); FPS is the total completed
+frames divided by the common wall time of 3 runs x 200 frames after a 20-frame
+warmup. The C++ pipeline column times one frame from an in-memory BGR image to
+a Top-5 list, including resize, crop, NV12 packing, input upload, inference,
+and ranking (file reading and decoding excluded), for 1 and 2 independent
+streams.
+
+The shared classification benchmark in [`utils/tools/classification/cpp`](../../../../utils/tools/classification/cpp/README.md) measured the C++ pipeline FPS. This sample provides a Python runtime only.
+
+| Model | Target | Runtime latency, 1 thread (ms) | Runtime FPS, 1 / 2 threads | C++ pipeline FPS, 1 / 2 streams | CPU / BPU (GHz) | CPU threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| MobileNetV3-Large-100 | S100 | 1.065 | 923 / 1,243 | 302 / 383 | 1.5 / 1.0 | 6 |
+| MobileNetV3-Large-100 | S100P | 0.853 | 1,148 / 1,601 | 389 / 496 | 2.0 / 1.5 | 6 |
+| MobileNetV3-Large-100 | S600 | 0.709 | 1,383 / 2,688 | 567 / 1,016 | 2.1 / 1.5 | 18 |
+| MobileNetV3-Small-100 | S100 | 0.670 | 1,458 / 2,428 | 320 / 379 | 1.5 / 1.0 | 6 |
+| MobileNetV3-Small-100 | S100P | 0.560 | 1,731 / 2,989 | 433 / 529 | 2.0 / 1.5 | 6 |
+| MobileNetV3-Small-100 | S600 | 0.497 | 1,959 / 3,806 | 650 / 1,071 | 2.1 / 1.5 | 18 |
+
+The CPU governor was `performance` and the CPUs ran at the clock listed (all
+online cores) during each measurement; the boards differ in CPU and BPU clocks,
+so compare targets with care. The C++ pipeline uses a scalar, bit-exact
+reimplementation of Pillow's bicubic resize, which dominates its preprocessing
+time; the latency columns record this implementation's measured cost.
+
+The X5 results below use an earlier build with different weights and preprocessing.
 
 ### RDK X5 / X5 Module performance
 

@@ -35,8 +35,9 @@ cpp/
 
 On S100, S100P and S600, the launcher reads `/sys/class/boardinfo/soc_name` and
 `/sys/class/boardinfo/board_type` to select the board's own artifact (`nashe`,
-`nashm` or `nashp`); S100P is soc_name `s100` with board_type `s100p` or
-`rdk s100p`. The registered identity names are listed in
+`nashm` or `nashp`).
+
+The launcher recognizes S100P when `soc_name` is `s100p`, or when `soc_name` is `s100` and `board_type` is `s100p` or `rdk s100p`. The registered identity names are listed in
 `docs/release/platforms.json`; unknown boards are rejected.
 `SOC_NAME_FILE` and `BOARD_TYPE_FILE` select alternate identity files for
 local runs; on a board, use the system identity files.
@@ -69,7 +70,7 @@ with `make -j1` or `BUILD_JOBS=1 bash run.sh`.
 <a id="run"></a>
 ## Run
 
-One-command form (cwd: anywhere; prerequisite: the artifact prepared per
+One-command form (cwd: repository root; prerequisite: the artifact prepared per
 [model/README.md](../../model/README.md); output: exit 0 and a printed
 Top-5 list):
 
