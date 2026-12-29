@@ -29,6 +29,17 @@ class Entry(TestCase):
                     self.assertRegex(out, r"rdk_s100p/yolo26_reid/\S+ sha256=[a-f0-9]{64} size_bytes=\d+")
                     self.assertIn("yolo26n-reid.bpu_nashm_448x448_nv12.hbm", out)
 
+    def test_python_existing_output_reports_error_without_traceback(self):
+        result = subprocess.run(
+            ["bash", ROOT / "runtime/python/run.sh", "--target", "x5", "--output", ROOT],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Output directory already exists", result.stderr)
+        self.assertIn(str(ROOT), result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_bad_target(self):
         self.assertNotEqual(
             subprocess.call(

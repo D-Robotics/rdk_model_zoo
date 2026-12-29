@@ -1,3 +1,6 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+
 """Resolve board identity before building the native executable."""
 
 import argparse
@@ -46,6 +49,8 @@ def main():
     for key in ("warmup", "runs", "rounds"):
         p.add_argument("--" + key)
     p.add_argument("--resize-type", choices=("0",), default=None, help="Stretch only")
+
+    # Treat --key=value and --key value as the same option before parsing.
     seen = set()
     for token in sys.argv[1:]:
         key = token.split("=", 1)[0]
@@ -54,6 +59,8 @@ def main():
                 p.error("Duplicate option " + key)
             seen.add(key)
     a = p.parse_args()
+
+    # Forward only explicit overrides so the native parser owns its defaults.
     extra = [] if a.resize_type is None else ["--resize-type", a.resize_type]
     if a.benchmark:
         extra.append("--benchmark")
@@ -95,6 +102,7 @@ def main():
         return list_models(a.target)
     target = resolve_target(a.target)
     path = a.model_path or model_path(target, a.variant)
+    # Separate build trees prevent reusing a binary linked to another SDK.
     build = HERE / "build" / target
     command = [
         str(build / "yolo26_reid"),
@@ -109,6 +117,8 @@ def main():
             show(path)
         print(*command)
         return 0
+
+    # Host previews stop above. Check the local board before building or running.
     require_execution_target(target)
     if not path.is_file() or not a.test_img.is_file():
         p.error("Missing model or image")

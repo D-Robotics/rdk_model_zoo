@@ -1,8 +1,15 @@
+// Copyright (c) 2026 D-Robotics Corporation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "backend.hpp"
+#include "reid.hpp"
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <opencv2/imgproc.hpp>
 #include <stdexcept>
+#include <string>
+
 static std::atomic<int> active{0};
 static int handle;
 int hbDNNInitializeFromFiles(void **p, const char **, int) {
@@ -93,17 +100,22 @@ int hbDNNGetOutputTensorProperties(hbDNNTensorProperties *p, void *, int) {
 #endif
   return 0;
 }
+static bool fail_allocation = false;
 int test_allocate(TestMemory *m, int n) {
   *m = {calloc(1, n), n};
   active++;
-  return 0;
+  // The SDK can return storage even when it reports a failed allocation.
+  return fail_allocation ? -17 : 0;
 }
 int test_free(TestMemory *m) {
   free(m->virAddr);
   active--;
   return 0;
 }
-int test_flush(TestMemory *, int) { return 0; }
+static bool fail_clean = false;
+int test_flush(TestMemory *, int flag) {
+  return fail_clean && flag == HB_SYS_MEM_CACHE_CLEAN ? -23 : 0;
+}
 static bool fail_wait = false;
 int test_wait(void *) { return fail_wait ? -1 : 0; }
 int test_submit(void *, hbUCPSchedParam *) { return 0; }
@@ -137,11 +149,29 @@ int main(int argc, char **argv) {
   yolo::OutputPlan default_plan;
   if (default_plan.type != yolo::OutputPlan::F32)
     std::abort();
+  fail_allocation = true;
+  try {
+    Model model("fake");
+    std::abort();
+  } catch (const std::runtime_error &error) {
+    if (active || std::string(error.what()).find("-17") == std::string::npos)
+      std::abort();
+  }
+  fail_allocation = false;
   Model::RawResult saved;
   {
     Model model("fake");
     cv::Mat source(101, 333, CV_8UC3, cv::Scalar(32, 64, 128));
     auto frame = model.preprocess(source);
+    fail_clean = true;
+    try {
+      model.infer(frame);
+      std::abort();
+    } catch (const std::runtime_error &error) {
+      if (std::string(error.what()).find("-23") == std::string::npos)
+        std::abort();
+    }
+    fail_clean = false;
     saved = model.infer(frame);
     if (model.predict(source) != Model::postprocess(saved))
       std::abort();

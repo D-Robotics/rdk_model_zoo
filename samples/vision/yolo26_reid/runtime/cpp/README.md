@@ -12,8 +12,8 @@ Extract a 512-element unit vector from one BGR person crop, or measure throughpu
 
 ```text
 cpp/
-├── inc/            # reid.hpp, cli.hpp, backend.hpp
-├── src/            # main.cpp, reid.cpp, cli.cpp, backend.cpp
+├── inc/            # reid.hpp, cli.hpp
+├── src/            # main.cpp, reid.cpp, cli.cpp, backend.cpp, backend.hpp
 ├── CMakeLists.txt  # Target and SDK selection
 ├── launcher.py     # Resolve the model and executable
 └── run.sh          # Launch the Python wrapper
@@ -78,7 +78,7 @@ The table shows effective defaults after the launcher and native parser run. Use
 | `--variant` | str | `n` | Choose n, s, m, l, x or append `-market` to any size |
 | `--model-path` | Path | `null` | Local artifact override |
 | `--test-img` | Path | `samples/vision/yolo26_reid/test_data/person.jpg` | Input BGR person crop |
-| `--output` | Path | `embedding.json` | Single-image JSON output path ending in `.json` |
+| `--output` | Path | `embedding.json` | New output file for one image, e.g. `person.json`. The `.json` suffix is required. |
 | `--list-models` | flag | `false` | Print release URLs, hashes, sizes and paths and exit |
 | `--dry-run` | flag | `false` | Resolve and print the command without execution |
 | `--no-save` | flag | `false` | Print results or benchmark JSON to stdout only |
@@ -91,8 +91,6 @@ The table shows effective defaults after the launcher and native parser run. Use
 | `--rounds` | int | `3` | Measured rounds (1 or more) |
 | `--opencv-threads` | int / all | `all` | OpenCV thread count or `all` online CPUs |
 | `--resize-type` | int | `0` | Direct 448×448 stretch (only mode 0) |
-| `--runtime-source-sha256` | str | `null` | Caller-supplied 64-hex digest recorded in benchmark JSON |
-| `--executable-sha256` | str | `null` | Caller-supplied 64-hex digest recorded in benchmark JSON |
 
 <a id="interface-lifecycle"></a>
 ## API and lifetime
@@ -124,4 +122,4 @@ Benchmark mode prints round and aggregate statistics to stderr. The JSON goes to
 
 - `metrics_ms` gives mean, p50, p95, min and max for preprocessing, runtime, postprocessing and the full pipeline.
 - `throughput_fps` is `timed_frames × 1000 / aggregate_wall_ms`. Timing covers decoded BGR to normalized embedding, excluding file I/O.
-- `model_sha256` comes from the model file. Optional source and executable digests are recorded as supplied. See [board results](../../evaluator/README.md#reference-results).
+- `model_sha256` comes from the model file. See [board results](../../evaluator/README.md#reference-results).
