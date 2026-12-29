@@ -1,12 +1,4 @@
-"""Canonical stage spellings, thin entry and explicit construction wiring.
-
-The readable-runtime design requires the stage classes to expose the
-canonical ``preprocess``/``infer``/``postprocess`` spellings (legacy names
-stay compatible, error attribution keeps its established wording), the
-entry to parse through a local ``cli`` module, and ``main`` to construct
-the frontend/runtime bundle visibly and drive ``pipeline.predict`` per
-utterance itself.
-"""
+"""Canonical stage API, thin entry and explicit model construction."""
 
 import contextlib
 import importlib
@@ -29,34 +21,17 @@ class CanonicalStageTests(unittest.TestCase):
         fixture.setUp()
         return fixture, fixture.make_pipeline()
 
-    def test_canonical_stage_spellings_match_legacy(self):
-        fixture, pipeline = self.fixture()
-        enc, pred, dec = (
-            pipeline.encoder_stage,
-            pipeline.predictor_stage,
-            pipeline.decoder_stage,
-        )
+    def test_only_canonical_stage_methods_are_exposed(self):
+        from samples.speech.paraformer.runtime.python.frontend import ParaformerFrontend
+        from samples.speech.paraformer.runtime.python.pipeline import RawStage
 
-        prepared = enc.preprocess(fixture.features)
-        legacy = enc.pre_process(fixture.features)
-        np.testing.assert_array_equal(
-            prepared.tensors["speech"], legacy.tensors["speech"])
-
-        context = enc.postprocess(enc.infer(prepared.tensors))
-        np.testing.assert_array_equal(
-            context, enc.post_process(enc.forward(prepared.tensors)))
-
-        prepared_pred = pred.preprocess(context)
-        alphas, hidden = pred.postprocess(pred.infer(prepared_pred.tensors))
-        np.testing.assert_array_equal(
-            alphas, pred.post_process(pred.forward(prepared_pred.tensors))[0])
-
-        from samples.speech.paraformer.runtime.python.cif import cif_numpy
-
-        acoustic, count = cif_numpy(alphas, hidden, real_T=4)
-        prepared_dec = dec.preprocess(context, count, acoustic)
-        decoded = dec.postprocess(dec.infer(prepared_dec.tensors), prepared_dec.context)
-        self.assertIsInstance(decoded.text, str)
+        _, pipeline = self.fixture()
+        for stage in (ParaformerFrontend, RawStage, pipeline.encoder_stage,
+                      pipeline.predictor_stage, pipeline.decoder_stage):
+            for alias in ("pre_process", "forward", "post_process"):
+                with self.subTest(stage=stage, alias=alias):
+                    self.assertFalse(hasattr(stage, alias))
+        self.assertTrue(callable(ParaformerFrontend.preprocess))
 
     def test_predict_routes_through_canonical_stage_spellings(self):
         fixture, pipeline = self.fixture()
@@ -83,7 +58,7 @@ class CanonicalStageTests(unittest.TestCase):
         self.assertEqual(result.token_count, 4)
         self.assertEqual(calls, {"pre": 1, "inf": 1, "post": 1})
 
-    def test_infer_failure_keeps_established_error_wording(self):
+    def test_infer_failure_reports_operation_and_cause(self):
         fixture, pipeline = self.fixture()
         original = RuntimeError("transport failed")
         pipeline.encoder = Mock(side_effect=original)
@@ -91,7 +66,7 @@ class CanonicalStageTests(unittest.TestCase):
             pipeline.predict(fixture.features, 4)
         error = caught.exception
         self.assertEqual(getattr(error, "stage", None), "encoder")
-        self.assertEqual(getattr(error, "operation", None), "forward")
+        self.assertEqual(getattr(error, "operation", None), "infer")
         self.assertIs(error.__cause__, original)
 
 
@@ -117,7 +92,7 @@ class ThinEntryTests(unittest.TestCase):
             predict=predict,
             set_scheduling_params=lambda **kwargs: None)
         frontend = SimpleNamespace(
-            pre_process=lambda audio, rate: SimpleNamespace(
+            preprocess=lambda audio, rate: SimpleNamespace(
                 tensor=np.zeros((1, 400, 560), np.float32), valid_frames=7,
                 original_frames=7, truncated=False, sample_count=len(audio)))
 
@@ -132,7 +107,7 @@ class ThinEntryTests(unittest.TestCase):
             )
             args = ["--target", "s100", "--audio-file", str(audio),
                     "--output-dir", str(out), "--tokens-path", str(tokens)]
-            from samples.speech.paraformer.runtime.python.cli import resolve_selections
+            from samples.speech.paraformer.runtime.python.spec import resolve_selections
 
             for selected in resolve_selections("s100"):
                 path = root / f"{selected.stage}.hbm"

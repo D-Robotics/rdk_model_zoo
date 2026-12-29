@@ -4,9 +4,7 @@
 
 [Python 集成](../runtime/python/README_cn.md)
 
-活动 [S 清单](../../../../docs/release/s/models.yaml) 发布一个包含六个文件的 S100
-模型包。本目录提供显式准备入口，推理不自动下载。当前没有 X5、S100P 或 S600
-对应的 Paraformer 发布组合。
+[S 系列清单](../../../../docs/release/s/models.yaml) 列出了 S100 模型包的六个文件。推理前请使用下载脚本准备这些文件。
 
 <a id="artifacts"></a>
 ## 发布制品
@@ -45,8 +43,7 @@ python3 -m samples.speech.paraformer.runtime.python.main --target s100 --variant
 ```
 
 准备入口只选择三份新 HBM、匹配词表（安装为 `s100/tokens.json`）及两份固定前端
-文件。Web 另提供包含上述文件和三阶段原始转换报告的完整压缩包。新模型的板端
-精度与性能检查仍为 `not-run`。不传 `--variant` 时保留下文历史模型包的选择。
+文件。Web 另提供包含上述文件和三阶段原始转换报告的完整压缩包。不传 `--variant` 时保留下文历史模型包的选择。
 
 需要 Python、NumPy 和 PyYAML。在主机准备文件不需要 SDK、板卡或 publisher 构建。
 从仓库根目录预览全部来源与目标，不访问网络也不写文件：
@@ -87,9 +84,12 @@ C++ 入口读取 Python 前端生成的 NPY／清单，不重复执行音频前�
 ## 本地路径
 
 三个 HBM 默认路径是 `samples/speech/paraformer/model/s100/` 下表中对应文件；
-默认词表为 `samples/speech/paraformer/model/s100/tokens.json`。Python 音频准备
+默认词表为 `samples/speech/paraformer/model/s100/tokens.json`。
+
+Python 音频准备
 默认读取仓库内 `samples/speech/paraformer/model/am.mvn`，而非复制后的 `s100/am.mvn`，
 两者使用同一源摘要检查。仓库内配置为 `samples/speech/paraformer/model/paraformer_config.yaml`。
+
 下载时指定 `--output-dir` 不会修改运行时默认值：Python 需要同时提供三个外部模型
 路径及匹配的 asset ID；C++ 启动器需要指定完整模型目录，具体见各运行时说明。
 

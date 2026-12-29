@@ -5,20 +5,14 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-Paraformer converts 16 kHz speech into text using a FunASR frontend, an encoder,
-a predictor, CPU continuous integrate-and-fire (CIF), and a decoder. The deployment
-uses three separately published S100 HBM files and an ordered 8,404-token vocabulary.
-CPU CIF is explicit between predictor and decoder; text decoding preserves repeated
-tokens and removes source special/BPE markers. There is no VAD, streaming,
-punctuation restoration, timestamp output or custom hotword support in this sample.
+Paraformer-large transcribes 16 kHz Mandarin speech, for example short voice commands or individual sentences. Its encoder extracts speech context and its predictor assigns a weight to each frame. Continuous integrate-and-fire (CIF) on the CPU turns those weights into token embeddings for parallel decoding.
 
-Upstream toolkit: [FunASR](https://github.com/modelscope/FunASR); the shipped
-weights are the published S release's Paraformer-large models (see
-[conversion](conversion/README.md) for the exact sources). The sample lives at
-`samples/speech/paraformer`, providing a Python CLI, a native C++ application,
-real CPU preprocessing, three-stage FP32 export, real-audio calibration,
-explicit OE compilation orchestration and a host evaluator. OE/HMCT
-compilation runs in the OE environment per the conversion guide.
+- **Platform** — RDK S100 with three HBM models and an ordered 8,404-token vocabulary.
+- **Input** — Use individual utterances. Segment long recordings before transcription.
+- **Runtimes** — Python reads WAV audio. Native C++ reads features prepared by Python.
+- **Source** — [FunASR](https://github.com/modelscope/FunASR) and the [S release conversion recipe](conversion/README.md).
+
+The decoder preserves repeated tokens and removes special tokens and BPE markers. This sample processes offline speech without VAD, punctuation restoration, timestamps or custom hotwords.
 
 <a id="directory"></a>
 ## Directory structure
@@ -38,19 +32,16 @@ paraformer/
 <a id="support-matrix"></a>
 ## Support matrix
 
-| Published deployment | x5 | s100 | s100p | s600 | Python | C++ |
-| --- | --- | --- | --- | --- | --- | --- |
-| large, encoder 400×560 / predictor 400×512 / decoder 100×8404 | not-supported | supported | not-supported | not-supported | implemented | implemented (board run via [C++ guide](runtime/cpp/README.md)) |
+| Board | Model | Encoder / predictor / decoder | Runtimes |
+| --- | --- | --- | --- |
+| RDK S100 | Paraformer-large | 400×560 / 400×512 / 100×8404 | Python and [native C++](runtime/cpp/README.md#quickstart) |
 
-The table lists the published deployments of this sample. The S100 deployment is
-used as one package: the three-stage HBMs run together with `tokens.json`,
-`am.mvn` and `paraformer_config.yaml`. The [native guide](runtime/cpp/README.md#quickstart)
-provides the full prepared-feature launcher/build/run flow and result reports.
+Use the three matching HBMs with `tokens.json`, `am.mvn` and `paraformer_config.yaml`. The [model guide](model/README.md#preparation) lists the default package and the optional O1 profile for Python.
 
 <a id="prerequisites"></a>
 ## Prerequisites
 
-For host preprocessing: Python 3.12 was verified with Torch/torchaudio 2.6.0,
+For host preprocessing, use Python 3.12 with Torch/torchaudio 2.6.0,
 FunASR 1.3.14, NumPy 1.26.4, SoundFile 0.14.0 and protobuf 4.23.0. Install the
 [frontend requirements](runtime/python/requirements-frontend.txt) explicitly in a
 separate environment as described in the [runtime guide](runtime/python/README.md#environment).
@@ -111,21 +102,11 @@ The optional `runtime/python/run.sh` helper forwards the same flags and uses
 <a id="expected-results"></a>
 ## Expected results and limits
 
-Both bundled inputs yield float32 `[1,400,560]`, with 71 and 78 valid frames and
-zero padding. Seven real frontend cases form the frontend comparison set.
-A 30-second test produces 500 LFR frames; only the first 400 are used, with an
-explicit `truncated` flag. That behavior is not whole-recording chunked transcription.
+Both bundled WAVs yield float32 `[1,400,560]` features with 71 and 78 valid frames respectively. The frontend pads shorter inputs with zeros. A 30-second clip with 500 LFR frames retains the first 400 and sets `truncated`.
 
-Inference `result.json` contains model/input hashes, bound metadata, per-utterance
-text/token IDs, counts and timings, and reference annotations separately. Expected
-transcripts, CER and model latency for the published HBMs come from the board run
-and the [evaluator](evaluator/README.md).
-Empty CIF output returns empty text and marks the decoder as bypassed. Failures
-after output creation leave `failed.json` with partial records when writable;
-missing input, incompatible files and target mismatch are errors, not skipped cases.
+Inspect `result.json` for model and input hashes, bound metadata, text, token IDs, counts, timings and separate reference annotations. An utterance with zero CIF tokens returns empty text and skips the decoder. A failed run can leave partial records in `failed.json`.
 
-The [evaluator](evaluator/README.md) covers the CER definition, run records and
-the historical dataset metrics.
+See the [AISHELL reference results](evaluator/README.md#reference-results) for CER and stage latency on S100.
 
 <a id="entry-points"></a>
 ## Entry points

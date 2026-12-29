@@ -1,131 +1,24 @@
-"""Command-line surface and per-utterance evidence records for Paraformer.
+"""Parse CLI options, prepare audio records and save Paraformer results.
 
-Option declarations, argument validation/normalization, the published S100
-asset identities/digests and selection, the audio/manifest input records and
-the model-free listing/dry-run rendering live here, together with the
-evidence discipline the entry drives: :func:`prepare` collects
-input digests and creates the (new) output directory, the per-utterance
-helpers — :func:`note_runtime`, :func:`prepare_utterance`,
-:func:`mark_attempted`, :func:`record_prediction`, :func:`save_features` —
-and :func:`complete`/:func:`record_failure` keep one implementation of the
-report records. Nothing in this module loads an SDK, imports NumPy at module level or
-processes audio features, so ``main.py`` stays a thin, readable entry: parse
-arguments, run the model-free modes, construct the frontend and the
-three-model bundle, run the per-utterance ``pipeline.predict`` loop visibly.
-The stage/pipeline composition lives in ``pipeline.py``.
+Model profiles live in spec.py. Listing and preview use only lightweight
+imports so they work on hosts without the audio frontend or board SDK.
 """
 
 import argparse
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
-from utils.py_utils.assets import Asset, list_assets, sha256_file
+from utils.py_utils.assets import sha256_file
 from utils.py_utils.runtime_meta import metadata_evidence
-
-# ======================================================================
-# Published S100 asset identities, digests and selection.
-# ======================================================================
-
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-
-
-STAGES = ("encoder", "predictor", "decoder")
-
-
-FILENAMES = {
-    "encoder": "s100/paraformer_large_encoder_400x560_s100.hbm",
-    "predictor": "s100/paraformer_large_predictor_400x512_s100.hbm",
-    "decoder": "s100/paraformer_large_decoder_400x512_s100.hbm",
-}
-
-
-CONTEXT = "/encoder/after_norm/Add_1_output_0"
-
-
-LOCAL_DIGESTS = {
-    "am.mvn": "29b3c740a2c0cfc6b308126d31d7f265fa2be74f3bb095cd2f143ea970896ae5",
-    "paraformer_config.yaml": "1d9057edeaba9e131cb98f26011606497cf3af187d8943525ddb5ee36c836b1b",
-}
-
-
-VOCABULARY_DIGEST = "2b20c2b12572d682afff84ce1c8d560f67b8b32a4c1f21567411d141ed352127"
-
-
-@dataclass(frozen=True)
-class Selection:
-    target: str
-    stage: str
-    asset: Asset
-    model_path: Path
-    explicit_model_path: bool = False
-
-
-def resolve_selections(target="auto", *, model_paths=None, asset_ids=None, variant=None):
-    """Select all three models; alternate paths require all three asset IDs."""
-    if target == "auto":
-        from utils.py_utils.platforms import detect_target
-
-        target = detect_target()
-    if target != "s100":
-        raise ValueError("Paraformer has a published three-model set only for s100")
-    for name, values in (("model_paths", model_paths), ("asset_ids", asset_ids)):
-        if values is not None and (
-            not isinstance(values, Mapping) or set(values) != set(STAGES)
-        ):
-            raise ValueError(f"{name} requires exactly encoder, predictor and decoder")
-    if model_paths is not None and asset_ids is None:
-        raise ValueError("External model paths require explicit matching asset IDs")
-    profiles = converted_profiles(target)
-    filenames = FILENAMES
-    if variant is not None:
-        if variant not in profiles:
-            raise ValueError('Unknown converted Paraformer target/variant')
-        filenames = profiles[variant]['stages']
-    elif asset_ids is not None and asset_ids != {stage: 's:paraformer:' + name for stage, name in FILENAMES.items()}:
-        matches = [entry['stages'] for entry in profiles.values()
-                   if asset_ids == {stage: 's:paraformer:' + name for stage, name in entry['stages'].items()}]
-        if len(matches) != 1:
-            raise ValueError('Select one complete audited Paraformer three-stage profile')
-        filenames = matches[0]
-    assets = {asset.filename: asset for asset in list_assets("s", "paraformer")}
-    selected = []
-    for stage in STAGES:
-        asset = assets.get(filenames[stage])
-        if asset is None or asset.format != "hbm" or not asset.url:
-            raise ValueError(f"Missing published {stage} HBM asset")
-        if asset_ids is not None and asset_ids[stage] != asset.reference:
-            raise ValueError(f"Expected {stage} asset-id {asset.reference}")
-        path = (
-            Path(model_paths[stage]).expanduser()
-            if model_paths is not None
-            else SAMPLE_DIR / "model" / asset.filename
-        )
-        selected.append(Selection(target, stage, asset, path, model_paths is not None))
-    return tuple(selected)
-
-def converted_profiles(target):
-    path = SAMPLE_DIR / 'model/converted_assets.json'
-    if not path.exists():
-        return {}
-    document = json.loads(path.read_text())
-    if document.get('sample') != 'paraformer':
-        raise ValueError('Invalid Paraformer converted registry')
-    return {variant: targets[target] for variant, targets in document['profiles'].items() if target in targets}
-
-
-def variant_for_asset(target, stage, reference):
-    if reference == 's:paraformer:' + FILENAMES.get(stage, ''):
-        return None
-    matches = [variant for variant, entry in converted_profiles(target).items()
-               if reference == 's:paraformer:' + entry['stages'].get(stage, '')]
-    if len(matches) != 1:
-        raise ValueError('Unknown converted Paraformer stage publication')
-    return matches[0]
-
+from samples.speech.paraformer.runtime.python.spec import (
+    SAMPLE_DIR,
+    STAGES,
+    VOCABULARY_DIGEST,
+    resolve_selections,
+)
 
 # ======================================================================
 # Audio/manifest file handling, kept outside feature and inference math.
@@ -267,15 +160,12 @@ def normalize_args(args) -> None:
 def resolve_selections_for(args):
     """Resolve the three stage selections for the parsed arguments.
 
-    The model-free listing and preprocess-only modes default an ``auto``
-    target to the published S100 set; host dry-run requires the explicit
-    target because no board detection happens there.
+    Preview and feature preparation use the sole published target on hosts
+    without hardware detection. Inference still resolves auto on the board.
     """
     target = args.target
-    if target == "auto" and (args.list_models or args.preprocess_only):
+    if target == "auto" and (args.list_models or args.dry_run or args.preprocess_only):
         target = "s100"
-    if target == "auto" and args.dry_run:
-        raise ValueError("Host dry-run requires --target s100")
     paths = {stage: getattr(args, f"{stage}_model_path") for stage in STAGES}
     ids = {stage: getattr(args, f"{stage}_asset_id") for stage in STAGES}
     return resolve_selections(
@@ -411,7 +301,7 @@ def prepare_utterance(args, preparation, frontend, item) -> Utterance:
     """Hash, read and frontend-prepare one utterance; build its record.
 
     The audio digest joins ``preparation.initial`` before the audio is used,
-    ``frontend.pre_process`` is timed for the record, and the record keeps
+    ``frontend.preprocess`` is timed for the record, and the record keeps
     the manifest's reference text separately from any prediction.
     """
 
@@ -421,7 +311,7 @@ def prepare_utterance(args, preparation, frontend, item) -> Utterance:
     preparation.initial[item.audio_path] = digest
     audio, rate = read_audio(item.audio_path)
     start = perf_counter()
-    features = frontend.pre_process(audio, rate)
+    features = frontend.preprocess(audio, rate)
     frontend_ms = (perf_counter() - start) * 1000
     record = {
         "utt_id": key,

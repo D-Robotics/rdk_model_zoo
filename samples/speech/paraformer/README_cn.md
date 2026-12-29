@@ -5,16 +5,14 @@
 <a id="overview"></a>
 ## 概览
 
-Paraformer 将 16 kHz 语音转换为文本，流程为 FunASR 前端、encoder、predictor、
-CPU CIF（连续积分触发）和 decoder。部署使用三份独立发布的 S100 HBM 和包含
-8,404 项的有序词表。CIF 明确位于 predictor 与 decoder 之间；文本解码保留重复
-字符并移除源特殊 token／BPE 标记。本 Sample 不提供 VAD、流式、标点恢复、时间戳
-或自定义热词能力。
+Paraformer-large 将 16 kHz 普通话语音转成文本，适合识别短指令或单句录音。编码器提取语音上下文，预测器为每帧分配权重。CPU 上的连续积分触发算法（CIF）将这些权重转换成词元嵌入，供解码器并行识别。
 
-上游工具包：[FunASR](https://github.com/modelscope/FunASR)；随仓权重为已发布 S 版本的 Paraformer-large 模型（确切来源见[模型转换](conversion/README_cn.md)）。
-本目录位于 `samples/speech/paraformer`，提供 Python CLI、原生 C++ 应用、真实 CPU 前端、
-三阶段 FP32 导出、真实音频校准、显式 OE 编排命令和主机评测；OE/HMCT 编译在
-OE 环境中按转换指南执行。
+- **支持平台**为 RDK S100，使用三个 HBM 模型和包含 8,404 项的有序词表。
+- **输入**为单条语音，长录音请先分段。
+- **运行方式**包括直接读取 WAV 的 Python 入口和读取 Python 预处理特征的原生 C++ 入口。
+- **模型来源**见 [FunASR](https://github.com/modelscope/FunASR) 和 [S 系列转换配方](conversion/README_cn.md)。
+
+解码器保留重复词元，去除特殊词元和 BPE 标记。示例用于离线识别，不包含语音活动检测、标点恢复、时间戳或自定义热词。
 
 <a id="directory"></a>
 ## 目录结构
@@ -34,18 +32,16 @@ paraformer/
 <a id="support-matrix"></a>
 ## 支持矩阵
 
-| 发布部署 | x5 | s100 | s100p | s600 | Python | C++ |
-| --- | --- | --- | --- | --- | --- | --- |
-| large：encoder 400×560／predictor 400×512／decoder 100×8404 | not-supported | supported | not-supported | not-supported | 已实现 | 已实现（板端运行见 [C++ 指南](runtime/cpp/README_cn.md)） |
+| 板卡 | 模型 | 编码器 / 预测器 / 解码器 | 运行语言 |
+| --- | --- | --- | --- |
+| RDK S100 | Paraformer-large | 400×560 / 400×512 / 100×8404 | Python 和[原生 C++](runtime/cpp/README_cn.md#quickstart) |
 
-上表列出本 Sample 已发布的部署组合。S100 部署按整套模型使用：三阶段 HBM 与
-`tokens.json`、`am.mvn`、`paraformer_config.yaml` 一起运行。[原生说明](runtime/cpp/README_cn.md#quickstart)
-提供完整准备特征、构建、运行与结果报告流程。
+请配套使用三个 HBM、`tokens.json`、`am.mvn` 和 `paraformer_config.yaml`。[模型指南](model/README_cn.md#preparation) 列出了默认模型包及 Python 可选的 O1 配方。
 
 <a id="prerequisites"></a>
 ## 前置条件
 
-主机前端已验证 Python 3.12、Torch／torchaudio 2.6.0、FunASR 1.3.14、NumPy 1.26.4、
+主机前端使用 Python 3.12、Torch／torchaudio 2.6.0、FunASR 1.3.14、NumPy 1.26.4、
 SoundFile 0.14.0、protobuf 4.23.0。按照[运行说明](runtime/python/README_cn.md#environment)
 在独立环境显式安装[前端依赖](runtime/python/requirements-frontend.txt)，以下命令中的
 `python` 使用该解释器。帮助／列表／dry-run 仅需基本 Python、NumPy、PyYAML，
@@ -98,17 +94,14 @@ python samples/speech/paraformer/runtime/python/main.py --target s100 --output-d
 <a id="expected-results"></a>
 ## 预期结果与限制
 
-内置输入均产生 float32 `[1,400,560]`，分别有 71、78 个有效帧，其余补零。
-7 组真实前端用例构成前端对照集。
-30 秒用例产生 500 个 LFR 帧，只使用前 400 帧并显式记录 `truncated`；
-这不是分块转写完整长录音。
+两条内置 WAV 均产生 float32 `[1,400,560]` 特征，有效帧数分别为 71 和 78，其余补零。30 秒录音产生 500 个 LFR 帧时，前端保留前 400 帧并设置 `truncated`。
 
 推理 `result.json` 包含模型／输入摘要、绑定元数据、逐条文本／token ID、计数和
 耗时，参考标注单独保存。HBM 推理的期望转写、CER 与模型延迟以板端运行结果为准。
 CIF 无 token 时返回空文本并标明跳过 decoder。输出目录创建后失败，在可写时留下
 包含部分结果的 `failed.json`；缺输入、不兼容文件和板型不符均报错，不跳过。
 
-[评测说明](evaluator/README_cn.md) 提供 CER 定义、运行记录和历史数据集指标。
+S100 的字符错误率（CER）和各阶段延迟见 [AISHELL 参考结果](evaluator/README_cn.md#reference-results)。
 
 <a id="entry-points"></a>
 ## 各入口

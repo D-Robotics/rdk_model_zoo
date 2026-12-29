@@ -13,7 +13,12 @@ if str(ROOT) not in sys.path:
 
 from utils.py_utils.assets import download_asset, list_assets, sha256_file
 from samples.speech.paraformer.runtime.python.pipeline import validate_vocabulary
-from samples.speech.paraformer.runtime.python.cli import resolve_selections, converted_profiles, LOCAL_DIGESTS, VOCABULARY_DIGEST
+from samples.speech.paraformer.runtime.python.spec import (
+    LOCAL_DIGESTS,
+    VOCABULARY_DIGEST,
+    converted_profiles,
+    resolve_selections,
+)
 
 MODEL_DIR = Path(__file__).resolve().parent
 

@@ -3,13 +3,19 @@
 import math
 from pathlib import Path
 
-from samples.speech.paraformer.runtime.python.cli import VOCABULARY_DIGEST
+from samples.speech.paraformer.runtime.python.spec import VOCABULARY_DIGEST
 from samples.speech.paraformer.runtime.python.pipeline import bind_model
 
 
 def validate_report(
     report, selections, digests, entries, manifest, manifest_sha, vocabulary
 ):
+    """Check native inputs, model bindings and per-utterance decoding.
+
+    Raises:
+        ValueError: Report contents disagree with the selected run.
+    """
+    # Match the launch inputs before trusting any reported predictions.
     expected = {
         "schema": "rdk-model-zoo/paraformer-native-run/v1",
         "status": "completed",
@@ -86,6 +92,7 @@ def validate_report(
                     or size <= 0
                 ):
                     raise ValueError("Invalid tensor allocation geometry")
+                # Both float32 and int32 need four bytes before stride padding.
                 span = 4
                 for n, stride in reversed(list(zip(shape, strides, strict=True))):
                     if (
@@ -108,6 +115,7 @@ def validate_report(
                 }
             )
             roles[side] = role_names
+        # Reconstruct roles by physical name using the Python binding contract.
         binding = bind_model(selection, converted)
         if roles["input"] != dict(binding.inputs) or roles["output"] != dict(
             binding.outputs
@@ -162,6 +170,7 @@ def validate_report(
             or any(type(i) is not int or not 0 <= i < 8404 for i in ids)
         ):
             raise ValueError("Invalid native token sequence")
+        # Rebuild text from token IDs to catch a mismatched vocabulary.
         text = "".join(
             vocabulary[i].replace("@@", "")
             for i in ids

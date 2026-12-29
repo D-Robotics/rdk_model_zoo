@@ -52,11 +52,11 @@ def metadata(stage):
 
 class BindingTests(unittest.TestCase):
     def setUp(self):
-        # Selection lives in cli; tensor binding lives in pipeline.
-        from samples.speech.paraformer.runtime.python import cli, pipeline
+        # Selection lives in spec; tensor binding lives in pipeline.
+        from samples.speech.paraformer.runtime.python import spec, pipeline
 
         class _Binding:
-            resolve_selections = staticmethod(cli.resolve_selections)
+            resolve_selections = staticmethod(spec.resolve_selections)
             bind_model = staticmethod(pipeline.bind_model)
             bind_stage_io = staticmethod(pipeline.bind_stage_io)
             load_model_runners = staticmethod(pipeline.load_model_runners)

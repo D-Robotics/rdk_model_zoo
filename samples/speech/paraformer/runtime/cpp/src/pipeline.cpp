@@ -10,20 +10,10 @@
 #include <stdexcept>
 #include <utility>
 
-// The S-series UCP adapter is compiled only when the build explicitly defines
-// PARAFORMER_ENABLE_UCP=1: PARAFORMER_BUILD_SDK=ON with the board toolchain,
-// or the fake-SDK test target that deliberately uses the declaration-only
-// fakes under the yolo runtime's test/fake_dnn_io/ucp. Header visibility alone
-// must not turn SDK calls on in SDK-free builds; those link a rejected-
-// transport stub below instead, exactly as the host CLI fixture links its own
-// marked transport double.
+// Host-only builds use the stub below even if vendor headers are installed.
 #ifdef PARAFORMER_ENABLE_UCP
-#define PARAFORMER_HAVE_UCP 1
-#include "backend.hpp"
+#include "inc/dnn_raii.hpp"
 #include <cstring>
-#ifndef YOLO_DNN_STACK_UCP
-#error "Paraformer native SDK adapter requires the S-series UCP stack"
-#endif
 #endif
 
 namespace paraformer {
@@ -164,7 +154,7 @@ DecodedText decode(const std::vector<float> &logits, int token_count,
   return result;
 }
 
-#ifdef PARAFORMER_HAVE_UCP
+#ifdef PARAFORMER_ENABLE_UCP
 // --- UCP adapter ----------------------------------------------------------------
 namespace {
 void checked(int rc, const char *action) {
@@ -254,10 +244,9 @@ void validate_input(const RawTensor &value, const TensorMetadata &m) {
 }
 } // namespace
 struct SdkRunner::Impl {
-  yolo::PackedModelOwner packed;
+  rdk::dnn::PackedModelOwner packed;
   hbDNNHandle_t model = nullptr;
-  std::vector<std::unique_ptr<yolo::OutputTensorOwner>> input_owners,
-      output_owners;
+  std::vector<rdk::dnn::TensorOwner> input_owners, output_owners;
   std::vector<hbDNNTensor> inputs, outputs;
   SdkMetadata metadata;
   void bind(Stage stage, bool output) {
@@ -302,11 +291,12 @@ struct SdkRunner::Impl {
     for (const auto &c : expected)
       if (!c.optional && !seen.count(c.role))
         throw std::invalid_argument("Missing required tensor: " + c.role);
+    // The SDK requires contiguous descriptors. The owners retain device memory.
+    owners.reserve(properties.size());
     for (const auto &p : properties) {
-      auto owner = std::make_unique<yolo::OutputTensorOwner>();
-      checked(owner->allocate(p), "Tensor allocation");
-      tensors.push_back(owner->tensor);
-      owners.push_back(std::move(owner));
+      auto &owner = owners.emplace_back();
+      checked(owner.allocate(p), "Tensor allocation");
+      tensors.push_back(owner.tensor());
     }
   }
 };
@@ -322,20 +312,18 @@ SdkRunner::SdkRunner(SdkModel spec, SdkPreflight preflight)
   std::ifstream file(spec.path, std::ios::binary);
   if (!file || file.peek() == std::ifstream::traits_type::eof())
     throw std::invalid_argument("Missing or empty Paraformer model");
-  const char *path = spec.path.c_str();
-  checked(hbDNNInitializeFromFiles(&impl_->packed.handle, &path, 1),
-          "Model initialization");
-  if (!impl_->packed.handle)
+  impl_->packed.init_from_file(spec.path.c_str());
+  if (!impl_->packed)
     throw std::runtime_error("Null packed model");
   const char **names = nullptr;
   int count = 0;
-  checked(hbDNNGetModelNameList(&names, &count, impl_->packed.handle),
+  checked(hbDNNGetModelNameList(&names, &count, impl_->packed.get()),
           "Model names");
   if (count != 1 || !names || !names[0] || !*names[0])
     throw std::invalid_argument(
         "Expected exactly one named model per artifact");
   impl_->metadata.model_name = names[0];
-  checked(hbDNNGetModelHandle(&impl_->model, impl_->packed.handle, names[0]),
+  checked(hbDNNGetModelHandle(&impl_->model, impl_->packed.get(), names[0]),
           "Model handle");
   if (!impl_->model)
     throw std::runtime_error("Null model handle");
@@ -354,9 +342,10 @@ RawTensors SdkRunner::infer(const RawTensors &values) {
     validate_input(it->second, m);
   }
   for (size_t i = 0; i < impl_->inputs.size(); ++i) {
-    auto &tensor = impl_->inputs[i];
+    auto &owner = impl_->input_owners[i];
     const auto &m = impl_->metadata.inputs[i];
-    auto *dst = static_cast<unsigned char *>(YOLO_SYS_MEM(tensor)->virAddr);
+    auto *dst = static_cast<unsigned char *>(owner.vir_addr());
+    // Zero physical padding before scattering logical values by byte stride.
     std::memset(dst, 0, m.allocation_bytes);
     std::visit(
         [&](const auto &v) {
@@ -364,20 +353,18 @@ RawTensors SdkRunner::infer(const RawTensors &values) {
             std::memcpy(dst + offset(j, m), &v[j], 4);
         },
         values.at(m.role));
-    checked(YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensor), HB_SYS_MEM_CACHE_CLEAN),
-            "Input cache clean");
+    checked(owner.flush_clean(), "Input cache clean");
   }
-  checked(yolo::infer_tensors_sync(impl_->outputs.data(), impl_->inputs.data(),
-                                   int(impl_->inputs.size()), impl_->model),
+  checked(rdk::dnn::infer_sync(impl_->outputs.data(), impl_->inputs.data(),
+                               impl_->model),
           "Inference");
+  // Copy valid elements out before the next invocation reuses device buffers.
   RawTensors result;
   for (size_t i = 0; i < impl_->outputs.size(); ++i) {
-    auto &tensor = impl_->outputs[i];
+    auto &owner = impl_->output_owners[i];
     const auto &m = impl_->metadata.outputs[i];
-    checked(YOLO_SYS_FLUSH(YOLO_SYS_MEM(tensor), HB_SYS_MEM_CACHE_INVALIDATE),
-            "Output cache invalidate");
-    const auto *src =
-        static_cast<const unsigned char *>(YOLO_SYS_MEM(tensor)->virAddr);
+    checked(owner.flush_invalidate(), "Output cache invalidate");
+    const auto *src = static_cast<const unsigned char *>(owner.vir_addr());
     RawTensor value = m.dtype == "int32"
                           ? RawTensor(std::vector<int32_t>(elements(m)))
                           : RawTensor(std::vector<float>(elements(m)));
@@ -392,7 +379,7 @@ RawTensors SdkRunner::infer(const RawTensors &values) {
   return result;
 }
 #endif
-#if !defined(PARAFORMER_HAVE_UCP) && !defined(PARAFORMER_HOST_FIXTURE)
+#if !defined(PARAFORMER_ENABLE_UCP) && !defined(PARAFORMER_HOST_FIXTURE)
 // --- SDK-free linkage stub ------------------------------------------------------
 // SDK-free library builds still link the declared runner interface because the
 // native Pipeline owns runners by type; every use rejects clearly at runtime.

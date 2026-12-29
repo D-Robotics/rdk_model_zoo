@@ -158,7 +158,7 @@ def prepare(args):
             report["current_audio"] = str(path)
             data = path.read_bytes()
             audio, rate = sf.read(io.BytesIO(data), dtype="float32")
-            prepared = frontend.pre_process(audio, rate)
+            prepared = frontend.preprocess(audio, rate)
             arrays = intermediates(
                 prepared.tensor,
                 runners["encoder"].forward,

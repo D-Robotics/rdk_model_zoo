@@ -18,7 +18,7 @@ from samples.speech.paraformer.evaluator.inputs import read_manifest, load_featu
 from samples.speech.paraformer.runtime.python.cli import write_json
 from samples.speech.paraformer.evaluator.backends import Stage, tensor_names
 from samples.speech.paraformer.runtime.python.pipeline import validate_vocabulary
-from samples.speech.paraformer.runtime.python.cli import STAGES, VOCABULARY_DIGEST
+from samples.speech.paraformer.runtime.python.spec import STAGES, VOCABULARY_DIGEST
 from samples.speech.paraformer.runtime.python.pipeline import ParaformerPipeline
 
 

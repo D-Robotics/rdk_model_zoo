@@ -15,7 +15,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from utils.py_utils.assets import sha256_file, verify_asset_file
 from utils.py_utils.platforms import require_execution_target
-from samples.speech.paraformer.runtime.python.cli import SAMPLE_DIR, STAGES, VOCABULARY_DIGEST, resolve_selections
+from samples.speech.paraformer.runtime.python.spec import (
+    SAMPLE_DIR,
+    STAGES,
+    VOCABULARY_DIGEST,
+    resolve_selections,
+)
 from samples.speech.paraformer.runtime.python.pipeline import validate_vocabulary
 from samples.speech.paraformer.runtime.cpp.native_report import validate_report
 
@@ -181,6 +186,7 @@ def main(argv=None):
             ),
             "processes": [],
         }
+        # Preview the command before probing the board or touching model files.
         if args.dry_run:
             print(json.dumps(record, indent=2))
             return 0
@@ -214,6 +220,7 @@ def main(argv=None):
             model.update(
                 sha256=digest, publisher_checksum_verified=s.asset.sha256 is not None
             )
+        # Create a fresh run directory only after validating all prerequisites.
         destination.mkdir(parents=True)
         output = destination
         write_report(output, record)
@@ -226,6 +233,7 @@ def main(argv=None):
                     "-B",
                     str(build_dir),
                     "-DCMAKE_BUILD_TYPE=Release",
+                    "-DRDK_TARGET=s100",
                     "-DPARAFORMER_BUILD_SDK=ON",
                     "-DPARAFORMER_BUILD_IO=ON",
                     "-DPARAFORMER_BUILD_CLI=ON",
@@ -242,6 +250,7 @@ def main(argv=None):
                 record,
             )
         record["binary_sha256"] = sha256_file(binary)
+        # A host fixture accepts the same flags but cannot run board inference.
         help_text = run_logged([str(binary), "--help"], "binary-help", output, record)
         if "Backend: native-sdk" not in help_text or "host-fixture" in help_text:
             raise ValueError("Executable is not the native SDK backend")

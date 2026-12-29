@@ -8,13 +8,23 @@ from threading import RLock
 import numpy as np
 
 from utils.py_utils.assets import sha256_file
-from samples.speech.paraformer.runtime.python.cli import LOCAL_DIGESTS
+from samples.speech.paraformer.runtime.python.spec import LOCAL_DIGESTS
 
 _RNG_LOCK = RLock()
 
 
 @dataclass(frozen=True)
 class PreparedFeatures:
+    """One utterance after CMVN, with the lengths needed for CIF masking.
+
+    Attributes:
+        tensor: Owned float32 [1,400,560] batch, time and feature array.
+        valid_frames: Number of usable frames after truncation.
+        original_frames: Frame count before padding or truncation.
+        truncated: Whether the frontend produced more than 400 frames.
+        sample_count: Number of 16 kHz samples per input channel.
+    """
+
     tensor: np.ndarray
     valid_frames: int
     original_frames: int
@@ -23,7 +33,18 @@ class PreparedFeatures:
 
 
 def prepare_waveform(waveform, sample_rate):
-    """Return owned mono float32 samples, preserving source arithmetic."""
+    """Validate the sample rate and average channels without resampling.
+
+    Args:
+        waveform: Finite float32 samples shaped [samples] or [samples, channels].
+        sample_rate: Integer sampling rate in Hz.
+
+    Returns:
+        Owned contiguous float32 mono vector of length samples.
+
+    Raises:
+        ValueError: Audio is empty, malformed, non-finite or outside 16 kHz.
+    """
     if (
         isinstance(sample_rate, (bool, np.bool_))
         or not isinstance(sample_rate, Integral)
@@ -41,6 +62,7 @@ def prepare_waveform(waveform, sample_rate):
         raise ValueError(
             "Expected finite float32 mono/multichannel audio with at least one sample"
         )
+    # SoundFile supplies channels on the last axis. Preserve the time axis.
     mono = waveform.mean(axis=1) if waveform.ndim == 2 else waveform
     if not np.isfinite(mono).all():
         raise ValueError("Channel averaging produced non-finite samples")
@@ -51,6 +73,16 @@ class ParaformerFrontend:
     """Source-compatible 80-bin fbank, 7/6 LFR and pinned CMVN on CPU."""
 
     def __init__(self, cmvn_path, *, random_seed=191009):
+        """Initialize the CPU frontend with the published normalization file.
+
+        Args:
+            cmvn_path: Path to the matching am.mvn file.
+            random_seed: Torch CPU seed for reproducible feature extraction.
+
+        Raises:
+            ValueError: The CMVN digest or seed is invalid.
+            RuntimeError: Torch or the FunASR frontend is unavailable.
+        """
         self.cmvn_path = Path(cmvn_path).expanduser()
         if (
             not self.cmvn_path.is_file()
@@ -79,16 +111,25 @@ class ParaformerFrontend:
             lfr_n=6,
         )
 
-    def pre_process(self, waveform, sample_rate):
-        """Return fixed [1,400,560] features and explicit truncation metadata.
+    def preprocess(self, waveform, sample_rate):
+        """Compute filterbanks, stack seven frames and normalize on CPU.
 
-        Scope CPU RNG changes to this call, including exception paths. The lock
-        serializes this adapter's calls; unrelated threads using Torch's global
-        RNG must still be coordinated by the application.
+        Args:
+            waveform: Finite float32 [samples] or [samples, channels] audio.
+            sample_rate: Sampling rate in Hz, fixed at 16000.
+
+        Returns:
+            PreparedFeatures with owned float32 [1,400,560] features, valid
+            and original frame counts, truncation flag and sample count.
+
+        Raises:
+            ValueError: Audio or the extracted feature geometry is invalid.
+            RuntimeError: Torch feature extraction fails.
         """
         mono = prepare_waveform(waveform, sample_rate)
         torch = self._torch
         tensor = torch.from_numpy(mono).unsqueeze(0)
+        # Restore the CPU RNG on exit. Other Torch users must coordinate access.
         with _RNG_LOCK, torch.random.fork_rng(devices=[]), torch.inference_mode():
             torch.random.default_generator.manual_seed(self.random_seed)
             features, lengths = self._frontend(
@@ -109,6 +150,7 @@ class ParaformerFrontend:
         values = features[0, :valid_frames].detach().cpu().numpy().astype(np.float32)
         if not np.isfinite(values).all():
             raise ValueError("FunASR produced non-finite features")
+        # Pad only the time axis. CIF ignores frames beyond valid_frames.
         output = np.zeros((1, 400, 560), np.float32)
         output[0, :valid_frames] = values
         return PreparedFeatures(

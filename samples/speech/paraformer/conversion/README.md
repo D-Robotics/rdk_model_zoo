@@ -45,7 +45,7 @@ conversion/
 <a id="toolchain-targets"></a>
 ## Export environment and quickstart
 
-Use Python 3.12 in a separate environment. The verified export stack is Torch and
+Use Python 3.12 in a separate environment. The export stack uses Torch and
 torchaudio 2.6.0, FunASR 1.3.14, NumPy 1.26.4, ONNX 1.17.0, ONNX Runtime 1.20.1,
 protobuf 4.23.0 and ModelScope 1.40.1. The exporter uses CPU only and does not
 require a board SDK, ONNX Simplifier or OE. The architecture and preprocessing
@@ -159,16 +159,10 @@ After export, prepare a new self-contained workspace. The following two-WAV
 example only checks the workflow; supply a representative calibration set for a
 real quantization.
 
-Calibration data must come from the real audio distribution. The source
-release's two quantization-failure records serve as reference: calibrating
-with `np.random.randn` random data drove the INT16 pipeline CER to 100%
-(decoder argmax collapsed to `</s>` everywhere; FP16 outputs all NaN), the
-root cause being the mismatch between the N(0,1) random distribution and the
-encoder's actual output range (~[-0.4, 0.3]); and without masking padding via
-`alphas[:, real_T:] = 0`, the FP32 pipeline CER rose from ~5% to 44.4% (first
-N characters correct, garbage afterwards) because padding produced spurious
-CIF fires. Both fixes are built in: calibration uses 50 real utterances and
-the runtime CIF masks by valid frame count:
+Use representative audio for calibration and mask padding during inference. The source recipe uses 50 real utterances. The original conversion report illustrates why both steps matter.
+
+- With `np.random.randn`, the N(0,1) calibration distribution differed from the encoder output range of roughly [-0.4, 0.3]. INT16 CER reached 100%, the decoder selected `</s>` at every position and FP16 outputs were all NaN.
+- Without `alphas[:, real_T:] = 0`, padding triggered extra CIF emissions after the correct prefix. FP32 CER rose from about 5% to 44.4%.
 
 ```bash
 python samples/speech/paraformer/conversion/prepare.py \
@@ -354,12 +348,7 @@ Expected paths relative to the compile run:
 | predictor | `predictor/predictor_int16.hbm` | `predictor/predictor_int16_ptq_model.onnx` |
 | decoder | `decoder/decoder_int16.hbm` | `decoder/decoder_int16_ptq_model.onnx` |
 
-With all three nonempty HBM files and zero return codes, the compile report
-records status **`compiled_unverified`** until the board/SDK checks under
-[validation](#validation) pass.
-Generated files are not automatically published, renamed to official assets or
-copied into runtime model directories. A missing PTQ ONNX is recorded as absent
-in the report.
+Check for three nonempty HBM files and zero compiler exit codes, then follow [validation](#validation) on the board with the matching SDK. The files remain in the compile directory with the names above. The report indicates whether each optional PTQ ONNX was generated.
 
 ## Fixed deployment semantics
 
@@ -391,8 +380,7 @@ output rank for the compiler.
 All functions accept an in-memory ONNX `ModelProto`, operate on a copy and return
 another model. They do not read or write files, download anything, or run OE.
 Graph transformation failures raise an exception without changing the caller's
-model. Standard flat tensor graphs are supported; nested control flow is
-explicitly rejected. Sparse initializers and custom-domain operators are not
+model. Use flat tensor graphs without nested control flow. Sparse initializers and custom-domain operators are not
 supported by the constant evaluator.
 
 | Function | Behavior and failure boundary |
@@ -452,9 +440,7 @@ inputs.
 <a id="known-gaps"></a>
 ## Additional preparation
 
-- HMCT/OE compilation runs in the OE toolchain environment per [compile](#compile);
-  a generated HBM keeps status `compiled_unverified` until the board/SDK checks
-  under [validation](#validation) pass.
+- [Compile](#compile) in the OE toolchain environment, then [validate](#validation) all three HBMs on S100.
 - The numerical export checks run on contexts produced by the real encoder
   (zero/random features and two real audio features). Arbitrary random
   hidden-vector inputs produce much larger Torch/ONNX Runtime differences and do
@@ -463,16 +449,20 @@ inputs.
 - The two-utterance calibration preparation is a workflow example; supply a
   representative 16 kHz WAV collection for a real quantization run.
 
-## Explicit O1 conversion-only profile
+## S100 O1 conversion profile
 
-The new S100 profile uses the same complete trained8404-class contextual Paraformer source, fixed encoder/predictor/decoder graphs and50 real Mandarin MInDS14 training WAVs. Export gates compare all stage outputs against the exact source PyTorch model; connected host inference checks real frontend→three ONNX stages→masked CPU CIF→greedy text against the complete source pipeline on three real utterances and seed42 random features. These are host reference checks, not CER. MInDS14 calibration is telephone/e-banking speech and does not establish general ASR accuracy.
+The S100 O1 profile uses the trained 8,404-class contextual Paraformer model and fixed encoder, predictor and decoder graphs. Calibration uses 50 Mandarin WAV files from the MInDS14 training set, which covers telephone banking.
 
-Use a new workspace to select backend O1 explicitly; the historical default remains O2. The recorded choice, all effective YAMLs, graph and calibration files are checked again before compilation.
+Compare each exported stage with the source PyTorch model. For the full pipeline, compare frontend features, ONNX stages, masked CPU CIF and greedy decoding with the source pipeline on three real utterances and random features generated with seed 42. Measure CER separately on labeled speech.
+
+Create a new workspace and pass `--optimize-level O1` to override the default O2. Before compilation, the tool checks the selected level, effective YAML files, graphs and calibration inputs.
 
 ```bash
 python3 -m samples.speech.paraformer.conversion.prepare --export-dir /path/to/checked-export --wav-dir /path/to/50-real-wavs --output-dir /path/to/new/o1-workspace --sample-count 50 --threads 2 --jobs 4 --optimize-level O1
-# Exact cached S SDK3.7.0 CPU container, 4 CPU budget / 28GiB limit:
+# S SDK 3.7.0 CPU container with 4 CPUs and a 28 GiB memory limit
 python3 -m samples.speech.paraformer.conversion.compile --workspace /path/to/new/o1-workspace --output-dir /path/to/new/o1-build
 ```
 
-The long-running original O2 attempt is preserved as superseded, not a failed model. The O1 attempt performs fresh PTQ and does not reuse its BC. Actual tools are hb_compile3.5.3/HMCT2.6.5/HBDK4.7.5, INT16, one BPU core, four compiler jobs. All three accepted HBM interfaces, source/config/recipe hashes, full original NodeInfo/OE, tokens/CMVN/config and connected source evidence must be present before publication. A single encoder HBM is not the ASR package. Board smoke, CER, Runtime1/2 and C++1/2 remain `not-run`.
+O1 performs fresh PTQ in its own workspace. Keep O2 bytecode separate. The recipe uses hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5, INT16, one BPU core and four compiler jobs.
+
+Check all three HBM interfaces together. Keep the source, configuration and recipe hashes, original NodeInfo and OE reports, vocabulary, CMVN, model configuration and the full pipeline comparison with the package.

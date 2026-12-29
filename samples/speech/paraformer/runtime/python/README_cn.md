@@ -13,7 +13,8 @@
 ```text
 python/
 ├── cif.py  # 连续积分触发（CIF）算法
-├── cli.py  # 发布选择、参数、清单/音频记录与证据
+├── cli.py  # 参数、音频输入与结果文件
+├── spec.py  # S100 模型组合与文件摘要
 ├── frontend.py  # 音频特征准备
 ├── main.py  # 命令行入口：构造模型并调用 predict
 ├── pipeline.py  # 阶段类、张量绑定、Runner、解码与组合
@@ -30,12 +31,9 @@ python3.12 -m venv .venv-paraformer
 .venv-paraformer/bin/python -m pip install -r samples/speech/paraformer/runtime/python/requirements-frontend.txt
 ```
 
-前端环境使用 Python 3.12，Torch、torchaudio 2.6.0，FunASR 1.3.14，
-NumPy 1.26.4，SoundFile 0.14.0，protobuf 4.23.0。依赖文件保留源直接版本约束；
-它不是板端锁定文件。Linux 源脚本通过官方 CPU wheel
-索引安装 Torch／torchaudio，需匹配 CPU 架构和 Python 版本。这个前端环境不提供
-`hbm_runtime`，使用 SDK API 前还需单独准备板端运行环境。运行代码不调用 pip，
-不自动创建虚拟环境。
+前端使用 Python 3.12、Torch 和 torchaudio 2.6.0、FunASR 1.3.14、NumPy 1.26.4、SoundFile 0.14.0、protobuf 4.23.0。依赖文件列出前端的直接依赖。
+
+在 Linux 上从官方 CPU wheel 索引安装与 CPU 架构和 Python 版本匹配的 Torch 和 torchaudio。板端推理还需单独准备 `hbm_runtime`。请在运行前创建环境并安装依赖。
 
 ### 无板卡运行前端
 
@@ -52,7 +50,7 @@ from samples.speech.paraformer.runtime.python.frontend import ParaformerFrontend
 sample = Path("samples/speech/paraformer")
 waveform, sample_rate = sf.read(sample / "test_data/audio/BAC009S0724W0121.wav", dtype="float32")
 frontend = ParaformerFrontend(sample / "model/am.mvn")
-prepared = frontend.pre_process(waveform, sample_rate)
+prepared = frontend.preprocess(waveform, sample_rate)
 print(prepared.tensor.shape, prepared.valid_frames, prepared.original_frames, prepared.truncated)
 PYCODE
 ```
@@ -76,11 +74,11 @@ python samples/speech/paraformer/runtime/python/main.py --target s100 --dry-run
 python samples/speech/paraformer/runtime/python/main.py --preprocess-only --output-dir outputs/paraformer-prepared
 ```
 
-预处理成功时退出码为 0，`result.json` 的 status 为 `completed`，生成两个 NPY 特征
-和独立 `prepared-manifest.json`；有效帧数应为 71、78，不改写原 `test_data/manifest.json`。
-前两条命令只需基本主机依赖，不加载 Torch／FunASR／SDK。显式不支持的 target 即使
-在预览／预处理模式也拒绝；dry-run 的 auto 必须改为显式 `--target s100`。
-处理单条音频并使用不同输出目录：
+前两条预览命令只需基本主机依赖。使用 `--target auto` 时，列出模型、预览和预处理默认选择 S100，实际推理会检测本机板型。
+
+预处理成功时退出码为 0，`result.json` 的 status 为 `completed`，生成两个 NPY 特征和独立的 `prepared-manifest.json`，有效帧数为 71、78。源清单 `test_data/manifest.json` 保持不变。
+
+可用以下命令处理单条音频并指定输出目录。
 
 ```bash
 # cwd: repository root
@@ -110,7 +108,7 @@ python samples/speech/paraformer/runtime/python/main.py --target s100 --output-d
 | `--target` | `auto` | auto / x5 / s100 / s100p / s600；仅 S100 有制品 |
 | `--variant` | `null` | 精确指定转换后的三阶段配方；省略时使用历史发布包 |
 | `--list-models` | `false` | 列出三模型，不执行 |
-| `--dry-run` | `false` | 预览选择，不加载模型文件/SDK；显式指定 target |
+| `--dry-run` | `false` | 预览选择，不加载模型文件/SDK；auto 默认选择 s100 |
 | `--preprocess-only` | `false` | 仅执行真实 CPU 前端；auto 选择 S100 配方，不检测板卡 |
 | `--manifest` | `null` | JSON 列表；与 audio-file 互斥；省略时实际使用： `test_data/manifest.json` |
 | `--audio-file` | `null` | 单条 WAV；文件名去扩展名作为 ID |
@@ -218,22 +216,15 @@ PYCODE
 
 ## 发布制品选择与运行绑定
 
-`cli.py` 读取活动 S 发布清单。
-`resolve_selections("s100")` 按 encoder、predictor、decoder 顺序返回三项选择；
-`auto` 使用共享的本机板型检测。X5、S100P、S600 没有对应发布组合，明确拒绝。
-选择过程不加载 SDK、不连接板卡、不下载文件，也不检查模型文件是否存在。
+`spec.py` 读取 S 系列清单，`resolve_selections("s100")` 按编码器、预测器、解码器的顺序返回三个制品。传入 `auto` 时，此接口会检测本机板型。选择模型无需 SDK 和本地模型文件。
 
-从仓库根目录执行以下主机示例，会输出三项完整制品 ID，并明确拒绝 S100P：
+从仓库根目录运行以下示例可打印三项制品 ID。
 
 ```bash
 python - <<'PYCODE'
-from samples.speech.paraformer.runtime.python.cli import resolve_selections
+from samples.speech.paraformer.runtime.python.spec import resolve_selections
 for selection in resolve_selections("s100"):
     print(selection.stage, selection.asset.reference)
-try:
-    resolve_selections("s100p")
-except ValueError as error:
-    print(error)
 PYCODE
 ```
 
@@ -276,7 +267,7 @@ Decoder 若暴露可选的 `token_num` 透传输出，它必须是 int32 `[1]`�
 ```python
 import json
 from pathlib import Path
-from samples.speech.paraformer.runtime.python.cli import resolve_selections
+from samples.speech.paraformer.runtime.python.spec import resolve_selections
 from samples.speech.paraformer.runtime.python.pipeline import ParaformerPipeline
 
 # Board-only integration: the model package must already be prepared.
@@ -287,7 +278,7 @@ model = ParaformerPipeline.from_models(resolve_selections("s100"), vocabulary)
 model.set_scheduling_params(priority=7, bpu_cores=[0])
 sample = Path("samples/speech/paraformer")
 waveform, rate = sf.read(sample / "test_data/audio/BAC009S0724W0121.wav", dtype="float32")
-prepared = ParaformerFrontend(sample / "model/am.mvn").pre_process(waveform, rate)
+prepared = ParaformerFrontend(sample / "model/am.mvn").preprocess(waveform, rate)
 result = model.predict(prepared.tensor, prepared.valid_frames)
 print(result.text, prepared.truncated)
 ```
@@ -311,7 +302,7 @@ fbank。输入为已加载的有限 float32 数组 `[samples]` 或 `[samples,cha
 不满足上游特征算法要求，此时异常直接上抛。不新增 VAD、标点恢复、时间戳、流式或热词能力。
 
 `ParaformerFrontend(cmvn_path, random_seed=191009)` 先核对固定 CMVN，再加载依赖。
-`pre_process(waveform, sample_rate)` 返回 `PreparedFeatures`：
+`preprocess(waveform, sample_rate)` 返回 `PreparedFeatures`：
 
 | 字段 | 含义 |
 | --- | --- |
@@ -345,25 +336,18 @@ fbank。输入为已加载的有限 float32 数组 `[samples]` 或 `[samples,cha
 | CPU CIF | predictor 数组及有效帧数 | float32 acoustic `[1,100,512]`、int32 count `[1]` |
 | Decoder | context、acoustic、count、全零 float32 bias `[1,1,512]` | float32 logits `[1,100,8404]` |
 
-`pipeline.py` 提供 `pipeline.encoder_stage`、`predictor_stage` 和
-`decoder_stage`，每个阶段均有规范拼写 `preprocess`、`infer`、`postprocess`；
+`pipeline.encoder_stage`、`pipeline.predictor_stage` 和 `pipeline.decoder_stage` 均提供 `preprocess`、`infer`、`postprocess`。上方示例与 `predict` 使用相同的调用顺序。
 
-前处理返回 `PreparedInput.tensors`，数组具有独立存储；decoder 还将本次 token
-数量保存在整数 `PreparedInput.context` 中，后处理必须传入同一调用的 context。
-阶段对象不保存会被后一次调用覆盖的上下文。encoder 后处理返回独立 context 数组，
-predictor 返回独立 `(weights, hidden)`，decoder 返回
-`Decoded(text, token_ids, token_count)`。方法 docstring 定义完整形状、类型和异常。
-上方显式调用示例与 `predict` 使用同一组阶段。
+- `preprocess` 返回自有数组 `PreparedInput.tensors`。decoder 前处理还将 token 数量保存为整数 `PreparedInput.context`，后处理需传入同一次调用的 context。
+- encoder 后处理返回独立的 context 数组，predictor 返回独立的 `(weights, hidden)` 数组。
+- decoder 后处理返回 `Decoded(text, token_ids, token_count)`。形状、类型和异常见各方法的文档字符串。
 
 `infer` 只调用一次注入模型，并校验／复制原始值，不做激活、CIF 或解码。
 流程在 predictor 与 decoder 之间执行 CPU CIF；token 数量为零时跳过 decoder。准备后的数组归调用者所有且可修改，token 数量上下文为独立整数。请串行调用各阶段；并发使用时需提供支持并发的 runner。
 
-阶段失败抛出 `StageError`（继承 `ValueError`），含 `.stage`、`.operation`，原异常
-保留为 `__cause__`；CIF 错误标为 `cif`／`integrate`。无论调用哪种拼写，operation
-标签使用（`pre_process`、`forward`、`post_process`），既有报告看到的消息
-不变；CLI 失败信息保留这一归属。
-非法有效帧数在执行模型前拒绝。模型调用计时（`infer` 实现）覆盖原始数据校验／复制和适配器执行，
-计时口径为模型调用段；前端时间记录为 `frontend_ms`，前后处理、模型加载和文件 I/O 在模型调用计时之外。
+流程在执行模型前校验有效帧数。阶段失败抛出 `StageError`（继承 `ValueError`），保留 `.stage`、`.operation` 和原始异常 `__cause__`。CLI 错误信息标明阶段和方法，CPU CIF 出错时标为 `cif` 和 `integrate`。
+
+`infer` 计时包括张量校验、复制和适配器执行，不含前后处理、模型加载及文件 I/O。前端时间单独记录为 `frontend_ms`。
 
 `predict(features, feature_length)` 接收有限 float32 特征与 1–400 的有效帧数。
 每个被使用的阶段边界均校验形状、类型和有限性；复制中间数组，避免后续 runner
@@ -373,6 +357,7 @@ predictor 返回独立 `(weights, hidden)`，decoder 返回
 `Prediction` 包含文本、选中 token ID、CIF 计数、各阶段毫秒耗时和
 `decoder_executed`。文本沿用 S 源规则：在有效前缀上取 argmax，过滤 `<...>`
 包围的特殊 token，移除 `@@`，直接拼接。重复 token 保留原样，解码不使用 CTC 折叠。
+
 计数和 ID 列表包含随后被过滤的特殊 token。CIF 计数为零时跳过 decoder，返回
 空文本、空 ID、`decoder_executed=False`，decoder 耗时为 `None`。
 阶段失败通过 `StageError` 保留原始异常链，不生成成功结果。

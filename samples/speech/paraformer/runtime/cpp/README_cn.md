@@ -36,7 +36,6 @@ cpp/
 | 板型 | 状态 | 原因 |
 | --- | --- | --- |
 | S100 | supported | 已发布三个 HBM；板上构建/运行见[构建](#build)与[运行](#run) |
-| X5 / S100P / S600 | not-supported | 无匹配的 Paraformer 发布组合 |
 
 <a id="dependencies"></a>
 
@@ -53,7 +52,7 @@ Torch 或音频库头文件。主机构建支持 macOS arm64／Apple Clang。真
 从仓库根目录执行，使用新的构建目录：
 
 ```bash
-cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-core -DCMAKE_BUILD_TYPE=Release
+cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-core -DRDK_TARGET=s100 -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/rdk-paraformer-core -j 2
 ```
 
@@ -65,7 +64,7 @@ cmake --build /tmp/rdk-paraformer-core -j 2
 ## 运行原生 Sample
 
 以下以仓库根目录为 cwd。启动器需要 Python、NumPy、PyYAML，不加载 Python 推理 SDK。
-实际 C++ 执行需要 S100 和匹配的 UCP SDK；特征生成另需已验证的
+实际 C++ 执行需要 S100 和匹配的 UCP SDK；特征生成另需配置
 [FunASR 环境](../python/README_cn.md#environment)。启动前准备好 S100 模型与依赖。
 
 任意主机均可预览声明的模型组和原生命令：
@@ -118,11 +117,11 @@ PYTHON=python bash samples/speech/paraformer/runtime/cpp/run.sh --target s100 --
 `PYTHON` 选择启动器解释器。预处理是显式步骤，此入口只消费已准备特征，不会暗中
 重算特征或改写清单。
 
-直接可执行程序接受 `--help`；否则必需 `--target s100`、`--manifest`、`--vocab-file`、
-`--output-dir`，以及每个阶段的 `--<stage>-model-path`、`--<stage>-asset-id`、
-`--<stage>-sha256`。仅 `--max-utts` 默认 0。启动器根据实际所选文件计算摘要并转发
-完整参数；手动调用二进制时必须全部提供。重复／未知参数或缺值均 rc=2。
-直接二进制不提供 auto／list／dry-run。
+直接运行二进制程序时，可用 `--help` 查看用法。推理需要以下参数。
+
+- 通用参数为 `--target s100`、`--manifest`、`--vocab-file`、`--output-dir`。
+- 每个阶段均须提供 `--<stage>-model-path`、`--<stage>-asset-id`、`--<stage>-sha256`。启动器会计算摘要并转发这些参数。
+- 可选参数 `--max-utts` 默认为 0。重复、未知参数或缺值时退出码为 2。自动检测、列表和预览由启动器提供。
 
 ### 结果、日志与失败
 
@@ -142,12 +141,13 @@ ID／token 数、decoder 执行状态和阶段耗时。
 
 用已检查的模型组与预检回调构造 `paraformer::Pipeline`，然后对每条语音调用 `pipeline.predict(features, item.valid_frames)`。`RunWorkspace`（`inc/cli.hpp`）管理输出目录，写入 `result.json` 或 `failed.json`。
 
-两层均拒绝已有输出目录。创建目录前的预检／解析失败为 rc=2、stderr 报错，不创建
-结果目录。之后的原生失败写 `result/failed.json`，含已完成的部分记录、当前语音 ID
-和错误，不写成功结果。启动器记录失败并保留日志，包括构建失败；若报告写入本身
-失败，会在 stderr 说明。`inference_attempted` 在调用编排前变为 true；
-`inference_executed` 在调用前为 false，首条调用失败时为 null（可能已发生部分模型
-执行），任一语音完整处理后为 true。部分输出不能当作整轮成功。
+每次运行请指定新目录。创建目录前若参数解析或预检失败，程序向 stderr 报错并返回 2。之后的原生执行错误写入 `result/failed.json`，包括已完成记录、当前语音 ID 和错误信息。启动器保留构建和运行日志，报告写入失败时向 stderr 报错。
+
+调用流程前，`inference_attempted` 变为 true。`inference_executed` 的取值如下。
+
+- 首次调用前为 `false`。
+- 首次调用中途失败时为 `null`。
+- 至少完成一条语音后为 `true`。
 
 启动器报告成功前，会检查退出码、结果文件、模型张量元数据和输入／模型／词表摘要。
 
@@ -155,6 +155,7 @@ ID／token 数、decoder 执行状态和阶段耗时。
 
 | 选项 | 默认值 | 含义 |
 | --- | --- | --- |
+| `RDK_TARGET` | `s100` | 仅支持 S100。启动器在配置时显式传入该目标。 |
 | `PARAFORMER_BUILD_CLI` | `OFF` | 构建 `paraformer_demo`；须同时开启 SDK 和 I/O 选项 |
 | `PARAFORMER_BUILD_IO` | `OFF` | 启用清单／NPY 读取与 CLI（nlohmann JSON） |
 | `PARAFORMER_BUILD_SDK` | `OFF` | 使用真实厂商头文件／库把 UCP 适配编入 `paraformer_pipeline` |
@@ -196,12 +197,9 @@ CIF 在累计前屏蔽有效帧及之后的权重。无触发返回零数组与�
 不能保存供异步使用。调用方须保证捕获的 SDK 资源存活，非线程安全资源需协调访问。
 模型执行与 SDK 资源由传入的回调管理。
 
-第二种原生构造 `Pipeline(models, preflight, vocabulary)` 自持有全部三个阶段的
-`SdkRunner`：从已验证的 `ModelGroup` 中为每个阶段选定制品，把阶段回调接到这些
-runner 上，并通过 `metadata(stage)` 暴露实测张量元数据。`main.cpp` 使用的正是
-这种构造：应用代码传入已验证模型组和 `make_preflight` 门，再对每条语音调用
-`predict`；runner 构造、板型选择和 SDK 设置都在模型内部，不在调用方。无 SDK 的
-库构建中原生构造在运行期以明确的传输错误拒绝。
+原生构造函数 `Pipeline(models, preflight, vocabulary)` 从已校验的 `ModelGroup` 为各阶段选择制品，创建并持有三个 `SdkRunner`。可通过 `metadata(stage)` 查看张量元数据。
+
+`main.cpp` 传入模型组和 `make_preflight` 回调后，对每条语音调用 `predict`。模型内部选择板型并初始化 SDK。使用此构造函数需要启用 SDK 构建选项。
 
 <a id="results-interpretation"></a>
 
@@ -213,9 +211,7 @@ Encoder／predictor／CIF 毫秒耗时为数值，decoder 为 `std::optional<dou
 跳过时为空。阶段失败抛出异常，不返回成功结果。前端尺寸或帧数错误先于模型回调
 拒绝，encoder 输出错误先于 predictor 拒绝。
 
-计时覆盖 runner 调用与 CPU CIF，不含前端、文件 I/O、调用之外的校验及文本渲染，
-不是端到端延迟。主机回调不能测量 BPU 性能，输出也不含 CER 或精度估计。
-原生入口已接入身份校验及成功／失败记录，具体语义见下文。
+阶段计时覆盖 runner 调用与 CPU CIF。前端、文件 I/O、调用之外的校验及文本渲染需单独计时。S100 延迟和 CER 见[评测说明](../../evaluator/README_cn.md#reference-results)。
 
 <a id="integration-example"></a>
 ## 可执行数值 API 示例
@@ -253,15 +249,16 @@ Python `--preprocess-only` 已能生成内置音频特征，下文可选 I/O 库
 <a id="sdk-adapter"></a>
 ## S100 SDK 适配器
 
-可选 UCP 适配器由 `PARAFORMER_BUILD_SDK=ON` 编入 `paraformer_pipeline`，该选项设置
-显式编译定义 `PARAFORMER_ENABLE_UCP=1`。原生模型执行需要启用此 SDK 构建选项。适配器需要真实 S 系列 UCP 头文件
-`dnn/hb_dnn.h`、`hb_ucp.h`、
-`hb_ucp_sys.h` 及 `dnn`／`hbucp` 库。在匹配的 SDK 开发环境中，使用独立目录配置：
-`cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-sdk -DPARAFORMER_BUILD_SDK=ON`，
-然后执行 `cmake --build /tmp/rdk-paraformer-sdk -j 2`。非标准 SDK 路径可通过
-`CMAKE_PREFIX_PATH` 或 CMake 缓存变量 `PARAFORMER_DNN_INCLUDE`、
-`PARAFORMER_UCP_INCLUDE`、`PARAFORMER_UCP_SYS_INCLUDE`、`PARAFORMER_DNN_LIBRARY`、
-`PARAFORMER_UCP_LIBRARY` 指定。配置 CMake 前先准备 SDK；缺少依赖时配置失败。
+板端执行需启用 `PARAFORMER_BUILD_SDK=ON`。该选项为 `paraformer_pipeline` 设置 `PARAFORMER_ENABLE_UCP=1` 并选择 UCP。配置前先安装 S 系列头文件 `dnn/hb_dnn.h`、`hb_ucp.h`、`hb_ucp_sys.h` 及 `dnn`、`hbucp` 库。
+
+在仓库根目录使用独立的 SDK 构建目录。
+
+```bash
+cmake -S samples/speech/paraformer/runtime/cpp -B /tmp/rdk-paraformer-sdk -DRDK_TARGET=s100 -DPARAFORMER_BUILD_SDK=ON
+cmake --build /tmp/rdk-paraformer-sdk -j 2
+```
+
+非标准 SDK 路径可通过 `CMAKE_PREFIX_PATH` 或缓存变量 `PARAFORMER_DNN_INCLUDE`、`PARAFORMER_UCP_INCLUDE`、`PARAFORMER_UCP_SYS_INCLUDE`、`PARAFORMER_DNN_LIBRARY`、`PARAFORMER_UCP_LIBRARY` 指定。
 
 每个阶段单独构造 `SdkRunner(SdkModel{path, "s100", Stage::Encoder}, preflight)`。
 回调必填，先于所有 SDK 调用执行，必须拒绝本机身份以及阶段／发布制品／模型摘要
@@ -279,12 +276,11 @@ Python `--preprocess-only` 已能生成内置音频特征，下文可选 I/O 库
 两个 acoustic 别名同时出现、多余张量、错误维度、重叠／非对齐字节步长或分配容量不足
 均拒绝。decoder 的可选 count 输出存在时核验并返回；不引入手动反量化。
 
-`RawTensors` 将语义角色映射到 `variant<vector<float>, vector<int32_t>>`。
-`infer` 在接触 SDK 缓冲区前验证完整输入，清空 padding，按照每轴真实字节步长拷贝，
-清理缓存，只执行一次同步模型调用，再失效输出缓存并返回自有紧凑数组。后续调用不会
-覆盖先前结果。浮点输入必须有限，count 范围为 0–100。返回值为原始数组，后续编排／
-解码负责在数值处理前校验输出有限性。单个 runner 应串行使用，或由调用方外部加锁。
-调度采用同步调用的默认优先级和任意 BPU 核心。
+`RawTensors` 将语义角色映射到 `variant<vector<float>, vector<int32_t>>`。浮点输入必须有限，count 范围为 0–100。
+
+1. `infer` 校验所有输入，清空填充区，按各轴字节步长复制数据并清理输入缓存。
+2. 使用默认优先级和任意 BPU 核心执行一次同步推理，使输出缓存失效并返回独立的紧凑数组。
+3. 后续流程先检查原始输出的有限性，再进行数值处理。后续调用不会覆盖先前结果。请串行调用同一 runner，或由调用方加锁。
 
 以下函数供板端应用调用。传入模型组、词表及准备好的特征，函数内部创建预检回调：
 
@@ -304,8 +300,7 @@ std::vector<float> encode_features(const paraformer::ModelGroup &models,
 }
 ```
 
-模型、张量分配和推理任务复用共享所有者／调用实现。多输入调用支持 decoder 四输入，
-图像调用仍保留一／两输入约束。
+适配器通过 `utils/c_utils/inc/dnn_raii.hpp` 管理模型句柄、缓存张量和同步 UCP 任务。decoder 每次调用绑定四个输入。
 
 <a id="preflight"></a>
 ## 三模型整体预检
@@ -342,12 +337,9 @@ std::vector<float> encode_features(const paraformer::ModelGroup &models,
 <a id="prepared-features"></a>
 ## 读取 Python 准备的特征
 
-准备清单／NPY 读取位于 `src/cli.cpp`（声明于 `cli.hpp`），直接读取
-[Python `--preprocess-only` 流程](../python/README_cn.md)
-生成的 `prepared-manifest.json` 和 `.npy`。它不重新计算或近似替代 FunASR、不重采样音频、
-不加载模型，也不改写原始清单。先安装或提供 nlohmann JSON 头文件库（3.11.3）；
-NumPy 是生成特征的依赖，不是此 C++ 读取库的依赖。CMake 不自动安装依赖。
-非标准路径使用 `CMAKE_PREFIX_PATH` 或 `-DPARAFORMER_JSON_INCLUDE=/path/to/include`。
+`src/cli.cpp` 中的清单和 NPY 读取接口声明于 `cli.hpp`。它直接读取 [Python 前处理](../python/README_cn.md) 生成的 `prepared-manifest.json` 和 `.npy`，无需重新计算特征、重采样或加载模型。源清单保持不变。
+
+请先安装 nlohmann JSON 3.11.3 头文件。生成特征需要 NumPy，C++ 读取只依赖头文件库。非标准路径使用 `CMAKE_PREFIX_PATH` 或 `-DPARAFORMER_JSON_INCLUDE=/path/to/include`。
 
 应用中可使用以下函数读取已准备的特征：
 
@@ -384,9 +376,7 @@ CMake 应用将 `src/cli.cpp` 与 `paraformer_pipeline` 模型库及 nlohmann JS
 为可选字符串。FeatureItem 另提供解析后的路径、规范化摘要和帧数／截断字段。
 用户提供的文件摘要标识本地字节；比较不同运行时连同前端版本一起记录。
 
-`load_features(item)` 对同一份自有字节计算摘要并解析，返回包含 224,000 元素的紧凑
-浮点数组。支持 NPY 1.0／2.0／3.0、C 顺序、`[1,400,560]` 形状和显式小／大端 float32
-（`<f4`／`>f4`），转换字节序时保留数值。包括 padding 在内的所有值必须有限。
-头部仅按数据解析，键顺序任意、单双引号均支持，不执行 Python 表达式；头部长度上限
-64 KiB。Fortran 顺序、其他类型／形状／版本、重复／未知头部键、尾随语法或数据、
-不完整数据体、非法元数据和内容变化都会抛异常；失败文件不会返回部分成功结果。
+`load_features(item)` 对同一份字节计算摘要并解析，返回包含 224,000 个浮点数的紧凑数组。文件格式或内容校验失败时抛出异常。
+
+- 支持 NPY 1.0、2.0、3.0，C 顺序，形状 `[1,400,560]`，显式小端或大端 float32（`<f4` 或 `>f4`）。转换字节序保留数值，填充区也必须有限。
+- 头部最长 64 KiB，允许任意键顺序及单双引号。解析器只读取数据，遇到重复或未知键、尾随语法或数据、截断内容时抛出异常。
