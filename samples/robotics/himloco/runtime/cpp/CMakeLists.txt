@@ -3,13 +3,13 @@ project(himloco_native LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-# The SDK-free policy test exercises the same X5 tensor contract.
-set(RDK_TARGET "" CACHE STRING "HIMLoco board target: x5")
+# Single supported board target (x5); host-only SDK-free CTest inherits x5 while unsupported targets fail fast.
+set(RDK_TARGET "x5" CACHE STRING "HIMLoco deployment target (x5)")
 set_property(CACHE RDK_TARGET PROPERTY STRINGS x5)
 string(STRIP "${RDK_TARGET}" RDK_TARGET)
 string(TOLOWER "${RDK_TARGET}" RDK_TARGET)
 if(NOT RDK_TARGET STREQUAL "x5")
-  message(FATAL_ERROR "HIMLoco requires an explicit -DRDK_TARGET=x5")
+  message(FATAL_ERROR "HIMLoco requires RDK_TARGET=x5, got '${RDK_TARGET}'")
 endif()
 
 option(HIMLOCO_BUILD_SDK "Build X5 runtime against vendor libdnn" OFF)
