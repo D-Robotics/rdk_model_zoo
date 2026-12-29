@@ -76,7 +76,7 @@ class BindingTests(unittest.TestCase):
             resolve_selection('s100', model_path='/tmp/unknown.hbm')
 
     def test_auto_uses_board_or_explicit_asset_never_s100_fallback(self):
-        from samples.vision.unetmobilenet.runtime.python import cli as binding
+        from samples.vision.unetmobilenet.runtime.python import spec as binding
         with patch.object(binding, 'resolve_target', return_value='s600'):
             self.assertEqual(binding.resolve_selection().target, 's600')
         with patch.object(binding, 'resolve_target', side_effect=ValueError('unknown-board')):
@@ -131,19 +131,19 @@ class StageTests(unittest.TestCase):
         task, raw = make_task()
         image = cv2.imread(str(legacy_path('s/samples/vision/unetmobilenet/test_data/segmentation.png')))
         image = cv2.resize(image, (37, 23), interpolation=cv2.INTER_AREA)
-        prepared = task.pre_process(image)
+        prepared = task.preprocess(image)
         for name, array in old.pre_process(image)['unet'].items():
             np.testing.assert_array_equal(prepared.tensors[name], array)
-        np.testing.assert_array_equal(task.post_process(raw, prepared.context),
+        np.testing.assert_array_equal(task.postprocess(raw, prepared.context),
                                       old.post_process({'unet':{'scores':raw}}, image.shape[1], image.shape[0]))
 
     def test_stage_context_is_per_call_and_predict_returns_mask(self):
         task, raw = make_task()
         a = np.zeros((7, 13, 3), np.uint8); b = np.zeros((11, 17, 3), np.uint8)
-        pa = task.pre_process(a); pb = task.pre_process(b)
-        first = task.post_process(task.forward(pa.tensors), pa.context)
+        pa = task.preprocess(a); pb = task.preprocess(b)
+        first = task.postprocess(task.infer(pa.tensors), pa.context)
         self.assertEqual(first.shape, (7, 13)); self.assertEqual(first.dtype, np.int32)
-        self.assertEqual(task.post_process(raw, pb.context).shape, (11, 17))
+        self.assertEqual(task.postprocess(raw, pb.context).shape, (11, 17))
         np.testing.assert_array_equal(first, task.predict(a))
 
     def test_channel_scales_change_argmax_without_mutating_raw(self):
@@ -152,43 +152,42 @@ class StageTests(unittest.TestCase):
                                 scale=np.array(scales, np.float32), zero_point=np.array([0], np.int32))
         raw = np.zeros((1,3,5,19), np.int32); raw[:,:,:,0] = 10; raw[:,:,:,1] = 2
         task, _ = make_task(raw, quant)
-        prepared = task.pre_process(np.zeros((7,13,3),np.uint8))
+        prepared = task.preprocess(np.zeros((7,13,3),np.uint8))
         before = raw.copy()
-        self.assertTrue(np.all(task.post_process(raw, prepared.context) == 1))
+        self.assertTrue(np.all(task.postprocess(raw, prepared.context) == 1))
         np.testing.assert_array_equal(raw, before)
 
     def test_large_raw_int32_order_and_lowest_id_ties(self):
         raw = np.zeros((1,3,5,19),np.int32)
         raw[:,:,:,0] = 2**25; raw[:,:,:,1] = 2**25+1
         task,_ = make_task(raw)
-        context = task.pre_process(np.zeros((7,13,3),np.uint8)).context
-        self.assertTrue(np.all(task.post_process(raw,context)==1))
+        context = task.preprocess(np.zeros((7,13,3),np.uint8)).context
+        self.assertTrue(np.all(task.postprocess(raw,context)==1))
         raw[:,:,:,0] = 2**25+1
-        self.assertTrue(np.all(task.post_process(raw,context)==0))
+        self.assertTrue(np.all(task.postprocess(raw,context)==0))
 
     def test_invalid_images_and_logits_fail(self):
         task, raw = make_task()
         for image in [None,np.zeros((3,5),np.uint8),np.zeros((3,5,3),np.float32)]:
-            with self.assertRaises(ValueError):task.pre_process(image)
-        context=task.pre_process(np.zeros((3,5,3),np.uint8)).context
+            with self.assertRaises(ValueError):task.preprocess(image)
+        context=task.preprocess(np.zeros((3,5,3),np.uint8)).context
         for value in [raw.astype(np.float32),raw[:,:,:,0],np.zeros((1,3,5,20),np.int32)]:
-            with self.assertRaises(ValueError):task.post_process(value,context)
+            with self.assertRaises(ValueError):task.postprocess(value,context)
 
 
 class ReadableInterfaceTests(unittest.TestCase):
     """Canonical preprocess/infer/postprocess names drive predict."""
-    def test_canonical_stages_exist_and_legacy_names_delegate(self):
+    def test_canonical_stages_exist_without_legacy_aliases(self):
         task, raw = make_task()
         image = np.zeros((7, 13, 3), np.uint8)
         for name in ['preprocess', 'infer', 'postprocess', 'predict']:
             self.assertTrue(callable(getattr(task, name, None)), name)
-        pn = task.preprocess(image); po = task.pre_process(image)
-        self.assertEqual(pn.context, po.context)
-        for name in pn.tensors:
-            np.testing.assert_array_equal(pn.tensors[name], po.tensors[name])
-        np.testing.assert_array_equal(task.infer(pn.tensors), task.forward(po.tensors))
-        np.testing.assert_array_equal(task.postprocess(raw, pn.context),
-                                      task.post_process(raw, po.context))
+        for legacy_name in ['pre_process', 'forward', 'post_process']:
+            self.assertFalse(hasattr(task, legacy_name), legacy_name)
+        pn = task.preprocess(image)
+        self.assertEqual(pn.context.original_height, 7)
+        np.testing.assert_array_equal(task.infer(pn.tensors), raw)
+        self.assertEqual(task.postprocess(raw, pn.context).shape, (7, 13))
 
     def test_predict_routes_through_canonical_stages_with_single_runner_call(self):
         task, raw = make_task(); routed = []; calls = []
@@ -206,18 +205,6 @@ class ReadableInterfaceTests(unittest.TestCase):
         self.assertEqual(routed, ['preprocess', 'postprocess'])
         self.assertEqual(len(calls), 1)
         self.assertEqual(mask.shape, (7, 13))
-
-    def test_legacy_stage_names_route_through_the_same_canonical_stages(self):
-        task, raw = make_task(); routed = []
-        for canonical in ['preprocess', 'infer', 'postprocess']:
-            attr = getattr(task, canonical)
-            def spy(*args, _a=attr, _c=canonical, **kw):
-                routed.append(_c); return _a(*args, **kw)
-            setattr(task, canonical, spy)
-        image = np.zeros((7, 13, 3), np.uint8)
-        prepared = task.pre_process(image)
-        task.post_process(task.forward(prepared.tensors), prepared.context)
-        self.assertEqual(routed, ['preprocess', 'infer', 'postprocess'])
 
     def test_predict_equals_canonical_manual_composition(self):
         task, raw = make_task()

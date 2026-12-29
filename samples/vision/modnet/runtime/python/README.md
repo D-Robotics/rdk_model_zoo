@@ -14,10 +14,11 @@ Estimate a portrait alpha matte with MODNet; use the CLI to save it or composite
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, image IO and matte/composite output
 ├── main.py  # CLI entry: construct model and call predict
 ├── modnet.py  # Model initialization and inference stages
-└── run.sh  # Run the sample
+├── run.sh  # Run the sample
+└── spec.py  # Published asset identity and host-safe target selection
 ```
 
 Start with [main.py](main.py): it constructs `MODNetMatting` and calls `predict`. [modnet.py](modnet.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.

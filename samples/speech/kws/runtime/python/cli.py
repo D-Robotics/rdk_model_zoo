@@ -20,60 +20,15 @@ from pathlib import Path
 import argparse
 import json
 
-from dataclasses import dataclass
-
-from utils.py_utils.assets import Asset, list_assets, sha256_file
+from utils.py_utils.assets import Asset, sha256_file
 from utils.py_utils.runtime_meta import metadata_evidence
-
-# ======================================================================
-# Published S100 KWS identity and selection; no SDK import.
-# ======================================================================
-
-SAMPLE_DIR = Path(__file__).resolve().parents[2]
-ASSET_ID = "s:kws:s100/kws.hbm"
-
-
-@dataclass(frozen=True)
-class Selection:
-    target: str
-    asset: Asset
-    model_path: Path
-    explicit_model_path: bool = False
-
-
-def list_available_assets(target="auto"):
-    if target not in ("auto", "s100", "s100p", "s600", "x5"):
-        raise ValueError(f"Unknown target {target!r}")
-    if target not in ("auto", "s100"):
-        return ()
-    assets = tuple(list_assets("s", "kws"))
-    if len(assets) != 1 or assets[0].reference != ASSET_ID:
-        raise ValueError("Expected the exact S100 KWS publication")
-    return assets
-
-
-def resolve_selection(target="auto", *, asset_id=None, model_path=None):
-    if target == "auto":
-        from utils.py_utils.platforms import detect_target
-
-        target = detect_target()
-    if target != "s100":
-        raise ValueError("KWS has a published asset only for s100")
-    asset = list_available_assets("s100")[0]
-    if asset_id is not None and asset_id != ASSET_ID:
-        raise ValueError(f"Expected asset-id {ASSET_ID}")
-    if model_path is not None and asset_id is None:
-        raise ValueError(f"An external model path requires --asset-id {ASSET_ID}")
-    return Selection(
-        target,
-        asset,
-        (
-            Path(model_path).expanduser()
-            if model_path
-            else SAMPLE_DIR / "model" / asset.filename
-        ),
-        model_path is not None,
-    )
+from samples.speech.kws.runtime.python.spec import (
+    ASSET_ID,
+    SAMPLE_DIR,
+    Selection,
+    list_available_assets,
+    resolve_selection,
+)
 
 # ======================================================================
 # File decoding outside KWS inference stages.

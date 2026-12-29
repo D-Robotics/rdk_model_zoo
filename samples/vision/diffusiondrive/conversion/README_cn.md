@@ -56,7 +56,8 @@ registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_cpu:v3.7.0
 <a id="calibration"></a>
 ## 校准准备
 
-源要求至少 100 个真实 NAVSIM mini 样本。每个样本分别在 `calibration_data/camera`、`calibration_data/lidar`、`calibration_data/status`、`calibration_data/noise` 提供对应的有限 float32 `.npy`。四目录保持同一样本配对，输入顺序为 `camera;lidar;status;noise`，形状如上。YAML 声明 featuremap/NCHW，`separate_batch: false`。
+- 需至少准备 100 个真实 NAVSIM mini 样本，分别按样本配对放入 `calibration_data/{camera,lidar,status,noise}`（有限 float32 `.npy`）。
+- 输入顺序为 `camera;lidar;status;noise`，形状与上节一致；YAML 声明 `featuremap`/`NCHW` 且 `separate_batch: false`。
 
 源未提供原校准集、特征准备/导出脚本或样本清单。六份演示归档不满足 >=100 样本配方；重复它们不能补足代表性数据。校准目录需要逻辑浮点特征，不能输入已量化的运行缓冲区。新建校准集时保留数据集身份、张量摘要和准备程序版本。
 
@@ -92,7 +93,10 @@ hrt_model_exec perf --model_file build/s100p/hbm/diffusiondrive_r34_256x1024_s10
 hrt_model_exec perf --model_file build/s100p/hbm/diffusiondrive_r34_256x1024_s100p.hbm --thread_num 2 --core_id 1 --input_file camera.bin,lidar.bin,status.bin,noise.bin
 ```
 
-参考记录：全 INT8 BEV 余弦为 0.370948；只将四个 BEV 末端节点改为 INT16，余弦仍为 0.371840，平均 IoU 为 0.143013，剩余失真归因于上游 `/_backbone/Add_6` 融合特征。INT16 优先/max 后，S600 case_000 的 BEV 余弦、一致率、平均 IoU 为 0.998918、0.944061、0.868425；S100P 为 0.998913、0.943726、0.865501，五案例均值为 0.998799、0.955664、0.819837。
+参考精度记录：
+
+- 全 INT8 的 BEV 余弦相似度为 `0.370948`；仅将四个 BEV 末端节点升为 INT16 后余弦为 `0.371840`（mIoU `0.143013`），失真源于上游 `/_backbone/Add_6` 融合特征。
+- 启用 INT16 优先与 max 校准后，`case_000` 的 BEV 余弦 / 一致率 / mIoU 在 S600 为 `0.998918 / 0.944061 / 0.868425`，在 S100P 为 `0.998913 / 0.943726 / 0.865501`，五案例均值为 `0.998799 / 0.955664 / 0.819837`。
 
 以下为源发布记录：所有分段在 BPU 执行、CPU 推理 0.0 ms；case_017 下 S100P 单线程14.370 ms /69.375 FPS、双线程总吞吐71.109 FPS；S600 为7.215 ms /138.247 FPS、双线程143.767 FPS。[评估说明](../evaluator/README_cn.md#reference-results)保留完整精度/性能表，并区分 case_000 数值对照和 case_017 profiling。
 

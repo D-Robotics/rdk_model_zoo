@@ -8,8 +8,10 @@ English | [简体中文](README_cn.md)
 | target | stage | asset ID | filename | availability |
 |---|---|---|---|---|
 | X5 | matting | `x5:modnet:modnet_512x512_rgb.bin` | `modnet_512x512_rgb.bin` | manual external asset |
+| X5 | matting | `x5:modnet:modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | `modnet_photographic_portrait_512x512_rgb_bayese_20261102.bin` | manifest download |
+| S100 / S100P / S600 | matting | `s:modnet:<target>/modnet_photographic_portrait_512x512_rgb_*_20261103_o1.hbm` | `<target>/modnet_photographic_portrait_512x512_rgb_*_20261103_o1.hbm` | manifest download |
 
-The photographic checkpoint also has independent S100/S100P/S600 HBM assets with exact URLs and hashes; see the converted profiles below. Board acceptance is `not-run`.
+See the S-series profile summary below and [converted_targets_20261103.json](../conversion/converted_targets_20261103.json) for exact per-board URLs, calibration counts, and digests.
 
 <a id="directory"></a>
 ## Directory structure
@@ -64,11 +66,9 @@ The default runtime path is `samples/vision/modnet/model/modnet_512x512_rgb.bin`
 
 The expected artifact is an X5 `bin` deployment model. The legacy manifest row records `url: null` and `sha256: null (unknown)`. No local observation is treated as publisher authentication.
 
-<!-- converted-all-20261103 -->
+## S-series photographic HBM profiles
 
-## Converted S profiles (2026-11-03)
-
-These independent profiles passed conversion, complete OE collection and actual HBM metadata binding. Source weights, graphs, per-target recipes, calibration counts and digests are in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
+Source weights, ONNX graphs, per-target recipes, calibration counts, and SHA-256 digests are recorded in [converted_targets_20261103.json](../conversion/converted_targets_20261103.json).
 
 | Target | Native variant | Components | Calibration photographs |
 | --- | --- | --- | ---: |
@@ -81,4 +81,4 @@ python3 samples/vision/modnet/model/download.py --target s100 --asset-id s:modne
 python3 samples/vision/modnet/runtime/python/main.py --target s100 --asset-id s:modnet:s100/modnet_photographic_portrait_512x512_rgb_nashe_20261103_o1.hbm --model-path /path/to/modnet_photographic_portrait_512x512_rgb_nashe_20261103_o1.hbm --test-img samples/vision/modnet/test_data/person.jpg
 ```
 
-Substitute the actual file paths. Multi-component tasks require every component together. Historical defaults and measurements retain their original identities. Board smoke, dataset accuracy, Runtime 1/2 and C++ 1/2 are `not-run` for these profiles.
+Substitute the local file path matching the selected target board. Existing X5 defaults and benchmark records retain their original identities.

@@ -35,6 +35,16 @@ DTYPES = frozenset(
 
 @dataclass(frozen=True)
 class AffineTransform:
+    """Validated physical tensor layout and affine quantization parameters.
+
+    Attributes:
+        dtype: Physical NumPy dtype name exposed by the compiled HBM.
+        shape: Exact expected tensor shape.
+        scale: Positive per-tensor or per-axis quantization scale values.
+        zero: Integer-validated zero-point offsets corresponding to ``scale``.
+        axis: Quantization channel axis when ``scale`` is per-axis.
+    """
+
     dtype: str
     shape: tuple[int, ...]
     scale: tuple[float, ...] = ()
@@ -139,7 +149,10 @@ def decode(value, spec):
         raise ValueError("Decoded output contains nonfinite values")
     return result
 
-from samples.vision.diffusiondrive.runtime.python.cli import ModelSelection
+from samples.vision.diffusiondrive.runtime.python.spec import (
+    ModelSelection,
+    resolve_selection,
+)
 
 INPUT_SHAPES = MappingProxyType(
     {
@@ -195,8 +208,6 @@ def bind_model(selection, metadata):
         ValueError: The selection differs from the manifest contract.
         MetadataMismatchError: Names, shapes, or dtypes violate the contract.
     """
-    from samples.vision.diffusiondrive.runtime.python.cli import resolve_selection
-
     expected = resolve_selection(
         selection.target,
         asset_id=selection.asset.reference,
@@ -276,9 +287,7 @@ class DiffusionDriveDetails:
 class DiffusionDrivePlanner:
     """Plan one driving step's trajectory and agents with a compiled model.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations.
+    ``predict`` composes ``preprocess`` -> ``infer`` -> ``postprocess``.
 
     Attributes:
         runner (NamedArrayRunner): Lazy shared transport used by infer.
@@ -317,7 +326,19 @@ class DiffusionDrivePlanner:
     # ------------------------------------------------------------------
 
     def preprocess(self, features):
-        """Exact four float32 feature arrays to metadata-declared physical IO."""
+        """Quantize and pack the four float32 NAVSIM features for BPU input.
+
+        Args:
+            features: Mapping containing exact finite float32 arrays for
+                ``camera``, ``lidar``, ``status``, and ``noise``.
+
+        Returns:
+            dict[str, np.ndarray]: Contiguous physical tensors matching bound
+            HBM dtypes and quantization scales.
+
+        Raises:
+            ValueError: Missing/extra keys, shape mismatch, or nonfinite values.
+        """
         if set(features) != set(self.binding.input_transforms):
             raise ValueError("Exact four logical input names required")
         return {
@@ -326,11 +347,31 @@ class DiffusionDrivePlanner:
         }
 
     def infer(self, prepared):
-        """Return all raw named outputs; never dequantize or render here."""
+        """Execute one raw BPU forward call with the four prepared tensors.
+
+        Args:
+            prepared: Physical input mapping returned by ``preprocess``.
+
+        Returns:
+            dict[str, np.ndarray]: Raw owned physical output tensors without
+            dequantization or activation.
+        """
         return self.runner(prepared)
 
     def postprocess(self, outputs):
-        """Raw physical tensors to owned trajectory/agents/BEV, no filesystem IO."""
+        """Dequantize raw outputs into trajectory, agents, and BEV predictions.
+
+        Args:
+            outputs: Raw named output mapping returned by ``infer``.
+
+        Returns:
+            dict[str, np.ndarray]: Owned decoded dictionary with ``trajectory``,
+            ``agent_states``, ``agent_scores``, ``agent_mask``, ``bev_logits``,
+            and ``bev_labels``.
+
+        Raises:
+            ValueError: Missing/extra output names or invalid tensor values.
+        """
         if set(outputs) != set(self.binding.output_transforms):
             raise ValueError("Exact four raw output names required")
         decoded = {
@@ -350,12 +391,17 @@ class DiffusionDrivePlanner:
         }
 
     def predict(self, features, *, return_details=False):
-        """Compose the same three stages once with fixed caller-provided noise.
+        """Run ``preprocess -> infer -> postprocess`` once with caller noise.
 
-        ``return_details=True`` wraps the usual decoded mapping with this
-        call's physical inputs and raw outputs, so one production inference
-        also serves callers that archive the raw IO; the default return stays
-        the decoded mapping alone.
+        Args:
+            features: Four finite float32 NAVSIM input arrays.
+            return_details: When True, return a ``DiffusionDriveDetails`` record
+                bundling the decoded result with this call's physical inputs and
+                raw outputs so archiving never requires a second inference.
+
+        Returns:
+            dict[str, np.ndarray] | DiffusionDriveDetails: Decoded planning
+            outputs, or full IO details when ``return_details=True``.
         """
         physical = self.preprocess(features)
         raw = self.infer(physical)
@@ -363,11 +409,6 @@ class DiffusionDrivePlanner:
         if return_details:
             return DiffusionDriveDetails(result, physical, raw)
         return result
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
 
     def set_scheduling_params(self, *, priority=None, bpu_cores=None) -> None:
         """Apply scheduling options to the loaded board runtime.
@@ -384,15 +425,3 @@ class DiffusionDrivePlanner:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, features):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(features)
-
-    def forward(self, prepared):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(prepared)
-
-    def post_process(self, outputs):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(outputs)
