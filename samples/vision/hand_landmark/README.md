@@ -1,83 +1,76 @@
 English | [简体中文](README_cn.md)
 
-# Hand landmarks
+# Hand Landmark (21-Point Hand Keypoint Estimation)
 
 <a id="overview"></a>
 ## Overview
 
-This sample uses [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) to locate palms, then estimate 21 landmarks and handedness per crop. Both networks run in the same pipeline.
+**Hand Landmark Estimation** localizes 21 anatomical joints per hand (wrist, knuckles, and fingertips) together with handedness from a single image. It serves gesture recognition, XR/AR interaction, and dexterous robot teleoperation on edge devices.
+
+This sample uses a classic **two-stage palm-detector + landmark-regressor** pipeline: Stage 1 locates each palm and estimates its orientation to extract an upright rotated crop; Stage 2 regresses 21 2D/relative-Z keypoints and handedness on the aligned crop for consistent accuracy across arbitrary hand rotations.
+
+- **Two-stage pipeline**: 192×192 palm detection + 224×224 landmark regression, supporting multi-hand inference (up to 2 hands by default).
+- **Boards & runtimes**: Python and C++ BPU inference across RDK X5, S100, S100P, and S600.
+- **Official source**: [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) ([v1 model bundle notice](conversion/UPSTREAM_NOTICE.md))
 
 <a id="directory"></a>
-## Files
+## Directory
 
-`conversion/` exports and compiles graphs. `model/` maps local pairs. `runtime/` contains Python and C++. `test_data/` describes inputs. `evaluator/` scores predictions. `tests/` checks geometry and SDK behavior.
+```text
+hand_landmark/
+├── model/            # Paired downloads and SHA-256 checksums
+├── runtime/
+│   ├── python/       # Python CLI and two-stage pipeline classes
+│   └── cpp/          # C++ API, SDK bindings, and CMake build
+├── conversion/       # ONNX export, calibration, and OE compilation
+├── evaluator/        # FreiHAND accuracy and board throughput benchmarks
+├── test_data/        # Sample image retrieval and input instructions
+└── tests/            # Geometry, CLI, and simulated SDK host tests
+```
 
 <a id="support-matrix"></a>
-## Supported configurations
+## Support matrix
 
-Download the default graph pairs from OSS or compile locally. Paths are relative to `$O`. The model pair uses 12 augmented views of one scene for Palm and two crops for Landmark. Use a fresh output directory when changing models.
+Download or locally compile a matching `palm` + `landmark` pair for your board. Paths below are relative to `$O`:
 
-The Model Zoo Web catalog publishes deployment artifacts, board performance measurements, and conversion reports. Follow the [paired evaluation protocol](evaluator/README.md) in this repository to compare both stages against the matching FP32 ONNX pair on identical images. Recommended verification tolerances allow a drop of up to four percentage points each for detection rate, PCK@0.2, PCK@0.1, and AUC, and an EPE increase of up to 15%. Single-hand XY evaluation does not establish multi-hand or handedness accuracy.
-
-| Target | OE / march | Palm | Landmark | Runtime |
+| Target | OE / march | Palm detector | Landmark regressor | Runtime |
 | --- | --- | --- | --- | --- |
-| x5 | 1.2.8 / bayes-e | x5/palm/palm.bin | x5/landmark/landmark.bin | Python, C++ |
-| s100 | 3.7.0 / nash-e | s100/palm/palm.hbm | s100/landmark/landmark.hbm | Python, C++ |
-| s100p | 3.7.0 / nash-m | s100p/palm/palm.hbm | s100p/landmark/landmark.hbm | Python, C++ |
-| s600 | 3.7.0 / nash-p | s600/palm/palm.hbm | s600/landmark/landmark.hbm | Python, C++ |
+| `x5` | 1.2.8 / bayes-e | `x5/palm/palm.bin` | `x5/landmark/landmark.bin` | Python / C++ |
+| `s100` | 3.7.0 / nash-e | `s100/palm/palm.hbm` | `s100/landmark/landmark.hbm` | Python / C++ |
+| `s100p` | 3.7.0 / nash-m | `s100p/palm/palm.hbm` | `s100p/landmark/landmark.hbm` | Python / C++ |
+| `s600` | 3.7.0 / nash-p | `s600/palm/palm.hbm` | `s600/landmark/landmark.hbm` | Python / C++ |
 
 <a id="prerequisites"></a>
-## Requirements
+## Prerequisites
 
-Use a matching RDK Ubuntu 22.04 or 24.04 image with Python 3.10+, NumPy, OpenCV 4 and the board-provided `hbm_runtime`. Keep the SDK shipped with the image.
+- **Board & OS**: Matching RDK Ubuntu 22.04 or 24.04 image with board DNN/UCP SDK.
+- **Python**: Python 3.10+, NumPy, OpenCV 4, board `hbm_runtime`, plus PyYAML for downloads.
+- **C++**: CMake ≥ 3.16, C++17 compiler, and OpenCV 4 development files.
 
 <a id="quickstart"></a>
 ## Quick start
 
-Run from the repository root. For a host-only FP32 run, use Python 3.11 in a virtual environment.
+From the repository root on RDK X5, download the paired models and MediaPipe sample photo and run inference (all three SHA-256 hashes are verified automatically):
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
-python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-export O
-python3 - <<'END'
-import os, cv2
-from pathlib import Path
-from samples.vision.hand_landmark.runtime.python.pipeline import HandPipeline
-root = Path(os.environ["O"])
-model = HandPipeline(root/"palm_11.onnx", root/"landmark_11.onnx", "onnx")
-try:
-    print(model.predict(cv2.imread(str(root/"hand.jpg"))))
-finally:
-    model.close()
-END
-```
 
-Run from the repository root on the board. The downloader requires PyYAML, verifies both hashes and preserves existing files. Skip the download for custom builds. Example for X5 follows.
+# 1. Download paired palm + landmark models and sample photo
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 
-```bash
-O="$HOME/hand_landmark_outputs"
-S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
-test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
-bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-python3 -m json.tool "$O/result/hands.json"
+# 2. Run Python two-stage hand landmark estimation
+bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" \
+  --output-dir "$O/result"
 ```
 
 <a id="expected-results"></a>
-## Output and skeleton
+## Expected results
 
-Exit 0 prints a JSON array and saves `outputs/hands.json` by default. Each hand contains `hand_flag` (presence), `handedness` (Right probability), `label` (Right at ≥ 0.5, otherwise Left) and `landmarks` (21 XYZ triples). XY are source pixels from the top left, Z is relative depth scaled by ROI size / 224. Smaller Z is closer. Labels follow the MediaPipe mirrored selfie convention. Swap labels for an unmirrored camera if anatomical sides are required. An empty array means no accepted hand. Errors exit nonzero.
+On success the CLI exits with code 0, prints a JSON array, and saves `$O/result/hands.json` containing 21 `(x, y, z)` coordinates, presence probability, and handedness per detected hand (empty array if no hand passes threshold).
 
-The 192×192 letterbox uses a continuous scale and zero padding. SSD uses two anchors per stride-8 cell and six per stride-16 cell. After sigmoid and stable greedy NMS, the wrist-to-middle-MCP vector gives θ = atan2(dx, −dy). Shift the box center half its height along this axis and take 2.6 times its longer side. Sample a 224×224 crop with inverse affine mapping, bilinear interpolation and zero padding. Process at most `--max-hands` proposals in score order before presence filtering.
+Connect the indices below to draw the hand skeleton on the source image. See [board latency, throughput (FPS), and FreiHAND evaluation](evaluator/README.md#reference-results) across all four targets.
 
 | Region | Connected indices |
 | --- | --- |
@@ -89,15 +82,16 @@ The 192×192 letterbox uses a continuous scale and zero padding. SSD uses two an
 | Little | 17–18–19–20 |
 
 <a id="entry-points"></a>
-## Guides
+## Entry points
 
-[model](model/README.md) · [conversion](conversion/README.md) · [runtime/python](runtime/python/README.md) · [runtime/cpp](runtime/cpp/README.md) · [test_data](test_data/README.md) · [evaluator](evaluator/README.md)
-
-```bash
-python3 -m unittest discover -s samples/vision/hand_landmark/tests -v
-```
+- [Model download](model/README.md) — paired download commands, file paths, and SHA-256 hashes.
+- [Python runtime](runtime/python/README.md) — CLI flags, three-stage interfaces, and integration examples.
+- [C++ runtime](runtime/cpp/README.md) — CMake build, execution, and resource lifetime management.
+- [Model conversion](conversion/README.md) — ONNX export, calibration, and OE compilation recipes.
+- [Evaluation](evaluator/README.md) — board latency/throughput tables and FreiHAND accuracy comparisons.
+- [Sample inputs](test_data/README.md) — sample photo and custom hand image notes.
 
 <a id="license"></a>
 ## License
 
-[Apache-2.0](../../../LICENSE) · [MediaPipe](conversion/UPSTREAM_NOTICE.md)
+Sample code follows the repository [Apache-2.0 license](../../../LICENSE); see the [MediaPipe notices](conversion/UPSTREAM_NOTICE.md) for model license and redistribution terms.

@@ -5,17 +5,26 @@
 <a id="overview"></a>
 ## 概览
 
-本样例使用 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 定位手掌，再对每个裁剪区域估计 21 个关键点与左右手。两个网络在同一流水线中执行。
+用 `hand::HandPipeline` 从 BGR 图像中提取每只手的 21 个关键点，可用于手势识别、XR/AR 交互和机器人遥操作。
+
+`PalmDetector` 定位带方向的手部区域。`HandLandmark` 逐个处理摆正的裁剪图，预测二维像素坐标、相对深度和左右手。
+
+- **模型来源**：[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
+- **C++**：支持 RDK X5、S100、S100P、S600
+- **Python**：同四款板卡可用 [Python 运行时](../python/README_cn.md)
 
 <a id="directory"></a>
 ## 目录结构
 
-`inc/pipeline.hpp` 定义接口，`src/pipeline.cpp` 实现几何，`src/backend*` 绑定 SDK 张量，`inc/cli.hpp`、`src/cli.cpp` 与 `src/main.cpp` 实现命令行，`run.sh` 将参数转发至 `${HAND_LANDMARK_BIN:-<dir>/build/hand_landmark}`。
+- `inc/pipeline.hpp` 和 `src/pipeline.cpp` 定义接口并实现两阶段推理。
+- `src/backend.hpp` 通过 `backend_x5.cpp` 或 `backend_s.cpp` 绑定 SDK 张量。
+- `inc/cli.hpp`、`src/cli.cpp` 和 `src/main.cpp` 处理参数、读图和 JSON 输出。
+- `run.sh` 启动 `HAND_LANDMARK_BIN` 指定的程序，默认使用本目录下的 `build/hand_landmark`。
 
 <a id="supported-boards"></a>
 ## 板卡
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。校准使用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../../evaluator/README_cn.md)。
+按构建目标[下载双模型](../../model/README_cn.md)或[自行编译](../../conversion/README_cn.md)。下表路径相对于 `$O`。
 
 | 目标 | OE / march | 手掌 | 关键点 | 运行时 |
 | --- | --- | --- | --- | --- |
@@ -32,7 +41,9 @@
 <a id="build"></a>
 ## 构建
 
-通过 `model/download.py` 下载默认双模型（见[下载说明](../../model/README_cn.md)），或按[转换指南](../../conversion/README_cn.md)自行编译并放到 `$O/x5`。S 系列替换为对应板卡及两个 HBM 路径。以下命令从仓库根目录执行。每次构建显式指定 `RDK_TARGET`，X5 定义 `HAND_X5`。主机单测在配置时追加 `-DHAND_FAKE_SDK=ON`，构建后运行 CTest。
+从仓库根目录构建。每款板卡单独设置 `RDK_TARGET` 和构建目录。X5 通过 `HAND_X5` 宏选择 HB-DNN。
+
+主机离线测试请另建构建目录，配置时追加 `-DHAND_FAKE_SDK=ON`。编译后进入该目录执行 `ctest --output-on-failure`。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
@@ -45,7 +56,12 @@ export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
 <a id="run"></a>
 ## 运行
 
-可按[下载说明](../../model/README_cn.md)获取双模型。须显式传入模型路径和图像。无参数时会提示缺少输入或无法识别板卡。只测第二阶段时传入已摆正的手部裁剪图，省略 `--palm-model` 并添加 `--skip-palm`。
+在 X5 板端仓库根目录[下载双模型](../../model/README_cn.md)和样图。
+
+使用[自编译模型](../../conversion/README_cn.md)时直接传入模型和图像路径。S 系列请替换目标名称及两个 `.hbm` 文件路径。
+
+- 完整图像需指定 `--image` 和两个模型路径。
+- 输入已摆正的单手裁剪图时，用 `--skip-palm` 代替 `--palm-model FILE`。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
@@ -53,8 +69,12 @@ S=samples/vision/hand_landmark
 export HAND_LANDMARK_BIN="$O/build/x5/hand_landmark"
 python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 bash "$S/runtime/cpp/run.sh" --list-models
-bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result" --no-save --hand-thres 0.7
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" \
+  --output-dir "$O/result"
+bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" \
+  --output-dir "$O/result" --no-save --hand-thres 0.7
 ```
 
 <a id="parameters"></a>
@@ -81,13 +101,33 @@ bash "$S/runtime/cpp/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --la
 <a id="interface-lifecycle"></a>
 ## 接口与生命周期
 
-`hand::HandPipeline(palm_path, landmark_path)` 通过 RAII 管理两个会话，空手掌路径跳过检测。使用 CV_8UC3 串行调用 `predict(image, hand::Config{})`。每阶段提供 preprocess、infer、postprocess 和 predict，返回向量拥有独立存储。析构和异常回退时释放缓冲区与模型。
+`hand::HandPipeline(palm_path, landmark_path)` 加载双模型。手掌路径为空时只运行关键点回归。
 
-192×192 等比例缩放采用连续尺度与黑边。SSD 在步长 8 和 16 的每个网格分别放 2 和 6 个锚点。经 sigmoid 与稳定排序的贪心 NMS 后，用手腕指向中指掌指关节的向量计算 θ = atan2(dx, −dy)。中心沿此方向偏移半个框高，边长取长边的 2.6 倍。仿射逆映射以双线性插值和黑边采样 224×224。先按分数取最多 `--max-hands` 个候选，再过滤存在概率。
+传入 `CV_8UC3` BGR 图像，串行调用 `predict(image, hand::Config{})`。
+
+两阶段均提供 `preprocess`、`infer`、`postprocess` 和 `predict`。返回向量拥有独立存储。对象析构或发生异常时由 RAII 释放缓冲区与模型。
+
+1. 原图按连续比例缩放至 192×192，空白处补黑。SSD 在步长 8、16 的网格上每格分别放 2、6 个锚点。
+2. 对分数做 sigmoid，按稳定降序执行贪心 NMS。先取最多 `--max-hands` 个候选，再按存在概率筛选。
+3. 由手腕指向中指掌指关节的向量计算顺时针弧度 `θ = atan2(dx, −dy)`。沿此方向移动半个框高，裁剪边长取框长边的 2.6 倍。
+4. 用仿射逆映射和双线性插值采样 224×224 区域，越界补黑。用同一矩阵将 21 对 XY 映射回原图。
 
 NV12 动态行距在 S100/S100P 按 32 字节对齐，在 S600 按 64 字节对齐。S600 的关键点图每行 224 字节，补零后占 256 字节。
 
 <a id="results-interpretation"></a>
 ## 输出
 
-成功退出码为 0，打印 JSON 数组并默认保存到 `outputs/hands.json`。每只手含存在概率 `hand_flag`、右手概率 `handedness`、标签 `label`（≥ 0.5 为 Right，否则为 Left）与 `landmarks`（21 组 XYZ）。XY 是以原图左上角为原点的像素坐标，Z 为按 ROI 边长 / 224 缩放的相对深度，越小越靠近相机。标签沿用 MediaPipe 镜像自拍约定，非镜像相机若需要解剖学左右手应交换标签。空数组表示没有通过阈值的手，错误返回非零。
+推理成功后退出码为 0，终端打印 JSON 数组。默认文件为 `outputs/hands.json`，上例保存到 `$O/result/hands.json`。
+
+| 字段 | 含义 |
+| --- | --- |
+| `hand_flag` | 手部存在概率 |
+| `handedness` | 右手概率 |
+| `label` | `handedness ≥ 0.5` 时为 `Right`，否则为 `Left` |
+| `landmarks` | 按[骨架索引](../../README_cn.md#expected-results)排列的 21 组浮点 XYZ |
+
+XY 是以原图左上角为原点的像素坐标。Z 是按 ROI 边长除以 224 缩放的相对深度，越小越靠近相机。
+
+标签遵循 MediaPipe 镜像自拍约定。非镜像图像若需对应实际左右手，请交换标签。
+
+空数组表示没有手通过阈值筛选。出错时返回非零退出码。

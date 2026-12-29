@@ -5,32 +5,51 @@
 <a id="dataset"></a>
 ## 数据集
 
-按数据集许可获取 [FreiHAND](https://lmb.informatik.uni-freiburg.de/projects/freihand/)，使用训练集首个背景版本，排除校准样本。D 目录应包含 `training_K.json`、`training_xyz.json` 和从 `training/rgb/00000000.jpg` 开始的图像。示例投影前 100 帧。
+快速对比使用 [FreiHAND 训练集](https://lmb.informatik.uni-freiburg.de/projects/freihand/)首个背景版本的前 100 帧。按数据集许可获取数据，排除校准图。
+
+`$D` 下需有 `training_K.json`、`training_xyz.json` 和从 `training/rgb/00000000.jpg` 开始的图像。
 
 <a id="directory"></a>
 ## 目录结构
 
-`freihand.py` 投影相机坐标，`evaluate.py` 保存预测并计算配对指标，`full.py`、`pins.py`、`score.py` 与 `multihand.py` 提供全量划分与多手评测。
+- `freihand.py` 将三维关节投影到图像，`evaluate.py` 保存并比较单手预测。
+- `full.py` 准备全量数据并分批推理，`pins.py` 固定模型哈希，`score.py` 计算指标。
+- `multihand.py` 按可见关键点匹配多只手并评估左右手分类。
 
 <a id="environment"></a>
 ## 环境
 
-使用与板卡匹配的 RDK Ubuntu 22.04 或 24.04 镜像、Python 3.10+、NumPy、OpenCV 4 及镜像自带的板端 `hbm_runtime`，保留系统 SDK。主机另需 ONNX Runtime 1.19.2 和导出模型。
+- **板端**：使用 RDK Ubuntu 22.04 或 24.04 镜像、自带 SDK、`hbm_runtime`、Python 3.10+、NumPy 和 OpenCV 4。[下载对应模型](../model/README_cn.md)。
+- **主机**：按[导出步骤](../conversion/README_cn.md#export)准备 ONNX Runtime 1.19.2 和对应的 FP32 双模型。
 
 <a id="command"></a>
 ## 命令
 
-以下命令从仓库根目录执行。两端分别设置相同变量，使用相同的只读图像和标注。前两条 Python 命令在主机执行，第三条在 X5 执行。将板端结果传回主机后再比较。将两次 predict 打印的 SHA-256 分别保存为 F 和 B。
+两端均从仓库根目录执行，设置相同的变量并使用相同的只读图像和标注。
+
+1. 主机生成 `set.json`，再运行 FP32 推理。将推理输出的 SHA-256 记为 `F`。
+2. 将 `set.json` 复制到 X5，运行板端推理。将输出的 SHA-256 记为 `B`。
+3. 将 `board.json` 和 `B` 传回主机。设置 `F` 和 `B` 后执行 `compare`。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
-S=samples/vision/hand_landmark
 D="$HOME/datasets/freihand"
 E=samples.vision.hand_landmark.evaluator
+
+# 主机
 python3 -m "$E.freihand" --root "$D" --output "$O/set.json" --start 0 --count 100
-python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/float.json" predict --target onnx --palm-model "$O/palm_11.onnx" --landmark-model "$O/landmark_11.onnx"
-python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/board.json" predict --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin"
-python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/metrics.json" compare --fp32 "$O/float.json" --fp32-sha256 "$F" --board "$O/board.json" --board-sha256 "$B"
+python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/float.json" predict \
+  --target onnx --palm-model "$O/palm_11.onnx" --landmark-model "$O/landmark_11.onnx"
+
+# X5
+python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/board.json" predict \
+  --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin"
+
+# 主机
+python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" \
+  --output "$O/metrics.json" compare --fp32 "$O/float.json" --fp32-sha256 "$F" \
+  --board "$O/board.json" --board-sha256 "$B"
 ```
 
 仅 `--start`（0）、`--count`（100）和 `--palm-model`（已摆正裁剪图可两端同时省略）可选。耗时随图像数变化。
@@ -38,7 +57,13 @@ python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/metric
 <a id="metrics"></a>
 ## 指标
 
-仅取最高分手掌，检测与存在阈值均为 0.5，NMS IoU 为 0.3。XY 欧氏误差除以真值关键点包围框长边，PCK@0.2 为误差 ≤ 0.2 的比例。AUC 为 [0,0.2] 上 PCK 积分除以 0.2。漏检在两项中均计零。EPE_px 仅统计检出帧的平均像素误差，全部漏检时为 null。
+取最高分手掌，检测与手部存在阈值均为 0.5，NMS IoU 为 0.3。各点的 XY 欧氏误差除以真值关键点包围框长边，得到归一化误差。
+
+| 指标 | 定义 | 漏检处理 |
+| --- | --- | --- |
+| PCK@0.2 | 归一化误差 ≤ 0.2 的点占比 | 计零 |
+| AUC | PCK 曲线在 [0, 0.2] 上的积分除以 0.2 | 计零 |
+| `EPE_px` | 检出帧的平均关键点误差，单位为像素 | 排除漏检，全部漏检时为 `null` |
 
 <a id="outputs"></a>
 ## 输出
@@ -48,18 +73,39 @@ python3 -m "$E.evaluate" --root "$D" --dataset "$O/set.json" --output "$O/metric
 <a id="reference-results"></a>
 ## 参考结果
 
-暂无公开基线，请按上述步骤对同一子集生成两端结果。
+### 板端延迟与吞吐量
+
+每帧使用预先解码的双手图，运行 1 次手掌检测和 2 次关键点回归。计时不含文件读写和绘图。
+
+- **C++**：每路预热 10 帧，再测 100 帧。双路 FPS 为两路吞吐量之和。
+- **Python**：单路预热 5 帧，再测 50 帧。
+- **数据来源**：点击板卡名称查看运行环境、回归结果及两个模型各 500 帧的单线程和双线程测试。OE 列链接到原始转换报告。
+
+| RDK | C++ 1× mean / P95 (ms) | 1× FPS | C++ 2× mean / P95 (ms) | 2× FPS | Python mean (ms) | OE |
+|---|---:|---:|---:|---:|---:|---|
+| [X5](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/pair_6aa49bbb30b6_94a3256166c9/v1/board.json) | 22.88 / 22.99 | 43.68 | 27.19 / 27.42 | 73.45 | 28.70 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_palm_x5/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_x5/hand_landmark/mediapipe_landmark_x5/v2/oe_report.html) |
+| [S100](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/pair_ca5f6b994f06_bdf4fab6a7d3/v1/board.json) | 16.03 / 16.38 | 62.36 | 18.45 / 18.84 | 108.30 | 19.79 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_palm_s100/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100/hand_landmark/mediapipe_landmark_s100/v2/oe_report.html) |
+| [S100P](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/pair_f79a37f40241_0af17e1ae0f4/v1/board.json) | 13.60 / 13.90 | 73.53 | 16.25 / 16.55 | 122.96 | 16.53 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_palm_s100p/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s100p/hand_landmark/mediapipe_landmark_s100p/v2/oe_report.html) |
+| [S600](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/pair_815ee3eaeb6d_5f2578289b53/v1/board.json) | 8.30 / 8.53 | 120.51 | 8.74 / 9.19 | 226.92 | 12.75 | [Palm](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_palm_s600/v2/oe_report.html) · [Landmark](https://model-zoo-web.oss-cn-beijing.aliyuncs.com/assets/rdk_s600/hand_landmark/mediapipe_landmark_s600/v2/oe_report.html) |
+
+精度对比请按上方命令在同一批图像上分别生成 FP32 和板端结果。
 
 <a id="boundaries"></a>
 ## 适用范围
 
-每张图须有一只完整标注的手，顺序与 MediaPipe 一致。上面的快速流程仅评测 XY。
+100 帧对比使用每图一只手的完整标注，按 MediaPipe 顺序评测 XY。相对 Z 见全量评测，左右手分类见多手评测。
 
-## 完整评测与研究许可
+### FreiHAND 全量评测
 
-上方训练子集示例仅作冒烟测试。全量流程使用 [FreiHAND v2 带标注评测包](https://lmb.informatik.uni-freiburg.de/resources/datasets/FreihandDataset.en.html) 的全部 3,960 张图。仅限非商业研究，使用时引用 Zimmermann 等人发表于 ICCV 2019 的 FreiHAND 论文。归档只读使用，不提交标注、预测、图像或测试结果。评测图不得用于校准。
+使用 [FreiHAND v2 评测包](https://lmb.informatik.uni-freiburg.de/resources/datasets/FreihandDataset.en.html)的全部 3,960 张图。
 
-主机先生成一次清单并固定输入哈希。以下以 X5 为例。S100、S100P、S600 使用对应小写 T、V=17、EXT=hbm。每个 opset 的基线只需运行一次。
+数据仅限非商业研究，请引用 Zimmermann 等人发表于 ICCV 2019 的 FreiHAND 论文。
+
+归档保持只读，标注、图像、预测和测量结果放在 Git 仓库外。评测图不得用于校准。
+
+#### 1. 主机准备清单与基线
+
+清单只生成一次，每个 opset 运行一次基线。X5 使用 `T=x5`、`V=11`、`EXT=bin`。S100、S100P、S600 将 `T` 设为板卡小写名称，使用 `V=17`、`EXT=hbm`。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
@@ -72,28 +118,57 @@ T=x5
 V=11
 EXT=bin
 mkdir -p "$R/$T"
-python3 -m "$E.pins" --dataset "$R/labels.json" --target "$T" --export-dir "$O" --output "$R/$T/default.pins.json"
-python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target onnx --palm "$O/palm_$V.onnx" --landmark "$O/landmark_$V.onnx" --output "$R/fp$V"
+python3 -m "$E.pins" --dataset "$R/labels.json" --target "$T" --export-dir "$O" \
+  --output "$R/$T/default.pins.json"
+python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target onnx \
+  --palm "$O/palm_$V.onnx" --landmark "$O/landmark_$V.onnx" --output "$R/fp$V"
 (cd "$R" && sha256sum "fp$V"/*.json.gz >"fp$V.sha256")
 ```
 
-默认 pins 命令固定发布清单中的双模型。评估混合精度实验时，先在主机为 pins 命令添加 `--local-models "$PALM" "$LANDMARK"` 固定实际编译文件的哈希。按手掌、关键点顺序提供两个文件。为每个实验使用独立的输出目录及校验文件，板端使用同一对制品。评测结果的 limits 字段记录当次门槛。
+`pins` 默认读取发布清单。评估混合精度模型时，在主机推理前给 `pins` 加上 `--local-models "$PALM" "$LANDMARK"`，先传手掌模型，再传关键点模型。
 
-将同一份 labels.json 传至板端，设置对应变量。D 也可指向含 evaluation/rgb 的临时目录，逐图核验 SHA-256。按 100 帧原子写入一批。仅在可信目录中续跑，跨机器恢复前先验证原始校验文件。
+每次实验单独保存输出和校验文件，板端使用同一对模型。
+
+#### 2. 板端运行
+
+将 `labels.json` 传至板端，设置相同变量。`$D` 可指向压缩包或含 `evaluation/rgb` 的临时目录。脚本逐张校验 JPEG。
+
+每批 100 帧，整批写入后再替换目标文件。仅在可信目录中续跑，跨机器恢复前请先核对原始校验值。
 
 ```bash
-python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target "$T" --palm "$O/$T/palm/palm.$EXT" --landmark "$O/$T/landmark/landmark.$EXT" --output "$R/$T/default"
+python3 -m "$E.full" predict --dataset "$R/labels.json" --root "$D" --target "$T" \
+  --palm "$O/$T/palm/palm.$EXT" --landmark "$O/$T/landmark/landmark.$EXT" \
+  --output "$R/$T/default"
 (cd "$R/$T" && sha256sum default/*.json.gz >default.sha256)
 ```
 
-将 default 目录和 default.sha256 传回主机，保留原始校验文件。主机核对制品、批次、图片顺序及预测哈希。
+#### 3. 主机评分
+
+将 `default/` 和 `default.sha256` 传回主机。保留原始校验文件，供 `score.py` 核对模型、批次、图像顺序和预测哈希。
 
 ```bash
-python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" --pins "$R/$T/default.pins.json" --fp32 "$R/fp$V" --board "$R/$T/default" --output "$R/$T/default.metrics.json" >"$R/$T/default.digest"
+python3 -m "$E.score" --target "$T" --dataset "$R/labels.json" \
+  --pins "$R/$T/default.pins.json" --fp32 "$R/fp$V" --board "$R/$T/default" \
+  --output "$R/$T/default.metrics.json" >"$R/$T/default.digest"
 ```
 
-pipeline 使用分数最高的手掌，阈值沿用上方定义。oracle_roi 用腕到中指 MCP 的方向对齐真值点，取对齐后包围框中心及 1.5 倍长边裁剪，仅评估第二阶段。两个分支各自计漏检，预测文件保留低分值以区分手掌漏检和存在分数不足。PCK 另计 0.05 和 0.1。检出率表示返回有效手的帧比例。EPE 同时列出各自检出集和共同检出集。Z 以腕为原点，各自除以 20 根指骨长度的均方根，报告非腕点平均绝对偏差，仅供诊断，不能解释为毫米误差或官方 3D 榜单分数。
+#### 解读全量报告
 
-建议相对容差按板端对同一 opset 基线的变化计算：PCK@0.2、PCK@0.1、AUC、检出率降幅各不超过 4 个百分点（0.04），各自检出集 EPE 增幅不超过 15%。
+- `pipeline` 沿用上方阈值，选最高分手掌。保留低分预测可区分手掌漏检与手部存在分数不足。
+- `oracle_roi` 单独评估关键点模型。沿手腕到中指掌指关节的方向对齐真值点，以对齐后的包围框中心为中心，取长边的 1.5 倍裁成正方形。
+- 两个分支分别统计漏检。检出率是返回有效手的帧占比。PCK 另计 0.05 和 0.1 两档阈值。
+- EPE 分别统计各自检出集和共同检出集。
+- `relative_z_mae` 以手腕为原点，各自按 20 根指骨长度的均方根归一化 Z，再计算非腕点的平均绝对偏差。该值无量纲，仅用于诊断，有别于官方 3D 榜单指标。
 
-multihand.py 使用相同的 --root、--dataset、--target、--palm、--landmark、--output 参数。清单每行含 image、sha256、hands，每只手含 xy、镜像约定 label 和可选 visible 掩码。每图最多预测两只手，平均归一化距离不超过 0.2 时允许匹配，先最大化匹配数再最小化总距离。匹配不使用左右手标签。仅匹配成功的手计分类准确率。另有 --wholebody 用于经独立授权的 COCO-WholeBody 标注，忽略 crowd 和无有效手标注的图，按未镜像原图交换解剖学侧别。无手误报须另用明确负样本评估。
+与相同 opset 的 FP32 基线相比，`limits` 允许 PCK@0.2、PCK@0.1、AUC 和检出率分别下降最多 4 个百分点（0.04）。`epe_limit` 允许各自检出集的 EPE 增长最多 15%。
+
+### 多手评测
+
+运行 `multihand.py` 时指定 `--root`、`--dataset`、`--target`、`--palm`、`--landmark` 和 `--output`。
+
+JSON 数组每项含 `image`、`sha256` 和 `hands`。每只手提供 `xy`、镜像约定的 `label` 和可选的 `visible` 掩码。
+
+- 每图最多预测两只手。可见点平均归一化距离 ≤ 0.2 时允许匹配，先最大化匹配数，再最小化总距离。
+- 匹配时忽略左右手标签。分类准确率仅统计匹配成功的手。
+- 使用单独授权的 COCO-WholeBody 标注时添加 `--wholebody`。脚本跳过 crowd 和无有效手标注的图像，并为未镜像原图交换解剖学左右手标签。
+- 评估无手帧误报时，在自定义清单中加入 `hands: []` 的负样本。

@@ -59,6 +59,7 @@ static Layout bindTensor(hbDNNTensorProperties &p, int size, bool input,
             "Bad output shape or dtype");
     item = 4;
   }
+  // Walk outward from one element, checking that consecutive slices never overlap.
   long long span = item;
   int step = width * item;
   for (int i = rank - 1; i >= 0; --i) {
@@ -140,6 +141,7 @@ struct Graph::Impl {
           name = rdk::trim_identity(name);
           name.erase(std::remove(name.begin(), name.end(), '_'), name.end());
         }
+        // Bind by name because SDK tensor order can differ from decoder order.
         int role = std::find(expected.begin(), expected.end(), name) -
                    expected.begin();
         require(role < count && seen.insert(role).second,
@@ -175,9 +177,11 @@ Raw Graph::infer(const cv::Mat &image) {
     auto &t = m.in[i];
     auto l = m.inputs[i];
     auto *dst = static_cast<unsigned char *>(memory(t)->virAddr);
+    // Zero row padding before copying Y or UV from the packed NV12 frame.
     std::memset(dst, 0, l.bytes);
     for (int y = 0; y < l.rows; ++y)
       std::memcpy(dst + y * l.step, image.ptr(y + l.role * m.size), l.width);
+    // Clean the CPU cache before the BPU reads this plane.
     require(!flush(t, true), "Upload failed");
   }
   Task task;
@@ -186,7 +190,9 @@ Raw Graph::infer(const cv::Mat &image) {
   for (size_t i = 0; i < m.out.size(); ++i) {
     auto &t = m.out[i];
     auto l = m.outputs[i];
+    // Invalidate stale cache lines before reading the completed BPU output.
     require(!flush(t, false), "Download failed");
+    // Copy only valid float columns so the decoder never sees aligned padding.
     auto &values = result[l.role];
     values.resize(l.rows * l.width);
     auto *src = static_cast<unsigned char *>(memory(t)->virAddr);

@@ -1,83 +1,76 @@
 [English](README.md) | 简体中文
 
-# 手部关键点
+# Hand Landmark（21 点手部关键点估计）
 
 <a id="overview"></a>
-## 模型与来源
+## 算法与来源
 
-本样例使用 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 定位手掌，再对每个裁剪区域估计 21 个关键点与左右手。两个网络在同一流水线中执行。
+**手部关键点估计（Hand Landmark Estimation）** 从单张图像中实时检测每只手的 21 个解剖学关节点（覆盖手腕、指节与指尖）并判别左右手，常用于隔空手势识别、XR/AR 交互控制以及机器人灵巧手遥操作。
+
+本 Sample 采用经典的 **手掌检测 + 关键点回归** 两阶段串联流水线：第一阶段手掌检测模型先定位手掌位置与朝向并裁出旋转对齐的手部区域，第二阶段关键点模型在对齐裁剪图上精细回归 21 点二维坐标、相对深度与左右手置信度，大幅提升任意手部角度下的定位稳定性。
+
+- **双阶段串联**：192×192 手掌检测 + 224×224 手部关键点回归，支持单图多手（默认最多 2 只手）。
+- **支持平台与语言**：覆盖 RDK X5 / S100 / S100P / S600 全系列 BPU 推理，提供 Python 与 C++ 双语言实现。
+- **官方来源**：[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)（[v1 任务包声明](conversion/UPSTREAM_NOTICE.md)）
 
 <a id="directory"></a>
 ## 目录结构
 
-`conversion/` 负责导出与编译，`model/` 说明制品映射，`runtime/` 提供 Python 和 C++ 入口，`test_data/` 说明输入，`evaluator/` 计算指标，`tests/` 验证几何和 SDK 行为。
+```text
+hand_landmark/
+├── model/            # 双模型下载与 SHA-256 校验
+├── runtime/
+│   ├── python/       # Python 命令行入口与双阶段流水线
+│   └── cpp/          # C++ 接口、SDK 适配与 CMake 构建
+├── conversion/       # ONNX 导出、校准与 OE 编译
+├── evaluator/        # FreiHAND 精度评测与全平台性能表
+├── test_data/        # 样图获取与输入说明
+└── tests/            # 几何变换、命令行与模拟 SDK 测试
+```
 
 <a id="support-matrix"></a>
-## 目标组合
+## 支持矩阵
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。使用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。更换模型时请换用空目录。
+按目标板卡下载或本地编译配对的 `palm` 与 `landmark` 模型，下表路径相对于输出目录 `$O`：
 
-Model Zoo Web 目录提供部署模型、板端性能测量与转换报告。可在代码库中按[配对评测协议](evaluator/README_cn.md)在相同原图上对比 FP32 ONNX 与板端双模型。建议复现容差为检出率、PCK@0.2、PCK@0.1 与 AUC 的降幅分别不超过 4 个百分点、EPE 增幅不超过 15%。单手数据不能验证多手或左右手分类。
-
-| 目标 | OE / march | 手掌 | 关键点 | 运行时 |
+| 板卡 | OE / march | 手掌检测模型 | 关键点回归模型 | 运行时 |
 | --- | --- | --- | --- | --- |
-| x5 | 1.2.8 / bayes-e | x5/palm/palm.bin | x5/landmark/landmark.bin | Python, C++ |
-| s100 | 3.7.0 / nash-e | s100/palm/palm.hbm | s100/landmark/landmark.hbm | Python, C++ |
-| s100p | 3.7.0 / nash-m | s100p/palm/palm.hbm | s100p/landmark/landmark.hbm | Python, C++ |
-| s600 | 3.7.0 / nash-p | s600/palm/palm.hbm | s600/landmark/landmark.hbm | Python, C++ |
+| `x5` | 1.2.8 / bayes-e | `x5/palm/palm.bin` | `x5/landmark/landmark.bin` | Python / C++ |
+| `s100` | 3.7.0 / nash-e | `s100/palm/palm.hbm` | `s100/landmark/landmark.hbm` | Python / C++ |
+| `s100p` | 3.7.0 / nash-m | `s100p/palm/palm.hbm` | `s100p/landmark/landmark.hbm` | Python / C++ |
+| `s600` | 3.7.0 / nash-p | `s600/palm/palm.hbm` | `s600/landmark/landmark.hbm` | Python / C++ |
 
 <a id="prerequisites"></a>
-## 前置条件
+## 环境前提
 
-使用与板卡匹配的 RDK Ubuntu 22.04 或 24.04 镜像、Python 3.10+、NumPy、OpenCV 4 及镜像自带的板端 `hbm_runtime`，保留系统 SDK。
+- **板卡与系统**：匹配板卡的 RDK Ubuntu 22.04 或 24.04 镜像及随附 DNN/UCP SDK。
+- **Python 依赖**：Python 3.10+、NumPy、OpenCV 4、板端 `hbm_runtime`，下载脚本需 PyYAML。
+- **C++ 依赖**：CMake ≥ 3.16、C++17 编译器与 OpenCV 4 开发包。
 
 <a id="quickstart"></a>
 ## 快速体验
 
-以下命令从仓库根目录执行。主机 FP32 快速体验使用 Python 3.11 虚拟环境。
+在 RDK X5 的仓库根目录下载配对模型与 MediaPipe 样图并运行推理（脚本自动校验三份文件的 SHA-256）：
 
 ```bash
 O="$HOME/hand_landmark_outputs"
 S=samples/vision/hand_landmark
-python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.18.0 tflite-runtime==2.14.0 opencv-python-headless==4.10.0.84 PyYAML
-python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-export O
-python3 - <<'END'
-import os, cv2
-from pathlib import Path
-from samples.vision.hand_landmark.runtime.python.pipeline import HandPipeline
-root = Path(os.environ["O"])
-model = HandPipeline(root/"palm_11.onnx", root/"landmark_11.onnx", "onnx")
-try:
-    print(model.predict(cv2.imread(str(root/"hand.jpg"))))
-finally:
-    model.close()
-END
-```
 
-在板端仓库根目录执行。下载器依赖 PyYAML，校验两份 SHA-256，已有文件不覆盖。自行编译时跳过下载步骤。以下以 X5 为例。
+# 1. 下载手掌检测 + 关键点回归双模型与样图
+python3 "$S/model/download.py" --target x5 --output-dir "$O" --with-image
 
-```bash
-O="$HOME/hand_landmark_outputs"
-S=samples/vision/hand_landmark
-mkdir -p "$O"
-curl -fSL https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o "$O/hand.jpg"
-echo "70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12  $O/hand.jpg" | sha256sum -c -
-python3 samples/vision/hand_landmark/model/download.py --target x5 --output-dir "$O"
-test -s "$O/x5/palm/palm.bin" && test -s "$O/x5/landmark/landmark.bin"
-bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" --output-dir "$O/result"
-python3 -m json.tool "$O/result/hands.json"
+# 2. 运行 Python 双阶段手部关键点估计
+bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
+  --landmark-model "$O/x5/landmark/landmark.bin" --image "$O/hand.jpg" \
+  --output-dir "$O/result"
 ```
 
 <a id="expected-results"></a>
-## 输出与骨架
+## 预期结果
 
-成功退出码为 0，打印 JSON 数组并默认保存到 `outputs/hands.json`。每只手含存在概率 `hand_flag`、右手概率 `handedness`、标签 `label`（≥ 0.5 为 Right，否则为 Left）与 `landmarks`（21 组 XYZ）。XY 是以原图左上角为原点的像素坐标，Z 为按 ROI 边长 / 224 缩放的相对深度，越小越靠近相机。标签沿用 MediaPipe 镜像自拍约定，非镜像相机若需要解剖学左右手应交换标签。空数组表示没有通过阈值的手，错误返回非零。
+推理成功后退出码为 0，终端打印 JSON 数组并保存至 `$O/result/hands.json`，包含每只手的 21 组 `(x, y, z)` 坐标、存在置信度与左右手标签（未检出手部时为空数组）。
 
-192×192 等比例缩放采用连续尺度与黑边。SSD 在步长 8 和 16 的每个网格分别放 2 和 6 个锚点。经 sigmoid 与稳定排序的贪心 NMS 后，用手腕指向中指掌指关节的向量计算 θ = atan2(dx, −dy)。中心沿此方向偏移半个框高，边长取长边的 2.6 倍。仿射逆映射以双线性插值和黑边采样 224×224。先按分数取最多 `--max-hands` 个候选，再过滤存在概率。
+按下方 21 点索引依次连线即可在原图绘制手部骨架；四款板卡的[板端延迟、吞吐量（FPS）与 FreiHAND 精度评测](evaluator/README_cn.md#reference-results)见评测说明。
 
 | 区域 | 顺序相连的索引 |
 | --- | --- |
@@ -89,15 +82,16 @@ python3 -m json.tool "$O/result/hands.json"
 | 小指 | 17–18–19–20 |
 
 <a id="entry-points"></a>
-## 使用指南
+## 入口索引
 
-[model](model/README_cn.md) · [conversion](conversion/README_cn.md) · [runtime/python](runtime/python/README_cn.md) · [runtime/cpp](runtime/cpp/README_cn.md) · [test_data](test_data/README_cn.md) · [evaluator](evaluator/README_cn.md)
-
-```bash
-python3 -m unittest discover -s samples/vision/hand_landmark/tests -v
-```
+- [模型准备](model/README_cn.md) —— 双模型下载命令、目录路径与 SHA-256 校验值。
+- [Python 推理](runtime/python/README_cn.md) —— CLI 参数、三阶段接口与集成示例。
+- [C++ 推理](runtime/cpp/README_cn.md) —— CMake 构建、运行与资源生命周期管理。
+- [模型转换](conversion/README_cn.md) —— ONNX 导出、校准数据与 OE 编译配方。
+- [评测](evaluator/README_cn.md) —— 四款板卡延迟/吞吐表与 FreiHAND 精度对比。
+- [测试输入](test_data/README_cn.md) —— 示例照片与自定义手部图像说明。
 
 <a id="license"></a>
-## 许可
+## 许可说明
 
-[Apache-2.0](../../../LICENSE) · [MediaPipe](conversion/UPSTREAM_NOTICE.md)
+示例代码遵循仓库 [Apache-2.0 许可](../../../LICENSE)。模型授权与再分发要求见 [MediaPipe 许可说明](conversion/UPSTREAM_NOTICE.md)。

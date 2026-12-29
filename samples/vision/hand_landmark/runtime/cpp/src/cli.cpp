@@ -7,7 +7,9 @@
 #include <iostream>
 #include <opencv2/imgcodecs.hpp>
 #include <sstream>
+
 namespace hand {
+
 Options parse(const std::vector<std::string> &args) {
   Options o;
   for (size_t i = 0; i < args.size(); ++i) {
@@ -23,6 +25,7 @@ Options parse(const std::vector<std::string> &args) {
     else if (k == "--help" || k == "-h")
       o.help = true;
     else {
+      // Value options consume a separate token. Keep a following flag out of the value.
       if (++i >= args.size() || args[i].empty() || args[i].find("--") == 0)
         throw std::invalid_argument("Missing value for " + k);
       const auto &v = args[i];
@@ -48,14 +51,17 @@ Options parse(const std::vector<std::string> &args) {
           o.config.presence = std::stod(v, &end);
         else
           throw std::invalid_argument("Unknown option " + k);
+        // Reject trailing characters that stoi and stod would otherwise ignore.
         if (end != v.size())
           throw std::invalid_argument("Bad number for " + k);
       }
     }
   }
   o.config.validate();
+  // An empty detector path tells HandPipeline to process one upright crop.
   if (o.skip)
     o.palm.clear();
+  // Help and model listings also work on hosts without RDK identity files.
   if (o.help || o.list)
     return o;
   if (o.target == "auto")
@@ -67,11 +73,13 @@ Options parse(const std::vector<std::string> &args) {
     if (!path.empty() && std::filesystem::path(path).extension() !=
                              (o.target == "x5" ? ".bin" : ".hbm"))
       throw std::invalid_argument("Wrong model suffix");
+  // A preview can check the build target without local models or an image.
   if (!o.dry &&
       (o.image.empty() || o.landmark.empty() || (!o.skip && o.palm.empty())))
     throw std::invalid_argument("Supply image and model paths or see --help");
   return o;
 }
+
 bool preview(const Options &o) {
   if (o.help)
     std::cout << "--target auto|x5|s100|s100p|s600 --image FILE "
@@ -90,14 +98,17 @@ bool preview(const Options &o) {
     return false;
   return true;
 }
+
 cv::Mat load(const std::string &path) {
   auto image = cv::imread(path);
   if (image.empty())
     throw std::runtime_error("Cannot read " + path);
   return image;
 }
+
 void deliver(const Options &o, const std::vector<Hand> &hands) {
   std::ostringstream out;
+  // Preserve double precision when projected pixels round-trip through JSON.
   out << std::setprecision(17) << '[';
   for (size_t i = 0; i < hands.size(); ++i) {
     const auto &h = hands[i];
@@ -118,6 +129,7 @@ void deliver(const Options &o, const std::vector<Hand> &hands) {
   if (!o.no_save) {
     std::filesystem::create_directories(o.output);
     std::ofstream file(std::filesystem::path(o.output) / "hands.json");
+    // Surface delayed writes as CLI errors even if opening the file succeeded.
     file.exceptions(std::ios::failbit | std::ios::badbit);
     file << out.str();
     file.close();

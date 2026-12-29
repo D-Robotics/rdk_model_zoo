@@ -5,12 +5,15 @@
 <a id="source-model"></a>
 ## 源模型
 
-[MediaPipe v1 任务包](UPSTREAM_NOTICE.md)包含两份 float16 TFLite 权重。导出前核对任务包及各文件的 SHA-256。
+`export.py` 将 [MediaPipe v1 任务包](UPSTREAM_NOTICE.md) 下载为 `$O/hand.task`。导出前校验任务包和两份 float16 TFLite 权重的 SHA-256。
 
 <a id="directory"></a>
 ## 目录结构
 
-`export.py` 生成 FP32 图，`prepare.py` 写入校准张量及对应 YAML，`x5_palm.py` 负责 X5 手掌 PReLU 斜率拆分与核验，`UPSTREAM_NOTICE.md` 记录上游 MediaPipe 许可与来源信息。
+- `export.py` 导出静态 FP32 ONNX 模型。
+- `prepare.py` 生成校准张量与各板卡的 YAML 配置。
+- `x5_palm.py` 拆分并校验 X5 手掌模型的 PReLU 斜率。
+- `UPSTREAM_NOTICE.md` 记录源文件哈希与许可。
 
 <a id="toolchain-targets"></a>
 ## OpenExplorer 目标
@@ -25,7 +28,7 @@
 <a id="export"></a>
 ## 静态 ONNX
 
-以下命令从仓库根目录执行。主机 FP32 快速体验使用 Python 3.11 虚拟环境。
+在主机上启用 Python 3.11 虚拟环境，从仓库根目录执行。
 
 ```bash
 O="$HOME/hand_landmark_outputs"
@@ -34,13 +37,21 @@ python3 -m pip install numpy==1.26.4 onnx==1.16.2 onnxruntime==1.19.2 tflite==2.
 python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$O"
 ```
 
-导出时折叠反量化，卷积使用固定填充参数，通道 Pad 改用 Concat。移除世界坐标头，掌框后处理留在 CPU。两种 opset 均使用 [0,1] RGB float32 NCHW。每图用两个固定种子输入逐头对照 TFLite，容差 atol=0.001、rtol=0.0001。各头误差与哈希见 `manifest.json`。
+- 两种 opset 均输入 [0,1] 范围的 RGB float32 NCHW 张量。导出时折叠反量化，固定卷积填充参数，将通道 Pad 改为 Concat。
+- 检测后处理在 CPU 上运行。导出时移除世界坐标输出头。
+- 每个模型用两组固定种子输入逐头对照 TFLite，容差为 `atol=0.001`、`rtol=0.0001`。各输出头误差与哈希见 `manifest.json`。
 
 ### X5 手掌 PReLU 量化
 
-在独立目录导出 X5 专用 opset 11 图。Mapper 1.24.3 可能将绝对值超过最大正斜率的负 PReLU 系数变为正值。对这些通道，先使用正斜率 4 再使用原斜率的四分之一，其余通道先使用 1。两次运算保持浮点函数不变。`split-dense` 还将四处步长为 2 的深度卷积等价改写为对角权重卷积，减小 INT8 回退的影响。可选 `split` 单独验证斜率拆分。默认 `original` 保留原导出行为。
+Mapper 1.24.3 可能将绝对值超过最大正斜率的负 PReLU 系数变为正值。请在独立目录导出 X5 的 opset 11 模型。
 
-使用已有场景及裁剪目录，保持关键点模型不变。将以下生成的 X5 目录挂载到 Mapper 环境，在其 x5 子目录中执行手掌编译命令。
+| `--x5-palm` | 作用 |
+| --- | --- |
+| `original`（默认） | 保留原始图结构。 |
+| `split` | 受影响的通道先用斜率 4，再用原斜率的四分之一。其余通道先用斜率 1，保持浮点函数不变。 |
+| `split-dense` | 进一步将四处步长为 2 的深度卷积等价改写为对角权重卷积，减小 INT8 回退的影响。 |
+
+先准备[校准图像目录](#calibration)。对比手掌模型时固定关键点模型。
 
 ```bash
 D="$O/x5-palm"
@@ -48,11 +59,13 @@ python3 -m samples.vision.hand_landmark.conversion.export --output-dir "$D" --x5
 python3 -m samples.vision.hand_landmark.conversion.prepare --target x5 --output-dir "$D" --scenes "$O/scenes" --crops "$O/crops" --palm-int16
 ```
 
+将 `$D` 挂载到 Mapper 环境，进入其 `x5/` 子目录执行编译。
+
 ```bash
 hb_mapper makertbin --model-type onnx -c palm.yaml
 ```
 
-编译完成后回到主机仓库根目录，检查各通道的量化斜率符号。该检查不能替代真机配对评测。
+回到主机仓库根目录，逐通道检查量化斜率的符号。
 
 ```bash
 python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_11.onnx" --quantized "$D/x5/palm/palm_quantized_model.onnx"
@@ -61,22 +74,36 @@ python3 -m samples.vision.hand_landmark.conversion.x5_palm --reference "$D/palm_
 <a id="calibration"></a>
 ## 校准
 
-在 `$O` 下准备独立于评测集的图像目录，`scenes` 放完整场景，`crops` 放已摆正的正方形手部裁剪图。使用目录内全部 JPEG/PNG，每目录至少一张，建议各准备 100 张以上代表性图像。T 可选 x5、s100、s100p 或 s600。
+将完整场景放入 `$O/scenes`，摆正的正方形单手裁剪图放入 `$O/crops`。脚本读取全部 JPEG 和 PNG，每个目录至少一张。建议每阶段准备 100 张以上代表性图像，并排除评测图。
 
-要匹配已发布模型的图和精度配置，X5 导出时添加 `--x5-palm split-dense`，生成配方时仅添加 `--palm-int16`，关键点模型保持原版。S 系列使用原始 opset 17 导出，在生成配方时添加 `--palm-int16 --landmark-int16`。两者都使用 max 校准。下方基础命令使用工具链默认精度。更换校准图会改变制品。
+发布模型用同一场景的 12 张增强图校准手掌检测器，用两个裁剪区域校准关键点模型。更换校准图会改变编译产物。
+
+下方基础命令使用工具链默认精度。`T` 可选 `x5`、`s100`、`s100p` 或 `s600`。
 
 ```bash
 T=x5
 python3 -m samples.vision.hand_landmark.conversion.prepare --output-dir "$O" --target "$T" --scenes "$O/scenes" --crops "$O/crops"
 ```
 
-max 校准读取 RGB CHW float32。X5 校准包含输入适配，数据范围为 [0,255]。S 系列先校准原图，数据范围为 [0,1]。两端运行时均对相机像素执行 1/255 缩放。另建目录并追加 `--coord-int16` 可仅将 `landmarks_conv` 输出设为 INT16。对外接口仍为 float32。
+### 发布模型配置
 
-在独立输出目录中附加 `--palm-calibration kl` 可仅对手掌检测器使用 KL 校准。两阶段默认均采用 max。对比时固定关键点制品，校准图和评测图分开保存。
+两阶段均采用 max 校准，读取 RGB CHW float32 数据。两类运行时输入适配器都对相机像素执行 1/255 缩放。
 
-在独立目录中使用 `--palm-int16` 可请求将手掌网络中间 Conv、PRelu 和 Add 输出设为 INT16。四个 SSD 投影层保持工具链默认精度。编译器可能将不支持的节点回退到 INT8，请检查编译日志及实际节点类型。默认 max 校准下可单独替换手掌模型并保留原关键点模型，复测整条流水线及多手场景。
+| 板卡 | 导出 | `prepare` 追加参数 | 校准范围 |
+| --- | --- | --- | --- |
+| X5 | opset 11，使用 `--x5-palm split-dense`，保留原关键点图 | `--palm-int16` | 经输入适配器，使用 [0,255] |
+| S 系列 | 原始 opset 17 | `--palm-int16 --landmark-int16` | 校准原图，使用 [0,1] |
 
-加上 `--landmark-int16` 可对关键点网络的中间特征也请求 INT16，三个输出投影保持默认精度。只有显式添加 `--coord-int16` 才同时指定坐标投影。两种中间特征选项都需要 ONNX Python 包，可能增加制品大小和推理延迟。
+### 校准与精度选项
+
+每次实验使用独立目录。对外输出均为 float32。
+
+- `--palm-calibration kl` 仅将手掌检测器改为 KL 校准。对比时固定关键点模型。
+- `--palm-int16` 为手掌网络中间 Conv、PRelu 和 Add 输出请求 INT16。四个 SSD 投影层保留编译器默认精度。
+- `--landmark-int16` 为关键点网络中间特征请求 INT16。三个输出投影保持默认精度。
+- `--coord-int16` 仅指定 `landmarks_conv` 坐标投影输出为 INT16。
+
+两种中间特征选项均需 ONNX Python 包，可能增加模型大小和延迟。请检查编译日志及节点类型，确认哪些节点回退到 INT8。采用 max 校准时，可只替换手掌模型，复测完整流水线和多手场景。
 
 <a id="compile"></a>
 ## 编译
@@ -97,7 +124,7 @@ done
 <a id="validation"></a>
 ## 检查与运行
 
-在编译目录检查 X5 连续或 S 分平面 NV12，以及两个或三个浮点输出。再执行 [Python 指南](../runtime/python/README_cn.md)中的板端命令。
+在 `$O/$T` 下检查输入，X5 使用连续 NV12，S 系列使用分平面 NV12。手掌检测应有两个 float32 输出，关键点模型应有三个。
 
 ```bash
 ext=hbm
@@ -105,14 +132,17 @@ if [ "$T" = x5 ]; then ext=bin; fi
 for stage in palm landmark; do hrt_model_exec model_info --model_file "$stage/$stage.$ext"; done
 ```
 
+将双模型复制到板端，按 [Python 运行命令](../runtime/python/README_cn.md#usage)传入编译产物路径。检查 `hands.json` 中每只手是否有 21 个点。
+
 <a id="artifacts"></a>
 ## 产物
 
-默认双模型可从 OSS 下载或自行编译。以下路径相对于 `$O`。使用同一张双手图的 12 张增强图校准 Palm，用两个裁剪区域校准 Landmark。更换模型时请换用空目录。未提供可公开的全量精度结论。部署前请参考[配对评测协议](../evaluator/README_cn.md)。
+- X5 将 `palm_11.onnx` 和 `landmark_11.onnx` 编译为 `.bin`。
+- S 系列将 `palm_17.onnx` 和 `landmark_17.onnx` 编译为 `.hbm`。
 
-X5 使用 `palm_11.onnx` 和 `landmark_11.onnx`，S 使用 `palm_17.onnx` 和 `landmark_17.onnx`。最终路径见板卡表。
+[板卡表](#toolchain-targets)列出相对于 `$O` 的产物路径。每组模型使用独立输出目录。
 
 <a id="known-gaps"></a>
 ## 部署前提
 
-部署前须自备代表性校准集，并在目标板上评估两阶段结果。
+准备与实际场景匹配的校准集，在目标板上对照同版本 FP32 模型[评估两个阶段](../evaluator/README_cn.md)。
