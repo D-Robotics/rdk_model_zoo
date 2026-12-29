@@ -7,41 +7,43 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 from samples.vision.yolo26_reid.runtime.python.cli import (
     build_parser,
     list_models,
-    show,
     model_path,
+    print_embedding,
     resolve_target,
+    show,
 )
 
 
 def main(argv=None):
     """Resolve the artifact before importing any board dependencies."""
-    a = build_parser().parse_args(argv)
-    if a.list_models:
-        list_models(a.target)
+    args = build_parser().parse_args(argv)
+    if args.list_models:
+        list_models(args.target)
         return 0
-    target = resolve_target(a.target)
-    path = a.model_path or model_path(target, a.variant)
+
+    # Keep catalog queries and previews independent of OpenCV and the SDK.
+    target = resolve_target(args.target)
+    path = args.model_path or model_path(target, args.variant)
     print(target, path)
-    if a.dry_run:
-        if a.model_path is None:
+    if args.dry_run:
+        if args.model_path is None:
             show(path)
         return 0
-    if not a.no_save and (a.output.exists() or a.output.is_symlink()):
-        raise FileExistsError(a.output)
-    import json
+
+    # Check the destination before allocating board resources.
+    if not args.no_save and (args.output.exists() or args.output.is_symlink()):
+        raise FileExistsError(args.output)
+
     from utils.py_utils.image import read_bgr_image
     from samples.vision.yolo26_reid.runtime.python.reid import Yolo26ReID
 
-    image = read_bgr_image(a.test_img)
-    model = Yolo26ReID(path, target, a.resize_type)
+    image = read_bgr_image(args.test_img)
+    model = Yolo26ReID(path, target, args.resize_type)
     try:
         result = model.predict(image)
-        payload = json.dumps(result[0].tolist(), allow_nan=False)
-        print(payload)
-        if not a.no_save:
-            a.output.mkdir(parents=True)
-            (a.output / "embedding.json").write_text(payload + "\n")
+        print_embedding(result, args.output, args.no_save)
     finally:
+        # Drop the session even if inference or writing the JSON fails.
         model.close()
     return 0
 

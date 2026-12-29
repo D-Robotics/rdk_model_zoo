@@ -1,9 +1,14 @@
 #include "cli.hpp"
+#include "reid.hpp"
+
 #include <algorithm>
 #include <iostream>
 #include <string_view>
+#include <thread>
+
 int main(int argc, char **argv) {
   try {
+    // Help takes precedence even when other arguments are incomplete.
     if (std::any_of(argv + 1, argv + argc, [](std::string_view arg) {
           return arg == "--help" || arg == "-h";
         })) {
@@ -13,9 +18,21 @@ int main(int argc, char **argv) {
                    "--runtime-source-sha256 HEX --executable-sha256 HEX]\n";
       return 0;
     }
-    return yolo::execute(yolo::parse(argc, argv));
-  } catch (const std::exception &e) {
-    std::cerr << e.what() << std::endl;
+
+    const auto options = yolo::parse(argc, argv);
+    // The benchmark owns one model per stream and times each stage.
+    if (options.timing)
+      return yolo::execute(options);
+
+    // Decode and check the output path before acquiring the SDK session.
+    const int online_threads = std::max(1u, std::thread::hardware_concurrency());
+    const auto image = yolo::detail::load_image(options, online_threads);
+    yolo::Yolo26ReID model(options.model);
+    const auto embedding = model.predict(image);
+    yolo::detail::write_embedding(options, embedding);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << error.what() << std::endl;
     return 2;
   }
 }

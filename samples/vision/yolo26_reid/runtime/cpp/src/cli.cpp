@@ -16,18 +16,16 @@
 
 #include "cli.hpp"
 #include "reid.hpp"
-#include <charconv>
 #include "../../../../../../utils/c_utils/sha256.h"
-#include <filesystem>
-#include <opencv2/imgcodecs.hpp>
-#include <set>
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iomanip>
@@ -36,9 +34,12 @@
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <opencv2/imgcodecs.hpp>
 
 namespace yolo {
 namespace {
@@ -121,6 +122,7 @@ inline double percentile(const std::vector<double> &values, double fraction) {
     return 0.0;
   std::vector<double> sorted(values);
   std::sort(sorted.begin(), sorted.end());
+  // Interpolate between adjacent samples for fractional percentile ranks.
   const double position = (sorted.size() - 1) * fraction;
   const size_t lower = static_cast<size_t>(std::floor(position));
   const size_t upper = static_cast<size_t>(std::ceil(position));
@@ -186,6 +188,7 @@ write_benchmark_json(const std::string &path, const BenchmarkMeta &meta,
     std::cerr << "[ERROR] Cannot write benchmark JSON: " << path << std::endl;
     return false;
   }
+  // Retain sub-millisecond timings when serializing the aggregate report.
   stream << std::fixed << std::setprecision(17);
   stream << "{\n"
          << "  \"model_sha256\": \"" << rdk::sha256_file(meta.model_path) << "\",\n"
@@ -271,6 +274,7 @@ inline bool run_benchmark_round(const std::vector<BenchmarkPipeline> &pipelines,
   bool start = false;
   std::string error_message;
 
+  // Stop all streams on the first failure and keep its diagnostic.
   const auto fail = [&](const std::string &message) {
     if (!failed.exchange(true)) {
       std::lock_guard<std::mutex> lock(error_mutex);
@@ -321,6 +325,7 @@ inline bool run_benchmark_round(const std::vector<BenchmarkPipeline> &pipelines,
   }
 
   typedef std::chrono::steady_clock Clock;
+  // Start all streams together so overlapping frames share one wall clock.
   Clock::time_point wall_start;
   {
     std::unique_lock<std::mutex> lock(gate_mutex);
@@ -385,6 +390,8 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline> &pipelines,
       std::cerr << "[ERROR] Warmup failed: " << error << std::endl;
       return false;
     }
+
+    // Only the measured round contributes samples and elapsed time.
     BenchmarkRound measured;
     if (!run_benchmark_round(pipelines, options.runs_per_round,
                              outputs_per_frame, true, &measured, &error)) {
@@ -441,141 +448,179 @@ inline bool run_benchmark(const std::vector<BenchmarkPipeline> &pipelines,
 }
 
 } // namespace
+
 Options parse(int argc, char **argv) {
-  Options o;
-  auto &b = o.benchmark;
+  Options options;
+  auto &benchmark = options.benchmark;
   std::set<std::string> seen;
   bool timing_only = false;
+
+  // Consume each option once. Only the two switches take no value.
   for (int i = 1; i < argc; ++i) {
-    std::string k = argv[i];
-    if (!seen.insert(k).second)
-      throw std::invalid_argument("Duplicate " + k);
-    if (k == "--no-save") {
-      o.save = false;
+    std::string key = argv[i];
+    if (!seen.insert(key).second)
+      throw std::invalid_argument("Duplicate " + key);
+    if (key == "--no-save") {
+      options.save = false;
       continue;
     }
-    if (k == "--benchmark") {
-      o.timing = true;
+    if (key == "--benchmark") {
+      options.timing = true;
       continue;
     }
     if (++i >= argc || !*argv[i] || std::string(argv[i]).rfind("--", 0) == 0)
-      throw std::invalid_argument("Missing value " + k);
-    std::string v = argv[i];
-    if (k == "--resize-type") {
-      o.resize_type_given = true;
-      if (v != "0")
+      throw std::invalid_argument("Missing value " + key);
+    std::string value = argv[i];
+    if (key == "--resize-type") {
+      options.resize_type_given = true;
+      if (value != "0")
         throw std::invalid_argument("--resize-type must be 0");
-      o.resize_type = 0;
-    } else if (k == "--model-path")
-      o.model = v;
-    else if (k == "--test-img")
-      o.image = v;
-    else if (k == "--output")
-      o.output = v;
-    else if (k == "--opencv-threads" && v == "all")
-      b.opencv_threads = 0;
-    else if (k == "--runtime-source-sha256" || k == "--executable-sha256") {
-      if (v.size() != 64 ||
-          v.find_first_not_of("abcdefABCDEF0123456789") != std::string::npos)
-        throw std::invalid_argument("Invalid digest for " + k);
-      (k == "--runtime-source-sha256" ? b.runtime_source_sha256
-                                      : b.executable_sha256) = v;
+      options.resize_type = 0;
+    } else if (key == "--model-path")
+      options.model = value;
+    else if (key == "--test-img")
+      options.image = value;
+    else if (key == "--output")
+      options.output = value;
+    else if (key == "--opencv-threads" && value == "all")
+      benchmark.opencv_threads = 0;
+    else if (key == "--runtime-source-sha256" || key == "--executable-sha256") {
+      if (value.size() != 64 ||
+          value.find_first_not_of("abcdefABCDEF0123456789") != std::string::npos)
+        throw std::invalid_argument("Invalid digest for " + key);
+      if (key == "--runtime-source-sha256")
+        benchmark.runtime_source_sha256 = value;
+      else
+        benchmark.executable_sha256 = value;
       timing_only = true;
-    } else if (k == "--json") {
-      b.json_path = v;
+    } else if (key == "--json") {
+      benchmark.json_path = value;
       timing_only = true;
     } else {
-      int n = 0;
-      auto end = v.data() + v.size();
-      auto result = std::from_chars(v.data(), end, n);
+      // Consume the whole token so values like "1x" never become frame counts.
+      int number = 0;
+      auto end = value.data() + value.size();
+      auto result = std::from_chars(value.data(), end, number);
       if (result.ec != std::errc() || result.ptr != end ||
-          n < (k == "--warmup" ? 0 : 1))
-        throw std::invalid_argument("Invalid " + k);
-      if (k == "--opencv-threads") {
-        b.opencv_threads = n;
+          number < (key == "--warmup" ? 0 : 1))
+        throw std::invalid_argument("Invalid " + key);
+      if (key == "--opencv-threads") {
+        benchmark.opencv_threads = number;
         continue;
       }
       timing_only = true;
-      if (k == "--pipeline-streams" && n <= 2)
-        b.pipeline_streams = n;
-      else if (k == "--warmup")
-        b.warmup_frames = n;
-      else if (k == "--runs")
-        b.runs_per_round = n;
-      else if (k == "--rounds")
-        b.rounds = n;
+      if (key == "--pipeline-streams" && number <= 2)
+        benchmark.pipeline_streams = number;
+      else if (key == "--warmup")
+        benchmark.warmup_frames = number;
+      else if (key == "--runs")
+        benchmark.runs_per_round = number;
+      else if (key == "--rounds")
+        benchmark.rounds = number;
       else
-        throw std::invalid_argument("Unsupported " + k);
+        throw std::invalid_argument("Unsupported " + key);
     }
   }
-  if (!o.resize_type_given)
-    o.resize_type = 0;
-  if (o.image.empty() || o.model.empty() || (timing_only && !o.timing) ||
-      std::filesystem::path(o.output).extension() != ".json" ||
-      (o.timing && seen.count("--output")))
+
+  // Separate the single-image JSON destination from benchmark-only controls.
+  if (!options.resize_type_given)
+    options.resize_type = 0;
+  if (options.image.empty() || options.model.empty() ||
+      (timing_only && !options.timing) ||
+      std::filesystem::path(options.output).extension() != ".json" ||
+      (options.timing && seen.count("--output")))
     throw std::invalid_argument(
         "Expected model, image and compatible output options");
-  return o;
+  return options;
 }
-int execute(const Options &o) {
-  auto b = o.benchmark;
-  auto dest = o.timing ? b.json_path : o.output;
-  if (o.save && !dest.empty() &&
-      (std::filesystem::exists(dest) || std::filesystem::is_symlink(dest)))
+
+namespace detail {
+
+cv::Mat load_image(const Options &options, int online_threads) {
+  // Reject existing output paths before opening a model or allocating tensors.
+  const auto &benchmark = options.benchmark;
+  const auto &destination = options.timing ? benchmark.json_path : options.output;
+  if (options.save && !destination.empty() &&
+      (std::filesystem::exists(destination) ||
+       std::filesystem::is_symlink(destination)))
     throw std::invalid_argument("Output exists");
-  if (!o.save)
-    b.json_path.clear();
-  BenchmarkMeta meta;
-  meta.model_path = o.model;
-  meta.image_path = o.image;
-  meta.implementation = "native_cpp_yolo26_reid";
-  meta.online_cpu_threads = std::max(1u, std::thread::hardware_concurrency());
-  if (b.opencv_threads)
-    meta.cpu_thread_policy = "fixed";
-  cv::setNumThreads(b.opencv_threads ? b.opencv_threads
-                                     : meta.online_cpu_threads);
-  meta.opencv_threads = cv::getNumThreads();
-  auto image = cv::imread(o.image);
+
+  // Set the OpenCV thread budget before decoding the shared input frame.
+  cv::setNumThreads(benchmark.opencv_threads ? benchmark.opencv_threads
+                                            : online_threads);
+  auto image = cv::imread(options.image);
   if (image.empty())
     throw std::invalid_argument("Unreadable image");
-  if (!o.timing) {
-    Yolo26ReID model(o.model);
-    const auto embedding = model.predict(image);
-    auto write = [&](std::ostream &stream) {
-      stream << std::setprecision(17) << "[";
-      for (size_t i = 0; i < embedding.size(); ++i)
-        stream << (i ? "," : "") << embedding[i];
-      stream << "]" << std::endl;
-      if (!stream)
-        throw std::runtime_error("Embedding write failed");
-    };
-    write(std::cout);
-    if (o.save) {
-      std::ofstream file(o.output);
-      write(file);
-    }
+  return image;
+}
+
+void write_embedding(const Options &options,
+                     const std::vector<double> &embedding) {
+  // Use the same round-trip precision for stdout and the optional JSON file.
+  auto write = [&](std::ostream &stream) {
+    stream << std::setprecision(17) << "[";
+    for (size_t i = 0; i < embedding.size(); ++i)
+      stream << (i ? "," : "") << embedding[i];
+    stream << "]" << std::endl;
+    if (!stream)
+      throw std::runtime_error("Embedding write failed");
+  };
+  write(std::cout);
+  if (options.save) {
+    std::ofstream file(options.output);
+    write(file);
+  }
+}
+
+} // namespace detail
+
+int execute(const Options &options) {
+  const int online_threads = std::max(1u, std::thread::hardware_concurrency());
+  const auto image = detail::load_image(options, online_threads);
+  // Direct callers of execute() can also request a single embedding.
+  if (!options.timing) {
+    Yolo26ReID model(options.model);
+    detail::write_embedding(options, model.predict(image));
     return 0;
   }
+
+  auto benchmark = options.benchmark;
+  if (!options.save)
+    benchmark.json_path.clear();
+
+  BenchmarkMeta meta;
+  meta.model_path = options.model;
+  meta.image_path = options.image;
+  meta.implementation = "native_cpp_yolo26_reid";
+  meta.online_cpu_threads = online_threads;
+  if (benchmark.opencv_threads)
+    meta.cpu_thread_policy = "fixed";
+  meta.opencv_threads = cv::getNumThreads();
+
+  // Share the decoded pixels, but keep the SDK session and tensors per stream.
   std::vector<BenchmarkPipeline> streams;
-  for (int i = 0; i < b.pipeline_streams; i++) {
-    auto model = std::make_shared<Yolo26ReID>(o.model);
+  for (int i = 0; i < benchmark.pipeline_streams; i++) {
+    auto model = std::make_shared<Yolo26ReID>(options.model);
     streams.emplace_back(
-        [model, &image](StageTiming *t, size_t *count, std::string *) {
+        [model, &image](StageTiming *timing, size_t *count, std::string *) {
           using Clock = std::chrono::steady_clock;
           using Ms = std::chrono::duration<double, std::milli>;
+
+          // Measure the same three stages as predict, excluding image decoding.
           auto start = Clock::now();
           auto input = model->preprocess(image);
-          auto pre = Clock::now();
+          auto preprocessed = Clock::now();
           auto raw = model->infer(input);
-          auto runtime = Clock::now();
+          auto inferred = Clock::now();
           auto embedding = model->postprocess(raw);
           auto end = Clock::now();
-          *t = {Ms(pre - start).count(), Ms(runtime - pre).count(),
-                Ms(end - runtime).count(), Ms(end - start).count()};
+          *timing = {Ms(preprocessed - start).count(),
+                     Ms(inferred - preprocessed).count(),
+                     Ms(end - inferred).count(), Ms(end - start).count()};
           *count = embedding.size();
           return true;
         });
   }
-  return run_benchmark(streams, b, 512, meta) ? 0 : 2;
+  return run_benchmark(streams, benchmark, 512, meta) ? 0 : 2;
 }
 } // namespace yolo
