@@ -1,20 +1,16 @@
 English | [简体中文](README_cn.md)
 
-# ViT CIFAR-10 classification
-
-<!-- public-specification-20261105 -->
-The independent new S100 specification, preparation and execution commands are in [public conversion](conversion/public-20261105.md). Existing specifications and measurements below retain their historical scope.
-
-ViT classifies images with self-attention over a sequence of image patches.
-
-[中文说明](README_cn.md)
+# ViT image classification
 
 <a id="overview"></a>
 ## Overview
 
-ViT treats image patches as a sequence and uses self-attention for classification. This sample uses two S100 CIFAR-10 artifacts (10 classes), not ImageNet weights.
+Vision Transformer (ViT) splits an image into patches and uses self-attention to relate distant regions when identifying the main object. On S100, choose the Python entry that matches your label set.
 
-[Paper](https://arxiv.org/abs/2010.11929) · [Original ViT implementation](https://github.com/google-research/vision_transformer)
+- **CIFAR-10** uses `main.py` with the published INT8 or INT16 NV12 model and ten labels.
+- **ImageNet-1k** uses [`imagenet.py`](runtime/python/imagenet.py) with TorchVision ViT-B/16, a normalized RGB featuremap and 1,000 labels.
+
+[Paper](https://arxiv.org/abs/2010.11929) · [Original implementation](https://github.com/google-research/vision_transformer)
 
 ![ViT](test_data/readme_img/vitnet.png)
 
@@ -24,7 +20,7 @@ ViT treats image patches as a sequence and uses self-attention for classificatio
 ```text
 vit/
 ├── conversion/  # Export and quantization configuration
-├── evaluator/  # Evaluation commands and metrics
+├── evaluator/  # Evaluation instructions and metrics
 ├── model/  # Model files and download scripts
 ├── runtime/  # Python inference
 ├── test_data/  # Example inputs
@@ -37,28 +33,19 @@ vit/
 <a id="support-matrix"></a>
 ## Support matrix
 
-The table lists the models published for this sample; `—` marks an
-unpublished combination. Both published artifacts are CIFAR-10 (10-class)
-ViT classifiers at 224x224, batch 1.
+| Target | Dataset | Python entry | Variant | Model input |
+| --- | --- | --- | --- | --- |
+| `s100` | CIFAR-10 | `main.py` | `int8` (default), `int16` | NV12 Y/UV 224×224 |
+| `s100` | ImageNet-1k | `imagenet.py` | `tv-b16-imagenet1k-224-featuremap-int16-cpuptq-o1-20261105` | float32 RGB `[1,3,224,224]` |
 
-| Model | Input | X5 | S100 | S100P | S600 |
-| --- | --- | --- | --- | --- | --- |
-| ViT CIFAR-10 INT8 | 224x224 | — | ✓ | — | — |
-| ViT CIFAR-10 INT16 | 224x224 | — | ✓ | — | — |
-
-Runtime coverage: only the S100 archive publishes these artifacts
-(`s100/vit_cifar10_batch1_int8.hbm`, `s100/vit_cifar10_batch1_int16.hbm`).
-The Python CLI serves both with `--target auto|s100` and
-`--variant int8|int16` (default `int8`); `--target x5`, `s100p` and `s600`
-resolve no asset. The sample ships no C++ runtime.
+Both entries process one image at a time. Follow the [ViT-B/16 guide](conversion/public-20261105.md) for the separate ImageNet download and command.
 
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Full checkout required. S100 inference needs the board image's
-`hbm_runtime`; the host-side dependencies install from
-`requirements-host.txt` (see below). Allow disk space for the checkout,
-the selected HBM and outputs. OE is only needed for conversion.
+Use a full checkout and the board image’s Python environment with `hbm_runtime`, NumPy, OpenCV and PyYAML. Reserve space for the selected model and output image. Install `Pillow>=9.1` for ViT-B/16.
+
+For host tools, install the dependencies from the repository root. Only model conversion needs OpenExplorer (OE).
 
 ```bash
 # cwd: repository root
@@ -70,40 +57,38 @@ python3 -m pip install -r samples/vision/vit/requirements-host.txt
 <a id="quickstart"></a>
 ## Quick start
 
-On S100, prepare the model explicitly, then run. Output: exit 0 and five class IDs/scores/labels. Prepare the target-specific artifact with the model downloader before inference.
+On S100, run these commands from the repository root to download the model and classify the bundled image.
 
 ```bash
 # cwd: repository root
 bash samples/vision/vit/model/download.sh s100 int8
-python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 --test-img samples/vision/vit/test_data/airplane_0000.png --label-file samples/vision/vit/test_data/cifar10_classes.names --top-k 5
+python3 samples/vision/vit/runtime/python/main.py --target s100 --variant int8 \
+  --test-img samples/vision/vit/test_data/airplane_0000.png \
+  --label-file samples/vision/vit/test_data/cifar10_classes.names --top-k 5 \
+  --img-save-path vit-result.jpg
 ```
 
 <a id="expected-results"></a>
 ## Expected results
 
-With the bundled `airplane_0000.png`, `airplane` appears among the Top-5.
-Defaults: variant `int8`, resize 0, Top-K 5. Scores are the softmax of ten
-raw logits, exact ties sorted by ascending ID; only `--img-save-path`
-writes a visualization.
+On success the command exits with code 0, prints the Top-5 class IDs, softmax scores and labels, and saves `vit-result.jpg`. Omit `--img-save-path` for terminal output only.
+
+For `airplane_0000.png`, look for `airplane` among the five CIFAR-10 predictions.
 
 <a id="performance"></a>
 ## Performance data
 
-Published CIFAR-10 accuracy records are listed under
-[evaluation](evaluator/README.md#reference-results); latency and
-throughput are not published for this model.
+See the [CIFAR-10 reference results](evaluator/README.md#reference-results) for ONNX and HBM Top-1 and Top-5 accuracy.
 
 <a id="entry-points"></a>
 ## Entry points
 
-[Model](model/README.md) · [Python runtime](runtime/python/README.md) ·
-[Conversion](conversion/README.md) · [Evaluation](evaluator/README.md)
-
-Use `ViTClassifier` from [classify.py](runtime/python/classify.py); `--model-variant`
-remains an alias for `--variant`, and the local `run.sh` accepts positional
-int8/int16.
+- [Model files and downloads](model/README.md)
+- [Python commands and API](runtime/python/README.md)
+- [Export and quantization](conversion/README.md)
+- [Datasets and evaluation](evaluator/README.md)
 
 <a id="license"></a>
 ## License
 
-Code retains Apache-2.0 notices. Check repository LICENSE and upstream implementation/weight terms separately; Review the upstream weight license terms before redistribution.
+The sample code follows the repository [Apache-2.0 license](../../../LICENSE). Check the original conversion notices and the upstream terms for each set of weights before redistribution. See the [TorchVision license](conversion/LICENSE-TorchVision-0.23.0).

@@ -5,11 +5,11 @@ English | [简体中文](README_cn.md)
 <a id="artifacts"></a>
 ## Artifacts
 
-This directory lists the X5 release assets for the single-stage classifier. Choose a target and variant from the sample support matrix.
+Download the classifier for your board. Paths are relative to `model/`.
 
-| Variant | Filename | Target | Format | Source |
-| --- | --- | --- | --- | --- |
-| `vargconvnet` | `vargconvnet_224x224_nv12.bin` | x5 | bin | download |
+| Target | Variant | File |
+| --- | --- | --- |
+| `x5` | `vargconvnet` | `vargconvnet_224x224_nv12.bin` |
 
 <a id="directory"></a>
 ## Directory structure
@@ -26,19 +26,19 @@ model/
 <a id="preparation"></a>
 ## Preparation
 
-cwd: repository root. Shell arguments are positional; the Python form uses named options. Omitting a variant selects `vargconvnet` in both forms.
+From the repository root, use positional arguments with `download.sh` or named options with `download.py`. The defaults are `x5` and `vargconvnet`.
 
 ```bash
 bash samples/vision/vargconvnet/model/download.sh x5 vargconvnet
 python3 samples/vision/vargconvnet/model/download.py --target x5 --variant vargconvnet
 ```
 
-Output: exit 0, filename and observed SHA-256 printed. Download writes a temporary file then installs without overwriting existing bytes. Size/hash failure exits with an error. If the server is unavailable, transfer the matching published file manually into `model/`; preserve its source and observed digest. Do not substitute a different variant.
+On success the downloader prints the file path and SHA-256 and exits with code 0. It preserves existing files and reports size or hash mismatches. For offline use, copy the exact file to the path in the table and keep its URL and digest.
 
 <a id="accompanying-files"></a>
 ## Accompanying files
 
-The CLI reads `datasets/imagenet/imagenet_classes.names` for labels and `test_data/box_turtle.JPEG` as its default image. The API accepts an in-memory image and optional labels; without labels it returns class IDs as strings. No tokenizer or extra model is required.
+The CLI reads `datasets/imagenet/imagenet_classes.names` and defaults to `test_data/box_turtle.JPEG`. If you omit labels in the Python API, it returns class IDs as strings.
 
 <a id="local-paths"></a>
 ## Local paths
@@ -48,4 +48,4 @@ Files land at `samples/vision/vargconvnet/model/<filename>`. The default runtime
 <a id="formats-checksums"></a>
 ## Formats and checksums
 
-For every file above: `format: bin`, `sha256: null (unknown)` in `docs/release/x5/models.yaml`. The downloader prints the computed digest after transfer; the manifest SHA-256 is `null (unknown)`.
+The [X5 manifest](../../../../docs/release/x5/models.yaml) lists `sha256: null (unknown)` for `vargconvnet`. Keep the SHA-256 printed after download for local comparisons.

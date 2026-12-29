@@ -26,24 +26,24 @@ python/
 <a id="environment"></a>
 ## 环境
 
-X5 需要匹配的 `hbm_runtime`、NumPy、OpenCV 与 PyYAML。主机导入/help/list/dry-run 无需板端 SDK。主机 Python 依赖见 `samples/vision/resnext/requirements-host.txt`。
+板端使用系统 Python、`hbm_runtime`、NumPy、OpenCV 和 PyYAML。开发机按[环境说明](../../README_cn.md#prerequisites)安装依赖后，可运行 `--list-models` 和 `--dry-run`。
 
-[环境要求](../../README_cn.md#prerequisites)。使用包含匹配 `hbm_runtime` 的板端镜像。
+timm 变体还需安装 `Pillow>=9.1` 以执行中心裁剪。
 
 <a id="usage"></a>
 ## 用法
 
-所有命令 cwd 为仓库根。主机可执行：
+以下命令均在仓库根目录执行。在开发机上列出已注册模型，查看 X5 默认配置。
 
 ```bash
 python3 samples/vision/resnext/runtime/python/main.py --list-models
 python3 samples/vision/resnext/runtime/python/main.py --dry-run --target x5
 ```
 
-预期：1 个引用或默认 `50_32x4d` 契约，退出码 0。准备好的 X5 上执行：
+在 X5 上下载模型并运行示例。成功时程序打印五条预测结果，退出码为 0。
 
 ```bash
-# cwd: repository root
+# 在仓库根目录运行
 bash samples/vision/resnext/model/download.sh x5 50_32x4d
 python3 samples/vision/resnext/runtime/python/main.py \
   --target x5 --variant 50_32x4d \
@@ -51,13 +51,17 @@ python3 samples/vision/resnext/runtime/python/main.py \
   --label-file datasets/imagenet/imagenet_classes.names
 ```
 
-`run.sh` 原样转发运行参数；下载是单独动作。
-
-模型按上方命令准备好后，X5 上也可直接运行默认入口（自动识别目标）：
+下载完成后，无参数命令会自动识别板卡。`run.sh` 可转发相同的参数。
 
 ```bash
-# cwd: repository root
+# 在仓库根目录运行
 python3 samples/vision/resnext/runtime/python/main.py
+```
+
+S100 模型请先按[模型准备](../../model/README_cn.md#preparation)下载，再在板端运行以下命令。
+
+```bash
+python3 samples/vision/resnext/runtime/python/main.py --target s100 --variant timm-50-32x4d-a1h-in1k-s-int16-o1-20261103
 ```
 
 <a id="parameters"></a>
@@ -67,13 +71,13 @@ python3 samples/vision/resnext/runtime/python/main.py
 | --- | --- | --- | --- |
 | `--target` | choice | auto | auto/x5/s100/s100p/s600；必须匹配实际板卡，发布支持范围见根支持矩阵 |
 | `--asset-id` | string | null | 精确的发布清单制品引用 |
-| `--variant` | choice | null | 50_32x4d；省略时选择 50_32x4d |
-| `--model-path` | string | null | 已有模型路径，需配合 asset-id；省略时由清单解析 |
+| `--variant` | choice | null | X5 默认使用 `50_32x4d`，用 `--list-models` 查看各板卡的变体名。 |
+| `--model-path` | string | null | 本地模型路径。覆盖默认路径时须同时指定 `--asset-id`。 |
 | `--test-img` | string | samples/vision/resnext/test_data/bee_eater.JPEG | BGR 图像路径 |
 | `--label-file` | string | datasets/imagenet/imagenet_classes.names | ImageNet 标签，每行一项 |
 | `--top-k` | int | 5 | 输出结果数 |
 | `--topk` | int | 5 | top-k 的别名 |
-| `--resize-type` | int | null | 0 直接缩放，1 线性 letterbox；省略时默认 1 |
+| `--resize-type` | int | null | `0` 直接缩放，`1` 等比缩放并填充。省略时按模型配置处理。 |
 | `--priority` | int | 0 | 运行调度优先级 0–255 |
 | `--bpu-cores` | int list | [0] | 运行使用的 BPU 核编号 |
 | `--img-save-path` | string | null | 可选标注输出路径 |
@@ -83,12 +87,12 @@ python3 samples/vision/resnext/runtime/python/main.py
 <a id="results"></a>
 ## 结果
 
-打印 Top-K 类别 ID/分数/标签；`ClassificationResult` 包含 int64 ID、float32 分数和标签 tuple。未指定 `--img-save-path` 不写文件。分数语义为 raw logits 加 softmax；完全平局使用 ID 升序稳定排序。
+`ClassificationResult` 包含 int64 类别 ID、float32 softmax 分数和标签元组。命令行按分数从高到低打印前 K 名，同分时按类别 ID 升序排列。使用 `--img-save-path` 保存标注图。
 
 <a id="integration-example"></a>
 ## 集成示例
 
-cwd：仓库根目录。构造分类器前，先用下载器准备制品。本例省略可选标签，
+在仓库根目录运行示例，先用下载脚本准备模型。本例省略可选标签，
 因此标签值为类别 ID 字符串。
 
 ```python
@@ -102,6 +106,7 @@ model = ResNeXtClassifier(
     input_size=(contract.input_height, contract.input_width),
     class_count=contract.class_count, top_k=5,
     resize_type=contract.resize_type,
+    resize_shorter=contract.resize_shorter,
     resize_interpolation=contract.resize_interpolation,
     score_policy=contract.output_score_policy,
     output_transform=contract.output_transform,
@@ -117,18 +122,17 @@ print(result.class_ids, result.scores, result.labels)
 
 | 阶段 | 输入 | 输出 |
 | --- | --- | --- |
-| preprocess（pre_process） | 图像路径或 BGR uint8 H×W×3 | PreparedInput：命名的扁平 NV12 uint8 张量（75264 字节）及不可变缩放上下文 |
-| infer（forward） | PreparedInput | 原样返回 runner 原始输出，不做 softmax 或排序 |
-| postprocess（post_process） | squeeze 后为 (1000,) 的 F32 分数 | softmax 与稳定 Top-K ClassificationResult |
-| predict | 图像路径或 BGR 图像 | 串联上述三个阶段 |
+| `preprocess` | 图片路径或 BGR uint8 H×W×3 数组 | `PreparedInput`，含 NV12 张量和缩放信息 |
+| `infer` | `PreparedInput` | 按名称索引的原始输出张量 |
+| `postprocess` | 去除单维度后形状为 `(1000,)` 的 float32 分类分数 | 经 softmax 和稳定排序得到的 Top-K `ClassificationResult` |
+| `predict` | 图片路径或 BGR 数组 | 串联上述三个阶段的结果 |
 
-默认前处理为线性 letterbox，填充值 BGR 127。分类后处理不消费几何上下文。runner 负责 SDK 加载、调度、元数据 检查；文件/标签读取与绘图留在 CLI 层（`cli.py`）。
+- X5 使用打包的 uint8 NV12 张量（75264 字节）。`50_32x4d` 使用线性插值等比缩放，边缘填充 BGR 127。
+- S 系列模型分别接收 uint8 类型的 Y `[1,224,224,1]` 和 UV `[1,112,112,2]` 张量。
+- timm 的预处理配置（模式 2）使用 Pillow 双三次插值将短边缩放到 256，再将中心偏移量取整，裁出 224×224 图像。
 
 <a id="troubleshooting"></a>
 ## 排障
 
-缺模型：先显式准备。`model_path requires --asset-id`：补全精确引用。未知板卡或目标不匹配：主机用 `--dry-run --target x5`，真实推理只在匹配 X5 上执行。S 选择失败：没有发布制品。张量不匹配：核对制品引用、目标与张量 元数据 是否符合样例契约。
-
-<!-- converted-batch-20261102 -->
-`conversion/converted.json` 中的新增规格使用模式 2：Pillow bicubic 短边 256、四舍五入居中裁剪 224。板端结果为 not-run；外部模型路径须配合精确 asset id 使用。
-<!-- /converted-batch-20261102 -->
+- 找不到文件时，请按[模型准备](../../model/README_cn.md#preparation)下载对应板卡的模型。指定外部路径时需提供完整的 `--asset-id`。
+- 张量形状或类型不匹配时，核对板卡、变体和模型元数据是否与上表一致。

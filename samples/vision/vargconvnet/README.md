@@ -2,22 +2,12 @@ English | [简体中文](README_cn.md)
 
 # VargConvNet image classification
 
-VargConvNet is a lightweight convolutional image classifier.
-
-[中文说明](README_cn.md)
-
 <a id="overview"></a>
-
 ## Overview
 
-VargConvNet is a lightweight convolutional classification model used for ImageNet-1k image classification on edge devices. The RDK X5 sample provides a prebuilt packed-NV12 `.bin` model and a Python runtime based on `hbm_runtime`.
+VargConvNet classifies objects on RDK X5 using the 1,000 ImageNet categories. Variable group convolution keeps the number of channels per group fixed as the network widens, so layers can reuse similar computation patterns on embedded hardware.
 
-The delivered model helper defines the runtime input and output contract; see the conversion guide before preparing replacement model files.
-
-One BGR image produces ImageNet-1k Top-K class IDs, scores and optional
-labels. The `VargConvNetClassifier` class runs a `preprocess → infer → postprocess` flow
-chained by `predict` (labels, drawing and file output belong to the CLI
-layer; see [runtime/python/README.md](runtime/python/README.md)).
+Zhang et al. describe this design in [VarGNet: Variable Group Convolutional Neural Network for Efficient Embedded Computing](https://arxiv.org/abs/1907.05653).
 
 <a id="directory"></a>
 ## Directory structure
@@ -25,7 +15,7 @@ layer; see [runtime/python/README.md](runtime/python/README.md)).
 ```text
 vargconvnet/
 ├── conversion/  # Export and quantization configuration
-├── evaluator/  # Evaluation commands and metrics
+├── evaluator/  # Evaluation instructions and metrics
 ├── model/  # Model files and download scripts
 ├── runtime/  # Python inference
 ├── test_data/  # Example inputs
@@ -38,26 +28,17 @@ vargconvnet/
 <a id="support-matrix"></a>
 ## Support matrix
 
-The table lists the models published for this sample; `—` marks an
-unpublished combination.
-
-| Model | Input | X5 | S100 | S100P | S600 |
-| --- | --- | --- | --- | --- | --- |
-| VargConvNet | 224x224 | ✓ | — | — | — |
-
-Runtime coverage: the Python CLI serves the published combination with
-`--target auto|x5` and `--variant vargconvnet`; the lowercase CLI ID
-resolves to the exact case-sensitive published filename
-`vargconvnet_224x224_nv12.bin`. `--target s100`, `s100p` and `s600` resolve
-no asset. The sample ships no C++ runtime.
+| Target | Python `--variant` | Model input | File |
+| --- | --- | --- | --- |
+| `x5` | `vargconvnet` (default) | Packed NV12 224×224 | `.bin` |
 
 <a id="prerequisites"></a>
 ## Prerequisites
 
-Use a full repository checkout. On X5 use the matching board image and
-its `hbm_runtime`; install the host dependencies in a virtual environment
-as below. Host-side comparison tools use SciPy; board inference uses the dependencies in the matching runtime image. Native inference needs no OE toolchain; conversion
-prerequisites are documented under [conversion](conversion/README.md).
+Use a full checkout and the board image’s Python environment with `hbm_runtime`, NumPy, OpenCV and PyYAML. Reserve space for the selected model and output image.
+
+For host tools, install the dependencies from the repository root. Only model conversion needs OpenExplorer (OE).
+
 ```bash
 # cwd: repository root
 python3 -m venv .venv-vargconvnet
@@ -69,7 +50,7 @@ python3 -c "import cv2, numpy, yaml; print('host dependencies: ok')"
 <a id="quickstart"></a>
 ## Quick start
 
-From the repository root, prepare the X5 artifact with the model downloader, then run inference with the bundled image and the selected artifact reference.
+On X5, run these commands from the repository root to download the model and classify the bundled image.
 
 ```bash
 # cwd: repository root
@@ -77,32 +58,33 @@ bash samples/vision/vargconvnet/model/download.sh x5 vargconvnet
 python3 samples/vision/vargconvnet/runtime/python/main.py \
   --target x5 --variant vargconvnet \
   --test-img samples/vision/vargconvnet/test_data/box_turtle.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+  --label-file datasets/imagenet/imagenet_classes.names \
+  --img-save-path vargconvnet-result.jpg
 ```
 
 <a id="expected-results"></a>
 ## Expected results
 
-The default variant is `vargconvnet`. Inference prints Top-5 IDs, softmax scores and labels. Exact ties use ascending class-ID order. The bundled image is a functional input. Pass `--img-save-path` to save an image; otherwise results are printed to stdout.
+On success the command exits with code 0, prints the Top-5 class IDs, softmax scores and labels, and saves `vargconvnet-result.jpg`. Omit `--img-save-path` for terminal output only.
 
-The screenshot below shows a reference run from the X5 release: the
-demo overlay draws the top-5 ranks onto the bundled test image, with
-rank 1 being class 37 (box turtle, box tortoise) with score 0.8582.
+The X5 release example for `box_turtle.JPEG` ranks class 37 (box turtle, box tortoise) first with score 0.8582.
 
-![Reference inference result on X5: box turtle test image with the top-5 overlay, rank 1 class 37 (box turtle, box tortoise) score 0.8582](./test_data/inference.png)
+![X5 Top-5 — 37 (box turtle, box tortoise)](./test_data/inference.png)
 
 <a id="performance"></a>
 ## Performance data
 
-Measure dataset accuracy and latency using the procedure under
-[evaluation](evaluator/README.md#reference-results).
+See the [evaluation guide](evaluator/README.md#reference-results) for instructions on measuring ImageNet accuracy and latency.
 
 <a id="entry-points"></a>
 ## Entry points
 
-[Model](model/README.md) · [Python](runtime/python/README.md) · [Conversion](conversion/README.md) · [Evaluation](evaluator/README.md)
+- [Model files and downloads](model/README.md)
+- [Python commands and API](runtime/python/README.md)
+- [Export and quantization](conversion/README.md)
+- [Datasets and evaluation](evaluator/README.md)
 
 <a id="license"></a>
 ## License
 
-Python code follows Apache-2.0. Follow the original conversion notices and applicable upstream model and weight license terms. Review the upstream model and weight license terms before redistribution.
+The sample code follows the repository [Apache-2.0 license](../../../LICENSE). Check the original conversion notices and the upstream terms for each set of weights before redistribution.
