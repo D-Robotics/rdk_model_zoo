@@ -22,7 +22,11 @@ Verified model downloads are available for all four boards.
 <a id="preparation"></a>
 ## Download and local build
 
-Download a verified model from the repository root (requires `PyYAML`; verifies SHA-256 and refuses to overwrite mismatched existing files). Supported options: `--target {x5,s100,s100p,s600}`, `--output-dir DIR`, and optional `--with-images` to fetch `ref.png`/`tgt.png`.
+Install `PyYAML` and run the downloader from the repository root. It verifies SHA-256 and leaves existing files untouched if their hashes differ.
+
+- `--target {x5,s100,s100p,s600}` selects the board.
+- `--output-dir DIR` sets the destination.
+- Optionally add `--with-images` to download `ref.png` and `tgt.png`.
 
 ```bash
 export D="$HOME/xfeat-work"

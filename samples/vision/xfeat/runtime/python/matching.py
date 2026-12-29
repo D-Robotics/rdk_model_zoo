@@ -1,6 +1,6 @@
 # Copyright (c) 2026 D-Robotics Corporation
 # SPDX-License-Identifier: Apache-2.0
-"""XFeat CNN on packed X5 and split UCP NV12."""
+"""Extract sparse XFeat features from NV12 and match original-image keypoints."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,11 +19,22 @@ CHANNELS = (64, 65, 1)
 
 
 def sample(grid, x, y):
-    """Bilinearly sample CHW at model pixel centers with border replication."""
+    """Interpolate a stride-8 grid at model pixel centers.
+
+    Args:
+        grid: Float32 descriptor or reliability map (C, 60, 80).
+        x: Horizontal model pixel positions (N,).
+        y: Vertical model pixel positions (N,).
+
+    Returns:
+        Samples (N, C) with replicated borders, float64 for integer coordinates.
+    """
+    # Align pixel centers before clamping to the first and last grid cells.
     u = np.clip((x + 0.5) / 8 - 0.5, 0, 79)
     v = np.clip((y + 0.5) / 8 - 0.5, 0, 59)
     i, j = u.astype(int), v.astype(int)
     r, b = np.minimum(i + 1, 79), np.minimum(j + 1, 59)
+    # Blend left and right neighbors in each row, then interpolate between rows.
     dx, dy = u - i, v - j
     return (
         (grid[:, j, i] * (1 - dx) + grid[:, j, r] * dx) * (1 - dy)
@@ -32,7 +43,21 @@ def sample(grid, x, y):
 
 
 def decode(outputs, context, max_kpts=1024):
-    """Decode three float32 NCHW heads into owned source-space features."""
+    """Recover sparse keypoints and aligned descriptor rows from three CNN heads.
+
+    Args:
+        outputs: Float32 NCHW (1, C, 60, 80) feature, keypoint and reliability
+            tensors with C equal to 64, 65 and 1, respectively.
+        context: Original (width, height) in pixels.
+        max_kpts: Maximum number of peaks to return, from 1 to 307200.
+
+    Returns:
+        Float32 arrays keyed by keypoints (N, 2) in source (x, y) pixels,
+        scores (N,) in descending order and descriptors (N, 64).
+
+    Raises:
+        ValueError: Invalid source size, limit, head shape, dtype or values.
+    """
     w, h = context
     if min(w, h) <= 0 or len(outputs) != 3 or not 1 <= max_kpts <= 307200:
         raise ValueError("Invalid geometry, count or heads")
@@ -44,20 +69,27 @@ def decode(outputs, context, max_kpts=1024):
         ):
             raise ValueError("Invalid CNN output")
     feats, k, rel = (a[0] for a in outputs)
+    # Include the background logit in the stable softmax for each 8×8 cell.
     logits = k.astype(np.float64)
     prob = np.exp(logits - logits.max(0))
     prob /= prob.sum(0)
+    # Scatter the 64 foreground channels into their row-major pixel positions.
     heat = prob[:64].reshape(8, 8, 60, 80).transpose(2, 0, 3, 1).reshape(480, 640)
+    # 3×3 non-maximum suppression keeps equal peaks in row-major order.
     y, x = np.nonzero(
         (heat >= 0.05) & (heat == cv2.dilate(heat, np.ones((3, 3), np.uint8)))
     )
+    # Weight peaks by interpolated reliability. Stable sorting breaks ties by y, then x.
     scores = (heat[y, x] * sample(rel, x, y)[:, 0]).astype(np.float32)
     order = np.argsort(-scores, kind="stable")[:max_kpts]
     x, y = x[order], y[order]
+    # Sample only the retained descriptors, then L2-normalize each row.
+    # The norm floor leaves zero vectors at zero for exclusion during matching.
     d = sample(feats, x, y)
     norms = np.sqrt(np.cumsum(d * d, axis=1)[:, -1:])
     desc = (d / np.maximum(norms, 1e-12)).astype(np.float32)
     return dict(
+        # Undo the direct resize with independent horizontal and vertical ratios.
         keypoints=np.column_stack((x * w / 640, y * h / 480)).astype(np.float32),
         scores=scores[order],
         descriptors=desc,
@@ -65,7 +97,20 @@ def decode(outputs, context, max_kpts=1024):
 
 
 def mnn(a, b, min_cossim):
-    """Compute mutual dot-product maxima in bounded tiles. First index wins ties."""
+    """Match nonzero descriptors that choose each other as nearest neighbors.
+
+    Args:
+        a: First image's L2-normalized float32 descriptors (N, D), D=64 for XFeat.
+        b: Second image's descriptors (K, D) with the same normalization.
+        min_cossim: Inclusive cosine threshold in [-1, 1].
+
+    Returns:
+        Integer row pairs (M, 2) indexing a and b, and float64 cosines (M,).
+        Equal similarities favor the first index in each direction.
+
+    Raises:
+        ValueError: Inputs are not compatible matrices or the threshold is invalid.
+    """
     if (
         a.ndim != 2
         or b.ndim != 2
@@ -73,10 +118,12 @@ def mnn(a, b, min_cossim):
         or not -1 <= min_cossim <= 1
     ):
         raise ValueError("Invalid descriptor shapes or cosine limit")
+    # Exclude zero vectors with undefined cosine and retain the original row IDs.
     rows, cols = np.flatnonzero(a.any(1)), np.flatnonzero(b.any(1))
     a, b = a[rows].astype(np.float64), b[cols].astype(np.float64)
     left, right = np.full(len(a), -np.inf), np.full(len(b), -np.inf)
     li, ri = np.zeros(len(a), int), np.zeros(len(b), int)
+    # Track both directions in 512×512 tiles instead of materializing N×K scores.
     for i in range(0, len(a), 512):
         for j in range(0, len(b), 512):
             x, y = a[i : i + 512], b[j : j + 512]
@@ -102,20 +149,39 @@ def mnn(a, b, min_cossim):
                 best = matrix.argmax(1)
                 idx = np.arange(len(best))
                 score = matrix[idx, best]
+                # Strict improvement preserves earlier indices across tile boundaries.
                 keep = score > values[start + idx]
                 values[start + idx[keep]] = score[keep]
                 indices[start + idx[keep]] = offset + best[keep]
+    # Require both the cosine cutoff and the reverse lookup b[j] → a[i].
     i = np.flatnonzero(left >= min_cossim)
     i = i[ri[li[i]] == i]
     return np.column_stack((rows[i], cols[li[i]])), left[i]
 
 
 def match(first, second, min_cossim=0.82, ransac_thresh=3.0):
-    """Estimate image0 to image1 homography, retaining failed pairs."""
+    """Match two feature sets and fit a homography from the first view to the second.
+
+    Args:
+        first: Reference features from predict, including float32 (N, 2)
+            source keypoints and corresponding (N, 64) descriptors.
+        second: Target features in the same format, possibly with a different count.
+        min_cossim: Inclusive mutual nearest-neighbor cosine threshold in [-1, 1].
+        ransac_thresh: Positive reprojection tolerance in target pixels.
+
+    Returns:
+        A dict with integer indices (M, 2), float64 cosines (M,), float32
+        points0 and points1 (M, 2), boolean inliers (M,), match_count and
+        inlier_count. The float64 (3, 3) homography is None on fit failure.
+
+    Raises:
+        ValueError: Descriptor shapes or matching thresholds are invalid.
+    """
     if not 0 < ransac_thresh < np.inf:
         raise ValueError("Invalid RANSAC threshold")
     idx, cos = mnn(first["descriptors"], second["descriptors"], min_cossim)
     p, q = first["keypoints"][idx[:, 0]], second["keypoints"][idx[:, 1]]
+    # Keep every MNN pair even when fewer than four inliers support a homography.
     H = None
     mask = np.zeros(len(idx), bool)
     if len(idx) >= 4:
@@ -135,7 +201,19 @@ def match(first, second, min_cossim=0.82, ransac_thresh=3.0):
 
 
 def bind(m, target):
-    """Validate graph names, geometry and scale descriptors before inference."""
+    """Bind physical NV12 input names and output quantization by semantic role.
+
+    Args:
+        m: RuntimeMetadata for one compiled XFeat graph.
+        target: Resolved board ID for packed X5 or split S series NV12.
+
+    Returns:
+        Ordered input names and a mapping from head names to SCALE metadata
+        for integer tensors or None for unquantized float32 tensors.
+
+    Raises:
+        ValueError: Names, shapes, dtypes or quantization violate the graph layout.
+    """
     w, h = 640, 480
     if target == "x5":
         names = ["image"]
@@ -149,6 +227,7 @@ def bind(m, target):
             raise ValueError("Expected packed NV12")
     else:
         names = []
+        # Bind Y before UV even if the SDK enumerates the chroma plane first.
         for suffix, shape in [("y", (1, h, w, 1)), ("uv", (1, h // 2, w // 2, 2))]:
             hits = [
                 n
@@ -197,6 +276,7 @@ def bind(m, target):
         else:
             validate_scale_quantization(q, shape)
             scale = np.array(q.scale, np.float32).reshape(-1)
+            # In NCHW the scale vector must follow the channel axis.
             if scale.size > 1 and q.axis != 1:
                 raise ValueError("Expected per-channel scales")
             quants[n] = SimpleNamespace(
@@ -219,6 +299,7 @@ def _valid(raw, m, name):
         return a
     strides = m.output_strides.get(name)
     if strides and a.flags.c_contiguous:
+        # Check each byte stride from the inside out before viewing a padded SDK buffer.
         span = a.itemsize
         if len(strides) != len(shape):
             raise ValueError("Invalid stride rank")
@@ -236,7 +317,21 @@ def _valid(raw, m, name):
 
 
 class XFeat:
-    """One synchronous session per worker. Stage outputs survive close()."""
+    """Extract sparse features with one synchronous board session per worker.
+
+    Call predict once per image and pass both results to match for a pair.
+    Stage outputs own their storage and remain valid after close().
+
+    Args:
+        model_path: Compiled X5 .bin or S series .hbm file.
+        target: Board ID or "auto" for local detection.
+        max_kpts: Maximum features per image in [1, 307200].
+
+    Raises:
+        FileNotFoundError: The compiled model is missing.
+        ValueError: Board, point limit or tensor metadata is incompatible.
+        RuntimeError: The board SDK cannot load the graph.
+    """
 
     def __init__(self, model_path, target="auto", max_kpts=1024):
         """Load and bind a single graph to a recognized local board.
@@ -244,10 +339,10 @@ class XFeat:
         Args:
             model_path: Local compiled BIN or HBM graph.
             target: Explicit board ID or auto for hardware detection.
-            max_kpts: Upper bound on sparse features.
+            max_kpts: Per-image point limit in [1, 307200].
 
         Raises:
-            ValueError: Board, suffix or tensor metadata mismatch.
+            ValueError: Invalid board, suffix, point limit or graph metadata.
             FileNotFoundError: The graph does not exist.
             RuntimeError: The board SDK is unavailable or fails to load.
         """
@@ -258,6 +353,7 @@ class XFeat:
             raise FileNotFoundError(model_path)
         if not 1 <= max_kpts <= 307200:
             raise ValueError("Invalid max_kpts")
+        # Reuse one bound graph across frames and close it if a metadata check fails.
         self.session = RuntimeSession(str(model_path), target=target)
         try:
             self.session.load()
@@ -278,18 +374,24 @@ class XFeat:
                 close()
 
     def preprocess(self, image):
-        """Prepare named uint8 NV12 arrays and source size context.
+        """Encode a frame as NV12 and retain its original geometry.
 
         Args:
-            image: HWC BGR uint8 source frame.
+            image: Nonempty uint8 BGR image (H, W, 3).
 
         Returns:
-            Owned packed bytes or Y and UV arrays, and (width, height).
+            A pair of a named uint8 tensor dict and (W, H) in source pixels.
+            X5 uses 460800 packed bytes. S series uses Y (1, 480, 640, 1)
+            and interleaved UV (1, 240, 320, 2).
+
+        Raises:
+            ValueError: The frame is empty or has an invalid dtype or layout.
         """
         crop, context = encode(image), image.shape[1::-1]
         y, uv = bgr_to_nv12_planes(crop)
         if len(self.names) == 2:
             return dict(zip(self.names, (y.copy(), uv.copy()))), context
+        # X5 expects Y followed by UV even when the SDK reports a logical RGB shape.
         data = np.concatenate((y.ravel(), uv.ravel()))
         shape = self.meta.input_shapes["image"]
         if np.prod(shape) == data.size:
@@ -297,17 +399,18 @@ class XFeat:
         return {"image": data}, context
 
     def infer(self, tensors):
-        """Run named physical inputs and copy dequantized float32 logits.
+        """Run one BPU inference and detach the three decoded heads from SDK memory.
 
         Args:
-            tensors: Contiguous uint8 arrays from preprocess.
+            tensors: Named contiguous uint8 NV12 arrays returned by preprocess.
 
         Returns:
-            Owned NCHW float32 feats, keypoints and reliability.
+            Owned float32 NCHW arrays (1, C, 60, 80) in feats, keypoints and
+            reliability order with C equal to 64, 65 and 1, respectively.
 
         Raises:
-            ValueError: Unexpected tensor names, types or storage.
-            RuntimeError: Closed session or execution failure.
+            ValueError: Input or output names, shapes, dtypes or storage are invalid.
+            RuntimeError: The session is closed or the SDK fails to execute.
         """
         if self.session is None:
             raise RuntimeError("Closed XFeat")
@@ -324,6 +427,7 @@ class XFeat:
         result = self.session.run({name: tensors})
         if set(result) != {name} or set(result[name]) != set(NAMES):
             raise ValueError("Unexpected inference outputs")
+        # Strip alignment padding before dequantization and copy even float32 views.
         return tuple(
             dequantize_tensor(
                 _valid(result[name][n], self.meta, n), self.quants[n]
@@ -332,19 +436,37 @@ class XFeat:
         )
 
     def postprocess(self, outputs, context):
-        """Decode sparse features.
+        """Decode heatmap peaks and sample descriptors in the same feature order.
 
         Args:
-            outputs: Owned NCHW arrays from infer.
-            context: Source width and height from preprocess.
+            outputs: Float32 (1, C, 60, 80) heads from infer with C=64, 65 and 1.
+            context: Original (width, height) from the same call to preprocess.
 
         Returns:
-            Float32 keypoints (N,2), scores (N,) and descriptors (N,64).
+            Float32 keypoints (N, 2) in original (x, y) pixels, reliability-weighted
+            scores (N,) and L2-normalized descriptors (N, 64) in a dict.
+
+        Raises:
+            ValueError: Source geometry or CNN head shape, dtype or values are invalid.
         """
         return decode(outputs, context, self.max_kpts)
 
     def predict(self, image):
-        """Extract one independent feature set from a BGR frame."""
+        """Extract one feature set for use on its own or as either input to match.
+
+        Args:
+            image: Nonempty uint8 BGR frame (H, W, 3).
+
+        Returns:
+            A dict of independent float32 arrays with 0 <= N <= max_kpts rows.
+            The keypoints (N, 2) give original (x, y) pixel coordinates.
+            The corresponding scores (N,) include reliability weights and
+            descriptors (N, 64) hold L2-normalized feature vectors.
+
+        Raises:
+            ValueError: The image or a model tensor violates the expected format.
+            RuntimeError: The session is closed or BPU inference fails.
+        """
         tensors, context = self.preprocess(image)
         outputs = self.infer(tensors)
         return self.postprocess(outputs, context)

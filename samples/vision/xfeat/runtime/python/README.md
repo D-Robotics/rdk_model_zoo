@@ -5,7 +5,12 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) extracts sparse 64-dimensional descriptors for SLAM and VO. Match two overlapping views with mutual nearest neighbors and estimate a planar homography using RANSAC. [CVPR 2024 paper](https://arxiv.org/abs/2404.19174).
+`XFeat.predict` extracts sparse keypoints and 64-D descriptors from a BGR image. Pass two sets of features to `match` to find correspondences for visual odometry, localization, visual SLAM or stitching.
+
+A lightweight CNN detects sparse keypoints and computes descriptors for real-time use on the board. The CPU keeps mutual nearest neighbors (MNN) and uses RANSAC to estimate a planar homography from the first view to the second.
+
+- **Platforms** — RDK X5, S100, S100P and S600 support both Python and C++.
+- **Source** — VeRLab’s [XFeat repository](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 paper](https://arxiv.org/abs/2404.19174)
 
 <a id="directory"></a>
 ## Directory
@@ -15,7 +20,8 @@ Use `main.py` or `run.sh` for the CLI, `cli.py` for options, `preprocessing.py` 
 <a id="environment"></a>
 ## Environment
 
-Use a compatible RDK OS image with board-only `hbm_runtime` and X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Use Python 3.10+, NumPy 1.23+, and OpenCV 4.6+. MNN time grows quadratically with `--max-kpts`.
+- **Board** — Use RDK OS with the board-only `hbm_runtime` and X5 DNN 1.24.5 or S series DNN/UCP 3.13.6.
+- **Dependencies** — Python 3.10+, NumPy 1.23+ and OpenCV 4.6+.
 
 ```bash
 sudo apt-get install python3-numpy python3-opencv
@@ -24,7 +30,7 @@ sudo apt-get install python3-numpy python3-opencv
 <a id="usage"></a>
 ## Usage
 
-From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md), call `XFeat.predict` and `match`:
+Start at the repository root with a [downloaded or locally compiled S100 model](../../model/README.md). The first run matches an image to itself. The second omits `--image1` to extract features only.
 
 ```bash
 export D="$HOME/xfeat-work"
@@ -54,12 +60,18 @@ bash samples/vision/xfeat/runtime/python/run.sh --model-path "$MODEL" --image0 "
 <a id="results"></a>
 ## Results
 
-Exit 0 prints JSON with the model SHA-256. Single input writes `features.json` with original pixel `keypoints`, reliability-weighted `scores` and 64-D `descriptors`. A pair writes `matches.json` with `indices`, `cosines`, `points0`, `points1`, `match_count`, `inliers`, `inlier_count` and a 3×3 `homography` from image0 to image1. Fewer than four correspondences or fit failure gives null. In `matches.png`, green marks inliers and red marks rejected matches.
+Successful inference exits with code 0 and prints JSON with `model_sha256`. Files go to `--output-dir` unless you specify `--no-save`.
+
+- **One image** — `features.json` contains original-pixel `keypoints`, reliability-weighted `scores` and 64-D `descriptors`.
+- **Two images** — In `matches.json`, `indices` identifies each pair of feature rows. `points0` and `points1` give coordinates in the respective source images and `cosines` gives descriptor similarity.
+- **Geometry** — `match_count` counts pairs, `inliers` marks the RANSAC inliers and `inlier_count` counts them. In `matches.png` green lines connect inliers and red lines connect outliers.
+
+The 3×3 `homography` maps the first image to the second. With fewer than four matches or a failed fit, the matrix is `null` and all pairs remain available.
 
 <a id="integration-example"></a>
 ## Integration
 
-From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md), call `XFeat.predict` and `match`:
+From the repository root, use a [downloaded or locally compiled S100 model](../../model/README.md) to match the sample image to itself.
 
 ```python
 from pathlib import Path
@@ -79,11 +91,29 @@ finally:
 <a id="stage-io"></a>
 ## Stage contracts
 
-For HWC BGR uint8 inputs, `preprocess` resizes to 640×480, standardizes channel means and returns packed NV12 (460800 bytes) or Y [1,480,640,1] and UV [1,240,320,2] plus original (width,height). `infer` copies and dequantizes float32 NCHW heads [1,C,60,80] for feats, keypoints and reliability (C=64,65,1). `postprocess` applies 65-way softmax, drops dustbin, unpacks 8×8 cells and retains 3×3 local maxima ≥0.05. Rank by probability × bilinear reliability, breaking ties by y then x. Sample descriptors at clamped (p+0.5)/8−0.5 and L2 normalize. Scale x and y directly to source size. Return owned float32 arrays [N,2], [N] and [N,64]. `predict` composes these stages. MNN takes the first index on ties.
+`predict` runs three stages in order.
 
-Python scores 512×512 tiles with matrix multiplication and resums potential row and column winners in channel order to preserve tie and threshold semantics. Set `OPENBLAS_NUM_THREADS=1` for multi-process evaluation.
+1. `preprocess` resizes a uint8 BGR image `[H,W,3]` directly to 640×480, averages the channels and standardizes the grayscale image. It retains the original width and height.
+
+   X5 takes 460800 packed NV12 bytes. S series boards take separate Y `[1,480,640,1]` and UV `[1,240,320,2]` arrays.
+
+2. `infer` dequantizes as needed and copies three float32 NCHW arrays `[1,C,60,80]`. C is 64 for `feats`, 65 for `keypoints` and 1 for `reliability`.
+
+3. `postprocess` returns independent float32 keypoints `[N,2]`, scores `[N]` and descriptors `[N,64]`.
+
+The decoder works in model pixels until the last step.
+
+- Apply a 65-way softmax per cell, drop the background channel and unpack the other 64 probabilities into an 8×8 patch.
+- Keep 3×3 local maxima ≥0.05. Rank by probability times bilinearly sampled reliability, breaking ties by ascending y then x.
+- Clamp `(p+0.5)/8−0.5` to the grid, sample descriptors bilinearly and L2-normalize them. Scale x and y independently to the source width and height.
+
+MNN chooses the first index on ties. Matching time grows quadratically with `--max-kpts` when both images reach the limit.
+
+Python computes similarities in 512×512 tiles. It recalculates candidate maxima in channel order for consistent ties and threshold comparisons. Set `OPENBLAS_NUM_THREADS=1` for multi-process evaluation.
 
 <a id="troubleshooting"></a>
 ## Troubleshooting
 
-Check the board model and suffix if target detection fails. Use the compiled file for that specific march. Use textured overlapping views for a non-null fit. Close the session in finally and use one instance per worker.
+- If detection fails, check the board ID, file suffix and compiler `march`.
+- If `homography` is `null`, check that the images overlap in a textured region.
+- Use one model per worker and call `close()` in `finally`.

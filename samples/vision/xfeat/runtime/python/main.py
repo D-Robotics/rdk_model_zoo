@@ -11,7 +11,17 @@ from utils.py_utils.image import read_bgr_image
 
 
 def main(argv=None):
-    """Release the runtime on inference and output errors."""
+    """Extract one or two feature sets in a shared session and deliver the result.
+
+    Args:
+        argv: Optional CLI arguments without the program name.
+
+    Raises:
+        ValueError: An option, input image or graph tensor is invalid.
+        OSError: A model or image cannot be read or results cannot be saved.
+        RuntimeError: The board SDK cannot load or execute the graph.
+    """
+    # Finish host-only commands before importing the inference stack.
     args = parse_args(argv)
     if args is None:
         return
@@ -23,12 +33,14 @@ def main(argv=None):
     model = XFeat(args.model_path, args.target, args.max_kpts)
     try:
         result = model.predict(images[0])
+        # The first result owns its arrays, so the second pass can reuse SDK buffers.
         if len(images) == 2:
             result = match(
                 result, model.predict(images[1]), args.min_cossim, args.ransac_thresh
             )
         deliver(args, images, result)
     finally:
+        # Release the session even if matching or output delivery fails.
         model.close()
 
 

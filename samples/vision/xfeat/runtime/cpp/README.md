@@ -5,12 +5,19 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-[VerLab XFeat](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) extracts sparse 64-dimensional descriptors for SLAM and VO. Match two overlapping views with mutual nearest neighbors and estimate a planar homography using RANSAC. [CVPR 2024 paper](https://arxiv.org/abs/2404.19174).
+`xfeat::XFeat::predict` extracts sparse keypoints and 64-D descriptors from a BGR image. Pass two sets of features to `xfeat::match` to find correspondences for visual odometry, localization, visual SLAM or stitching.
+
+A lightweight CNN detects sparse keypoints and computes descriptors for real-time use on the board. The CPU keeps mutual nearest neighbors (MNN) and uses RANSAC to estimate a planar homography from the first view to the second.
+
+- **Platforms** — RDK X5, S100, S100P and S600 support both Python and C++.
+- **Source** — VeRLab’s [XFeat repository](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 paper](https://arxiv.org/abs/2404.19174)
 
 <a id="directory"></a>
 ## Directory
 
-Public types live in `inc/matching.hpp`. SDK ownership and decoding live in `src/matching.cpp`. CLI and rendering live in `inc/cli.hpp`, `src/main.cpp`, and `src/cli.cpp`. `CMakeLists.txt` builds `xfeat`, and `run.sh` forwards arguments to `${XFEAT_BIN:-<dir>/build/xfeat}`.
+- `inc/matching.hpp` declares the model API. `src/matching.cpp` manages SDK resources and decodes features.
+- `inc/cli.hpp`, `src/main.cpp` and `src/cli.cpp` handle options, image loading and result delivery.
+- `CMakeLists.txt` builds `xfeat`. `run.sh` forwards arguments to `${XFEAT_BIN:-<dir>/build/xfeat}`.
 
 <a id="supported-boards"></a>
 ## Boards
@@ -25,12 +32,14 @@ Public types live in `inc/matching.hpp`. SDK ownership and decoding live in `src
 <a id="dependencies"></a>
 ## Dependencies
 
-On the board use CMake ≥3.16, C++17, OpenCV 4.6 development files, X5 DNN 1.24.5 or S DNN/UCP 3.13.6. Override `SDK_INCLUDE=/usr/include` and `SDK_LIB=/usr/hobot/lib` for other SDK locations.
+- **Build tools** — Use CMake ≥3.16, C++17 and the OpenCV 4.6 development package. Homography estimation requires `calib3d` in OpenCV 4 or `geometry` in OpenCV 5.
+- **Board SDK** — Use X5 DNN 1.24.5 or S series DNN/UCP 3.13.6.
+- **SDK paths** — Override `SDK_INCLUDE=/usr/include` and `SDK_LIB=/usr/hobot/lib` in CMake for other installation paths.
 
 <a id="build"></a>
 ## Build
 
-From the repository root select one `RDK_TARGET` per build tree. X5 enables `XFEAT_X5`; all S builds use UCP.
+From the repository root select one `RDK_TARGET` per build tree. X5 enables `XFEAT_X5` and all S builds use UCP.
 
 ```bash
 export D="$HOME/xfeat-work"
@@ -42,7 +51,7 @@ export XFEAT_BIN="$D/build-s100/xfeat"
 <a id="run"></a>
 ## Run
 
-From the repository root with a downloaded or locally compiled [S100 model](../../model/README.md). Omit `--image1` for single-image feature extraction.
+From the repository root, download the [S100 model](../../model/README.md) as shown below or use a locally compiled file. Omit `--image1` for single-image feature extraction.
 
 ```bash
 export D="$HOME/xfeat-work"
@@ -74,13 +83,35 @@ bash samples/vision/xfeat/runtime/cpp/run.sh --model-path "$MODEL" --image0 "$IM
 <a id="interface-lifecycle"></a>
 ## Ownership
 
-Construct one `xfeat::XFeat` per worker. Destruction releases all buffers and the graph. `Prepared` holds owned byte matrices (UV flattened to 240×640), `Heads` flattens C×60 into rows. `Result` survives model teardown. Pass two results to `xfeat::match`.
+Construct one `xfeat::XFeat` per worker. Destruction releases the SDK buffers and graph. Each `Result` remains valid, so you can pass two results to `xfeat::match` after teardown.
 
-For HWC BGR uint8 inputs, `preprocess` resizes to 640×480, standardizes channel means and returns packed NV12 (460800 bytes) or Y [1,480,640,1] and UV [1,240,320,2] plus original (width,height). `infer` copies and dequantizes float32 NCHW heads [1,C,60,80] for feats, keypoints and reliability (C=64,65,1). `postprocess` applies 65-way softmax, drops dustbin, unpacks 8×8 cells and retains 3×3 local maxima ≥0.05. Rank by probability × bilinear reliability, breaking ties by y then x. Sample descriptors at clamped (p+0.5)/8−0.5 and L2 normalize. Scale x and y directly to source size. Return owned float32 arrays [N,2], [N] and [N,64]. `predict` composes these stages. MNN takes the first index on ties.
+`predict` runs three stages in order.
+
+1. `preprocess` resizes a uint8 BGR image `[H,W,3]` directly to 640×480, averages the channels and standardizes the grayscale image. It retains the original width and height.
+
+   `Prepared` owns 460800 packed NV12 bytes on X5 or separate 480×640 Y and 240×640 interleaved UV matrices on S series boards.
+
+2. `infer` copies and dequantizes the NCHW outputs `[1,C,60,80]` into float32 `Heads` matrices with C×60 rows and 80 columns. C is 64 for features, 65 for keypoints and 1 for reliability.
+
+3. `postprocess` returns independent float32 keypoints `[N,2]`, scores `[N]` and descriptors `[N,64]`.
+
+The decoder works in model pixels until the last step.
+
+- Apply a 65-way softmax per cell, drop the background channel and unpack the other 64 probabilities into an 8×8 patch.
+- Keep 3×3 local maxima ≥0.05. Rank by probability times bilinearly sampled reliability, breaking ties by ascending y then x.
+- Clamp `(p+0.5)/8−0.5` to the grid, sample descriptors bilinearly and L2-normalize them. Scale x and y independently to the source width and height.
+
+MNN chooses the first index on ties. Matching time grows quadratically with `--max-kpts` when both images reach the limit.
 
 C++ computes 4×8 tiles with AArch64 NEON and updates both nearest neighbors together. Each lane accumulates in double precision in channel order. The portable path uses the same order.
 
 <a id="results-interpretation"></a>
 ## Results
 
-Exit 0 prints JSON with the model SHA-256. Single input writes `features.json` with original pixel `keypoints`, reliability-weighted `scores` and 64-D `descriptors`. A pair writes `matches.json` with `indices`, `cosines`, `points0`, `points1`, `match_count`, `inliers`, `inlier_count` and a 3×3 `homography` from image0 to image1. Fewer than four correspondences or fit failure gives null. In `matches.png`, green marks inliers and red marks rejected matches.
+Successful inference exits with code 0 and prints JSON with `model_sha256`. Files go to `--output-dir` unless you specify `--no-save`.
+
+- **One image** — `features.json` contains original-pixel `keypoints`, reliability-weighted `scores` and 64-D `descriptors`.
+- **Two images** — In `matches.json`, `indices` identifies each pair of feature rows. `points0` and `points1` give coordinates in the respective source images and `cosines` gives descriptor similarity.
+- **Geometry** — `match_count` counts pairs, `inliers` marks the RANSAC inliers and `inlier_count` counts them. In `matches.png` green lines connect inliers and red lines connect outliers.
+
+The 3×3 `homography` maps the first image to the second. With fewer than four matches or a failed fit, the matrix is `null` and all pairs remain available.
