@@ -48,14 +48,14 @@ class ClassificationBinding(unittest.TestCase):
     def test_all_targets_raw_identity_and_source_math(self):
         for target in ("x5", "s100", "s100p", "s600"):
             model, values, sdk, _, _ = fixture(target)
-            inputs = model.pre_process(np.zeros((73, 151, 3), np.uint8))
+            inputs = model.preprocess(np.zeros((73, 151, 3), np.uint8))
             self.assertEqual(
                 sum(v.size for v in inputs["m"].values()), 224 * 224 * 3 // 2
             )
-            raw = model.forward(inputs)
+            raw = model.infer(inputs)
             self.assertIs(raw["logits"], values)
             sdk.run.assert_called_once_with(inputs)
-            result = model.post_process(raw)
+            result = model.postprocess(raw)
             probs = softmax(values.reshape(-1))
             ids = np.argsort(probs)[::-1][:5]
             self.assertEqual(result, [(int(i), float(probs[i])) for i in ids])
@@ -68,21 +68,21 @@ class ClassificationBinding(unittest.TestCase):
         img = np.zeros((51, 29, 3), np.uint8)
         self.assertEqual(
             model.predict(img),
-            model.post_process(model.forward(model.pre_process(img))),
+            model.postprocess(model.infer(model.preprocess(img))),
         )
         self.assertEqual(len(model.predict(img, topk=1005)), 1000)
         for bad in (0, -1, True, 1.5, "5"):
             with self.subTest(topk=bad), self.assertRaises((TypeError, ValueError)):
-                model.post_process(model.forward({}), topk=bad)
+                model.postprocess(model.infer({}), topk=bad)
         for bad in (
             np.zeros((2, 2), np.uint8),
             np.zeros((2, 2, 3)),
             np.zeros((0, 2, 3), np.uint8),
         ):
             with self.assertRaises(ValueError):
-                model.pre_process(bad)
+                model.preprocess(bad)
         with self.assertRaises(ValueError):
-            model.pre_process(img, "RGB")
+            model.preprocess(img, "RGB")
 
     def test_metadata_rejects_ambiguous_or_nonfloating_outputs(self):
         _, _, _, meta, selection = fixture()
@@ -110,13 +110,13 @@ class ClassificationBinding(unittest.TestCase):
         model, values, sdk, _, _ = fixture()
         other, _, _, _, _ = fixture()
         with self.assertRaises(ValueError):
-            other.post_process(model.forward({}))
+            other.postprocess(model.infer({}))
         values[0, 0] = np.nan
         with self.assertRaises(RuntimeError):
-            model.forward({})
+            model.infer({})
         sdk.run.return_value = {"m": {"opaque": np.zeros((1, 999), np.float32)}}
         with self.assertRaises(RuntimeError):
-            model.forward({})
+            model.infer({})
 
 
 if __name__ == "__main__":

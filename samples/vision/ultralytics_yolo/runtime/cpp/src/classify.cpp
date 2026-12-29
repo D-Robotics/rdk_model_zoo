@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -84,9 +83,9 @@ struct YoloClassify::Impl {
         model_count != 1 || model_name_list == nullptr ||
         model_name_list[0] == nullptr)
       throw std::runtime_error("Expected exactly one named model");
-    const char* model_name = model_name_list[0];
+    model_name = model_name_list[0];
 
-    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name) !=
+    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name.c_str()) !=
         0)
       throw std::runtime_error("Failed to get model handle");
 
@@ -108,23 +107,15 @@ struct YoloClassify::Impl {
       throw std::runtime_error("Failed to get output tensor properties");
 
     plan1000 = bind_classification(output_properties);
-    std::cout << "[INFO] Output: 1000 FLOAT32 logits, class byte stride="
-              << plan1000.class_stride << std::endl;
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     if (output_owner.allocate(output_properties) != 0)
       throw std::runtime_error("Failed to allocate output tensor");
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
   Config cfg;
+  std::string model_name;
   PackedModelOwner packed_model;
   hbDNNHandle_t model_handle = nullptr;
   InputPlan plan;
@@ -137,6 +128,13 @@ struct YoloClassify::Impl {
 YoloClassify::YoloClassify(const Config& config)
     : impl_(new Impl(config)) {}
 YoloClassify::~YoloClassify() = default;
+
+ModelInfo YoloClassify::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  info.class_stride = impl_->plan1000.class_stride;
+  return info;
+}
 
 int YoloClassify::input_h() const { return impl_->plan.input_h; }
 int YoloClassify::input_w() const { return impl_->plan.input_w; }
@@ -186,7 +184,7 @@ YoloClassify::RawResult YoloClassify::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   hbDNNTensor* output = &impl_->output_owner.tensor;
   if (infer_sync(output, impl_->input.tensors(), impl_->input.input_count(),

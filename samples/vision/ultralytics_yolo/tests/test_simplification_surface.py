@@ -15,6 +15,22 @@ RUNTIME = Path(__file__).resolve().parents[1] / "runtime" / "python"
 
 
 class SimplificationSurfaceTests(unittest.TestCase):
+    def test_spec_resolves_assets_and_contracts_without_runtime_dependencies(self):
+        import subprocess
+        import sys
+
+        code = """
+import sys
+from samples.vision.ultralytics_yolo.runtime.python import spec
+profile = spec.resolve_platform("x5")
+asset = spec.manifest_asset(profile, "yolo11", "detect", "n")
+assert asset in spec.list_available_assets(profile)
+selection = spec.resolve_selection(asset.filename, target=profile.key)
+assert selection.contract.reg_bins == 16
+assert not {"numpy", "cv2", "hbm_runtime", "onnxruntime"}.intersection(sys.modules)
+"""
+        subprocess.run([sys.executable, "-c", code], cwd=RUNTIME.parents[4], check=True)
+
     def test_pure_reexport_shims_are_gone(self):
         self.assertFalse((RUNTIME / "yolo_detect.py").exists(),
                          "yolo_detect.py was a pure re-export of detect.py")

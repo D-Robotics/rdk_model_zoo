@@ -20,9 +20,9 @@ same three stages; YOLO26's direct four-channel LTRB distances are
 :class:`YOLO26Detect`.  Below the classes this file also carries the numeric
 decode implementation (DFL soft-max integration, LTRB offsets,
 classwise/agnostic NMS), the letterbox geometry and the shared NV12
-prepare/forward transport that ``segment.py``/``pose.py``/``obb.py``/
-``classify.py`` and the YOLOE sample reuse for the same algorithms.  Tensor
-contracts, the runner and metadata binding live in ``backend.py``; selection
+preprocessing and inference transport that ``segment.py``/``pose.py``/``obb.py``/
+``classify.py`` and the YOLOE sample reuse for the same algorithms.  Model selection
+and logical contracts live in ``spec.py``, physical bindings in ``backend.py``
 and rendering in ``cli.py``.
 """
 
@@ -39,16 +39,16 @@ from utils.py_utils import (
     preprocess as pre_utils,
 )
 from samples.vision.ultralytics_yolo.runtime.python.backend import (
+    ModelRunner,
+    RawOutputs,
+    build_runner,
+)
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     BindingError,
     DFLDetectionContract,
     LTRBDetectionContract,
-    ModelRunner,
     ModelSelection,
-    RawOutputs,
-    build_runner,
     default_dfl_contract,
-)
-from samples.vision.ultralytics_yolo.runtime.python.cli import (
     PlatformProfile,
     resolve_platform,
 )
@@ -88,6 +88,13 @@ class YoloDetect:
                  config: YoloDetectConfig,
                  runner: Any = None,
                  model_runner: Any = None) -> None:
+        """Bind the detector to its DFL heads and NV12 input geometry.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+            model_runner: Alternative runner argument, mutually exclusive with runner.
+        """
         if runner is not None and model_runner is not None:
             raise ValueError("Pass only one of runner or model_runner.")
         if model_runner is not None:
@@ -150,9 +157,12 @@ class YoloDetect:
                    image_format: str = "BGR") -> PreparedDetection:
         """Read one image (path or BGR array) and pack the bound NV12 tensors.
 
-        The input array is never modified in place; the returned
-        :class:`PreparedDetection` carries this call's resize/letterbox
-        geometry on ``.transform`` for ``postprocess``.
+        Args:
+            source: Local image path or nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+
+        Returns:
+            PreparedDetection containing NV12 tensors and the resize transform.
         """
 
         if str(image_format).upper() != "BGR":
@@ -173,19 +183,16 @@ class YoloDetect:
         return PreparedDetection(tensors, transform)
 
     def infer(self, input_tensor: "PreparedDetection | Mapping[str, Any]"):
-        """Execute exactly one model call on the prepared NV12 tensors."""
+        """Execute exactly one model call on the prepared NV12 tensors.
 
-        tensors = (input_tensor.tensors
-                   if isinstance(input_tensor, PreparedDetection) else input_tensor)
-        runner = self.runner
-        if callable(runner):
-            return runner(tensors)
-        method = getattr(runner, "forward", None) or getattr(runner, "run", None)
-        if method is None:
-            raise BindingError(
-                "The injected runner is not callable and has no forward/run method."
-            )
-        return method(tensors)
+        Args:
+            input_tensor: Prepared image or its NV12 tensor mapping.
+
+        Returns:
+            Raw outputs in the runner's native dtype and layout.
+        """
+
+        return _infer_runner(self.runner, input_tensor)
 
     def postprocess(self,
                     outputs: Any,
@@ -196,11 +203,19 @@ class YoloDetect:
                     transform: Optional[ImageTransform] = None) -> DetectionResult:
         """Decode DFL outputs into owned DetectionResult arrays.
 
-        Supply the matching PreparedDetection.transform, or explicit original
-        dimensions for the legacy stateless path. RawOutputs uses its validated
-        binding for postprocess layout adaptation; injected semantic mappings must hold
-        floating values. Wrong binding/geometry/quantization raises ValueError
-        (including BindingError); score/NMS overrides follow the decoder contract.
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_img_w: Original width when no transform is supplied.
+            ori_img_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            DetectionResult with source-image boxes, scores and class IDs.
+
+        Raises:
+            ValueError: The output binding, geometry or thresholds are invalid.
         """
 
         semantic = _semantic_outputs(self.binding, self.contract, outputs, "DFL")
@@ -225,7 +240,17 @@ class YoloDetect:
                 image_format: str = "BGR",
                 score_thres: Optional[float] = None,
                 nms_thres: Optional[float] = None) -> DetectionResult:
-        """Run the full pipeline for one image path or BGR array."""
+        """Run the full pipeline for one image path or BGR array.
+
+        Args:
+            source: Local image path or nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            DetectionResult with source-image boxes, scores and class IDs.
+        """
 
         prepared = self.preprocess(source, image_format)
         outputs = self.infer(prepared)
@@ -243,35 +268,6 @@ class YoloDetect:
                  nms_thres: Optional[float] = None) -> DetectionResult:
         """Tuple-compatible alias for :meth:`predict`."""
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self,
-                    img: "str | Path | np.ndarray",
-                    image_format: str = "BGR") -> PreparedDetection:
-        """Compatibility alias for :meth:`preprocess`."""
-
-        return self.preprocess(img, image_format)
-
-    def forward(self, input_tensor: "PreparedDetection | Mapping[str, Any]"):
-        """Compatibility alias for :meth:`infer`."""
-
-        return self.infer(input_tensor)
-
-    def post_process(self,
-                     outputs: Any,
-                     ori_img_w: Optional[int] = None,
-                     ori_img_h: Optional[int] = None,
-                     score_thres: Optional[float] = None,
-                     nms_thres: Optional[float] = None,
-                     transform: Optional[ImageTransform] = None) -> DetectionResult:
-        """Compatibility alias for :meth:`postprocess`."""
-
-        return self.postprocess(
-            outputs, ori_img_w, ori_img_h, score_thres, nms_thres, transform)
 
 # ====================================================================
 # S-series YOLOv10: the shared DFL detector with an enforced NMS-free contract.
@@ -306,6 +302,12 @@ class YoloV10Detect(YoloDetect):
     """
 
     def __init__(self, config: YoloV10DetectConfig, runner=None):
+        """Validate the NMS-free YOLOv10 heads before binding the detector.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         requested = config.contract or DFLDetectionContract(
             classes=config.classes_num,
             reg_bins=config.reg,
@@ -392,6 +394,14 @@ class YOLO26Detect:
                  runner: Any = None,
                  model_runner: Any = None,
                  runtime_loader: Any = None) -> None:
+        """Bind direct-distance heads and cache their stride grids.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+            model_runner: Alternative runner argument, mutually exclusive with runner.
+            runtime_loader: Optional SDK loader used when constructing a runner.
+        """
         if runner is not None and model_runner is not None:
             raise ValueError("Pass only one of runner or model_runner.")
         if runner is None:
@@ -474,15 +484,30 @@ class YOLO26Detect:
             self.runner, self.model, self.model_name, priority, bpu_cores)
 
     def preprocess(self, img: np.ndarray, image_format: str = "BGR") -> PreparedDetection:
-        """Validate BGR uint8 HxWx3 and return NV12 tensors plus frozen geometry."""
+        """Validate BGR uint8 HxWx3 and return NV12 tensors plus frozen geometry.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+
+        Returns:
+            PreparedDetection containing NV12 tensors and the resize transform.
+        """
         tensors, transform = _prepare_image(
             self.runner, self.input_adapter, self.input_size,
             self.cfg.resize_type, img, image_format)
         return PreparedDetection(tensors, transform)
 
     def infer(self, input_tensor: Mapping[str, Any]):
-        """Call the injected or factory-created runner exactly once."""
-        return _forward_runner(self.runner, input_tensor)
+        """Call the injected or factory-created runner exactly once.
+
+        Args:
+            input_tensor: Prepared image or its NV12 tensor mapping.
+
+        Returns:
+            Raw outputs in the runner's native dtype and layout.
+        """
+        return _infer_runner(self.runner, input_tensor)
 
     def postprocess(self,
                     outputs: Any,
@@ -493,11 +518,19 @@ class YOLO26Detect:
                     transform: Optional[ImageTransform] = None) -> DetectionResult:
         """Decode direct LTRB outputs into owned DetectionResult arrays.
 
-        Supply the matching PreparedDetection.transform, or explicit original
-        dimensions for the legacy stateless path. RawOutputs uses its validated
-        binding for postprocess transforms; injected semantic mappings must hold
-        floating values. Wrong binding/geometry/quantization raises ValueError
-        (including BindingError); score/NMS overrides follow the decoder contract.
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_img_w: Original width when no transform is supplied.
+            ori_img_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            DetectionResult with source-image boxes, scores and class IDs.
+
+        Raises:
+            ValueError: The output binding, geometry or thresholds are invalid.
         """
         semantic = _semantic_outputs(self.binding, self.contract, outputs, "LTRB")
         score = self.cfg.score_thres if score_thres is None else float(score_thres)
@@ -528,7 +561,17 @@ class YOLO26Detect:
                 image_format: str = "BGR",
                 score_thres: Optional[float] = None,
                 nms_thres: Optional[float] = None) -> DetectionResult:
-        """Run preprocessing, one model call and direct-offset postprocessing."""
+        """Run preprocessing, one model call and direct-offset postprocessing.
+
+        Args:
+            img: Nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            DetectionResult with source-image boxes, scores and class IDs.
+        """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
         return self.postprocess(
@@ -545,30 +588,6 @@ class YOLO26Detect:
                  nms_thres: Optional[float] = None) -> DetectionResult:
         """Tuple-compatible alias for :meth:`predict`."""
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin
-    # aliases of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, img: np.ndarray, image_format: str = "BGR") -> PreparedDetection:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(img, image_format)
-
-    def forward(self, input_tensor: Mapping[str, Any]):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(input_tensor)
-
-    def post_process(self,
-                     outputs: Any,
-                     ori_img_w: Optional[int] = None,
-                     ori_img_h: Optional[int] = None,
-                     score_thres: Optional[float] = None,
-                     nms_thres: Optional[float] = None,
-                     transform: Optional[ImageTransform] = None) -> DetectionResult:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(
-            outputs, ori_img_w, ori_img_h, score_thres, nms_thres, transform)
 
 # ====================================================================
 # Image geometry shared by preprocessing and postprocessing (and by the other YOLO tasks/YOLOE).
@@ -1148,9 +1167,9 @@ def _read_source_image(source: "str | Path | np.ndarray") -> np.ndarray:
 class PreparedDetection(Mapping[str, Mapping[str, np.ndarray]]):
     """Owned NV12 tensors and immutable geometry for exactly one BGR image.
 
-    Use .tensors for forward and .transform for post_process. Mapping access
-    preserves historical pre_process(...)[model_name] transport access; no last
-    image is cached on the task. SDK execution is not promised thread-safe.
+    Pass this object or its tensors to infer and the matching transform to
+    postprocess. Indexing by model name accesses the packed input mapping.
+    Use each runner serially because later calls can reuse its output buffers.
     """
 
     tensors: Mapping[str, Mapping[str, np.ndarray]]
@@ -1275,16 +1294,16 @@ def _prepare_image(
     return _build_input(runner, input_adapter, y_plane, uv_plane), transform
 
 
-def _forward_runner(runner: Any, input_tensor: Mapping[str, Any]):
+def _infer_runner(runner: Any, input_tensor: Mapping[str, Any]):
     """Call one injected or factory-created runner exactly once."""
     if isinstance(input_tensor, PreparedDetection):
         input_tensor = input_tensor.tensors
     if callable(runner):
         return runner(input_tensor)
-    method = getattr(runner, "forward", None) or getattr(runner, "run", None)
+    method = getattr(runner, "infer", None) or getattr(runner, "run", None)
     if method is None:
         raise BindingError(
-            "The injected runner is not callable and has no forward/run method."
+            "The injected runner is not callable and has no infer/run method."
         )
     return method(input_tensor)
 
@@ -1342,7 +1361,7 @@ def _transform_for_postprocess(
         return transform
     if ori_img_w is None or ori_img_h is None:
         raise ValueError(
-            "post_process requires prepared.transform or both original dimensions."
+            "postprocess requires prepared.transform or both original dimensions."
         )
     return make_transform((ori_img_h, ori_img_w), input_size, resize_type)
 

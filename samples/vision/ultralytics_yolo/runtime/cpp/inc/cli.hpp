@@ -111,6 +111,7 @@ class SourceImage {
 
 // Per-task reporting: validation summary, rendered output image and logs.
 // Definitions (and the OpenCV renderers) live in src/cli.cpp.
+void report_model(const ModelInfo& info);
 void report_detect(const Options& options, const YoloDetect::Prediction& run,
                    const SourceImage& source);
 void report_segment(const Options& options,

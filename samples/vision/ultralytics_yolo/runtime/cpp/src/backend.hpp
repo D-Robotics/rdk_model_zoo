@@ -28,8 +28,8 @@
 // adds exactly the SDK-touching layer, with public signatures held stable for
 // out-of-sample consumers.
 
-#ifndef YOLO_RUNTIME_CPP_INC_BACKEND_HPP_
-#define YOLO_RUNTIME_CPP_INC_BACKEND_HPP_
+#ifndef YOLO_RUNTIME_CPP_SRC_BACKEND_HPP_
+#define YOLO_RUNTIME_CPP_SRC_BACKEND_HPP_
 
 #include "yolo.hpp"
 
@@ -215,6 +215,7 @@ public:
   // Tensor array to hand to infer_sync (length = input_count()).
   hbDNNTensor *tensors() { return tensors_; }
   int input_count() const { return input_count_; }
+  const std::string &error() const { return error_; }
 
 private:
   void release();
@@ -224,6 +225,7 @@ private:
   int input_count_ = 0;
   InputPlan plan_;
   bool ready_ = false;
+  std::string error_;
 };
 
 // Declare the model owner before tensor owners so tensors are released first.
@@ -454,4 +456,4 @@ inline ClassificationPlan bind_classification(const hbDNNTensorProperties& p) {
 
 } // namespace yolo
 
-#endif // YOLO_RUNTIME_CPP_INC_BACKEND_HPP_
+#endif // YOLO_RUNTIME_CPP_SRC_BACKEND_HPP_

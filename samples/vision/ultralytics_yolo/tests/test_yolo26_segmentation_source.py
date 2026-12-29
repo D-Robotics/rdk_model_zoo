@@ -58,7 +58,7 @@ class SegmentationSource(unittest.TestCase):
             model.cfg.resize_type = source.cfg.resize_type = mode
             for w, h in ((64, 64), (128, 64)):
                 expected = source.post_process({"m": raw}, w, h)
-                actual = model.post_process(model.forward({}), w, h)
+                actual = model.postprocess(model.infer({}), w, h)
                 for a, b in zip(expected[:3], actual[:3]):
                     np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-5)
                 for a, b in zip(expected[3], actual[3]):
@@ -71,7 +71,7 @@ class SegmentationSource(unittest.TestCase):
         raw["cls_8"][0, 40, 40, 0] = 6
         raw["protos"].fill(1)
         old = source.post_process({"m": raw}, 640, 320)
-        new = model.post_process(model.forward({}), 640, 320)
+        new = model.postprocess(model.infer({}), 640, 320)
         np.testing.assert_allclose(old[0], new[0], atol=1e-5)
         current = np.zeros((320, 640), bool)
         x1, y1, x2, y2 = new[0][0].astype(int)

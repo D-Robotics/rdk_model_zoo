@@ -39,19 +39,19 @@ class DetectionContext(unittest.TestCase):
         b = np.zeros((11, 5, 3), np.uint8)
         for task in self.tasks():
             with self.subTest(task=type(task).__name__, resize=task.cfg.resize_type):
-                pa = task.pre_process(a)
-                pb = task.pre_process(b)
+                pa = task.preprocess(a)
+                pb = task.preprocess(b)
                 self.assertEqual(pa.transform.original_size, (3, 7))
                 self.assertEqual(pb.transform.original_size, (11, 5))
                 with self.assertRaises(FrozenInstanceError):
                     pa.transform.resize_type = 9
-                expected = task.post_process(
-                    task.forward(pa.tensors), transform=pa.transform
+                expected = task.postprocess(
+                    task.infer(pa.tensors), transform=pa.transform
                 )
                 for left, right in zip(expected, task.predict(a)):
                     np.testing.assert_array_equal(left, right)
-                actual_b = task.post_process(
-                    task.forward(pb.tensors), transform=pb.transform
+                actual_b = task.postprocess(
+                    task.infer(pb.tensors), transform=pb.transform
                 )
                 for left, right in zip(actual_b, task.predict(b)):
                     np.testing.assert_array_equal(left, right)
@@ -61,7 +61,7 @@ class DetectionContext(unittest.TestCase):
     def test_legacy_tensor_mapping_and_explicit_dimensions_are_stateless(self):
         image = np.zeros((3, 7, 3), np.uint8)
         for task in self.tasks():
-            prepared = task.pre_process(image)
+            prepared = task.preprocess(image)
             self.assertIs(prepared["m"], prepared.tensors["m"])
             # The former (tensors, transform) tuple surface is the prepared
             # object's own fields; both stay stateless per call.
@@ -69,15 +69,15 @@ class DetectionContext(unittest.TestCase):
             self.assertEqual(old_transform, prepared.transform)
             for name, value in old_tensors["m"].items():
                 np.testing.assert_array_equal(value, prepared.tensors["m"][name])
-            outputs = task.forward(prepared)
-            explicit = task.post_process(outputs, 7, 3)
-            modern = task.post_process(outputs, transform=prepared.transform)
+            outputs = task.infer(prepared)
+            explicit = task.postprocess(outputs, 7, 3)
+            modern = task.postprocess(outputs, transform=prepared.transform)
             for left, right in zip(explicit, modern):
                 np.testing.assert_array_equal(left, right)
             with self.assertRaises(ValueError):
-                task.post_process(outputs)
+                task.postprocess(outputs)
             with self.assertRaises(ValueError):
-                task.post_process(outputs, 99, 99, transform=prepared.transform)
+                task.postprocess(outputs, 99, 99, transform=prepared.transform)
 
     def test_invalid_bgr_inputs_fail_at_preprocessing_boundary(self):
         task = next(self.tasks())
@@ -89,4 +89,4 @@ class DetectionContext(unittest.TestCase):
             with self.subTest(
                 shape=image.shape, dtype=image.dtype
             ), self.assertRaisesRegex(ValueError, "BGR"):
-                task.pre_process(image)
+                task.preprocess(image)

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 D-Robotics. SPDX-License-Identifier: Apache-2.0
 // Host unit tests for the classification descriptor binding and the RAII
-// resource owners, compiled against the production inc/backend.hpp with the
+// resource owners, compiled against the production src/backend.hpp with the
 // fake_dnn_io stack doubles selecting the stack via the genuine header probe.
 #include "backend.hpp"
 #include "imagenet_labels.hpp"

@@ -59,7 +59,7 @@ class SourceClassification(unittest.TestCase):
                 for shape in ((37, 59, 3), (101, 31, 3)):
                     img = rng.integers(0, 256, shape, dtype=np.uint8)
                     expected = source.pre_process(img)["m"]
-                    actual = model.pre_process(img)["m"]
+                    actual = model.preprocess(img)["m"]
                     for name in expected:
                         np.testing.assert_array_equal(actual[name], expected[name])
             for pattern in ("random", "tie", "extreme"):
@@ -67,7 +67,7 @@ class SourceClassification(unittest.TestCase):
                 if pattern == "extreme":
                     values.reshape(-1)[:2] = (-1000, 1000)
                 expected = source.post_process({"m": {"opaque": values}})
-                self.assertEqual(model.post_process(model.forward({})), expected)
+                self.assertEqual(model.postprocess(model.infer({})), expected)
 
 
 if __name__ == "__main__":

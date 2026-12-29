@@ -18,7 +18,7 @@ protocol-independent image transport and raw model call from
 :class:`detect.YoloDetect` and adds the OBB-specific postprocess.  Below the
 class lives the numeric rotated decode — radians, the source rotated-NMS
 policies (classwise X5 vs ``cv2.dnn.NMSBoxesRotated`` on S) and the inverse
-geometry.  The tensor contract and runner come from ``backend.py``.
+geometry. The head contract lives in ``spec.py`` and the runner in ``backend.py``.
 """
 
 import math
@@ -28,12 +28,10 @@ from typing import List, Optional
 import cv2
 import numpy as np
 
-from samples.vision.ultralytics_yolo.runtime.python.backend import (
+from samples.vision.ultralytics_yolo.runtime.python.backend import build_runner
+from samples.vision.ultralytics_yolo.runtime.python.spec import (
     LTRBOBBContract,
     ModelSelection,
-    build_runner,
-)
-from samples.vision.ultralytics_yolo.runtime.python.cli import (
     PlatformProfile,
     resolve_platform,
 )
@@ -89,6 +87,12 @@ class YOLO26OBB:
     task = "obb"
 
     def __init__(self, config: YOLO26OBBConfig, runner=None):
+        """Bind the angle and distance heads for a square model input.
+
+        Args:
+            config: Model path, platform and task settings.
+            runner: Optional bound runner to use in place of loading the model.
+        """
         self.cfg = config
         requested = config.contract or LTRBOBBContract(
             classes=config.classes_num, strides=config.strides
@@ -133,15 +137,9 @@ class YOLO26OBB:
         self.output_names = tuple(runner.output_names)
         self.input_shapes = dict(runner.input_shapes)
 
-    # Borrow the readable DFL stage implementations (this class provides the
-    # same runner/binding attributes, and image transport plus the raw model
-    # call are genuinely protocol-independent) together with their
-    # compatibility aliases; only the OBB post-processing below is
-    # protocol-specific.  The full orchestration stays visible in predict.
+    # Image preparation and runner invocation are independent of box encoding.
     preprocess = YoloDetect.preprocess
     infer = YoloDetect.infer
-    pre_process = YoloDetect.pre_process
-    forward = YoloDetect.forward
     set_scheduling_params = YoloDetect.set_scheduling_params
 
     def postprocess(
@@ -153,7 +151,19 @@ class YOLO26OBB:
         nms_thres=None,
         transform=None,
     ):
-        """Decode raw radians, apply platform rotated NMS and restore this image."""
+        """Decode raw radians, apply platform rotated NMS and restore this image.
+
+        Args:
+            outputs: Raw tensors from the matching inference call.
+            ori_w: Original width when no transform is supplied.
+            ori_h: Original height when no transform is supplied.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+            transform: Resize geometry from the matching preprocessing call.
+
+        Returns:
+            Rotated boxes in source coordinates with angles, scores and class IDs.
+        """
         context = _transform_for_postprocess(
             transform, ori_w, ori_h, self.input_size, self.cfg.resize_type
         )
@@ -175,8 +185,14 @@ class YOLO26OBB:
     def predict(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         """Compose the three stages and return owned rotated records.
 
-        preprocess (shared image transport) → infer (one raw model call) →
-        postprocess (the OBB-specific rotated decode below).
+        Args:
+            img: Local image path or nonempty H×W×3 uint8 BGR array.
+            image_format: Channel order, currently BGR.
+            score_thres: Optional confidence cutoff for this image.
+            nms_thres: Optional IoU cutoff for suppression.
+
+        Returns:
+            Rotated boxes in source coordinates with angles, scores and class IDs.
         """
         prepared = self.preprocess(img, image_format)
         outputs = self.infer(prepared)
@@ -189,19 +205,6 @@ class YOLO26OBB:
 
     def __call__(self, img, image_format="BGR", score_thres=None, nms_thres=None):
         return self.predict(img, image_format, score_thres, nms_thres)
-
-    def post_process(
-        self,
-        outputs,
-        ori_w=None,
-        ori_h=None,
-        score_thres=None,
-        nms_thres=None,
-        transform=None,
-    ):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(
-            outputs, ori_w, ori_h, score_thres, nms_thres, transform)
 
 # ====================================================================
 # Numeric decode: pure rotated-box decoding, source NMS policies and explicit inverse geometry.

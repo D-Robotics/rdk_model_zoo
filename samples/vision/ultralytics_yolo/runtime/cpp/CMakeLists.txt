@@ -5,15 +5,18 @@ project(ultralytics_yolo_cpp LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(YOLO_TARGET "auto" CACHE STRING "Explicit runtime target: auto, x5, s100, s100p or s600")
-set_property(CACHE YOLO_TARGET PROPERTY STRINGS auto x5 s100 s100p s600)
+# Keep explicit YOLO_TARGET values from existing build trees and scripts.
+set(RDK_TARGET "" CACHE STRING "Board SDK to use: x5, s100, s100p or s600")
+set_property(CACHE RDK_TARGET PROPERTY STRINGS x5 s100 s100p s600)
+if(RDK_TARGET STREQUAL "" AND DEFINED YOLO_TARGET)
+  set(RDK_TARGET "${YOLO_TARGET}")
+endif()
+if(NOT RDK_TARGET MATCHES "^(x5|s100|s100p|s600)$")
+  message(FATAL_ERROR "Set -DRDK_TARGET=x5|s100|s100p|s600 (got '${RDK_TARGET}')")
+endif()
 
-# The consolidated layout: main constructs the task model and reports, cli
-# owns options/image loading/render/benchmark, one task source per task, and
-# the shared board backend (backend.cpp) owns the SDK lifecycle. The X5/S
-# stack is selected by the header probe in inc/backend.hpp; the target below
-# only selects which SDK include roots are visible and never reads the host
-# SoC.
+# The board selects the SDK include roots. The private backend checks the
+# resulting stack for ambiguous X5/UCP headers before compilation.
 add_executable(ultralytics_yolo_cpp
     src/main.cpp
     src/cli.cpp
@@ -23,7 +26,9 @@ add_executable(ultralytics_yolo_cpp
     src/pose.cpp
     src/classify.cpp
     src/obb.cpp)
-target_include_directories(ultralytics_yolo_cpp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/inc")
+target_include_directories(ultralytics_yolo_cpp PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/inc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_options(ultralytics_yolo_cpp PRIVATE -Wall -Wextra)
 
 find_package(OpenCV REQUIRED)
@@ -31,33 +36,19 @@ find_package(OpenCV REQUIRED)
 # X5 keeps the DNN headers under /usr/include/dnn; S-series boards keep them
 # under /usr/include/hobot/dnn with the library in /usr/hobot/lib (mirrors
 # the released per-task CMakeLists).
-set(DNN_INCLUDES "")
-set(DNN_LIB_DIRS "")
-set(DNN_LIBS "")
-if(YOLO_TARGET STREQUAL "x5" OR YOLO_TARGET STREQUAL "auto")
-  if(EXISTS "/usr/include/dnn/hb_dnn.h")
-    set(DNN_INCLUDES /usr/include/dnn)
-    set(DNN_LIB_DIRS /usr/lib)
-    set(DNN_LIBS dnn)
-  endif()
+if(RDK_TARGET STREQUAL "x5")
+  set(DNN_INCLUDES /usr/include/dnn)
+  set(DNN_LIB_DIRS /usr/lib)
+  set(DNN_LIBS dnn)
+  set(DNN_HEADER /usr/include/dnn/hb_dnn.h)
+else()
+  set(DNN_INCLUDES /usr/include/hobot /usr/include/hobot/dnn /usr/hobot/include)
+  set(DNN_LIB_DIRS /usr/hobot/lib)
+  set(DNN_LIBS dnn hbucp)
+  set(DNN_HEADER /usr/include/hobot/dnn/hb_dnn.h)
 endif()
-if(NOT DNN_LIBS AND (YOLO_TARGET STREQUAL "s100" OR YOLO_TARGET STREQUAL "s100p"
-                     OR YOLO_TARGET STREQUAL "s600" OR YOLO_TARGET STREQUAL "auto"))
-  if(EXISTS "/usr/include/hobot/dnn/hb_dnn.h")
-    # UCP headers sit at /usr/include/hobot, DNN headers under .../dnn, and
-    # some images additionally expose SDK headers via /usr/hobot/include.
-    set(DNN_INCLUDES /usr/include/hobot /usr/include/hobot/dnn /usr/hobot/include)
-    set(DNN_LIB_DIRS /usr/hobot/lib)
-    set(DNN_LIBS dnn hbucp)
-  endif()
-endif()
-
-if(NOT DNN_LIBS)
-  if(YOLO_TARGET STREQUAL "auto")
-    message(FATAL_ERROR "No DNN SDK headers found (looked for /usr/include/dnn/hb_dnn.h and /usr/include/hobot/dnn/hb_dnn.h); pass -DYOLO_TARGET=x5|s100|s100p|s600 on the board")
-  else()
-    message(FATAL_ERROR "YOLO_TARGET ${YOLO_TARGET} requires the board DNN SDK headers (/usr/include/dnn or /usr/include/hobot)")
-  endif()
+if(NOT EXISTS "${DNN_HEADER}")
+  message(FATAL_ERROR "RDK_TARGET ${RDK_TARGET} requires the board DNN SDK header ${DNN_HEADER}")
 endif()
 
 target_include_directories(ultralytics_yolo_cpp PRIVATE ${OpenCV_INCLUDE_DIRS} ${DNN_INCLUDES})

@@ -23,7 +23,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -92,9 +91,9 @@ struct YoloPose::Impl {
         model_count != 1 || model_name_list == nullptr ||
         model_name_list[0] == nullptr)
       throw std::runtime_error("Expected exactly one named model");
-    const char* model_name = model_name_list[0];
+    model_name = model_name_list[0];
 
-    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name) !=
+    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name.c_str()) !=
         0)
       throw std::runtime_error("Failed to get model handle");
 
@@ -106,18 +105,12 @@ struct YoloPose::Impl {
     output_set.bind(model_handle, plan.input_h, plan.input_w, false);
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     output_set.allocate();
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
   Config cfg;
+  std::string model_name;
   PackedModelOwner packed_model;
   hbDNNHandle_t model_handle = nullptr;
   InputPlan plan;
@@ -128,6 +121,12 @@ struct YoloPose::Impl {
 YoloPose::YoloPose(const Config& config)
     : impl_(new Impl(config)) {}
 YoloPose::~YoloPose() = default;
+
+ModelInfo YoloPose::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  return info;
+}
 
 int YoloPose::input_h() const { return impl_->plan.input_h; }
 int YoloPose::input_w() const { return impl_->plan.input_w; }
@@ -179,7 +178,7 @@ YoloPose::RawResult YoloPose::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   if (infer_sync(impl_->output_set.tensors(), impl_->input.tensors(),
                  impl_->input.input_count(), impl_->model_handle) != 0)
@@ -293,9 +292,6 @@ YoloPose::Result YoloPose::postprocess(const RawResult& raw) const {
     }
   }
 
-  std::cout << "[INFO] Detections before NMS: " << detections.size()
-            << std::endl;
-
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
   std::vector<int> nms_indices;
@@ -310,12 +306,10 @@ YoloPose::Result YoloPose::postprocess(const RawResult& raw) const {
     cv::dnn::NMSBoxes(nms_boxes, nms_scores, impl_->cfg.score_threshold,
                       impl_->cfg.nms_threshold, nms_indices);
   }
-  std::cout << "[INFO] Detections after NMS: " << nms_indices.size()
-            << std::endl;
-
   // Map survivors back to source coordinates. The width/height are scaled
   // WITHOUT re-adjusting for the shift (preserving the released mapping).
   Result result;
+  result.nms = {detections.size(), nms_indices.size()};
   const float inv_x_scale = 1.0f / raw.transform.scale_x;
   const float inv_y_scale = 1.0f / raw.transform.scale_y;
   for (int idx : nms_indices) {

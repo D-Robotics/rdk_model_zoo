@@ -23,7 +23,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -91,9 +90,9 @@ struct YoloSegment::Impl {
         model_count != 1 || model_name_list == nullptr ||
         model_name_list[0] == nullptr)
       throw std::runtime_error("Expected exactly one named model");
-    const char* model_name = model_name_list[0];
+    model_name = model_name_list[0];
 
-    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name) !=
+    if (hbDNNGetModelHandle(&model_handle, packed_model.handle, model_name.c_str()) !=
         0)
       throw std::runtime_error("Failed to get model handle");
 
@@ -105,18 +104,12 @@ struct YoloSegment::Impl {
     output_set.bind(model_handle, plan.input_h, plan.input_w, true);
 
     if (!input.allocate(model_handle, plan))
-      throw std::runtime_error("Failed to allocate model input tensors");
+      throw std::runtime_error("Failed to allocate model input tensors: " + input.error());
     output_set.allocate();
-
-    std::cout << "[INFO] Model name: " << model_name << std::endl;
-    std::cout << "[INFO] Input: "
-              << (plan.protocol == InputProtocol::kPackedNv12
-                      ? "packed NV12 "
-                      : "split Y/UV NV12 ")
-              << plan.input_w << "x" << plan.input_h << std::endl;
   }
 
   Config cfg;
+  std::string model_name;
   PackedModelOwner packed_model;
   hbDNNHandle_t model_handle = nullptr;
   InputPlan plan;
@@ -127,6 +120,12 @@ struct YoloSegment::Impl {
 YoloSegment::YoloSegment(const Config& config)
     : impl_(new Impl(config)) {}
 YoloSegment::~YoloSegment() = default;
+
+ModelInfo YoloSegment::model_info() const {
+  ModelInfo info{impl_->model_name, impl_->plan.protocol == InputProtocol::kPackedNv12,
+                 input_w(), input_h()};
+  return info;
+}
 
 int YoloSegment::input_h() const { return impl_->plan.input_h; }
 int YoloSegment::input_w() const { return impl_->plan.input_w; }
@@ -183,7 +182,7 @@ YoloSegment::RawResult YoloSegment::infer(const Prepared& prepared) {
                                   prepared.y_plane.size(),
                                   prepared.uv_plane.data(),
                                   prepared.uv_plane.size()))
-    throw std::runtime_error("Failed to upload the prepared frame");
+    throw std::runtime_error("Failed to upload the prepared frame: " + impl_->input.error());
 
   if (infer_sync(impl_->output_set.tensors(), impl_->input.tensors(),
                  impl_->input.input_count(), impl_->model_handle) != 0)
@@ -285,9 +284,6 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
     }
   }
 
-  std::cout << "[INFO] Detections before NMS: " << detections.size()
-            << std::endl;
-
   // Use the same class order and stable per-class suppression as Python.
   std::vector<cv::Rect2d> nms_boxes;
   std::vector<float> nms_scores;
@@ -315,15 +311,13 @@ YoloSegment::Result YoloSegment::postprocess(const RawResult& raw) const {
   }
   std::stable_sort(nms_indices.begin(), nms_indices.end(),
                    [&](int i, int j) { return nms_scores[i] > nms_scores[j]; });
-  std::cout << "[INFO] Detections after NMS: " << nms_indices.size()
-            << std::endl;
-
   // Prototype masks: (proto_h*proto_w x kMces) x (kMces x 1) -> sigmoid ->
   // resize -> binarize -> crop to the box, per surviving detection.
   cv::Mat proto_mat(proto_h * proto_w, kMces, CV_32F,
                     const_cast<float*>(raw.outputs[raw.heads.prototype].data()));
 
   Result result;
+  result.nms = {detections.size(), nms_indices.size()};
   for (int idx : nms_indices) {
     if (impl_->cfg.max_det > 0 && result.detections.size() >=
         static_cast<size_t>(impl_->cfg.max_det)) break;

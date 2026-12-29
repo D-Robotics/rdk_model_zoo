@@ -241,15 +241,22 @@ bool run_pipeline(Model* model, const typename Model::Input& image,
   return true;
 }
 
+void report_nms(const NmsCounts& counts) {
+  std::cout << "[INFO] Detections before NMS: " << counts.before << std::endl;
+  std::cout << "[INFO] Detections after NMS: " << counts.after << std::endl;
+}
+
 // Task result counts for the benchmark determinism check: object tasks
 // report NMS-kept detections, classification reports its Top-K size.
 size_t result_output_count(const YoloDetect::Result& result) {
   return result.detections.size();
 }
 size_t result_output_count(const YoloSegment::Result& result) {
+  report_nms(result.nms);
   return result.detections.size();
 }
 size_t result_output_count(const YoloPose::Result& result) {
+  report_nms(result.nms);
   return result.detections.size();
 }
 size_t result_output_count(const YoloClassify::Result& result) {
@@ -477,6 +484,27 @@ int SourceImage::rows() const { return state_->image.rows; }
 int SourceImage::cols() const { return state_->image.cols; }
 const std::vector<uint8_t>& SourceImage::bgr() const { return state_->bytes; }
 
+void report_model(const ModelInfo& info) {
+  if (info.class_stride)
+    std::cout << "[INFO] Output: 1000 FLOAT32 logits, class byte stride="
+              << info.class_stride << std::endl;
+  std::cout << "[INFO] Model name: " << info.name << std::endl;
+  std::cout << "[INFO] Input: " << (info.packed_nv12 ? "packed NV12 " : "split Y/UV NV12 ")
+            << info.width << "x" << info.height << std::endl;
+  if (!info.output_order.empty()) {
+    std::cout << "[INFO] Head: " << (info.direct_ltrb ? "direct-LTRB" : "DFL") << std::endl;
+    std::cout << "[INFO] Output order: [";
+    for (size_t i = 0; i < info.output_order.size(); ++i) {
+      if (i) std::cout << ", ";
+      std::cout << info.output_order[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+  if (info.rotated_classes)
+    std::cout << "[INFO] Head: direct-LTRB + angle, classes=" << info.rotated_classes
+              << std::endl;
+}
+
 void report_detect(const Options& options, const YoloDetect::Prediction& run,
                    const SourceImage& source) {
   std::cout << "[INFO] Validation detections: "
@@ -495,6 +523,7 @@ void report_detect(const Options& options, const YoloDetect::Prediction& run,
 
 void report_segment(const Options& options,
                     const YoloSegment::Prediction& run) {
+  report_nms(run.result.nms);
   for (const YoloSegment::Detection& det : run.result.detections) {
     std::cout << "[INFO] Detection: " << kCocoNames[det.class_id]
               << ", score=" << std::fixed << std::setprecision(3) << det.score
@@ -549,6 +578,7 @@ void report_segment(const Options& options,
 
 void report_pose(const Options& options, const YoloPose::Prediction& run,
                  const SourceImage& source) {
+  report_nms(run.result.nms);
   for (const YoloPose::Detection& det : run.result.detections) {
     std::cout << "[INFO] Person detected: score=" << std::fixed
               << std::setprecision(3) << det.score << ", bbox=(" << det.x1
@@ -684,6 +714,7 @@ int run_task_benchmark(const Options& options, const SourceImage& source,
   model_storage.reserve(std::max(0, options.pipeline_streams - 1));
   for (int stream = 1; stream < options.pipeline_streams; ++stream) {
     std::unique_ptr<Model> model(new Model(make_config(options)));
+    report_model(model->model_info());
     if (model->input_h() != main_model->input_h() ||
         model->input_w() != main_model->input_w()) {
       std::cerr << "[ERROR] Runtime contexts expose different inputs"

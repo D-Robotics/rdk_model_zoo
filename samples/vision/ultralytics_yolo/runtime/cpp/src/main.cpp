@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
   try {
     const yolo::Options options = yolo::parse_options(argc, argv);
 
+    // A zero thread request uses every online CPU reported by OpenCV.
     const int online_cpu_threads = std::max(1, cv::getNumberOfCPUs());
     const int opencv_threads =
         options.opencv_threads == 0 ? online_cpu_threads : options.opencv_threads;
@@ -60,6 +61,7 @@ int main(int argc, char** argv) {
     std::cout << "[INFO] Image: " << source.cols() << "x" << source.rows()
               << std::endl;
 
+    // Each benchmark reuses the validated model for its first stream.
     if (options.task == "detect") {
       yolo::YoloDetect::Config config;
       config.model_path = options.model_path;
@@ -69,6 +71,7 @@ int main(int argc, char** argv) {
       config.nms_threshold = options.nms_threshold;
       config.resize_type = options.resize_type;
       yolo::YoloDetect model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloDetect::Input input;
       input.bgr = source.bgr();
@@ -91,6 +94,7 @@ int main(int argc, char** argv) {
       config.mask_threshold = 0.5f;
       config.resize_type = options.resize_type;
       yolo::YoloSegment model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloSegment::Input input;
       input.bgr = source.bgr();
@@ -112,6 +116,7 @@ int main(int argc, char** argv) {
       config.kpt_conf_threshold = options.kpt_conf_threshold;
       config.resize_type = options.resize_type;
       yolo::YoloPose model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloPose::Input input;
       input.bgr = source.bgr();
@@ -137,6 +142,7 @@ int main(int argc, char** argv) {
       config.regularize_obb = options.regularize_obb;
       config.resize_type = options.resize_type;
       yolo::YoloObb model(config);
+      yolo::report_model(model.model_info());
 
       yolo::YoloObb::Input input;
       input.bgr = source.bgr();
@@ -155,6 +161,7 @@ int main(int argc, char** argv) {
     config.topk = options.topk;
     config.resize_type = options.resize_type;
     yolo::YoloClassify model(config);
+    yolo::report_model(model.model_info());
 
     yolo::YoloClassify::Input input;
     input.bgr = source.bgr();
