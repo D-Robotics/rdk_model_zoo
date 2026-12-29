@@ -2,24 +2,33 @@
 
 # EdgeNeXt 模型制品
 
-model 目录不检入任何二进制；制品由规范化下载器按平台发布 Manifest
-显式获取。
-
 <a id="artifacts"></a>
-## 制品
+## 模型清单
 
-| 文件 | Target | 变体 | 阶段 | 来源 |
-| --- | --- | --- | --- | --- |
-| `EdgeNeXt_base_224x224_nv12.bin` | x5 | base | single | download（`x5:edgenext:EdgeNeXt_base_224x224_nv12.bin`） |
-| `EdgeNeXt_small_224x224_nv12.bin` | x5 | small | single | download（`x5:edgenext:EdgeNeXt_small_224x224_nv12.bin`） |
-| `EdgeNeXt_x_small_224x224_nv12.bin` | x5 | x_small | single | download（`x5:edgenext:EdgeNeXt_x_small_224x224_nv12.bin`） |
-| `EdgeNeXt_xx_small_224x224_nv12.bin` | x5 | xx_small | single | download（`x5:edgenext:EdgeNeXt_xx_small_224x224_nv12.bin`） |
+每行对应一个可下载的单阶段分类模型。下载脚本从 [X5 清单](../../../../docs/release/x5/models.yaml)和 [S 系列清单](../../../../docs/release/s/models.yaml)读取文件名和下载地址。
 
-每条引用都是 `docs/release/x5/models.yaml` 中的一行；Manifest 是 URL 与
-格式的事实源。X5 消费单个 packed NV12 张量，因此运行时总是把
-`--model-path` 与精确引用配对使用。本模型没有 S 系列制品：S100/S100P/
-S600 的选择是显式的 no-published-asset 错误，也不得在 S 板卡上复用 X5
-文件。
+| `--target` | `--variant` | 相对 `model/` 的路径 |
+| --- | --- | --- |
+| `x5` | `base` | `EdgeNeXt_base_224x224_nv12.bin` |
+| `x5` | `small` | `EdgeNeXt_small_224x224_nv12.bin` |
+| `x5` | `x_small` | `EdgeNeXt_x_small_224x224_nv12.bin` |
+| `x5` | `xx_small` | `EdgeNeXt_xx_small_224x224_nv12.bin` |
+| `x5` | `timm-xx-small-in1k` | `edgenext_xx_small_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-x-small-in1k` | `edgenext_x_small_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-small-usi-in1k` | `edgenext_small_usi_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-base-usi-in1k` | `edgenext_base_usi_in1k_bayese_224x224_nv12.bin` |
+| `s100` | `timm-base-usi-in1k-s-int16-o1-20261103` | `s100/edgenext_base_usi_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-small-usi-in1k-s-int16-o1-20261103` | `s100/edgenext_small_usi_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-x-small-in1k-s-int16-o1-20261103` | `s100/edgenext_x_small_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-xx-small-in1k-s-int16-o1-20261103` | `s100/edgenext_xx_small_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-base-usi-in1k-s-int16-o1-20261103` | `s100p/edgenext_base_usi_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-small-usi-in1k-s-int16-o1-20261103` | `s100p/edgenext_small_usi_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-x-small-in1k-s-int16-o1-20261103` | `s100p/edgenext_x_small_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-xx-small-in1k-s-int16-o1-20261103` | `s100p/edgenext_xx_small_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-base-usi-in1k-s-int16-o1-20261103` | `s600/edgenext_base_usi_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-small-usi-in1k-s-int16-o1-20261103` | `s600/edgenext_small_usi_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-x-small-in1k-s-int16-o1-20261103` | `s600/edgenext_x_small_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-xx-small-in1k-s-int16-o1-20261103` | `s600/edgenext_xx_small_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
 
 <a id="directory"></a>
 ## 目录结构
@@ -34,22 +43,22 @@ model/
 ```
 
 <a id="preparation"></a>
-## 准备
+## 准备步骤
 
-在仓库根目录执行：
+X5 默认使用 `base`。在 S 系列板卡上，请用 `--variant` 指定对应版本。
+
+从仓库根目录选择一条命令下载模型。使用 Shell 脚本时，第一个参数是板卡，第二个参数是模型版本。
 
 ```bash
-# 输入：目标/变体对应的 Manifest 行 — 输出：本目录下的文件
-# 输出：退出码 0，打印实测摘要；不残留半成品文件
 bash samples/vision/edgenext/model/download.sh x5 base
 bash samples/vision/edgenext/model/download.sh x5 xx_small
+python3 samples/vision/edgenext/model/download.py --target x5 --variant timm-xx-small-in1k
+python3 samples/vision/edgenext/model/download.py --target s100 --variant timm-base-usi-in1k-s-int16-o1-20261103
+python3 samples/vision/edgenext/model/download.py --target s100p --variant timm-base-usi-in1k-s-int16-o1-20261103
+python3 samples/vision/edgenext/model/download.py --target s600 --variant timm-xx-small-in1k-s-int16-o1-20261103
 ```
 
-Python 形式等价：
-`python3 samples/vision/edgenext/model/download.py --target x5 --variant small`。
-下载器经同目录临时文件写入，核对内容长度与 Manifest 记录的发布方
-SHA-256（如有），原子落盘且不覆盖已有文件（校验失败保留文件供排查）。
-这些模型的发布方 SHA-256 未记录；下载器打印下载文件的 SHA-256。请先运行下载命令，再执行推理。
+下载脚本先检查文件长度和清单中已有的 SHA-256，成功后保存文件、打印计算出的摘要并以 0 退出。若已有文件校验失败，请先移走该文件再重试。
 
 <a id="accompanying-files"></a>
 ## 随伴文件
@@ -60,71 +69,38 @@ SHA-256（如有），原子落盘且不覆盖已有文件（校验失败保留�
 <a id="local-paths"></a>
 ## 本地路径
 
-准备完成后，制品平铺在 sample 的 `model/` 目录下，相对 sample 根；
-[runtime/python/README_cn.md](../runtime/python/README_cn.md) 中的
-`--model-path` 示例指向这些位置。
+[Python 运行时](../runtime/python/README_cn.md#usage)默认从 `model/` 读取 X5 文件，从 `model/s100/`、`model/s100p/` 或 `model/s600/` 读取 S 系列文件。
+
+自定义 `--model-path` 时，同时传入 `--list-models` 列出的完整 `--asset-id`。以下分别为 X5 和 S100 示例。
+
+- `x5:edgenext:EdgeNeXt_base_224x224_nv12.bin`
+- `s:edgenext:s100/edgenext_base_usi_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm`
 
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
-| 文件 | 格式 | SHA-256 |
+- X5 的 `.bin` 接收打包的 NV12 数据，S 系列的 `.hbm` 分别接收 Y 和 UV 张量。两者均输出 1,000 个 float32 分类分数（logits）。
+- 下表列出发布清单中的 SHA-256。`null (unknown)` 表示清单未提供校验值。
+
+| `--target` | `--variant` | SHA-256 |
 | --- | --- | --- |
-| `EdgeNeXt_base_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `EdgeNeXt_small_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `EdgeNeXt_x_small_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-| `EdgeNeXt_xx_small_224x224_nv12.bin` | bayes-e `.bin`，packed NV12 输入（224x224），F32 `[1,1000,1,1]` logits 输出 | null（未知） |
-
-Manifest 中的 SHA-256 为 `null (unknown)`。下载器打印下载文件的 SHA-256，供本地记录。
-
-<!-- converted-batch-20261102 -->
-## 已转换新增规格（2026-11-02）
-
-以下 timm 权重单独转换，已通过严格权重加载、结构重参数化及两组输入的
-PyTorch/ONNX 主机对照、checker 和编译。板端冒烟、精度、Runtime 1/2 并发和
-C++ 1/2 流均为 **not-run**，历史指标和截图不适用于这些产物。原有默认规格保留。
-新规格需要 Pillow，使用 bicubic 短边 256、四舍五入居中裁剪 224；Mapper 融合
-该权重实际的归一化参数。输出为 float32 1,000 类 logits，由原生 Runtime 做 softmax。
-
-| 规格 | 模型文件 | 权重版本 | 板端 |
-|---|---|---|---|
-| `timm-xx-small-in1k` | `edgenext_xx_small_in1k_bayese_224x224_nv12.bin` | [`e10d04b6e70f`](https://huggingface.co/timm/edgenext_xx_small.in1k/blob/e10d04b6e70f33cfb54ebd4bce2ede078f4c9ba2/README.md) | not-run |
-| `timm-x-small-in1k` | `edgenext_x_small_in1k_bayese_224x224_nv12.bin` | [`8525b3ecc3c7`](https://huggingface.co/timm/edgenext_x_small.in1k/blob/8525b3ecc3c7a25c07406163de827d8814f5f1ef/README.md) | not-run |
-| `timm-small-usi-in1k` | `edgenext_small_usi_in1k_bayese_224x224_nv12.bin` | [`81bd8f2ee563`](https://huggingface.co/timm/edgenext_small.usi_in1k/blob/81bd8f2ee56330bdf6a7a2e47e1b2b82eb34f978/README.md) | not-run |
-| `timm-base-usi-in1k` | `edgenext_base_usi_in1k_bayese_224x224_nv12.bin` | [`ce0946556d0e`](https://huggingface.co/timm/edgenext_base.usi_in1k/blob/ce0946556d0ed93eaa61c686955e3118814573bb/README.md) | not-run |
-
-```bash
-python3 samples/vision/edgenext/model/download.py --target x5 --variant timm-xx-small-in1k
-python3 samples/vision/edgenext/runtime/python/main.py --target x5 --variant timm-xx-small-in1k --dry-run
-```
-
-精确 URL、SHA-256 和大小登记在 `docs/release/x5/models.yaml`；来源及主机对照
-记录见 `conversion/converted.json`。模型许可逐项保留在公开 release 清单中。
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
-
-| 目标 | Native variant | 组件 | 校准图片 |
-| --- | --- | --- | ---: |
-| s100 | `timm-base-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-base-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-base-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-small-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-small-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-small-usi-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-x-small-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-x-small-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-x-small-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-xx-small-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-xx-small-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-xx-small-in1k-s-int16-o1-20261103` | model | 200 |
-
-```bash
-python3 samples/vision/edgenext/model/download.py --target s100 --variant timm-base-usi-in1k-s-int16-o1-20261103
-python3 samples/vision/edgenext/runtime/python/main.py --target s100 --variant timm-base-usi-in1k-s-int16-o1-20261103 --asset-id s:edgenext:s100/edgenext_base_usi_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --model-path /path/to/edgenext_base_usi_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --test-img samples/vision/edgenext/test_data/Zebra.jpg
-```
-
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+| `x5` | `base` | `null (unknown)` |
+| `x5` | `small` | `null (unknown)` |
+| `x5` | `x_small` | `null (unknown)` |
+| `x5` | `xx_small` | `null (unknown)` |
+| `x5` | `timm-xx-small-in1k` | `2508371b8c127d4242a16ba1b5dfd2e8fde6722551a935f3f3809795ad10af24` |
+| `x5` | `timm-x-small-in1k` | `228ff7445e626ed52e425ffdd16dbcc2041673eb0f0e2dba716f4eeec7a1ec83` |
+| `x5` | `timm-small-usi-in1k` | `cf2c1d997ea9f6124769f965bbf953443f6e82e4c853e88903dd40122bc0bbb6` |
+| `x5` | `timm-base-usi-in1k` | `6f720707b4dd6f4c246725c264f1782446b913fd7fe337030e3f54e8651b5f86` |
+| `s100` | `timm-base-usi-in1k-s-int16-o1-20261103` | `022e2857a5dfe3bf88c53fac8632c40f372deb0b2fcdacd11084c26e30a422c4` |
+| `s100` | `timm-small-usi-in1k-s-int16-o1-20261103` | `e3f4b5b937bc19afeea8f6a385ab2c63de422e418efb01cc37c231f45d0c4b8c` |
+| `s100` | `timm-x-small-in1k-s-int16-o1-20261103` | `53136ad963578a5d1830d08ffd1565a6d475885b77944c46f2030b53c6375173` |
+| `s100` | `timm-xx-small-in1k-s-int16-o1-20261103` | `ba46e2956d763632178da1f2da819a0849aba09dbb3609c08196cfa296ac0544` |
+| `s100p` | `timm-base-usi-in1k-s-int16-o1-20261103` | `13b8fb28940ed462047e5ade28b417eed91601399d2248f035d10cc9c76e8127` |
+| `s100p` | `timm-small-usi-in1k-s-int16-o1-20261103` | `2da8963e3491fdeba9f50f6c064770cb22a66b02b24a0f01f8edc2896dc573d3` |
+| `s100p` | `timm-x-small-in1k-s-int16-o1-20261103` | `c5f4db10fa7fd3ea45ff3d489102f2c3cf4e32cffbbc894ff69013474e51bb26` |
+| `s100p` | `timm-xx-small-in1k-s-int16-o1-20261103` | `c0901bfeef15f24c30ac49397417df88a3130611dea2aa98e7dcb37a6da70f8b` |
+| `s600` | `timm-base-usi-in1k-s-int16-o1-20261103` | `e1dc27e65ea7eda7c7d38a89748087bccbb860046675fb0b99ba58c19bceb1b2` |
+| `s600` | `timm-small-usi-in1k-s-int16-o1-20261103` | `c8ee3556a6a40f6edf398ecb42a32a7ea0dae35a7ccded4817ab8a1edd0ec129` |
+| `s600` | `timm-x-small-in1k-s-int16-o1-20261103` | `cefeb7691017fab4e3fb7532c1430fbfd8bb7336b36e32e0283ae92a72b05bf0` |
+| `s600` | `timm-xx-small-in1k-s-int16-o1-20261103` | `f6f7a67ffd08bf6801b9f1845b09820fa39ab2828f5a47bbb5dfb8dd9b176cd3` |
