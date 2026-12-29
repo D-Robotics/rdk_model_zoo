@@ -7,7 +7,11 @@
 <a id="source-model"></a>
 ## 源模型
 
-源项目是 [ChaoningZhang/MobileSAM](https://github.com/ChaoningZhang/MobileSAM)，权重文件为 `weights/mobile_sam.pt`。参考版本没有锁定上游 commit 或权重文件 digest。编码器输入 `normalized_images` `(1,3,512,512)`、float32、RGB NCHW，输出 `image_embeddings` `(1,256,32,32)`、float32。解码器输入 `image_embeddings` `(1,256,32,32)` 和运行时 `boxes` `(1,4)` float32，输出 `low_res_masks` `(1,3,128,128)` 与 `iou_predictions`（最终 rank 必须以解码器元数据确认）。
+[ChaoningZhang/MobileSAM](https://github.com/ChaoningZhang/MobileSAM) 使用权重文件 `weights/mobile_sam.pt`。参考版本没有锁定上游 commit 或权重文件摘要。
+
+- 编码器输入 `normalized_images`，形状为 `(1,3,512,512)`，格式为 float32 RGB NCHW。输出为 float32 嵌入特征 `image_embeddings`，形状为 `(1,256,32,32)`。
+- 解码器接收 `image_embeddings` 和运行时提供的 float32 提示框 `boxes`，框形状为 `(1,4)`。
+- 解码器输出 `low_res_masks` 和 `iou_predictions`。掩码形状为 `(1,3,128,128)`，IoU 张量的维数以解码器元数据为准。
 
 预处理为 RGB 缩放到 512×512，再按通道应用 ImageNet 归一化：mean `[123.675,116.28,103.53]`，std `[58.395,57.12,57.375]`。源默认 box 是 512 像素坐标中的 `[185,120,380,445]`。box 是运行时输入，没有固定到 ONNX 图中。
 
@@ -143,9 +147,13 @@ python3 scripts/prepare_decoder_calibration.py --target s100 \
   python3 scripts/quantize.py --target s100 --config configs/s100/mobile_sam_decoder_512_nashe_config.yaml
   ```
 
-`--embedding` 必须是原始 float32 数组，恰好 `1×256×32×32`（262144）个值——是编码器输出，不是图片或 `.npy` 文件；数值个数不符会在 reshape 时失败。脚本对该原始浮点张量的算子加工是固定的：`--num` 份样本按 `1.0 + (index - num // 2) * 0.001` 缩放嵌入特征、按 `(index % 5) - 2` 个像素在两个轴上扰动框，写出 float32 校准张量；int16 目标精度由提交配置中的 `set_all_nodes_int16` 在编译时应用。框提示是运行时输入，因此解码器校准同时保留 `image_embeddings` 与 `boxes` 两个输入。
+- `--embedding` 需要编码器输出的原始 float32 文件。它必须恰好包含 `1×256×32×32`（262144）个值，否则 reshape 会失败。请勿传入图片或 `.npy` 文件。
+- 对于 `--num` 指定的每份样本，脚本将嵌入特征乘以 `1.0 + (index - num // 2) * 0.001`，并沿两个坐标轴各平移提示框 `(index % 5) - 2` 个像素。
+- 提示框由运行时传入，因此校准脚本同时写出 float32 的 `image_embeddings` 和 `boxes`。编译时，配置中的 `set_all_nodes_int16` 将目标精度设为 int16。
 
-dump 示例在 ONNX 导出后使用已提交的 `../test_data/dogs.jpg`，输入文件可直接定位；实际量化应换成有代表性的校准图片。该辅助脚本按相同张量协议读取两类目标的浮点编码器 ONNX。`calibration_images/` 数据集由用户准备，仓库不提供。实际校准请从代表性图片和提示框生成嵌入特征。提交配置与运行时仅覆盖 size 512；改变导出 `--size` 还需要对应的新配置与运行时模型绑定。
+- 导出 ONNX 后，示例用仓库中的 `../test_data/dogs.jpg` 提取嵌入特征。X5 和 S 系列的浮点编码器 ONNX 使用相同的张量格式。
+- 缩放单份嵌入特征和移动提示框仅用于演示。实际量化时，请自行准备 `calibration_images/`，用有代表性的照片替换示例图片，逐图生成嵌入特征和对应的提示框。
+- 现有配置和运行时仅支持尺寸 512。若更改导出参数 `--size`，请同步更新编译配置和运行时模型绑定。
 
 <a id="compile"></a>
 ## 编译
@@ -240,7 +248,11 @@ python3 samples/_shared/sam_conversion.py --sample mobile_sam --repo /path/to/up
 
 每张图生成独立的 encoder 输入及真实 embedding；解码器校准读取这些 embedding。 MobileSAM 输入目录需要真实非 crowd COCO 框。本轮从200张冻结训练图排除 `000000090026.jpg`、`000000440484.jpg`，保留198张；不要将未筛选的200图目录配合 `--count 198` 使用。
 
-在匹配 OE 3.7.0 容器中从工作目录运行 `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`，每件模型分别编译。板端各项数据仍为 `not-run`。
+在匹配的 OE 3.7.0 容器中，进入工作目录，分别编译编码器和解码器。
+
+`HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`
+
+该规格尚未进行板端实测。
 
 <!-- converted-all-20261103 -->
 

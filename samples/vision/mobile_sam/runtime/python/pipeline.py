@@ -35,15 +35,50 @@ class MobileSAMEncoder(EncoderStage):
     """
 
     def preprocess(self, image: Any):
-        """Prepare one BGR image as the bound normalized float32 RGB NCHW tensors."""
+        """Prepare one image for the encoder.
+
+        Args:
+            image: Finite numeric BGR array of shape (H, W, 3).
+
+        Returns:
+            PreparedStageInput with the original shape and a contiguous
+            float32 RGB tensor in NCHW order (1, 3, 512, 512), normalized
+            using the ImageNet channel means and standard deviations.
+
+        Raises:
+            TypeError: The image has a nonnumeric dtype.
+            ValueError: Invalid image shape, pixel values or input metadata.
+        """
         return self.pre_process(image)
 
     def infer(self, prepared):
-        """Execute exactly one encoder call on the prepared tensors."""
+        """Run the encoder once.
+
+        Args:
+            prepared: Encoder preprocess result or its named tensor mapping.
+
+        Returns:
+            A mapping from image_embeddings to the native (1, 256, 32, 32)
+            tensor, with the dtype reported by the runtime.
+
+        Raises:
+            MetadataMismatchError: An input or output fails tensor validation.
+        """
         return self.forward(prepared)
 
     def postprocess(self, outputs):
-        """Own the validated float32 (1,256,32,32) image embedding."""
+        """Copy the encoder output for use by the decoder.
+
+        Args:
+            outputs: Native image_embeddings mapping returned by infer.
+
+        Returns:
+            An owned float32 NCHW embedding of shape (1, 256, 32, 32).
+
+        Raises:
+            MetadataMismatchError: The embedding fails tensor validation.
+            ValueError: The encoder does not have exactly one output.
+        """
         return self.post_process(outputs)
 
 
@@ -51,15 +86,53 @@ class MobileSAMDecoder(DecoderStage):
     """Decoder stage with the canonical three-step spelling and box prompt."""
 
     def preprocess(self, embedding: Any, *, box=None):
-        """Prepare the embedding and the box prompt for one decode call."""
+        """Prepare decoder inputs for the supplied box.
+
+        Args:
+            embedding: Float32 NCHW encoder output of shape (1, 256, 32, 32).
+            box: Ordered (x1, y1, x2, y2) in the resized 512x512 image.
+                Coordinates range from 0 to 512. None uses DEFAULT_BOX.
+
+        Returns:
+            PreparedStageInput with the float32 embedding, float32 box
+            shaped (1, 4) or (1, 4, 1, 1) and per-call context.
+
+        Raises:
+            TypeError: The embedding has a nonnumeric dtype.
+            ValueError: Invalid embedding, box coordinates or input metadata.
+        """
         return self.pre_process(embedding, box=box)
 
     def infer(self, prepared):
-        """Execute exactly one decoder call on the prepared tensors."""
+        """Run the decoder once.
+
+        Args:
+            prepared: Decoder preprocess result or its named tensor mapping.
+
+        Returns:
+            A mapping of native low_res_masks (1, 3, H, W) and
+            iou_predictions (1, 3) or (1, 3, 1, 1) in the model's dtypes.
+
+        Raises:
+            MetadataMismatchError: An input or output fails tensor validation.
+        """
         return self.forward(prepared)
 
     def postprocess(self, outputs):
-        """Select the best-IoU candidate and resize it to a 512-square mask."""
+        """Select the candidate with the highest predicted IoU.
+
+        Args:
+            outputs: Native low_res_masks logits and iou_predictions from infer.
+
+        Returns:
+            A dict with a boolean (512, 512) mask, float iou, integer
+            mask_index and all float32 low_res_masks (1, 3, H, W).
+            The mask uses bilinearly resized logits > 0.
+
+        Raises:
+            MetadataMismatchError: The decoder outputs fail tensor validation.
+            ValueError: The mask and score counts differ.
+        """
         return self.post_process(outputs)
 
 
@@ -96,7 +169,7 @@ class MobileSAMPipeline(SAMPipeline):
         self.runner = runner
         self.binding = binding
         super().__init__(runner, binding)
-        # Canonical-name views over the same shared stage implementations.
+        # Reuse the loaded runtimes when exposing the sample-specific stage methods.
         self.encoder = MobileSAMEncoder(runner.encoder, binding.encoder)
         self.decoder = MobileSAMDecoder(runner.decoder, binding.decoder)
 
@@ -146,16 +219,34 @@ class MobileSAMPipeline(SAMPipeline):
         """Run the encoder's three public steps and return the embedding."""
         prepared = self.encoder.preprocess(image)
         raw = self.encoder.infer(prepared)
+        # Copy the embedding before another encoder call can reuse the SDK buffer.
         return self.encoder.postprocess(raw)
 
     def decode_masks(self, embedding, *, box=None):
         """Run the decoder's three public steps for one embedding and box."""
+        # The model metadata determines how to reshape the four box coordinates.
         prepared = self.decoder.preprocess(embedding, box=box)
         raw = self.decoder.infer(prepared)
         return self.decoder.postprocess(raw)
 
     def predict(self, image, *, box=DEFAULT_BOX):
-        """Encode one image, then decode the box-prompted mask result."""
+        """Encode one image and segment it using the supplied box.
+
+        Args:
+            image: Finite numeric BGR array of shape (H, W, 3).
+            box: Ordered (x1, y1, x2, y2) in the resized 512x512 image.
+                Coordinates range from 0 to 512. None uses DEFAULT_BOX.
+
+        Returns:
+            A dict with the selected boolean mask (512, 512), predicted
+            iou (float), mask_index (0–2) and float32 low_res_masks
+            (1, 3, H, W) for all three candidates.
+
+        Raises:
+            StageError: The encoder or decoder failed. The stage attribute
+                identifies which one.
+        """
+        # Keep the error handlers separate so callers can identify the failing model.
         try:
             embedding = self.encode_image(image)
         except StageError:

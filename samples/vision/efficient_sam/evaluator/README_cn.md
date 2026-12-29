@@ -34,7 +34,11 @@ python3 samples/vision/efficient_sam/evaluator/compare.py \
   --output-dir /absolute/new-evidence-dir
 ```
 
-S 系列使用 `--target s100|s100p|s600`。可选的 `--test-img`、`--encoder-model-path`、`--decoder-model-path`、配对的 `--encoder-asset-id`/`--decoder-asset-id`、`--priority`（默认 `0`）和 `--bpu-cores` 会传给两侧。省略 `--bpu-cores` 时 S 使用 `[0]`；X5 不支持显式 core 选择。退出码 `0` 表示全部检查通过，`1` 表示执行完成但有比较失败，`2` 表示目标板卡检查、参数、模型、图像或执行失败。
+- S 系列使用 `--target s100|s100p|s600`。省略 `--bpu-cores` 时默认使用 `[0]`。X5 不支持显式选核。
+- 两侧共用 `--test-img`、`--priority`（默认 `0`）和 `--bpu-cores`。
+- 自定义模型路径时，两侧共用 `--encoder-model-path`、`--decoder-model-path` 和对应的 `--encoder-asset-id`、`--decoder-asset-id`。
+
+退出码 `0` 表示全部检查通过，`1` 表示执行完成但有比较项失败，`2` 表示目标板卡检查、参数、模型、图像或执行出错。
 
 两侧执行使用相同的按模型名调度参数。`comparison.json` 保存模型名称、原生调用参数及每次调度调用的结果；比较运行结果时请核对实际生效的配置。
 

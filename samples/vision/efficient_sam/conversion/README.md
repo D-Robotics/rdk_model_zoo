@@ -107,7 +107,9 @@ For S100/S100P/S600, use `--target s100`, `--target s100p`, or `--target s600`; 
 <a id="calibration"></a>
 ## Calibration
 
-Calibration must use real RGB photographs. The encoder tensors are float32 RGB CHW with `/255`; the source producer requires at least 20 output files. When fewer files are available it repeats source paths, so provide at least 20 distinct representative images for full coverage. The decoder calibration must start from a real float32 encoder embedding of exactly `(1,256,32,32)`, produced either by the exported float ONNX encoder or by the compiled encoder route. The fixed prompt is already in the decoder, so no decoder prompt tensor is generated.
+- Provide at least 20 distinct, representative RGB photographs. The script requires at least 20 output files and repeats source paths if it runs short of images.
+- The encoder takes RGB values divided by 255 as a float32 NCHW tensor of shape `(1,3,512,512)`.
+- For decoder calibration, use a float32 embedding of shape `(1,256,32,32)` from the exported float ONNX encoder or the compiled encoder. The decoder contains the fixed points, so no additional prompt tensor is needed.
 
 ```bash
 # X5: cwd samples/vision/efficient_sam/conversion
@@ -137,7 +139,9 @@ python3 scripts/prepare_efficient_decoder_calibration.py --target s100 \
 
 This writes `./calibration_data/batched_images/*.npy` and `./decoder_calibration/image_embeddings/*.npy`, matching the S YAMLs. The dump helper runs the exported float ONNX encoder with the source RGB `/255` transform; it requires host `onnxruntime` (`pip install onnxruntime`).
 
-The dump example uses the committed `../test_data/dogs.jpg` after ONNX export, so its input exists. Replace it with a representative calibration photograph for actual quantization. The helper can consume either target's float encoder ONNX with the same tensor protocol. The `calibration_images/` set is user-supplied, not bundled. Scaling one embedding preserves the source demonstration recipe; build the real calibration set from representative photographs. Only size 512 is covered by the committed configurations and runtime; changing exporter `--size` also requires corresponding new configurations and runtime bindings.
+- After ONNX export, the example extracts an embedding from the bundled `../test_data/dogs.jpg`. The dump helper uses the same tensor format for X5 and S float ONNX encoders.
+- Scaling a single embedding only demonstrates the recipe. For quantization, supply your own `calibration_images/` with representative photographs. Replace the example image and generate one embedding per photograph.
+- The supplied configurations and runtime support only size 512. If you change the exporter's `--size`, update the compiler configurations and runtime bindings too.
 
 <a id="compile"></a>
 ## Compile
@@ -256,7 +260,13 @@ python3 samples/_shared/sam_conversion.py --sample efficient_sam --repo /path/to
   --images /path/to/calibration-images --count 200 --output /work/calibration
 ```
 
-Each photograph produces its own encoder input and real embedding; decoder calibration consumes these embeddings. From the working directory in the matching OE 3.7.0 container, run `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml` for each component. Board checks remain `not-run`.
+Each photograph produces a separate encoder input and embedding. Use those embeddings for decoder calibration.
+
+In the matching OE 3.7.0 container, run the following command from the working directory once per component.
+
+`HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml`
+
+Board verification is pending for this profile.
 
 <!-- converted-all-20261103 -->
 

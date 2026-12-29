@@ -62,6 +62,7 @@ def resolve_selection(
     Raises:
         ValueError: The target or asset combination is invalid.
     """
+    # Match both model paths to the same target and variant before loading either file.
     return _shared.resolve_selection(
         SAMPLE,
         target,
@@ -134,6 +135,7 @@ def dry_run_report(selection) -> dict:
     """Static tensor-contract report; no files, SDK or image are touched."""
     report = selection_report(selection)
     report["input"] = {"shape": [1, 3, 512, 512], "dtype": "float32", "layout": "RGB NCHW"}
+    # Both point prompts are part of the exported graph, so only the embedding is an input.
     report["decoder"] = {"embedding": [1, 256, 32, 32], "mask_candidates": 3, "mask_semantics": "raw logits"}
     return report
 
@@ -190,6 +192,7 @@ def draw_mask_result(image: np.ndarray, mask: np.ndarray, iou: float, mask_index
     import cv2
     import numpy as np
 
+    # Draw in the decoder mask coordinate system so the contours line up with the image.
     canvas = cv2.resize(image, (512, 512), interpolation=cv2.INTER_LINEAR).copy()
     mask_bool = np.asarray(mask, dtype=bool)
     if mask_bool.shape != (512, 512):

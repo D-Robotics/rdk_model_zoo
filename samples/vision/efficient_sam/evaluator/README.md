@@ -34,7 +34,11 @@ python3 samples/vision/efficient_sam/evaluator/compare.py \
   --output-dir /absolute/new-evidence-dir
 ```
 
-Use `--target s100|s100p|s600` for S targets. Optional `--test-img`, `--encoder-model-path`, `--decoder-model-path`, matching `--encoder-asset-id`/`--decoder-asset-id`, `--priority` (default `0`) and `--bpu-cores` are passed to both sides. Omit `--bpu-cores` to use S core `[0]`; X5 has no explicit core selection. Exit `0` means every comparison check passed, `1` means the runs completed but a check failed, and `2` means target gating, argument, model, image or execution failed.
+- Use `--target s100|s100p|s600` for S boards. Omitting `--bpu-cores` selects core `[0]` on S. X5 does not support explicit core selection.
+- Both runs share `--test-img`, `--priority` (default `0`) and `--bpu-cores`.
+- For local models, both runs use `--encoder-model-path`, `--decoder-model-path` and their matching `--encoder-asset-id` and `--decoder-asset-id`.
+
+Exit code `0` means all checks passed. Code `1` means both runs completed but a comparison failed. Code `2` indicates a target, argument, model, image or execution error.
 
 Both executions receive the same per-model scheduling control mapping. `comparison.json` records model names, native arguments and the outcome of each scheduling call. Inspect the applied controls when comparing runs.
 
