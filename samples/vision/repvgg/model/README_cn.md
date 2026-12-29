@@ -3,18 +3,38 @@
 # RepVGG 模型制品
 
 <a id="artifacts"></a>
-## 制品
+## 模型清单
 
-此处列出 X5 发布清单中的单阶段分类制品；目标与变体选择见根支持矩阵。
+分类推理只需一个模型文件。按板卡和规格从 [X5 发布清单](../../../../docs/release/x5/models.yaml)或 [S 系列发布清单](../../../../docs/release/s/models.yaml)下载对应文件。
 
-| Variant | Filename | Target | Format | Source |
-| --- | --- | --- | --- | --- |
-| `a0` | `RepVGG_A0_224x224_nv12.bin` | x5 | bin | download |
-| `a1` | `RepVGG_A1_224x224_nv12.bin` | x5 | bin | download |
-| `a2` | `RepVGG_A2_224x224_nv12.bin` | x5 | bin | download |
-| `b0` | `RepVGG_B0_224x224_nv12.bin` | x5 | bin | download |
-| `b1g2` | `RepVGG_B1g2_224x224_nv12.bin` | x5 | bin | download |
-| `b1g4` | `RepVGG_B1g4_224x224_nv12.bin` | x5 | bin | download |
+| `--target` | `--variant` | 相对 `model/` 的路径 |
+| --- | --- | --- |
+| `x5` | `a0` | `RepVGG_A0_224x224_nv12.bin` |
+| `x5` | `a1` | `RepVGG_A1_224x224_nv12.bin` |
+| `x5` | `a2` | `RepVGG_A2_224x224_nv12.bin` |
+| `x5` | `b0` | `RepVGG_B0_224x224_nv12.bin` |
+| `x5` | `b1g2` | `RepVGG_B1g2_224x224_nv12.bin` |
+| `x5` | `b1g4` | `RepVGG_B1g4_224x224_nv12.bin` |
+| `x5` | `timm-a0-rvgg-in1k` | `repvgg_a0_rvgg_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-a1-rvgg-in1k` | `repvgg_a1_rvgg_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-a2-rvgg-in1k` | `repvgg_a2_rvgg_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b0-rvgg-in1k` | `repvgg_b0_rvgg_in1k_bayese_224x224_nv12.bin` |
+| `x5` | `timm-b1g4-rvgg-in1k` | `repvgg_b1g4_rvgg_in1k_bayese_224x224_nv12.bin` |
+| `s100` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `s100/repvgg_a0_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `s100/repvgg_a1_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `s100/repvgg_a2_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `s100/repvgg_b0_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `s100/repvgg_b1g4_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `s100p/repvgg_a0_rvgg_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `s100p/repvgg_a1_rvgg_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `s100p/repvgg_a2_rvgg_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `s100p/repvgg_b0_rvgg_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s100p` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `s100p/repvgg_b1g4_rvgg_in1k_nashm_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `s600/repvgg_a0_rvgg_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `s600/repvgg_a1_rvgg_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `s600/repvgg_a2_rvgg_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `s600/repvgg_b0_rvgg_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
+| `s600` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `s600/repvgg_b1g4_rvgg_in1k_nashp_224x224_nv12_float_int16_20261103_o1.hbm` |
 
 <a id="directory"></a>
 ## 目录结构
@@ -29,85 +49,63 @@ model/
 ```
 
 <a id="preparation"></a>
-## 准备
+## 准备步骤
 
-cwd：仓库根。Shell 使用位置参数，Python 使用命名选项。两种形式省略变体均选择 `a0`。
+在仓库根目录执行下列命令之一，下载所需模型。X5 的默认规格为 `a0`。
 
 ```bash
 bash samples/vision/repvgg/model/download.sh x5 a0
-python3 samples/vision/repvgg/model/download.py --target x5 --variant b1g4
+python3 samples/vision/repvgg/model/download.py --target x5 --variant timm-a0-rvgg-in1k
+python3 samples/vision/repvgg/model/download.py --target s100 --variant timm-a0-rvgg-in1k-s-int16-o1-20261103
 ```
 
-输出：退出码 0，打印目标文件与观测 SHA-256。下载先写临时文件，不覆盖已有字节；大小或哈希不匹配时显式报错。服务器不可用时可手动传入匹配的发布文件至 `model/`，记录来源及观测哈希，不能用其他变体替代。
+下载器先写临时文件。若服务器提供文件长度、发布方提供 SHA-256，下载器会核对相应信息。已存在的文件会保留，成功时打印目标路径和实测摘要。
+
+板卡离线时可先在主机下载，再按上表的相对路径复制到板端。若校验失败，核对规格并移走不匹配的文件后重试。
 
 <a id="accompanying-files"></a>
 ## 配套文件
 
-CLI 读取 `datasets/imagenet/imagenet_classes.names` 标签与默认 `test_data/gooze.JPEG` 图片。API 接收内存图像和可选标签；没有标签时返回类别 ID 字符串。无需 tokenizer 或额外模型。
+命令行默认读取 [`gooze.JPEG`](../test_data/gooze.JPEG)。[`imagenet_classes.names`](../../../../datasets/imagenet/imagenet_classes.names) 按类别索引排列，每行一个 ImageNet 类别名。
 
 <a id="local-paths"></a>
 ## 本地路径
 
-文件保存为 `samples/vision/repvgg/model/<filename>`，默认运行选择该目录的 `RepVGG_A0_224x224_nv12.bin`。外部 `--model-path` 必须同时指定精确 `--asset-id`，如 `x5:repvgg:RepVGG_A0_224x224_nv12.bin`。
+X5 文件保存在 `samples/vision/repvgg/model/`，S 系列文件放在其下的 `s100/`、`s100p/` 或 `s600/` 子目录。可在仓库根目录运行下列命令查看路径，无需板端 SDK。
+
+```bash
+python3 samples/vision/repvgg/runtime/python/main.py --target x5 --variant timm-a0-rvgg-in1k --dry-run
+python3 samples/vision/repvgg/runtime/python/main.py --target s100 --variant timm-a0-rvgg-in1k-s-int16-o1-20261103 --dry-run
+```
+
+指定 `--model-path` 时，同时传入 [`--list-models`](../runtime/python/README_cn.md#usage) 列出的完整 `--asset-id`，例如 `x5:repvgg:RepVGG_A0_224x224_nv12.bin`。
 
 <a id="formats-checksums"></a>
-## 格式与校验
+## 格式与校验值
 
-上述每个文件在 `docs/release/x5/models.yaml` 中均为 `format: bin`、`sha256: null (unknown)`。下载器打印收到字节的摘要，用于本地身份核对。
+X5 的 `.bin` 使用打包 NV12，S 系列的 `.hbm` 分别接收 Y 和 UV 平面。输入尺寸均为 224×224，输出为 1,000 个 float32 分类分数（logits）。
 
-<!-- converted-batch-20261102 -->
-## 已转换新增规格（2026-11-02）
+X5 清单中 `a0`, `a1`, `a2`, `b0`, `b1g2`, `b1g4` 的校验值为 `sha256: null (unknown)`。`timm-` 规格可用下表的发布方摘要核对下载文件。
 
-以下 timm 权重单独转换，已通过严格权重加载、结构重参数化及两组输入的
-PyTorch/ONNX 主机对照、checker 和编译。板端冒烟、精度、Runtime 1/2 并发和
-C++ 1/2 流均为 **not-run**，历史指标和截图不适用于这些产物。原有默认规格保留。
-新规格需要 Pillow，使用 bicubic 短边 256、四舍五入居中裁剪 224；Mapper 融合
-该权重实际的归一化参数。输出为 float32 1,000 类 logits，由原生 Runtime 做 softmax。
-
-| 规格 | 模型文件 | 权重版本 | 板端 |
-|---|---|---|---|
-| `timm-a0-rvgg-in1k` | `repvgg_a0_rvgg_in1k_bayese_224x224_nv12.bin` | [`e292d220aa8b`](https://huggingface.co/timm/repvgg_a0.rvgg_in1k/blob/e292d220aa8b811232037f8aa6d6c8c552dbd0c0/README.md) | not-run |
-| `timm-a1-rvgg-in1k` | `repvgg_a1_rvgg_in1k_bayese_224x224_nv12.bin` | [`a08d66137071`](https://huggingface.co/timm/repvgg_a1.rvgg_in1k/blob/a08d661370717300608086640790e6a4f54ac802/README.md) | not-run |
-| `timm-a2-rvgg-in1k` | `repvgg_a2_rvgg_in1k_bayese_224x224_nv12.bin` | [`87d4d383cb45`](https://huggingface.co/timm/repvgg_a2.rvgg_in1k/blob/87d4d383cb45031cb9fa2fc8ddca73fd6649240f/README.md) | not-run |
-| `timm-b0-rvgg-in1k` | `repvgg_b0_rvgg_in1k_bayese_224x224_nv12.bin` | [`cad20ccf7d40`](https://huggingface.co/timm/repvgg_b0.rvgg_in1k/blob/cad20ccf7d400643ebb88cc9403ec97d101e6531/README.md) | not-run |
-| `timm-b1g4-rvgg-in1k` | `repvgg_b1g4_rvgg_in1k_bayese_224x224_nv12.bin` | [`54ad9d95acf3`](https://huggingface.co/timm/repvgg_b1g4.rvgg_in1k/blob/54ad9d95acf3a556fa8c9a38a58c4ff0a352666a/README.md) | not-run |
-
-```bash
-python3 samples/vision/repvgg/model/download.py --target x5 --variant timm-a0-rvgg-in1k
-python3 samples/vision/repvgg/runtime/python/main.py --target x5 --variant timm-a0-rvgg-in1k --dry-run
-```
-
-精确 URL、SHA-256 和大小登记在 `docs/release/x5/models.yaml`；来源及主机对照
-记录见 `conversion/converted.json`。模型许可逐项保留在公开 release 清单中。
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## 本轮 S 系列转换规格（2026-11-03）
-
-这些独立规格已完成转换、完整 OE 和实际 HBM 接口核验。源权重、ONNX、每目标配置、校准数量和摘要见 [converted_targets_20261103.json](../conversion/converted_targets_20261103.json)。
-
-| 目标 | Native variant | 组件 | 校准图片 |
-| --- | --- | --- | ---: |
-| s100 | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100 | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s100p | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-| s600 | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | model | 200 |
-
-```bash
-python3 samples/vision/repvgg/model/download.py --target s100 --variant timm-a0-rvgg-in1k-s-int16-o1-20261103
-python3 samples/vision/repvgg/runtime/python/main.py --target s100 --variant timm-a0-rvgg-in1k-s-int16-o1-20261103 --asset-id s:repvgg:s100/repvgg_a0_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --model-path /path/to/repvgg_a0_rvgg_in1k_nashe_224x224_nv12_float_int16_20261103_o1.hbm --test-img samples/vision/repvgg/test_data/gooze.JPEG
-```
-
-命令中的路径需要替换为实际文件。每套多组件模型须同时准备全部组件。旧默认与既有指标保留原身份；本轮规格的板端 smoke、数据集精度、Runtime 1/2 并发和 C++ 1/2 流均为 `not-run`。
+| `--target` | `--variant` | SHA-256 |
+| --- | --- | --- |
+| `x5` | `timm-a0-rvgg-in1k` | `3f3111c92486c05616a2b394dfeca1eb2f700e7f132267c1ef61a86961e8ba8e` |
+| `x5` | `timm-a1-rvgg-in1k` | `d41ee89774b405f99ab7eaee6ffb8f1652c27c5c09da6256ca10fe6b7c81e9d8` |
+| `x5` | `timm-a2-rvgg-in1k` | `bc5995b374a5d1ba5ebbde6cddf63f37be69c2334ba29a8a28fe3733a1058fa5` |
+| `x5` | `timm-b0-rvgg-in1k` | `dff1ebcb268f9a9293340b0919f0347dd368cd8a5973c0025c06dc509435c577` |
+| `x5` | `timm-b1g4-rvgg-in1k` | `fecec65d7a920c1842e92e547f3628a6607c5d0467d5b57c562acdd0092c1f99` |
+| `s100` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `dc6e53bdb9a5c05adc31093e4e4aea5a51a506fcf50da9d757827e89e1e371f3` |
+| `s100` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `2df40e3a8d28babb207ec73cbafc4c1e0c37117bbdd3f59376764201a03d9be9` |
+| `s100` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `859001bfe57e631d713a22bc28189dc3809b7201bee88974e051659030020f3c` |
+| `s100` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `58f46632c845559fd6cc547bb2144ad50c9a948bb2fe736b0197d75477a26988` |
+| `s100` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `1a7ec10170aec3f9ce765c8ce7aa0396911b1356882c350a327824b2323f0328` |
+| `s100p` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `eed172fca2dff8e6b5269178dd98e1cc1c89071bdaac9e658c3f7adf0f3669d4` |
+| `s100p` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `51d3a0154300c0231bfc79880bcb4782e0b23aea37cbc91018bbdb34af832aba` |
+| `s100p` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `893b31ad008ccaea505da7cd12d43b409388cf377efe396158116345d2464dea` |
+| `s100p` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `375eba30ff4e7161a5a2050524e7a8350dfca2f1ecb2d38a39b1e10a42c8ad17` |
+| `s100p` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `ddf75da850a5e1216789f6973e2d79d88fc446cc0efce6ae1358e1f9d9464639` |
+| `s600` | `timm-a0-rvgg-in1k-s-int16-o1-20261103` | `b9afa71d1e474ecfd6e64c8be99f0fbe8f94deecba0440a263d2b9991a32959d` |
+| `s600` | `timm-a1-rvgg-in1k-s-int16-o1-20261103` | `7c06a7ecf64b88ea50f897c65416b65ef4e9754a7c962a3d9f2818f114a0d238` |
+| `s600` | `timm-a2-rvgg-in1k-s-int16-o1-20261103` | `816b1cfc07aab3b3ee8acce3f020f041f234c24b58cc724df67e2c61f242b5d9` |
+| `s600` | `timm-b0-rvgg-in1k-s-int16-o1-20261103` | `77e370b203c2ff0f8ae1ca43294b99babb5c6d17098d3e5224ce8590654e7c97` |
+| `s600` | `timm-b1g4-rvgg-in1k-s-int16-o1-20261103` | `1e84808d07ae02e0ae6d9017eb353d71dbcb4d02a16c810b8e441c2b562ef671` |

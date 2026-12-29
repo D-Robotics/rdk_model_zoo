@@ -1,22 +1,22 @@
 [English](README.md) | 简体中文
 
 # HGNetV2 评测
-本指南介绍 X5 单图单图分类和数据集级 Top-K 评估。数据集命令从 CSV 读取图像路径及逐图真值类别索引。
 
 <a id="dataset"></a>
-
 ## 数据集
 
-进行 ImageNet-1k 数据集评测时，准备验证集 JPEG 和 UTF-8 CSV，表头为 `image:file,category`。每行用相对 `--image-path` 的路径关联该图像的模型真值类别索引（0–999）。评测器递归扫描 JPEG/PNG，并在匹配路径时保留子目录。示例布局：
+用随附的 `sandbar.JPEG` 检查单图推理。评测数据集精度时，按[数据准备说明](../../../../datasets/imagenet/README_cn.md)准备 ImageNet ILSVRC2012 验证集，共 50,000 张图像、1,000 个类别。
+
+根据验证集标注为每张图片指定从 0 开始的类别索引。`datasets/imagenet/imagenet_classes.names` 用于将类别索引映射到显示名称。
+
+`eval.py` 递归扫描 JPG、JPEG 和 PNG 文件。用 UTF-8 CSV 记录相对 `--image-path` 的路径及类别索引（0–999），表头可省略。对于 `/data/imagenet-val/n01440764/example.JPEG`，可在 `/data/imagenet-labels.csv` 中写入以下内容。
 
 ```text
-/data/imagenet-val/n01440764/example.JPEG
-/data/imagenet-labels.csv:
 image:file,category
 n01440764/example.JPEG,0
 ```
 
-示例必须换成真实数据标签。CSV 缺字段、非法或冲突类别会报错，路径反斜杠转换为斜杠。CSV 中未出现的图片计为未匹配，不从目录名猜标签。
+请使用真实标注。读取时路径中的反斜杠会转为正斜杠。缺少字段、类别非法或同一路径对应多个类别都会报错，CSV 未列出的图片计为未匹配。
 
 <a id="directory"></a>
 ## 目录结构
@@ -31,32 +31,27 @@ evaluator/
 <a id="environment"></a>
 ## 环境
 
-`eval.py` 在 X5 上通过 `HGNetV2Classifier` 和 `RuntimeModelRunner` 执行推理，需要匹配的板端 SDK、NumPy、OpenCV 和 PyYAML。主机可直接运行 `--help`，无需 SDK。
+按 [Python 环境说明](../runtime/python/README_cn.md#environment)准备板端依赖。以下命令均在 X5 的仓库根目录执行。
+
+`eval.py` 使用 `ClassificationTask` 和 `RuntimeModelRunner`。主机上无需板端 SDK 即可运行 `--help`。
 
 <a id="command"></a>
-## 命令
+## 评测命令
 
-
-板端分类：
+下载模型，查看单图预测排名前五的类别。
 
 ```bash
-# cwd: repository root
 bash samples/vision/hgnetv2/model/download.sh x5 b0
-python3 samples/vision/hgnetv2/runtime/python/main.py \
-  --target x5 --variant b0 \
+python3 samples/vision/hgnetv2/runtime/python/main.py --target x5 --variant b0 \
   --test-img samples/vision/hgnetv2/test_data/sandbar.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+  --label-file datasets/imagenet/imagenet_classes.names --top-k 5
 ```
 
-在匹配板卡上对每个已发布变体分别执行。同板多次运行对照时，保持
-模型字节、图像、resize 类型、Top-K 和调度参数一致，在标签格式化之前
-比较类别 ID 与原始分数；预期类别 ID 相同、分数差在 1e-5 内。当 Top-K
-边界出现完全平局时，核对逐 ID 分数而不是放宽容差。
+重复运行时，固定板卡、模型文件、图像、缩放方式、K 值和调度参数。比较格式化前的类别 ID 和分数，类别 ID 应一致，分数差应在 1e-5 以内。若第 K 名出现同分，按类别 ID 核对分数。
 
-数据集评测（cwd：X5 仓库根）。准备验证图片与 CSV 后运行下方命令。运行时间随图片数变化。命令写入 JSON 报告；结合覆盖率计数查看精度字段。
+使用同一模型评测验证集。耗时随图片数量增加，可先将 `--limit` 设为较小的正整数。
 
 ```bash
-bash samples/vision/hgnetv2/model/download.sh x5 b0
 python3 samples/vision/hgnetv2/evaluator/eval.py \
   --target x5 --variant b0 \
   --image-path /data/imagenet-val --val-csv /data/imagenet-labels.csv \
@@ -64,49 +59,52 @@ python3 samples/vision/hgnetv2/evaluator/eval.py \
   --json-save-path outputs/hgnetv2-b0-evaluation.json
 ```
 
-| Option | Default | 含义 |
+| 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `--target` | auto | 执行目标，仅匹配 X5 才能运行 |
-| `--variant` | null | 默认 b0，其余显式指定 |
-| `--asset-id` | null | 外部模型路径对应的准确清单引用 |
-| `--model-path` | null | 已准备文件，需配合 --asset-id，不自动下载 |
-| `--image-path` | required | 验证图像根目录，递归扫描 |
-| `--val-csv` | required | 相对路径/类别 CSV |
-| `--label-file` | empty string | 可选显示标签，不是 ground truth |
-| `--json-save-path` | hgnetv2_cls_results.json | JSON 输出，会覆盖指定文件 |
-| `--limit` | 0 | 匹配标签前取排序前 N 张，0=全部 |
-| `--top-k / --topk` | 5 | Top-K 精度，1–1000 |
-| `--resize-type` | 0 | 直接缩放，1 为 letterbox，与运行示例默认 1 不同 |
-| `--priority` | 0 | 调度优先级 |
-| `--bpu-cores` | [0] | BPU 核编号 |
+| `--target` | auto | X5 评测可选 `auto` 或 `x5` |
+| `--variant` | null | 可选 `b0`（默认）、`b1`、`b2`、`b3`、`b4` |
+| `--asset-id` | null | 自定义模型路径对应的完整发布标识 |
+| `--model-path` | null | 已下载的本地模型文件，须同时指定 `--asset-id` |
+| `--image-path` | 必填 | 递归扫描的图像根目录 |
+| `--val-csv` | 必填 | 相对路径和类别索引 CSV |
+| `--label-file` | `""` | 可选的类别名文件 |
+| `--json-save-path` | hgnetv2_cls_results.json | JSON 报告路径，同名文件会被覆盖 |
+| `--limit` | 0 | 匹配标注前取排序后的前 N 张，0 表示全部 |
+| `--top-k` | 5 | 评测的 K 值，范围 1–1000 |
+| `--topk` | 5 | `--top-k` 的别名 |
+| `--resize-type` | 0 | `0` 直接缩放，`1` 等比缩放后填充。b0–b4 单图推理默认用 `1`。 |
+| `--priority` | 0 | 调度优先级，范围 0–255 |
+| `--bpu-cores` | [0] | 一个或多个 BPU 核编号 |
 
 <a id="metrics"></a>
 ## 指标
 
-Top-1 为首位正确数/成功推理数；Top-K 为真值落在 K 个预测内的数量/
-成功推理数。分母只统计成功推理，因此必须同时查看缺失/失败计数。
-仅 K=5 时写入 top5_acc；topk_acc 对任意 K 都是命名准确的指标。FPS
-统计循环中的读图及前处理/推理/后处理，不含模型加载与 CSV/目录扫描，
-无预热——不能当作发布表的多线程吞吐。固定图对照使用 ID 一致、分数
-绝对差 <1e-5，分数完全相同时逐项比较类别 ID 与分数。
+- `top1_acc` 统计第一名与标注一致的比例，`topk_acc` 统计前 K 名包含标注类别的比例。分母均为 `successful_inferences`。
+- 仅当 K=5 时才写入 `top5_acc`。没有成功推理时，精度为 `null`。
+- `fps` 为成功推理数除以循环耗时，包含读图、前处理、推理和后处理，不含模型加载和目录、CSV 扫描。计时前不做预热。
 
 <a id="outputs"></a>
 ## 输出
 
-写入 --json-save-path 并打印报告。字段包含 status（complete/partial/no-results）、扫描/匹配/未匹配/失败/成功数、逐图错误、精度分母、top1_acc/topk_acc（无成功推理时为 null）、可选 top5_acc、elapsed_seconds/fps、asset_id/target/model、数据路径和配置。完整 ImageNet 验证请设 `--limit 0`，并核对扫描、匹配与成功均达 50,000 张且
-未匹配/失败为 0；请保留 JSON 报告及当次使用的模型与数据集信息。
+评测器打印 JSON 并保存到 `--json-save-path`。报告包含模型、目标板卡、数据路径、配置、总耗时 `elapsed_seconds` 和逐图错误 `errors`。
+
+`status` 可为 `complete`、`partial` 或 `no-results`。有成功推理且无失败图片时退出码为 0，即使部分图片未匹配。存在失败图片或所有路径都未匹配时退出码为 2。所有路径都未匹配时不会写出报告。
 
 <a id="reference-results"></a>
 ## 参考结果
 
-X5 发布（x5-v1.1.3）的已发布数值。
+下列 X5 发布数据对应 `b0`, `b1`, `b2`, `b3`, `b4`。
+
+X5 发布数据（x5-v1.1.3）。
 
 条件：X5 CPU 8×A55@1.8GHz 性能模式、BPU Bayes-e@1GHz。Float Top-1 为
 量化前 ONNX，Quant Top-1 为部署结果；单线程延迟为单帧单 BPU 核，
 多线程延迟和 FPS 使用并发提交。发布记录未说明数据子集、预热或重复
 次数。
 
-| Model | Input Size | Params (M) | Float Top-1 | Quantized Top-1 | Single‑thread Latency (ms) | Multi‑thread Latency (ms) | FPS |
+比较时请使用相同的数据子集，记录预热、重复次数、板卡模式和并发设置。
+
+| 模型 | 输入尺寸 | 参数量 (M) | 浮点 Top-1 | 量化 Top-1 | 单线程延迟 (ms) | 多线程延迟 (ms) | FPS |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | HGNetv2_b0 | 224x224 | 6.0 | 77.342 | 72.17 | 1.96 | 3.29 | 902.09 |
 | HGNetv2_b1 | 224x224 | 6.34 | 78.872 | 73.47 | 2.41 | 3.89 | 760.13 |
@@ -115,6 +113,6 @@ X5 发布（x5-v1.1.3）的已发布数值。
 | HGNetv2_b4 | 224x224 | 19.8 | 83.694 | 81.93 | 5.29 | 12.32 | 241.94 |
 
 <a id="boundaries"></a>
-## 数据集级评估
+## 适用范围
 
-完整验证集评测时，使用数据集命令的 `--limit 0` 并提供全部 50,000 张验证图片。查看 Top-K 精度时同时核对 `scanned`、`matched`、`unmatched`、`failed` 和 `successful` 计数；完整数据集运行应有 50,000 张成功且有标签的图片。外部 `--model-path` 须配对准确的 `--asset-id`，CSV 类别须有效；根据 K 选择结果字段（K=5 使用 `top5_acc`，其他 K 使用 `topk_acc`）。
+完整验证集使用 `--limit 0`。确认 `total_images_scanned`、`matched_to_gt` 和 `successful_inferences` 均为 50,000，`unmatched_images` 和 `failed_images` 均为 0。评测循环帧率与上表多线程吞吐量的计时范围不同。

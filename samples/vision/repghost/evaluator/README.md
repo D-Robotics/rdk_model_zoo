@@ -1,12 +1,13 @@
 English | [简体中文](README_cn.md)
 
 # RepGhost evaluation
-Use the bundled image for a single-image classification. For dataset accuracy, prepare the matching validation set and per-image ground-truth class indices, then compare those indices with the runtime’s Top-1 class IDs.
 
 <a id="dataset"></a>
-
 ## Dataset
-The single-image classification uses the bundled test image. Dataset-level accuracy uses ImageNet ILSVRC2012 validation (50,000 images, 1,000 classes). Prepare a ground-truth mapping from each image to its zero-based model class index and compare it with the runtime’s Top-1 class ID. `datasets/imagenet/imagenet_classes.names` maps output indices to display names; per-image truth comes from the dataset annotations. See [ImageNet preparation](../../../../datasets/imagenet/README.md).
+
+Use `ibex.JPEG` for a single-image check. For dataset accuracy, [prepare the ImageNet ILSVRC2012 validation split](../../../../datasets/imagenet/README.md) with 50,000 images and 1,000 classes.
+
+Map each image to its zero-based class index using the validation annotations. `datasets/imagenet/imagenet_classes.names` maps indices to display names.
 
 <a id="directory"></a>
 ## Directory structure
@@ -20,46 +21,39 @@ evaluator/
 <a id="environment"></a>
 ## Environment
 
-Run on X5 with the environment described in the runtime README. Use the classification command below to collect results for evaluation.
+Set up the [Python runtime](../runtime/python/README.md#environment) on the target board. Run the commands below from the repository root on X5.
 
 <a id="command"></a>
 ## Commands
 
-
-Board classification on the matching board:
+Download the model and check the top five predictions for one image.
 
 ```bash
-# cwd: repository root
 bash samples/vision/repghost/model/download.sh x5 100
-python3 samples/vision/repghost/runtime/python/main.py \
-  --target x5 --variant 100 \
+python3 samples/vision/repghost/runtime/python/main.py --target x5 --variant 100 \
   --test-img samples/vision/repghost/test_data/ibex.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names
+  --label-file datasets/imagenet/imagenet_classes.names --top-k 5
 ```
 
-Repeat for each published variant on the matching board. For a same-board
-comparison between runs, keep model bytes, image, resize type, Top-K and
-scheduling parameters identical and compare class IDs and raw scores before
-label formatting; expect identical IDs and scores within 1e-5. When a
-Top-K boundary is an exact tie, compare per-ID scores instead of relaxing
-the tolerance.
+To compare repeated runs, keep the board, model file, image, resize mode, K and scheduling settings fixed. Compare IDs and scores before formatting. Expect the same IDs and scores within 1e-5. For ties at the cutoff, compare scores by class ID.
+
+See the [runtime options](../runtime/python/README.md#parameters) for other targets and variants. Repeat with `--test-img` for each validation image and keep its top-ranked class ID.
 
 <a id="metrics"></a>
 ## Metrics
 
-| Metric | Definition | Conditions |
-| --- | --- | --- |
-| Top-K agreement | identical post-softmax Top-K class IDs across repeated runs of the same artifact; scores within 1e-5 | same board, same artifact bytes, image, resize type, Top-K |
-| Top-1 accuracy | fraction of argmax-correct predictions over the prepared ImageNet ILSVRC2012 validation set | same artifact, same resize type and Top-K as the single-image classification |
-| latency / FPS | inference timing on the matching board | compare with the published figures under [Reference results](#reference-results), measured under the conditions stated there |
+- **Top-1 accuracy** divides correct first predictions by the number of labeled images evaluated.
+- **Latency and FPS** measure inference time and throughput. Record thread count, concurrency, warm-up, repetitions and board mode for comparison with the [reference results](#reference-results).
 
 <a id="outputs"></a>
 ## Outputs
 
-Repeat the single-image classification on the matching board and compare with the published figures under [Reference results](#reference-results), using the measurement conditions stated there.
+The runtime prints Top-K class IDs, scores and labels. Use `--img-save-path` to save an annotated image. Record the model, board image, resize mode and input path with each prediction.
 
 <a id="reference-results"></a>
 ## Reference results
+
+The X5 release figures below apply to `100`, `111`, `130`, `150`, `200`.
 
 Source: X5 release (x5-v1.1.3).
 
@@ -79,9 +73,7 @@ Data version: `rdk_x5_legacy @ cb86079ae5befcef9ca50fb46c8a6d8980106dec`.
 
 X5 uses 1×Bayes-e. The eight-thread condition below applies to X3 measurements.
 
-Published performance on RDK X5 and RDK X5 Module:
-
-| Model       | Size    | Categories | Parameter | Floating point precision | Quantization accuracy | Latency/throughput (single-threaded) | Latency/throughput (multi-threaded) | Frame rate(FPS) |
+| Model       | Size    | Categories | Parameter | Float Top-1 | Quantized Top-1 | Single-thread latency (ms) | Multi-thread latency (ms) | FPS |
 | ----------- | ------- | ---------- | --------- | ------------------------ | --------------------- | ------------------------------------ | ----------------------------------- | --------------- |
 | RepGhost_200 | 224x224 | 1000 | 9.79   | 76.43 | 75.25 | 2.89        | 8.76        | 451.42 |
 | RepGhost_150 | 224x224 | 1000 | 6.57   | 74.75 | 73.50 | 2.20        | 6.30        | 626.60 |
@@ -89,12 +81,13 @@ Published performance on RDK X5 and RDK X5 Module:
 | RepGhost_111 | 224x224 | 1000 | 4.54   | 72.75 | 71.25 | 1.71        | 4.47        | 881.19 |
 | RepGhost_100 | 224x224 | 1000 | 4.07   | 72.50 | 72.25 | 1.55        | 4.08        | 964.69 |
 
-Description:
-1. X5: CPU 8xA55@1.8G with all cores using Performance scheduling; BPU 1xBayes-e@1G, 10TOPS INT8.
-2. Single-thread latency measures one frame on one BPU core.
-3. Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
-4. The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
-5. Floating-point/fixed-point precision: Floating-point accuracy uses the Top-1 inference accuracy Level of onnx before the model is quantized, while quantized accuracy is the accuracy Level of the actual inference of the model after quantization.
+Measurement conditions
+
+- X5: CPU 8xA55@1.8G with all cores using Performance scheduling; BPU 1xBayes-e@1G, 10TOPS INT8.
+- Single-thread latency measures one frame on one BPU core.
+- Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
+- The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
+- Float Top-1 uses the original ONNX model. Quantized Top-1 uses the deployed model.
 
 ### RDK X3 / X3 Module performance
 
@@ -104,18 +97,19 @@ This table describes X3 hardware and its toolchain. See the sample support matri
 
 The following table shows the performance data obtained from actual testing on RDK X3 & RDK X3 Module.
 
-| Model       | Size    | Categories | Parameter | Floating point precision | Quantization accuracy | Latency/throughput (single-threaded) | Latency/throughput (multi-threaded) | Frame rate(FPS) |
+| Model       | Size    | Categories | Parameter | Float Top-1 | Quantized Top-1 | Single-thread latency (ms) | Multi-thread latency (ms) | FPS |
 | ----------- | ------- | ---------- | --------- | ------------------------ | --------------------- | ------------------------------------ | ----------------------------------- | --------------- |
 | RepGhost | 224x224 | 1000 | 4.07   | 72.50 | 72.25 | 2.09        | 4.56        | 855.18 |
 
-Description:
-1. X3 is in the best state: CPU is 4xA53@1.5G, full core Performance scheduling, BPU is 2xBernoulli@1G, a total of 5TOPS equivalent int8 computing power.
-2. Single-thread latency measures one frame on one BPU core.
-3. Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
-4. The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
-5. Floating-point/fixed-point precision: Floating-point accuracy uses the Top-1 inference accuracy Level of onnx before the model is quantized, while quantized accuracy is the accuracy Level of the actual inference of the model after quantization.
+Measurement conditions
+
+- X3 uses a CPU with 4xA53@1.5G, full core Performance scheduling, BPU is 2xBernoulli@1G, a total of 5TOPS equivalent int8 computing power.
+- Single-thread latency measures one frame on one BPU core.
+- Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
+- The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
+- Float Top-1 uses the original ONNX model. Quantized Top-1 uses the deployed model.
 
 <a id="boundaries"></a>
-## Dataset-level evaluation
+## Evaluation scope
 
-For dataset Top-1 accuracy, pass each validation image to the runtime entry through `--test-img`, compare the returned Top-1 class ID with that image’s ground-truth model index, and divide correct predictions by the number of labeled images evaluated. Keep the artifact, resize mode, Top-K, board image and scheduling settings fixed when comparing runs. For latency or FPS, time the inference stage on the matching board and record the thread count and operating mode alongside the result.
+For full-split results, evaluate all 50,000 validation images. If using a subset, record its size and selection method. Match the model file and preprocessing when comparing accuracy.

@@ -1,12 +1,13 @@
 English | [简体中文](README_cn.md)
 
 # FasterNet evaluation
-Use the bundled image for a single-image classification. For dataset accuracy, prepare the matching validation set and per-image ground-truth class indices, then compare those indices with the runtime’s Top-1 class IDs.
 
 <a id="dataset"></a>
-
 ## Dataset
-The single-image classification uses the bundled test image. Dataset-level accuracy uses ImageNet ILSVRC2012 validation (50,000 images, 1,000 classes). Prepare a ground-truth mapping from each image to its zero-based model class index and compare it with the runtime’s Top-1 class ID. `datasets/imagenet/imagenet_classes.names` maps output indices to display names; per-image truth comes from the dataset annotations. See [ImageNet preparation](../../../../datasets/imagenet/README.md).
+
+Use `drake.JPEG` for a single-image check. For dataset accuracy, [prepare the ImageNet ILSVRC2012 validation split](../../../../datasets/imagenet/README.md) with 50,000 images and 1,000 classes.
+
+Map each image to its zero-based class index using the validation annotations. `datasets/imagenet/imagenet_classes.names` maps indices to display names.
 
 <a id="directory"></a>
 ## Directory structure
@@ -20,43 +21,39 @@ evaluator/
 <a id="environment"></a>
 ## Environment
 
-Run on the matching board with its `hbm_runtime` image, NumPy, OpenCV-Python, PyYAML, a prepared model artifact, and the label file. See the runtime README for installation. Record the board image and toolchain versions with dataset results.
+Set up the [Python runtime](../runtime/python/README.md#environment) on the target board. Run the commands below from the repository root on X5.
 
 <a id="command"></a>
-## Command
+## Commands
 
-Board classification on X5 (prerequisite:
-`bash samples/vision/fasternet/model/download.sh x5 s`; output:
-exit 0 and a Top-5 containing a drake-related class):
+Download the model and check the top five predictions for one image.
 
 ```bash
-python3 samples/vision/fasternet/runtime/python/main.py \
-  --target x5 \
-  --asset-id x5:fasternet:FasterNet_S_224x224_nv12.bin \
-  --model-path samples/vision/fasternet/model/FasterNet_S_224x224_nv12.bin \
+bash samples/vision/fasternet/model/download.sh x5 s
+python3 samples/vision/fasternet/runtime/python/main.py --target x5 --variant s \
   --test-img samples/vision/fasternet/test_data/drake.JPEG \
-  --label-file datasets/imagenet/imagenet_classes.names \
-  --top-k 5
+  --label-file datasets/imagenet/imagenet_classes.names --top-k 5
 ```
 
-For a same-board comparison between runs, keep the compared run fixed — same image, model bytes, labels, resize type and Top-K — and compare class IDs and Top-K scores before label formatting; expect identical IDs and scores within 1e-5. The output should be finite, non-zero, and stable across repeated runs with the same input.
+To compare repeated runs, keep the board, model file, image, resize mode, K and scheduling settings fixed. Compare IDs and scores before formatting. Expect the same IDs and scores within 1e-5. For ties at the cutoff, compare scores by class ID.
+
+See the [runtime options](../runtime/python/README.md#parameters) for other targets and variants. Repeat with `--test-img` for each validation image and keep its top-ranked class ID.
 
 <a id="metrics"></a>
 ## Metrics
 
-| Metric | Definition | Conditions |
-| --- | --- | --- |
-| Top-K agreement | identical post-softmax Top-K class IDs across repeated runs of the same artifact; scores within 1e-5 | same board, same artifact bytes, image, resize type, Top-K |
-| Top-1 accuracy | fraction of argmax-correct predictions over the prepared ImageNet ILSVRC2012 validation set | same artifact, same resize type and Top-K as the single-image classification |
-| latency / FPS | inference timing on the matching board | compare with the published figures under [Reference results](#reference-results), measured under the conditions stated there |
+- **Top-1 accuracy** divides correct first predictions by the number of labeled images evaluated.
+- **Latency and FPS** measure inference time and throughput. Record thread count, concurrency, warm-up, repetitions and board mode for comparison with the [reference results](#reference-results).
 
 <a id="outputs"></a>
 ## Outputs
 
-The board command prints Top-K class IDs, scores, and labels to stdout. Use `--img-save-path` to save an annotated image. For comparisons, record the board, model, command, input image, resize mode, and raw scores with the results.
+The runtime prints Top-K class IDs, scores and labels. Use `--img-save-path` to save an annotated image. Record the model, board image, resize mode and input path with each prediction.
 
 <a id="reference-results"></a>
 ## Reference results
+
+The X5 release figures below apply to `s`, `t0`, `t1`, `t2`.
 
 Figures published in the X5 release (x5-v1.1.3; Float Top-1 on the pre-quantization ONNX, Quant
 Top-1 on the deployment model, latency single-frame single-thread
@@ -70,31 +67,30 @@ single-core, FPS multi-threaded; CPU 8xA55@1.8GHz performance mode, BPU
 | FasterNet-T1 | 224x224 | 7.6 | 74.29% | 71.25% | 1.96 | 708.40 |
 | FasterNet-T0 | 224x224 | 3.9 | 71.75% | 68.50% | 1.41 | 1135.13 |
 
+Some parameter counts in the X5 release differ from those in the original paper.
+
 ### RDK X5 / X5 Module performance
 
 Data version: `rdk_x5_legacy @ cb86079ae5befcef9ca50fb46c8a6d8980106dec`.
 
 X5 uses 1×Bayes-e. The eight-thread condition below applies to X3 measurements.
 
-Published performance on RDK X5 and RDK X5 Module:
-
-
-| Model        | Size    | Categories | Parameter | Floating point precision | Quantization accuracy | Latency/throughput (single-threaded) | Latency/throughput (multi-threaded) | Frame rate(FPS) |
+| Model        | Size    | Categories | Parameter | Float Top-1 | Quantized Top-1 | Single-thread latency (ms) | Multi-thread latency (ms) | FPS |
 | ------------ | ------- | ---------- | --------- | ------------------------ | --------------------- | ------------------------------------ | ----------------------------------- | --------------- |
 | FasterNet_S  | 224x224 | 1000 | 31.1   | 77.04 | 76.15 | 6.73        | 24.34       | 162.83  |
 | FasterNet_T2 | 224x224 | 1000 | 15.0   | 76.50 | 76.05 | 3.39        | 11.56       | 342.48  |
 | FasterNet_T1 | 224x224 | 1000 | 7.6    | 74.29 | 71.25 | 1.96        | 5.58        | 708.40  |
 | FasterNet_T0 | 224x224 | 1000 | 3.9    | 71.75 | 68.50 | 1.41        | 3.48        | 1135.13 |
 
+Measurement conditions
 
-Description:
-1. X5: CPU 8xA55@1.8G with all cores using Performance scheduling; BPU 1xBayes-e@1G, 10TOPS INT8.
-2. Single-thread latency measures one frame on one BPU core.
-3. Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
-4. The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
-5. Floating-point/fixed-point precision: Floating-point accuracy uses the Top-1 inference accuracy Level of onnx before the model is quantized, while quantized accuracy is the accuracy Level of the actual inference of the model after quantization.
+- X5: CPU 8xA55@1.8G with all cores using Performance scheduling; BPU 1xBayes-e@1G, 10TOPS INT8.
+- Single-thread latency measures one frame on one BPU core.
+- Four-thread FPS uses four concurrent task submissions, with BPU utilization at 100%.
+- The X3 eight-thread measurement uses eight concurrent task submissions to its two BPU cores.
+- Float Top-1 uses the original ONNX model. Quantized Top-1 uses the deployed model.
 
 <a id="boundaries"></a>
-## Dataset-level evaluation
+## Evaluation scope
 
-For dataset Top-1 accuracy, pass each validation image to the runtime entry through `--test-img`, compare the returned Top-1 class ID with that image’s ground-truth model index, and divide correct predictions by the number of labeled images evaluated. Keep the artifact, resize mode, Top-K, board image and scheduling settings fixed when comparing runs. For latency or FPS, time the inference stage on the matching board and record the thread count and operating mode alongside the result.
+For full-split results, evaluate all 50,000 validation images. If using a subset, record its size and selection method. Match the model file and preprocessing when comparing accuracy.

@@ -7,11 +7,28 @@ English | [简体中文](README_cn.md)
 
 Use the matching PyTorch/timm RepGhost checkpoint and record its version, revision and digest before exporting each variant.
 
+### Pinned timm checkpoints and recipes
+
+For a `timm-` variant, follow the [timm conversion steps](#timm-conversion). Download `model.safetensors` from the selected revision and verify its SHA-256 against [converted.json](converted.json). The other X5 variants use the base configurations in this directory.
+
+For S-series variants, append `-s-int16-o1-20261103` to the X5 variant name and use the YAML for the target board. See [S-series model records](converted_targets_20261103.json) for ONNX, calibration, compiler and output hashes.
+
+| X5 variant | Checkpoint revision | X5 | S100 | S100P | S600 |
+| --- | --- | --- | --- | --- | --- |
+| `timm-100-in1k` | [3c79eee5f138](https://huggingface.co/timm/repghostnet_100.in1k/blob/3c79eee5f138318c2cb58957105b91bb50259b29/README.md) | [YAML](recipes/timm-100-in1k_x5.yaml) | [YAML](recipes/timm_100_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_100_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_100_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-111-in1k` | [03ffb284f8ea](https://huggingface.co/timm/repghostnet_111.in1k/blob/03ffb284f8ea7ae1c41a1c2617d4dab98d7cd9f4/README.md) | [YAML](recipes/timm-111-in1k_x5.yaml) | [YAML](recipes/timm_111_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_111_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_111_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-130-in1k` | [efb0a7881fad](https://huggingface.co/timm/repghostnet_130.in1k/blob/efb0a7881fada70cec140ce2810f9c0a7d416704/README.md) | [YAML](recipes/timm-130-in1k_x5.yaml) | [YAML](recipes/timm_130_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_130_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_130_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-150-in1k` | [577d935410a6](https://huggingface.co/timm/repghostnet_150.in1k/blob/577d935410a68c6efc6a0fee9f11f88f942ac690/README.md) | [YAML](recipes/timm-150-in1k_x5.yaml) | [YAML](recipes/timm_150_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_150_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_150_in1k_s_int16_o1_20261103_s600_model.yaml) |
+| `timm-200-in1k` | [0c520f5e8de7](https://huggingface.co/timm/repghostnet_200.in1k/blob/0c520f5e8de77f9bfedc23f2104c344b1d685530/README.md) | [YAML](recipes/timm-200-in1k_x5.yaml) | [YAML](recipes/timm_200_in1k_s_int16_o1_20261103_s100_model.yaml) | [YAML](recipes/timm_200_in1k_s_int16_o1_20261103_s100p_model.yaml) | [YAML](recipes/timm_200_in1k_s_int16_o1_20261103_s600_model.yaml) |
+
 <a id="directory"></a>
 ## Directory structure
 
 ```text
 conversion/
+├── converted.json  # Pinned checkpoints and X5 exports
+├── converted_targets_20261103.json  # S-series build records
+├── recipes/  # Board-specific timm configurations
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
 ├── RepGhost_100.yaml  # Configuration
@@ -24,6 +41,8 @@ conversion/
 <a id="toolchain-targets"></a>
 ## Toolchain and targets
 
+The following export, calibration and compile examples use the X5 base configurations. For `timm-` models, see [X5 and S-series recipes](#timm-conversion).
+
 Five YAML configurations target X5 `march: bayes-e`. Record the OE version used for compilation.
 
 | Variant | Config | Required ONNX | Published filename |
@@ -34,10 +53,7 @@ Five YAML configurations target X5 `march: bayes-e`. Record the OE version used 
 | `150` | `RepGhost_150.yaml` | `./repghostnet_150.onnx` | `RepGhost_150_224x224_nv12.bin` |
 | `200` | `RepGhost_200.yaml` | `./repghostnet_200.onnx` | `RepGhost_200_224x224_nv12.bin` |
 
-
-Toolchain resources:
-
-- [OE Docker environment](https://forum.d-robotics.cc/t/topic/35229)
+[Download the OE Docker image](https://forum.d-robotics.cc/t/topic/35229)
 
 <a id="export"></a>
 ## ONNX export
@@ -48,7 +64,7 @@ Use the ONNX export example below. Prepare the matching variant ONNX with RGB NC
 
 Run this example in the x86 export environment with PyTorch installed. The simplification step also requires `onnxsim`. Match the exported filename to `onnx_model` in the selected YAML.
 
-The onnx model is transformed using models from the timm library (PyTorch Image Models). Install the required packages using the following command:
+Install the export dependencies in your PyTorch environment.
 
 ```shell
 pip install timm onnx
@@ -135,7 +151,7 @@ All configs use `./calibration_data_rgb_f32`, `cal_data_type: float32`, calibrat
 ## Compile
 
 In the OE environment, after the ONNX graph and RGB float32 calibration
-data are prepared (cwd is this conversion directory). Example for 100:
+data are prepared, start from the repository root. Example for 100:
 
 ```bash
 cd samples/vision/repghost/conversion
@@ -144,6 +160,47 @@ hb_mapper makertbin --model-type onnx --config RepGhost_100.yaml
 ```
 
 Every config writes working_dir `RepGhost_224x224_nv12` with output prefix `RepGhost_224x224_nv12` (no variant). Expected bin: `RepGhost_224x224_nv12/RepGhost_224x224_nv12.bin`. Run variants in separate workspaces or preserve each output before the next build. Source compiler options are latency/O3 with dump_calibration_data; there is no safe concurrent shared output directory.
+
+<a id="timm-conversion"></a>
+### Convert a pinned timm model
+
+Use a new working directory for each model. From the repository root, replace the example paths with your image directory, checkpoint and working directory. The [shared conversion guide](../../../../utils/tools/classification_conversion/README.md) lists the export dependencies and SDK settings.
+
+**Export and X5 compilation.** Prepare 200 images with Pillow bicubic resizing to a 256-pixel short edge and a centered 224×224 crop. X5 uses raw RGB float32 NCHW bytes. The mapper applies the checkpoint normalization once.
+
+```bash
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --output /path/to/run/calibration_rgb_f32
+python3 utils/tools/classification_conversion/export.py --model repghostnet_100.in1k \
+  --checkpoint /path/to/pinned/model.safetensors \
+  --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb \
+  --output /path/to/run/model.onnx
+cp samples/vision/repghost/conversion/recipes/timm-100-in1k_x5.yaml /path/to/run/compile.yaml
+# In the X5 OE container
+cd /path/to/run
+hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
+hb_mapper makertbin --model-type onnx --config compile.yaml
+```
+
+The exporter compares the PyTorch and ONNX outputs on a random input and a calibration image. Keep `model.onnx` and `model.export.json` together. X5 writes the `.bin` under `compiled/`.
+
+**S100 / S100P / S600.** Reuse the exported graph and normalization from the same checkpoint. Run the next commands from the repository root. The S SDK reads normalized ONNX inputs as `.npy` files. The NV12 runtime still uses the mean and scale in the recipe.
+
+```bash
+mkdir -p /path/to/s-run/export
+cp /path/to/run/model.onnx /path/to/s-run/export/model.onnx
+cp samples/vision/repghost/conversion/recipes/timm_100_in1k_s_int16_o1_20261103_s100_model.yaml /path/to/s-run/compile.yaml
+python3 utils/tools/classification_conversion/prepare_calibration.py \
+  --images /path/to/frozen/images --count 200 --target s100 \
+  --normalization-json /path/to/run/model.export.json \
+  --output /path/to/s-run/calibration/normalized
+```
+
+Use S SDK 3.7.0 (hb_compile 3.5.3, HMCT 2.6.5, HBDK 4.7.5). For S100P or S600, switch both the YAML and `--target`. Build each target separately using its own PTQ, BC, full NodeInfo and OE reports.
+
+Use the [staged compilation commands](../../../../utils/tools/classification_conversion/README.md) with the working directory mounted at `/work`. Copy `compile.yaml` to `ptq.yaml` and set its `working_dir` to `/work/ptq-output`. Set `working_dir` in `compile.yaml` to `/work/compiled`. Replace `MODEL` with the YAML output prefix.
+
+The S-series recipes use INT16 activations and O1 optimization. Inspect the compiled `.hbm` with `hb_model_info` and check for separate NV12 planes and a float32 output of shape `[1,1000]`.
 
 <a id="validation"></a>
 ## Post-conversion validation
@@ -165,51 +222,12 @@ Select the artifact's matching target and reference, then compare its outputs an
 
 The per-variant published filenames are listed above and downloaded under `samples/vision/repghost/model/`. Compilation produces a common basename in its working directory. A verified build is identified by its selected variant; keep the compilation configuration and evaluation results with the model.
 
+See the [model file table](../model/README.md#artifacts) for the deployment filename of each `timm-` variant and target.
+
 <a id="known-gaps"></a>
 ## Additional preparation
 
-For each variant, select the matching PyTorch/timm checkpoint and record its revision and digest. Export a graph beside the corresponding YAML with RGB/NCHW input; inspect its actual input and output metadata because `input_shape` and `input_name` are empty. Prepare `./calibration_data_rgb_f32` with float32 RGB values, `cal_data_type: float32`, `calibration: default`, mean `123.675/116.28/103.53`, and scale `0.01712475/0.017507/0.01742919`. Build variants in separate workspaces because each YAML writes `RepGhost_224x224_nv12/RepGhost_224x224_nv12.bin`.
-
-<!-- converted-batch-20261102 -->
-## Pinned converted recipes
-
-[Shared export/calibration instructions](../../../../utils/tools/classification_conversion/README.md).
-
-```bash
-python3 utils/tools/classification_conversion/export.py --model repghostnet_100.in1k --checkpoint /path/to/pinned/model.safetensors --calibration-sample /path/to/run/calibration_rgb_f32/0000.rgb --output /path/to/run/model.onnx
-cp samples/vision/repghost/conversion/recipes/timm-100-in1k_x5.yaml /path/to/run/compile.yaml
-# In the X5 OE container, cwd /path/to/run:
-hb_mapper checker --model model.onnx --model-type onnx --march bayes-e
-hb_mapper makertbin --model-type onnx --config compile.yaml
-```
-
-Use the model/tag, pinned checkpoint and matching YAML from `converted.json`; use a fresh attempt directory. The calibration producer uses raw RGB float32 binary tensors. Do not apply normalization twice or inherit historical board metrics.
-<!-- /converted-batch-20261102 -->
-
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
-
-Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
-
-- `s100 / timm-100-in1k-s-int16-o1-20261103 / model`: [timm_100_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_100_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-100-in1k-s-int16-o1-20261103 / model`: [timm_100_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_100_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-100-in1k-s-int16-o1-20261103 / model`: [timm_100_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_100_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-111-in1k-s-int16-o1-20261103 / model`: [timm_111_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_111_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-111-in1k-s-int16-o1-20261103 / model`: [timm_111_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_111_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-111-in1k-s-int16-o1-20261103 / model`: [timm_111_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_111_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-130-in1k-s-int16-o1-20261103 / model`: [timm_130_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_130_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-130-in1k-s-int16-o1-20261103 / model`: [timm_130_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_130_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-130-in1k-s-int16-o1-20261103 / model`: [timm_130_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_130_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-150-in1k-s-int16-o1-20261103 / model`: [timm_150_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_150_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-150-in1k-s-int16-o1-20261103 / model`: [timm_150_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_150_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-150-in1k-s-int16-o1-20261103 / model`: [timm_150_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_150_in1k_s_int16_o1_20261103_s600_model.yaml)
-- `s100 / timm-200-in1k-s-int16-o1-20261103 / model`: [timm_200_in1k_s_int16_o1_20261103_s100_model.yaml](recipes/timm_200_in1k_s_int16_o1_20261103_s100_model.yaml)
-- `s100p / timm-200-in1k-s-int16-o1-20261103 / model`: [timm_200_in1k_s_int16_o1_20261103_s100p_model.yaml](recipes/timm_200_in1k_s_int16_o1_20261103_s100p_model.yaml)
-- `s600 / timm-200-in1k-s-int16-o1-20261103 / model`: [timm_200_in1k_s_int16_o1_20261103_s600_model.yaml](recipes/timm_200_in1k_s_int16_o1_20261103_s600_model.yaml)
-
-S PTQ consumes normalized ONNX-domain `.npy` tensors. NV12 runtime mean/scale remain in the recipe. The shared producer reads checkpoint normalization through `--target` and `--normalization-json`.
-
-[Shared classification workflow](../../../../utils/tools/classification_conversion/README.md).
-
-The original float tolerances, real inputs and checkpoint identity are retained. Compiler estimates and first-calibration-input NodeInfo diagnostics are separate from dataset accuracy and board performance.
+- For each variant, select the matching PyTorch/timm checkpoint and record its revision and digest.
+- Export a graph beside the corresponding YAML with RGB/NCHW input; inspect its actual input and output metadata because `input_shape` and `input_name` are empty.
+- Prepare `./calibration_data_rgb_f32` with float32 RGB values, `cal_data_type: float32`, `calibration: default`, mean `123.675/116.28/103.53`, and scale `0.01712475/0.017507/0.01742919`.
+- Build variants in separate workspaces because each YAML writes `RepGhost_224x224_nv12/RepGhost_224x224_nv12.bin`.
