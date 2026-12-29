@@ -19,7 +19,7 @@
 <a id="directory"></a>
 ## 目录结构
 
-`download.py` 读取发布清单，下载并校验模型。添加 `--with-image` 可同时获取示例照片。
+`download.sh` 封装了 `download.py`，用于读取发布清单并下载校验模型。添加 `--with-image` 可同时获取示例照片。
 
 <a id="preparation"></a>
 ## 准备步骤

@@ -70,7 +70,7 @@ bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
 
 On success the CLI exits with code 0, prints a JSON array, and saves `$O/result/hands.json` containing 21 `(x, y, z)` coordinates, presence probability, and handedness per detected hand (empty array if no hand passes threshold).
 
-Connect the indices below to draw the hand skeleton on the source image. See [board latency, throughput (FPS), and FreiHAND evaluation](evaluator/README.md#reference-results) across all four targets.
+Connect the indices below to draw the hand skeleton on the source image. See [board latency and throughput tables](evaluator/README.md#reference-results) across all four targets, and [FreiHAND accuracy evaluation commands](evaluator/README.md#command) for FP32-vs-board comparison.
 
 | Region | Connected indices |
 | --- | --- |

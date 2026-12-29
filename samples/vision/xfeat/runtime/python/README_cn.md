@@ -5,12 +5,7 @@
 <a id="overview"></a>
 ## 概述
 
-`XFeat.predict` 从一张 BGR 图像中提取稀疏关键点和 64 维描述子。将两帧的结果传给 `match`，即可找到重叠区域的对应点，用于视觉里程计、定位、视觉 SLAM 或图像拼接。
-
-轻量卷积网络在板端实时检测稀疏关键点并生成描述子，CPU 用互最近邻（MNN）筛选匹配对，再用 RANSAC 估计从第一帧到第二帧的平面单应矩阵。
-
-- **平台**　RDK X5、S100、S100P、S600 均提供 Python 和 C++ 接口。
-- **来源**　VeRLab [XFeat 仓库](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 论文](https://arxiv.org/abs/2404.19174)
+Python 运行时通过 `XFeat` 类封装 NV12 预处理、板端 BPU 特征提取与后处理，并提供 `match()` 执行 CPU 互最近邻匹配与 RANSAC 单应估计，适用于单图关键点提取与双图配准。
 
 <a id="directory"></a>
 ## 目录

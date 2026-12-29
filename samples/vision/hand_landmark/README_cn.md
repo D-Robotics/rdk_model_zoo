@@ -70,7 +70,7 @@ bash "$S/runtime/python/run.sh" --target x5 --palm-model "$O/x5/palm/palm.bin" \
 
 推理成功后退出码为 0，终端打印 JSON 数组并保存至 `$O/result/hands.json`，包含每只手的 21 组 `(x, y, z)` 坐标、存在置信度与左右手标签（未检出手部时为空数组）。
 
-按下方 21 点索引依次连线即可在原图绘制手部骨架；四款板卡的[板端延迟、吞吐量（FPS）与 FreiHAND 精度评测](evaluator/README_cn.md#reference-results)见评测说明。
+按下方 21 点索引依次连线即可在原图绘制手部骨架；四款板卡的[板端延迟与吞吐量（FPS）实测表](evaluator/README_cn.md#reference-results)及 [FreiHAND 精度对比命令](evaluator/README_cn.md#command)见评测说明。
 
 | 区域 | 顺序相连的索引 |
 | --- | --- |

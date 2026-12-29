@@ -1,7 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(sddf LANGUAGES CXX)
-if(NOT TARGET_PLATFORM STREQUAL "x5")
-  message(FATAL_ERROR "Set -DTARGET_PLATFORM=x5 for RDK X5")
+# Accept -DRDK_TARGET=x5 (and legacy -DTARGET_PLATFORM=x5) with an explicit board gate.
+if(NOT RDK_TARGET AND TARGET_PLATFORM)
+  set(RDK_TARGET "${TARGET_PLATFORM}")
+endif()
+if(NOT RDK_TARGET STREQUAL "x5")
+  message(FATAL_ERROR "Set -DRDK_TARGET=x5 for RDK X5")
 endif()
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs dnn)
 find_package(Threads REQUIRED)

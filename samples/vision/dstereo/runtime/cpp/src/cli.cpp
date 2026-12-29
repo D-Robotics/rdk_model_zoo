@@ -101,7 +101,8 @@ Options parse(const std::vector<std::string> &args) {
       opts.dir = val;
     } else if (key == "--model") {
       opts.model = val;
-    } else {
+    } else if (key == "--fx" || key == "--baseline" ||
+               key == "--vis-max-disp") {
       size_t end = 0;
       const double numeric = std::stod(val, &end);
       if (end != val.size() || !std::isfinite(numeric) || numeric <= 0) {
@@ -111,11 +112,11 @@ Options parse(const std::vector<std::string> &args) {
         opts.fx = numeric;
       } else if (key == "--baseline") {
         opts.baseline = numeric;
-      } else if (key == "--vis-max-disp") {
-        opts.maximum = numeric;
       } else {
-        throw std::invalid_argument("Unknown " + key);
+        opts.maximum = numeric;
       }
+    } else {
+      throw std::invalid_argument("Unknown " + key);
     }
   }
 

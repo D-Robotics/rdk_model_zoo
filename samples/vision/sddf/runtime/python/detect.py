@@ -1,3 +1,5 @@
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
 """Detect camouflaged objects with the 87-class SDDF graph on RDK X5.
 
 Letterbox a BGR frame, run packed NV12 through the BPU, then decode the
@@ -92,6 +94,23 @@ class SDDFDetector:
             raise ValueError("Expected an X5 model and a score threshold in (0, 1).")
         self.session = RuntimeSession(Path(model_path), target=target)
         self.threshold = threshold
+
+    def close(self):
+        """Release the underlying BPU runtime session if loaded."""
+        session, self.session = self.session, None
+        if session is not None and session.loaded:
+            close_fn = getattr(session.runtime, "close", None)
+            if callable(close_fn):
+                close_fn()
+
+    def __enter__(self):
+        """Return this detector for use in a ``with`` block."""
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        """Release runtime resources when exiting a ``with`` block."""
+        self.close()
+        return False
 
     @staticmethod
     def preprocess(image):

@@ -17,12 +17,13 @@ int main(int argc, char **argv) try {
   };
   auto a = read(options.image0);
   cv::Mat b;
+  if (!options.image1.empty())
+    b = read(options.image1);
   xfeat::XFeat model(options.model, options.target, options.limit);
   auto features = model.predict(a);
   xfeat::Matches matches;
   // Owned first-frame features remain valid while the second pass reuses the graph.
-  if (!options.image1.empty()) {
-    b = read(options.image1);
+  if (!b.empty()) {
     matches = xfeat::match(features, model.predict(b), options.cosine,
                            options.threshold);
   }

@@ -24,7 +24,7 @@ from utils.py_utils.preprocess import resized_image
 from utils.py_utils.quantization import dequantize_tensor
 from utils.py_utils.runtime import RuntimeSession
 from utils.py_utils.runtime_meta import RuntimeMetadata
-from .cli import select_model
+from .variants import select_model
 
 
 def _quant(info, channels):

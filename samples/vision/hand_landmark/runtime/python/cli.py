@@ -1,4 +1,6 @@
-"""Manual artifact selection and JSON delivery."""
+# Copyright (c) 2026 D-Robotics Corporation
+# SPDX-License-Identifier: Apache-2.0
+"""Model artifact selection and JSON delivery for Hand Landmark."""
 
 import argparse
 import json
@@ -45,11 +47,11 @@ def select(args):
     Raises:
         ValueError: Invalid board, model suffix, threshold, limit or missing input.
     """
-    # Listing only describes file types, so it works without a local board.
+    # Listing describes the published model filenames per board without loading the SDK.
     if args.list_models:
         for target in TARGETS:
             ext = ".bin" if target == "x5" else ".hbm"
-            print(target, "palm" + ext, "landmark" + ext, "manual")
+            print(target, "palm" + ext, "landmark" + ext, "published")
         return False
     args.target = resolve_target(args.target)
     if args.max_hands < 1 or not all(

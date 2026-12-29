@@ -5,12 +5,7 @@ English | [简体中文](README_cn.md)
 <a id="overview"></a>
 ## Overview
 
-`XFeat.predict` extracts sparse keypoints and 64-D descriptors from a BGR image. Pass two sets of features to `match` to find correspondences for visual odometry, localization, visual SLAM or stitching.
-
-A lightweight CNN detects sparse keypoints and computes descriptors for real-time use on the board. The CPU keeps mutual nearest neighbors (MNN) and uses RANSAC to estimate a planar homography from the first view to the second.
-
-- **Platforms** — RDK X5, S100, S100P and S600 support both Python and C++.
-- **Source** — VeRLab’s [XFeat repository](https://github.com/verlab/accelerated_features/tree/e92685f57f8318b18725c5c8c0bd28c7fe188d9a) · [CVPR 2024 paper](https://arxiv.org/abs/2404.19174)
+The Python runtime wraps NV12 preprocessing, BPU feature extraction, and decoding inside `XFeat`, paired with `match()` for CPU mutual nearest-neighbor matching and RANSAC homography estimation.
 
 <a id="directory"></a>
 ## Directory
