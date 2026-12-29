@@ -1,7 +1,9 @@
 English | [简体中文](README_cn.md)
 
+# HobotMot (IOU 2.0) Multi-Object Tracker
+
 <a id="overview"></a>
-## HobotMot (IOU 2.0) multi-object tracker
+## Overview
 
 HobotMot is a CPU multi-object tracker from D-Robotics. Supply bounding boxes, confidence scores and classes for each frame to obtain track IDs and notifications when tracks disappear. Connect a detector such as YOLO by converting its results to the input format shown below.
 
@@ -20,6 +22,7 @@ hobot_mot/
 ├── model/               # pinned upstream source preparation + tracker configs
 ├── runtime/python/      # Python replay CLI and HobotMotTracker model class
 ├── runtime/cpp/         # C++ tracker, C ABI binding and replay binary
+├── evaluator/           # CPU latency benchmark and Python/C++ parity evaluation
 └── test_data/           # 72-frame detection example
 ```
 
@@ -91,6 +94,7 @@ results.json` to also write the full result JSON (schema in
 | [model/download.py](model/download.py) | fetch + verify the pinned upstream source (see [model/README.md](model/README.md)) |
 | [runtime/python/main.py](runtime/python/main.py) | Python replay CLI and `HobotMotTracker` class (see [runtime/python/README.md](runtime/python/README.md)) |
 | [runtime/cpp/run.sh](runtime/cpp/run.sh) | run the C++ replay binary (see [runtime/cpp/README.md](runtime/cpp/README.md)) |
+| [evaluator/README.md](evaluator/README.md) | CPU latency benchmarking and Python/C++ parity evaluation |
 
 <a id="license"></a>
 ## License

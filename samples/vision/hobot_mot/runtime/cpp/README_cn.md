@@ -1,7 +1,9 @@
 [English](README.md) | 简体中文
 
+# HobotMot C++ 运行时
+
 <a id="overview"></a>
-## C++ 运行时
+## 概述
 
 使用 `HobotMotTracker` 跟踪检测框序列，或通过 `hobot_mot_replay` 读取 JSONL 文件。
 构建同时生成供 Python 调用的 `libhobot_mot_capi.so`。
@@ -102,9 +104,6 @@ stdout 每帧一行：
 frame <frame_index> ts <timestamp_ms>: [cls <class_id> id <track_id> (<x1>,<y1>,<x2>,<y2>) score <score> <state>] ... [removed cls <class_id> id <track_id>] ...
 ```
 
-行保持输入顺序（每个输入检测对应一行）。`state valid` 表示已匹配并获得
-身份 `track_id`（按类别独立编号，各自从 1 开始）；`invalid` 行的
-`track_id` 为 -1。`[removed ...]` 列出消失窗口到期后在本帧被移除的身份。
-`--output` 以 JSON 写出相同数据（格式见
-[../python/README_cn.md](../python/README_cn.md)）。退出码 2 且 stderr 出现
-`Error: ...` 表示输入或配置被拒绝，此时不写结果文件。
+- 每行保持输入顺序（每个输入检测对应一行）；`state valid` 表示已匹配并获得类别内独立递增的 `track_id`（从 1 开始），`invalid` 行的 `track_id` 为 `-1`。
+- `[removed ...]` 列出消失窗口到期后在本帧被移除的目标 ID；`--output` 以 JSON 写出相同数据（格式见 [../python/README_cn.md](../python/README_cn.md)）。
+- 退出码 2 且 stderr 出现 `Error: ...` 表示输入或配置被拒绝，此时不写结果文件。

@@ -62,6 +62,7 @@ def load_frame_records(input_path: str | Path) -> list[FrameRecord]:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError as exc:
         raise ValueError(f"cannot open input file: {exc}") from exc
+    # Enforce strictly increasing frame indices and millisecond timestamps across the file.
     records: list[FrameRecord] = []
     last_ts = -1
     last_index = -1
@@ -101,6 +102,7 @@ def load_frame_records(input_path: str | Path) -> list[FrameRecord]:
         detections = root["detections"]
         if not isinstance(detections, list):
             raise ValueError(f"{where}: 'detections' must be an array")
+        # Validate each detection row's bbox geometry, score bounds, and integer class_id.
         parsed: list[Detection] = []
         for i, node in enumerate(detections):
             if not isinstance(node, dict) or "bbox" not in node \
@@ -152,6 +154,7 @@ def render_frames(results, records) -> None:
 
 def save_results(output_path: str | Path, records, results) -> None:
     """Write full results as JSON (frames -> tracks and disappeared ids)."""
+    # Serialize per-frame track assignments and disappeared IDs in stable JSON order.
     frames = []
     for record, result in zip(records, results):
         frames.append({

@@ -254,6 +254,19 @@ class HobotMotTracker:
     def __init__(self, config_path: str | Path | None = None,
                  frame_width: int = 960, frame_height: int = 544,
                  native_lib: str | Path | None = None):
+        """Validate tracker config and initialize the native HobotMot handle.
+
+        Args:
+            config_path: Path to an IOU 2.0 JSON config file; defaults to
+                ``model/configs/iou2.json``.
+            frame_width: Default frame width in pixels (positive int32).
+            frame_height: Default frame height in pixels (positive int32).
+            native_lib: Optional explicit path to ``libhobot_mot_capi.so``.
+
+        Raises:
+            MotConfigError: If frame dimensions or config fields are invalid.
+            MotNativeError: If the native shared library cannot be loaded.
+        """
         # The instance defaults themselves must be exact integers: they feed
         # the int32 fields of the C ABI. Checked before anything is opened
         # or loaded.
@@ -273,6 +286,15 @@ class HobotMotTracker:
                    frame_width: int | None = None,
                    frame_height: int | None = None) -> PreparedFrame:
         """Validate one frame and its geometry.
+
+        Args:
+            detections: Sequence of ``Detection`` objects for the current frame.
+            timestamp_ms: Monotonically increasing frame timestamp in milliseconds.
+            frame_width: Optional per-frame width override in pixels.
+            frame_height: Optional per-frame height override in pixels.
+
+        Returns:
+            Validated ``PreparedFrame`` ready for :meth:`infer`.
 
         Raises:
             MotInputError: on non-Detection rows, non-finite or
@@ -353,6 +375,17 @@ class HobotMotTracker:
 
         ``infer`` re-runs the full input gate, so staged calls cannot bypass
         :meth:`preprocess` validation or replay a stale timestamp.
+
+        Args:
+            prepared: Validated ``PreparedFrame`` returned by :meth:`preprocess`.
+
+        Returns:
+            ``RawMotFrame`` carrying raw native IDs, boxes, states, and
+            disappeared track pairs.
+
+        Raises:
+            MotConfigError: If the native tracker rejects the config state.
+            MotInputError: If frame validation or native processing fails.
         """
         self._validate_frame(prepared)
         boxes: list[float] = []
@@ -377,7 +410,19 @@ class HobotMotTracker:
 
     def postprocess(self, raw: RawMotFrame,
                     prepared: PreparedFrame) -> FrameTracks:
-        """Merge raw upstream rows into input-aligned results."""
+        """Merge raw upstream rows into input-aligned results.
+
+        Args:
+            raw: ``RawMotFrame`` returned by :meth:`infer`.
+            prepared: Matching ``PreparedFrame`` for this frame.
+
+        Returns:
+            ``FrameTracks`` preserving input detection order alongside
+            disappeared track IDs.
+
+        Raises:
+            MotInputError: If the native row count mismatches the input frame.
+        """
         if len(raw.ids) != len(prepared.detections) \
                 or len(raw.boxes) != len(prepared.detections) \
                 or len(raw.states) != len(prepared.detections):
@@ -402,7 +447,17 @@ class HobotMotTracker:
     def predict(self, detections, timestamp_ms: int,
                 frame_width: int | None = None,
                 frame_height: int | None = None) -> FrameTracks:
-        """preprocess -> infer -> postprocess for one frame."""
+        """Run ``preprocess -> infer -> postprocess`` for one frame.
+
+        Args:
+            detections: Sequence of ``Detection`` objects for the current frame.
+            timestamp_ms: Strictly increasing frame timestamp in milliseconds.
+            frame_width: Optional per-frame width override in pixels.
+            frame_height: Optional per-frame height override in pixels.
+
+        Returns:
+            ``FrameTracks`` containing track assignments and disappeared IDs.
+        """
         prepared = self.preprocess(detections, timestamp_ms, frame_width,
                                    frame_height)
         raw = self.infer(prepared)
