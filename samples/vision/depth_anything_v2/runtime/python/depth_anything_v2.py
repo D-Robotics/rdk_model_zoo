@@ -6,18 +6,19 @@
 construction loads the model through the shared lazy transport, and each
 ``predict`` call runs preprocess -> infer -> postprocess visible in this
 file, together with the per-frame resize/letterbox geometry it consumes.
-Catalog selection and presentation live in ``cli.py``.
+Asset selection lives in spec.py.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Mapping
 import cv2
 import numpy as np
 from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 from utils.py_utils.single_array_runner import SingleArrayRunner
-from samples.vision.depth_anything_v2.runtime.python.cli import ModelSelection, SMALL_ASSET_ID, SMALL_ASSET_IDS
+from samples.vision.depth_anything_v2.runtime.python.spec import (
+    BindingError, ModelSelection, SMALL_ASSET_IDS, resolve_selection,
+)
 
 INPUT_HEIGHT = 518
 INPUT_WIDTH = 686
@@ -30,6 +31,8 @@ INPUT_WIDTH = 686
 
 @dataclass(frozen=True)
 class ImageContext:
+    """Original image size and padding needed to restore this prediction."""
+
     original_h: int
     original_w: int
     resize_type: int
@@ -107,15 +110,13 @@ def bind_model(
         the public output tensor is int16. Accept only the float32 source IO
         contract.
     """
-    from samples.vision.depth_anything_v2.runtime.python.cli import resolve_selection
-
+    # Recheck the asset identity even when a caller constructs the selection directly.
     expected = resolve_selection(
         selection.target,
         asset_id=selection.asset.reference,
         model_path=selection.model_path if selection.explicit_model_path else None,
     )
     if expected != selection:
-        from samples.vision.depth_anything_v2.runtime.python.cli import BindingError
         raise BindingError("Selection differs from the exact published asset")
     meta = (
         metadata
@@ -171,12 +172,16 @@ def create_runner(selection: ModelSelection, *, runtime_factory=None, runtime=No
 
 @dataclass(frozen=True)
 class PreparedInput:
+    """Named input tensors paired with geometry for this image only."""
+
     tensors: Mapping[str, np.ndarray]
     context: ImageContext
 
 
 @dataclass(frozen=True)
 class DepthResult:
+    """Original-size relative depth and its image geometry."""
+
     depth_native: np.ndarray
     context: ImageContext
 
@@ -198,9 +203,7 @@ class DepthPredictionDetails:
 class DepthEstimator:
     """Estimate one image's relative depth with a compiled Depth Anything V2.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations.
+    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``.
 
     Attributes:
         runner (SingleArrayRunner): Lazy shared transport used by infer.
@@ -212,7 +215,7 @@ class DepthEstimator:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             resize_type: 0 stretch or 1 letterbox; validated eagerly.
             runner: Optional injected transport (host-test seam); defaults to
                 the shared lazy runner with the published-file hash gate.
@@ -232,16 +235,17 @@ class DepthEstimator:
         self.binding = self.runner.load()
         self.resize_type = resize_type
 
-    # ------------------------------------------------------------------
-    # The three pipeline stages, each public and usable on its own.
-    # ------------------------------------------------------------------
-
     def preprocess(self, image):
-        """BGR uint8 HWC → owned normalized RGB float32 NCHW plus geometry.
+        """Prepare normalized RGB input and record the resize geometry.
 
-        The legacy binding uses INTER_NEAREST stretch or INTER_LINEAR/gray127
-        letterbox and pixelwise RGB z-score. The independent Small binding
-        uses float cubic stretch and the official ImageNet channel constants.
+        Args:
+            image: Nonempty uint8 BGR image shaped (H, W, 3).
+
+        Returns:
+            PreparedInput: Contiguous float32 (1, 3, 518, 686) tensor and context.
+
+        Raises:
+            ValueError: The image is invalid or letterboxing collapses a dimension.
         """
         if (
             not isinstance(image, np.ndarray)
@@ -253,6 +257,7 @@ class DepthEstimator:
             raise ValueError("Expected nonempty BGR uint8 HWC image")
         ctx = make_context(*image.shape[:2], self.resize_type)
         if self.binding.selection.asset.reference in SMALL_ASSET_IDS:
+            # Small uses ImageNet statistics on RGB pixels scaled to [0, 1].
             rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB) / 255.0
             resized = cv2.resize(rgb, (INPUT_WIDTH, INPUT_HEIGHT), interpolation=cv2.INTER_CUBIC)
             normalized = (resized - np.array([0.485, 0.456, 0.406])) / np.array([0.229, 0.224, 0.225])
@@ -276,6 +281,7 @@ class DepthEstimator:
                 value=(127, 127, 127),
             )
         rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
+        # The original model normalizes across the three channels at each pixel.
         normalized = (rgb - rgb.mean(axis=-1, keepdims=True)) / np.sqrt(
             rgb.var(axis=-1, keepdims=True) + 1e-5
         )
@@ -285,15 +291,31 @@ class DepthEstimator:
         return PreparedInput({self.binding.input_name: tensor}, ctx)
 
     def infer(self, tensors):
-        """Return owned raw float32 [1,518,686] without scaling or rendering."""
+        """Run the bound model once.
+
+        Args:
+            tensors: Named float32 NCHW input from preprocess.
+
+        Returns:
+            np.ndarray: Owned float32 relative depth shaped (1, 518, 686).
+
+        Raises:
+            MetadataMismatchError: The input or output violates the binding.
+        """
         return self.runner(tensors)
 
     def postprocess(self, raw, context):
-        """Finite float depth → crop optional padding, restore original H×W.
+        """Crop padding and restore depth using bilinear interpolation.
 
-        OpenCV bilinear replaces source Torch align_corners=False. No numerical
-        bit-identity is claimed. Output retains relative values, not meters or
-        display-normalized intensities; display normalization lives in ``cli.py``.
+        Args:
+            raw: Finite float32 depth shaped (1, 518, 686).
+            context: Geometry returned by preprocess for the same image.
+
+        Returns:
+            DepthResult: Owned float32 (H, W) map in relative depth units.
+
+        Raises:
+            ValueError: The geometry or tensor is invalid, or depth is nonfinite.
         """
         validate_context(context, self.resize_type)
         if (
@@ -303,6 +325,7 @@ class DepthEstimator:
             or not np.isfinite(raw).all()
         ):
             raise ValueError("Expected finite float32 [1,518,686] output")
+        # Remove padding before interpolation so the border cannot bleed into depth.
         plane = raw[
             0, context.top : 518 - context.bottom, context.left : 686 - context.right
         ]
@@ -316,12 +339,18 @@ class DepthEstimator:
         return DepthResult(result.copy(), context)
 
     def predict(self, image, *, return_details=False):
-        """Execute the same three stages with no IO, visualization or timing.
+        """Estimate relative depth in the original image coordinates.
 
-        ``return_details=True`` wraps the usual :class:`DepthResult` with this
-        call's prepared input and raw output, so one production inference also
-        serves callers that archive ``raw_depth.npy``; the default return stays
-        the plain :class:`DepthResult`.
+        Args:
+            image: Nonempty uint8 BGR image shaped (H, W, 3).
+            return_details: Include the prepared input and raw model output.
+
+        Returns:
+            DepthResult with float32 (H, W) depth, or DepthPredictionDetails
+            containing that result and both intermediate tensors.
+
+        Raises:
+            ValueError: The input image or resulting depth map is invalid.
         """
         prepared = self.preprocess(image)
         raw = self.infer(prepared.tensors)
@@ -345,20 +374,3 @@ class DepthEstimator:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    # ------------------------------------------------------------------
-    # Compatibility surface: the established stage names stay thin aliases
-    # of the implementations above (no second implementation).
-    # ------------------------------------------------------------------
-
-    def pre_process(self, image):
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(image)
-
-    def forward(self, tensors):
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, raw, context):
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(raw, context)

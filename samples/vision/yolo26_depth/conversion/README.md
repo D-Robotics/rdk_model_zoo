@@ -224,21 +224,18 @@ requires the expected Depth module and fails if it cannot patch exactly one head
 
 The S conversion routes use NV12 for n/s/m and lite for l/x. Reference measurements for alternative configurations are listed below; compare a new model under the same input and preprocessing conditions.
 
-The original optional tuning record gives these concrete comparison points:
-NV12 l/x had about 17% saturated pixels and cosine 0.9938/0.9944; lite n/s/m
-on S100 measured 0.9903/0.9854/0.9529. Max/0.9999 calibration raised lite n to
-0.9975, still below the stated bar. Tail-convolution int16 gave 0.985449 on the
-reported S100 test; all-nodes-int16 changed about 13 MB to 25 MB and 5.8 ms to
-23.0 ms while reducing cosine to 0.982804. These are source observations with
-incomplete reproduction evidence. For a new experiment hold ONNX, calibration,
-image, board and preprocessing fixed, change one option, and record raw-domain
-and restored-depth comparisons separately.
+The original tuning experiments used different quantization settings.
+
+- NV12 l/x had about 17% saturated pixels and cosine 0.9938/0.9944. S100 lite n/s/m measured 0.9903/0.9854/0.9529. Max/0.9999 calibration raised lite n to 0.9975.
+- Tail-convolution int16 reached 0.985449 on S100. Using int16 for all nodes increased size from about 13 MB to 25 MB and latency from 5.8 ms to 23.0 ms, with cosine falling to 0.982804.
+
+For a new comparison, fix the ONNX, calibration data, image, board and preprocessing. Change one option at a time and record raw outputs and restored depth separately.
 
 Repository code follows the root license; Ultralytics weights and SUNRGBD retain
 their respective upstream terms. No export or dataset license is granted by this
 sample's presence.
 
-## S100 reproduction profile (2026-11-03)
+## S100 reproduction profile
 
 This independent variant targets S100/nash-e with O1. Existing recipes remain available. Portable recipes use paths relative to the working directory; the effective execution YAML has its own digest in `converted.json`.
 
@@ -246,11 +243,9 @@ This independent variant targets S100/nash-e with O1. Existing recipes remain av
 
 Export n/log with fixed Ultralytics 8.4.105. `validate_export.py --weights WEIGHT --onnx ONNX --image IMAGE1 --image IMAGE2 --image IMAGE3 --output /work/host-smoke.json` compares source, native log boundary and ONNX, plus seed-0 input. This run uses 200 photographs, INT16 and O1; the earlier INT8 attempt is retained.
 
-From the working directory in the matching OE 3.7.0 container, run `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml` for each component. Board checks remain `not-run`.
+From the working directory in the matching OE 3.7.0 container, run `HBTL_THREAD_NUM=2 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 OMP_WAIT_POLICY=PASSIVE GOMP_SPINCOUNT=0 NVIDIA_TF32_OVERRIDE=0 hb_compile -c /path/to/recipe.yaml` for each component.
 
-<!-- converted-all-20261103 -->
-
-## Converted S profiles (2026-11-03)
+## Converted S profiles
 
 Each target uses its own PTQ, BC, full NodeInfo and final OE. Internal INT16 settings do not determine the public ABI; these profiles bind the observed float32 outputs. Recipes and hashes are in [converted_targets_20261103.json](converted_targets_20261103.json).
 

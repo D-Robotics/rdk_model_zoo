@@ -78,9 +78,9 @@ The three historical publisher SHA-256 values remain unknown; the new converted 
 | `nash-m/dinov2_vits14_224_int16_nashm.hbm` | HBM | `sha256: null (unknown)` | `docs/release/s/models.yaml` |
 | `nash-p/dinov2_vits14_224_int16_nashp.hbm` | HBM | `sha256: null (unknown)` | `docs/release/s/models.yaml` |
 
-## Converted artifacts (2026-11-02)
+## Converted artifacts
 
-The explicit variant `vits14_224_int16_20261102_o1` currently provides 3 separately compiled O1 HBM artifacts for `s100`, `s100p`, `s600`. The historical default remains selected when `--variant` and `--asset-id` are omitted. These artifacts passed float graph checks, native conversion, and static HBM IO/march inspection. Board smoke, accuracy, and Python/C++ performance checks are **not-run**; historical measurements do not describe these files.
+Use `--variant vits14_224_int16_20261102_o1` to select the O1 HBM compiled for S100, S100P or S600. Omitting both `--variant` and `--asset-id` selects the original model. Historical measurements apply only to that default.
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

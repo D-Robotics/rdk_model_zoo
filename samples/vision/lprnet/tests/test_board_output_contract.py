@@ -8,8 +8,8 @@ the measured board protocol.  The 3D ``(1, 68, 18)`` layout is the old
 unified-contract/host-fixture shape kept as an explicit API-compatibility
 binding for existing host tests and injected runners; no published SDK
 artifact has been observed with it.  These tests pin the remediated
-protocol: the binding records the complete native shape, ``forward`` keeps
-it, and only ``post_process`` removes singleton axes before the source CTC
+protocol: the binding records the complete native shape, ``infer`` keeps
+it, and only ``postprocess`` removes singleton axes before the source CTC
 decode.
 """
 
@@ -167,19 +167,19 @@ class BoardOutputTaskTests(unittest.TestCase):
             np.arange(1 * 3 * 24 * 94, dtype=np.float32).reshape(INPUT_SHAPE).tofile(self._dat)
         return self._dat
 
-    def test_forward_keeps_native_shape_and_post_process_decodes(self):
+    def test_infer_keeps_native_shape_and_postprocess_decodes(self):
         task = self._task(BOARD_OUTPUT_SHAPE)
-        prepared = task.pre_process(self._input_dat())
-        raw = task.forward(prepared.tensors)
+        prepared = task.preprocess(self._input_dat())
+        raw = task.infer(prepared.tensors)
         self.assertEqual(raw.shape, BOARD_OUTPUT_SHAPE)
         self.assertEqual(raw.dtype, np.float32)
-        self.assertEqual(task.post_process(raw), "京A7")
+        self.assertEqual(task.postprocess(raw), "京A7")
         self.assertEqual(task.predict(self._input_dat()), "京A7")
 
     def test_legacy_api_3d_contract_runs_end_to_end(self):
         task = self._task(LEGACY_API_OUTPUT_SHAPE)
-        prepared = task.pre_process(self._input_dat())
-        raw = task.forward(prepared.tensors)
+        prepared = task.preprocess(self._input_dat())
+        raw = task.infer(prepared.tensors)
         self.assertEqual(raw.shape, LEGACY_API_OUTPUT_SHAPE)
         self.assertEqual(task.predict(self._input_dat()), "京A7")
 
@@ -201,7 +201,7 @@ class BoardOutputTaskTests(unittest.TestCase):
                 with self.assertRaises(runtime_meta.MetadataMismatchError):
                     task.predict(self._input_dat())
 
-    def test_post_process_rejects_mismatched_raw(self):
+    def test_postprocess_rejects_mismatched_raw(self):
         task = self._task(BOARD_OUTPUT_SHAPE)
         for raw in (
             _logits(LEGACY_API_OUTPUT_SHAPE),  # drifted shape (legacy API layout)
@@ -210,7 +210,7 @@ class BoardOutputTaskTests(unittest.TestCase):
         ):
             with self.subTest(shape=raw.shape, dtype=raw.dtype):
                 with self.assertRaises(ValueError):
-                    task.post_process(raw)
+                    task.postprocess(raw)
 
     def test_dry_run_describes_released_native_protocol(self):
         main = importlib.import_module(MAIN)

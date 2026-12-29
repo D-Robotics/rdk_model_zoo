@@ -14,13 +14,14 @@ Extract class or patch embeddings from an image with DINOv2.
 python/
 ├── README.md  # English instructions
 ├── README_cn.md  # Chinese instructions
-├── cli.py  # Arguments, model selection and result output
+├── cli.py  # Arguments, previews and result output
+├── spec.py  # Manifest selection by target and variant
 ├── embedding.py  # Model initialization and inference stages
 ├── main.py  # CLI entry: construct model and call predict
 └── run.sh  # Run the sample
 ```
 
-Start with [main.py](main.py): it constructs `DINOv2Embedder` and calls `predict`. [embedding.py](embedding.py) contains model initialization and inference stages; [cli.py](cli.py) handles arguments, model selection and result output. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
+Start with [main.py](main.py): it constructs `DINOv2Embedder` and calls `predict`. [embedding.py](embedding.py) contains model initialization and inference stages; [spec.py](spec.py) selects the model and [cli.py](cli.py) handles arguments and results. Model initialization loads the runtime, so applications can reuse one instance for repeated predictions.
 
 <a id="environment"></a>
 ## Environment
@@ -139,9 +140,9 @@ print({"output": output, "shape": composed_result.shape,
 | `An external model-path requires the exact manifest asset-id.` | A custom path was supplied without publication identity. | Add the matching `--asset-id`. |
 | `DINOv2... differs from bound metadata` | HBM input/output metadata does not match the fixed contract. | Use the exact target artifact; do not reshape or cast tensors. |
 
-## Converted artifacts (2026-11-02)
+## Converted artifacts
 
-The explicit variant `vits14_224_int16_20261102_o1` currently provides 3 separately compiled O1 HBM artifacts for `s100`, `s100p`, `s600`. The historical default remains selected when `--variant` and `--asset-id` are omitted. These artifacts passed float graph checks, native conversion, and static HBM IO/march inspection. Board smoke, accuracy, and Python/C++ performance checks are **not-run**; historical measurements do not describe these files.
+Use `--variant vits14_224_int16_20261102_o1` to select the O1 HBM compiled for S100, S100P or S600. Omitting both `--variant` and `--asset-id` selects the original model. Historical measurements apply only to that default.
 
 | Target | HBM | SHA-256 |
 | --- | --- | --- |

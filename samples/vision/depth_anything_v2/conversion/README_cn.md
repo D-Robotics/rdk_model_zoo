@@ -27,8 +27,7 @@ conversion/
 
 源说明使用 x86 Linux 上的 S100 OpenExplore 和 int16 量化，没有固定 Docker、
 开发包或编译器版本。参考入口：[OE 环境](https://developer.d-robotics.cc/rdk_doc/rdk_s/Advanced_development/toolchain_development/overview)
-和[工具链手册](https://toolchain.d-robotics.cc/)。清单仅发布 S100 制品；源文档
-提到 S100P，但清单没有独立制品，不应把该文件重新标为 S100P/S600。
+和[工具链手册](https://toolchain.d-robotics.cc/)。历史模型适用于 S100。S100P 和 S600 请使用下方各自的 Small 配方。
 
 <a id="export"></a>
 ## 已记录的 ONNX 边界
@@ -82,12 +81,13 @@ float32。源图包含 Add、Conv、Mul、MatMul 和注意力中的 Softmax，�
 变换、编译镜像/版本、编译配置、原始相似度日志及真实板测。收集这些输入是形成
 可复现配方的前提。不提供 C++ 转换路径或额外目标。
 
-
-## 公开 Small 518x686 转换（2026-11-02）
+## 公开 Small 518x686 转换
 
 独立的公开 Small 图使用官方 Small（`vits`）权重，不将它认作历史 `depth_any.hbm`。源码固定为 [a561b849](https://github.com/DepthAnything/Depth-Anything-V2/tree/a561b849ebae10a6f5ef49e26c83cbbcd36c71bf)，权重固定为 [Hugging Face revision 03876f8](https://huggingface.co/depth-anything/Depth-Anything-V2-Small/tree/03876f8651c73a60fe4c2c48294e09fcb6838fcf)。Small 源码与权重适用 Apache-2.0；不能将此许可推及 Base/Large/Giant。外部源码目录须保留上游 LICENSE。
 
-权重 SHA-256 为 `715fade13be8f229f8a70cc02066f656f2423a59effd0579197bbf57860e1378`。`export_small.py` 校验源码提交和权重，strict 加载，导出静态 opset-17 ONNX，并使用真实图片与 seed-42 随机输入检查 PyTorch/ORT 有限值和数值一致性。没有改写图。输入是归一化 RGB float32 `[1,3,518,686]`，输出是相对深度 float32 `[1,518,686]`。固定 cubic 拉伸是本部署规格的几何定义，不宣称等于上游保持宽高比的动态 `infer_image`。
+权重 SHA-256 为 `715fade13be8f229f8a70cc02066f656f2423a59effd0579197bbf57860e1378`。`export_small.py` 校验源码版本和权重，严格加载后导出静态 opset-17 ONNX。脚本用真实图片和随机种子 42 生成的输入检查 PyTorch 与 ORT 输出的有限性及一致性。
+
+输入为归一化 RGB float32 `[1,3,518,686]`，输出为相对深度 float32 `[1,518,686]`。该规格使用固定尺寸的双三次插值拉伸，上游 `infer_image` 则保持宽高比。
 
 在已有依赖的主机环境建立新 run 目录：
 
@@ -125,21 +125,21 @@ hb_compile -c input/compile.yaml
 hb_model_info output/compiled/depth_anything_v2_small_518x686_nashe_20261102_o1.hbm
 ```
 
-独立 O1 配方使用 featuremap、图外归一化、内部 int16、nash-e、O1、两编译 jobs，输出前缀明确带 `_o1`。原 `small_518x686_nashe.yaml` 保留为已停止的 O2 未完成尝试配方，不能作为已发布产物。完整模板、实际配置、镜像 ID、编译日志/退出码、最终 HBM 元数据和 OE 报告分别留证。浮点导出或 checker 通过不等于已生成 HBM。板端推理、精度和性能仍为 `not-run`。
+O1 配方使用 nash-e、featuremap 输入输出、图外归一化、内部 int16 和两个编译任务。输出前缀以 `_o1` 结尾。请用 `small_518x686_nashe_o1.yaml` 构建发布规格，`small_518x686_nashe.yaml` 对应未完成的 O2 配方。
 
-已验证的导出环境为 Torch 2.8.0+cu128、ONNX 1.17.0、ORT 1.19.2、NumPy 2.2.6、OpenCV 4.11.0。S 工具链报告 HMCT 2.6.5、HBDK 4.7.5、hb_compile 3.5.3。使用缓存 GPU 镜像 `registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0` 时显式映射 GPU，并在进程启动前设置 `NVIDIA_TF32_OVERRIDE=0`。本次 RTX 3070 的默认 TF32 超出主机浮点对照阈值，关闭后通过同一 `rtol=atol=1e-3` 检查。这是主机计算设置，不改变内部 int16 配方；两轮 probe 均保留在 run 记录中。
+- 导出环境为 Torch 2.8.0+cu128、ONNX 1.17.0、ORT 1.19.2、NumPy 2.2.6、OpenCV 4.11.0。S 工具链包含 HMCT 2.6.5、HBDK 4.7.5、hb_compile 3.5.3。
+- 使用 `registry.d-robotics.cc/deliver/ai_toolchain_ubuntu_22_s100_s600_gpu:v3.7.0` 镜像时，映射 GPU 并在进程启动前设置 `NVIDIA_TF32_OVERRIDE=0`。RTX 3070 默认启用 TF32 时超出容差，关闭后通过 `rtol=atol=1e-3` 检查。
 
 导出器执行独立 ONNX checker；完整 `hb_compile -c` 也会在 PTQ 前验证模型与输入配置。独立 `hb_compile -m ... --march nash-e` 属于使用随机固定阈值的额外诊断，不是真实校准。其未完成状态须与完整编译器结果分别记录。
 
-本模型主机转换的 GPU 工具链容器使用 24 GiB 内存、4 CPU，并显式设置 `--gpus all`。在工具进程启动前设置上述环境。实测即使 `OMP_NUM_THREADS=2`，HBTL context 默认仍是 16 线程；设置 `HBTL_THREAD_NUM=2` 后实际 getter 确认为 2。保留已验证的 `PASSIVE`、零自旋及禁用 TF32 设置。历史 run 在 8 GiB 主机内存限制下于校准后 OOM，24 GiB run 已完成该阶段。PTQ 缓存恢复属于转换取证，模型下载和原生推理继续使用常规样例命令。
+- 给容器分配 24 GiB 内存和 4 个 CPU 核，设置 `--gpus all`。使用 8 GiB 内存时，校准后出现内存不足。
+- 在工具启动前设置环境变量。单独设置 `OMP_NUM_THREADS=2` 时，HBTL 仍使用 16 个线程。加入 `HBTL_THREAD_NUM=2` 后降为 2 个线程。保留 `PASSIVE`、零自旋和禁用 TF32 的设置。
 
-以上命令从源码导出和真实图像校准开始重建，不依赖私有 BC 缓存。独立的 `small_518x686_nashe_o1.yaml` 使用 O1，输出前缀明确带 `_o1`；原 `small_518x686_nashe.yaml` 保留为 O2 未完成尝试的配方，不能当作已发布产物。本轮保存的 O2 任务已完成 PTQ 和原生 NodeInfo 后被明确替代；独立 O1 任务通过官方 BC 编译入口读取逐字节相同的已转换 BC，仅修改后端 `opt: 2 -> 1` 和输出前缀。200 张图的量化与 1 张图的主机比较分别归属原始运行。O1 HBM 编译、实际公开 ABI 和 OE 报告验收均已通过；板端精度与性能均为 `not-run`。完整来源与摘要见 [small_518x686_o1.provenance.json](small_518x686_o1.provenance.json)。
+以上命令从源码和真实校准图片开始构建。发布版 O1 复用了 O2 完成 PTQ 和 NodeInfo 后的 BC，仅将后端优化级别从 2 改为 1 并调整输出前缀。源码摘要、200 张图片的量化记录和单图主机对照见[转换记录](small_518x686_o1.provenance.json)。
 
-<!-- converted-all-20261103 -->
+## S 系列转换规格
 
-## 本轮 S 系列转换规格（2026-11-03）
-
-每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；本轮按已读取的 float32 输出绑定。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
+每个目标使用自己的 PTQ、BC、完整 NodeInfo 和最终 OE。内部 INT16 配置不能替代实际公共 dtype；运行时按模型元数据绑定 float32 输出。具体配方及 SHA 见 [converted_targets_20261103.json](converted_targets_20261103.json)。
 
 - `s100p / small-518x686-int16-20261103-o1 / model`: [small_518x686_int16_20261103_o1_s100p_model.yaml](recipes/small_518x686_int16_20261103_o1_s100p_model.yaml)
 - `s600 / small-518x686-int16-20261103-o1 / model`: [small_518x686_int16_20261103_o1_s600_model.yaml](recipes/small_518x686_int16_20261103_o1_s600_model.yaml)

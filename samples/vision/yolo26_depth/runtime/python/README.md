@@ -12,7 +12,8 @@ Run YOLO26 monocular relative-depth estimation. `Yolo26DepthTask.predict` return
 
 ```text
 python/
-├── cli.py  # Published selection, arguments, listing/dry-run and evidence output
+├── cli.py  # Arguments, previews and result output
+├── spec.py  # Manifest selection by target and variant
 ├── main.py  # Command-line entry: construct the model and call predict
 ├── run.sh  # Locate the Python entry and forward arguments
 └── yolo26_depth.py  # Model stages, tensor binding, runner and prediction
@@ -113,18 +114,11 @@ details = task.predict(image, warmup=3, return_details=True)
 print(details.warmup, details.latency_ms)
 ```
 
-`PreparedInput` carries tensors and immutable per-call geometry. `DepthResult`
-carries `log_depth`, `depth_native`, optional `raw_logit` and that context.
-`DepthPredictionDetails` (opt-in via `return_details=True`) bundles the result
-with this call's prepared input, raw output, the applied warmup count and the
-one-forward latency (transport validation and owned copy included,
-preprocessing/postprocessing excluded); the default `predict` return stays the
-plain `DepthResult` and the task never retains a last image, output or timing.
-Keep the matching context with each frame; no mutable last-frame transform is
-stored on the task.
-The CLI separately sets scheduling parameters; applications may call
-`task.set_scheduling_params(priority=0, bpu_cores=[0])` where supported.
-`predict` composes the three stages. The caller handles timing, image I/O and rendering.
+- `PreparedInput` pairs named tensors with immutable geometry. Keep each frame’s context with its own tensors.
+- `predict` returns a `DepthResult` containing `log_depth`, `depth_native`, optional `raw_logit` and the matching context.
+- With `return_details=True`, `DepthPredictionDetails` also includes the prepared input, raw output, warmup count and latency. The timer includes transport validation and the output copy. It excludes warmup, preprocessing and postprocessing.
+
+The caller handles image I/O and rendering. Where supported, call `task.set_scheduling_params(priority=0, bpu_cores=[0])` before prediction.
 
 <a id="stage-io"></a>
 ## Stage contracts
@@ -136,15 +130,12 @@ The CLI separately sets scheduling parameters; applications may call
 | `postprocess(raw, context)` | Bound output and matching geometry → owned relative-depth arrays |
 | `predict(image)` | Exactly the same three stages, once; `warmup`/`return_details=True` add unmeasured warmup forwards and return this call's prepared/raw data, warmup count and one-forward latency |
 
-The established `pre_process`, `forward`, and `post_process` names remain importable thin aliases of `preprocess`, `infer`, and `postprocess` — one implementation, two names.
-
 X5 all variants and S `n/s/m` use 768×768 INTER_LINEAR letterbox with fill 114,
 then NV12 uint8 bytes. X5 uses one flat packed array of 884736 bytes. S full
 models accept split Y `[1,768,768,1]` and UV `[1,384,384,2]` tensors, bound by
 their shapes; packed NV12 descriptors are also accepted. Their 192×192 output is already calibrated log depth. Postprocessing
 applies exp, resizes to 768, crops padding, and restores original dimensions.
-Python ties-to-even rounding determines letterbox geometry; images whose scaled
-dimension collapses to zero are explicitly rejected.
+Letterboxing uses Python ties-to-even rounding. A scaled dimension of zero raises `ValueError`.
 
 S `l/x` use INTER_LINEAR scale-fill, BGR→RGB and `/255`, yielding float32 NCHW
 `[1,3,768,768]`. Output is raw logits: clip to `[-4,5]`, apply scale 1 and bias

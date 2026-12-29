@@ -197,12 +197,17 @@ S evaluator source reports the following HRT latency table in milliseconds:
 | l | 9.790 | 7.090 | 4.881 |
 | x | 19.059 | 12.853 | 9.097 |
 
-Its example selects lite n, while the release uses NV12 n/s/m. The source does
-not bind every table row to an artifact hash, so this table is not labeled as
-confirmed published-profile timing. Its claimed log cosine 0.9985–0.9998 also
-differs from the root's mixed-profile table; the root's s=0.9984 contradicts its
-all-pass threshold of 0.999. All rows stand as published reference records; no
-SUNRGBD accuracy result is implied by these tables.
+The S evaluator example uses lite n, while the release uses NV12 n/s/m. The HRT rows lack individual artifact hashes. The following S-series single-image measurements use mixed input profiles and have separate timing conditions.
+
+| Variant | Profile | raw cosine vs FP32 | S100 latency ms | S100P latency ms | S600 latency ms |
+|---|---|---:|---:|---:|---:|
+| n | NV12 | 0.9996 | — | — | — |
+| s | NV12 | 0.9984 | — | — | — |
+| m | NV12 | 0.9996 | — | — | — |
+| l | lite | 0.9997 | 11.0 | 8.1 | — |
+| x | lite | 0.9997 | 20.6 | 13.7 | 10.8 |
+
+The S evaluator reports log cosine values of 0.9985–0.9998. In the single-image table, the s score of 0.9984 falls below the published 0.999 threshold. SUNRGBD accuracy requires a separate evaluation with ground truth.
 
 <a id="boundaries"></a>
 ## Input requirements

@@ -6,8 +6,7 @@
 ``LPRNetRecognizer`` owns the fixed prepacked-input contract end to end:
 construction loads the model through the sample's lazy runner, and each
 ``predict`` call runs preprocess -> infer -> postprocess (source CTC plate
-decoding) visible in this file. Catalog selection and presentation live in
-``cli.py``.
+decoding) visible in this file. Asset selection lives in spec.py.
 """
 
 from __future__ import annotations
@@ -23,7 +22,9 @@ from utils.py_utils.assets import verify_asset_file
 from utils.py_utils.platforms import require_execution_target
 from utils.py_utils.runtime_meta import MetadataMismatchError, RuntimeMetadata
 
-from samples.vision.lprnet.runtime.python.cli import ModelSelection
+from samples.vision.lprnet.runtime.python.spec import (
+    BindingError, ModelSelection, resolve_selection,
+)
 
 INPUT_SHAPE = (1, 3, 24, 94)
 # Accepted logits layouts, each bound exactly as reported and matched
@@ -85,8 +86,6 @@ def bind_model(selection: ModelSelection, metadata: RuntimeMetadata | Mapping[st
         MetadataMismatchError: Tensor names, shapes, or dtypes violate the
             contract.
     """
-    from samples.vision.lprnet.runtime.python.cli import BindingError, resolve_selection
-
     # Do not trust a caller-created ModelSelection.  Re-resolving the manifest
     # row also protects the binding boundary from an asset-id/path substitution.
     resolved = resolve_selection(
@@ -138,6 +137,13 @@ class RuntimeModelRunner:
     """
 
     def __init__(self, selection: ModelSelection, *, runtime_factory: Callable[[str], Any] | None = None, runtime: Any = None):
+        """Configure a runner that loads and validates the model on first use.
+
+        Args:
+            selection: Manifest entry, board target and compiled model path.
+            runtime_factory: Optional factory accepting the local path for host tests.
+            runtime: Optional existing runtime to bind without opening a model.
+        """
         self.selection = selection
         self._runtime_factory = runtime_factory
         self._runtime = runtime
@@ -325,9 +331,7 @@ def decode_plate(logits: np.ndarray) -> str:
 class LPRNetRecognizer:
     """Recognize one license plate with a compiled LPRNet model.
 
-    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``; the
-    established ``pre_process``/``forward``/``post_process`` names stay thin
-    aliases of those implementations.
+    ``predict`` composes ``preprocess`` → ``infer`` → ``postprocess``.
 
     Attributes:
         runner (RuntimeModelRunner): Lazy sample runner used by infer.
@@ -338,7 +342,7 @@ class LPRNetRecognizer:
         """Load the compiled model and validate its tensor protocol.
 
         Args:
-            selection: Manifest-backed selection from ``cli.resolve_selection``.
+            selection: Manifest-backed selection from ``spec.resolve_selection``.
             runner: Optional injected runner (host-test seam); defaults to
                 the lazy sample runner with the board-identity and
                 publication-hash gates.
@@ -441,18 +445,6 @@ class LPRNetRecognizer:
             RuntimeError: The SDK cannot apply the scheduling options.
         """
         self.runner.set_scheduling_params(priority=priority, bpu_cores=bpu_cores)
-
-    def pre_process(self, test_bin: str | Path) -> PreparedInput:
-        """Compatibility alias for :meth:`preprocess`."""
-        return self.preprocess(test_bin)
-
-    def forward(self, tensors: Mapping[str, np.ndarray]) -> np.ndarray:
-        """Compatibility alias for :meth:`infer`."""
-        return self.infer(tensors)
-
-    def post_process(self, raw: np.ndarray) -> str:
-        """Compatibility alias for :meth:`postprocess`."""
-        return self.postprocess(raw)
 
     def __call__(self, test_bin: str | Path) -> str:
         """Delegate to predict with the same input and error contract."""

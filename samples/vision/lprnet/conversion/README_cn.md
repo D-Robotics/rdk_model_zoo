@@ -2,46 +2,56 @@
 
 # LPRNet 转换
 
-## Rebuilt X5 default PTQ / X5 独立重转
+## X5 的 Sirius 模型与默认 PTQ 配方
 
-The new X5 profile `sirius-68class-bgr-defaultptq-o2-20261104` uses the same pinned trained Sirius checkpoint, 68-class order, full `[1,68,18,1]` output and BGR `(pixel-127.5)/128` input as the S profiles described below. It is independent of the old `lpr.bin`. Select its exact `x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin` asset ID. The old X5 default remains unchanged.
+X5 规格 `sirius-68class-bgr-defaultptq-o2-20261104` 与下文的 S 系列模型共用同一份 Sirius 训练权重和 68 类字符表。输入为按 `(pixel-127.5)/128` 归一化的 BGR 张量，输出保留完整的 `[1,68,18,1]` 分数。
+
+X5 默认使用 `lpr.bin`。如需选择 Sirius 模型，请指定 `--asset-id x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin`。
 
 ```bash
-# Run the source export above into a fresh dev-server directory, then convert its 200 NPY tensors.
+# 先按下节步骤将源码模型导出到开发机的新目录，再转换 200 个 NPY 校准张量。
 python3 -m samples.vision.lprnet.conversion.prepare_x5_calibration --calibration /path/to/export/calibration --output /path/to/export/calibration-bin
 cp samples/vision/lprnet/conversion/recipes/sirius-68class-x5.yaml /path/to/export/compile-x5.yaml
-# In the cached X5 v1.2.8 toolchain, cwd /path/to/export:
+# 在 X5 v1.2.8 工具链容器内切换到 /path/to/export 后执行。
 hb_mapper checker --model-type onnx --march bayes-e --model model.onnx --input-shape images 1x3x24x94
 hb_mapper makertbin --model-type onnx --config compile-x5.yaml
 hb_model_info output/lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
 ```
 
-Observed hb_mapper1.24.3 / HBDK3.49.15 / HBRT3.15.55.0; CPU execution inside the exact cached image recorded by digest. SDK **default PTQ**, O2, one core, DDR FEATUREMAP F32 NCHW, no fused preprocessing. The raw calibration files are binary F32 with no NPY header and pass byte-exact round trips. Actual graph is mixed INT8/INT16 BPU plus float CPU, with39 quantized/CPU table rows and two original BPU subgraph reports retained. This is not a pure INT16 conversion. All new board measurements remain `not-run`; native simulation cosines and compiler estimates are diagnostics.
+- 工具链为 hb_mapper 1.24.3、HBDK 3.49.15、HBRT 3.15.55.0。转换在记录了镜像摘要的容器中使用 CPU 执行。
+- 使用 SDK 默认 PTQ、O2 优化和单核配置。输入为 DDR 中的 FEATUREMAP，格式为 float32 NCHW，预处理在图外完成。校准文件为去除 NPY 文件头的 float32 二进制数据，往返转换后字节一致。
+- 计算图包含 BPU 上的 INT8、INT16 算子和 CPU 上的浮点算子。报告包含 39 行量化及 CPU 算子记录和两份 BPU 子图报告。仿真余弦相似度和编译器估算值仅用于诊断。
 
 
-## Reproducible Sirius S conversion / 可复现的 S 转换
+## S 系列的 Sirius 模型转换
 
-The 2026-11-04 S profiles use source commit `7c976664b3f3879efabeaff59c7a117e49d5f29e` from [sirius-ai/LPRNet_Pytorch](https://github.com/sirius-ai/LPRNet_Pytorch) (Apache-2.0), trained checkpoint `weights/Final_LPRNet_model.pth` SHA-256 `d1ca22ca7a251a90702a166c8ad8ce7f05acb39f5ef8055139a33d462716d1ad`. Keep all weights, ONNX and tensors on dev-server.
+S 系列使用 [sirius-ai/LPRNet_Pytorch](https://github.com/sirius-ai/LPRNet_Pytorch)（Apache-2.0）的提交 `7c976664b3f3879efabeaff59c7a117e49d5f29e`。
+
+训练权重为 `weights/Final_LPRNet_model.pth`，SHA-256 为 `d1ca22ca7a251a90702a166c8ad8ce7f05acb39f5ef8055139a33d462716d1ad`。请将权重、ONNX 和张量文件保存在开发机上。
 
 ```bash
-# Repository root, pinned source already present on dev-server; fresh output only.
+# 在开发机准备好指定版本的源码，从仓库根目录运行，输出到新目录。
 # torch 2.6.0+cpu, numpy 1.26.4, onnx 1.17.0, onnxruntime 1.20.1, opencv 4.11
 python3 -m samples.vision.lprnet.conversion.export --source /path/to/pinned/LPRNet_Pytorch --output /path/to/fresh/export
 cp samples/vision/lprnet/conversion/recipes/sirius-68class-s100.yaml /path/to/fresh/export/compile.yaml
-# Cached S SDK 3.7.0 container, cwd the fresh export directory:
+# 在 S SDK 3.7.0 容器中切换到刚生成的导出目录后执行。
 hb_compile -c compile.yaml
 hb_model_info output/lprnet_sirius_68class_24x94_bgr_featuremap_int16_cpuptq_o1_20261104_nashe.hbm
 ```
 
-Use the target's own YAML: S100 nash-e, S100P nash-m, S600 nash-p. Actual tools: hb_compile 3.5.3 / HMCT 2.6.5 / HBDK 4.7.5. CPU-only PTQ, FEATUREMAP float32 NCHW, no fused preprocessing, INT16 max percentile 0.9999, O1, one core, two compiler jobs. Each march has an independent calibration/quantization run. Do not relabel an old BIN/HBM or share another march's BC.
+各板卡使用独立的 YAML 配方，S100 对应 nash-e，S100P 对应 nash-m，S600 对应 nash-p。请为每种架构单独校准和量化，避免跨架构复用 BC 或改名使用其他板卡的 BIN、HBM。
 
-The exporter verifies the trained checkpoint, source definition and 68-class order; exactly rewrites 4D-unbatched MaxPool3d to channel slicing plus spatial pooling, retaining bit-exact source outputs. It exports all `(1,68,18,1)` logits and checks three real inputs plus random against source PyTorch at atol=1e-4/rtol=1e-3. The cached CPU SDK's full-output parity gate also passed, with zero observed difference.
+工具链为 hb_compile 3.5.3、HMCT 2.6.5、HBDK 4.7.5。使用 CPU 执行 PTQ，输入为 FEATUREMAP float32 NCHW，预处理在图外完成。量化采用 INT16，最大百分位为 0.9999，编译采用 O1、单核和两个编译任务。
 
-Calibration uses 200 distinct real plate images, seed42, selected from the pinned source's 1,000-image test directory. This is explicitly a PTQ partition; the other 800 are held out for future accuracy evaluation. BGR linear resize94×24, `(pixel-127.5)/128`, float32 NCHW `.npy`; no duplicated or random calibration. Dataset accuracy is not measured.
+导出器校验权重、模型定义和 68 类字符顺序，将无批次维度的四维 MaxPool3d 改写为通道切片和空间池化，改写前后的输出逐位一致。
 
-`converted_targets_20261104.json` freezes actual source/checkpoint/ONNX/effective-config/recipe hashes, CPU reference gates and compiler receipts. The original Workbench producer and effective configuration remain in the run evidence; this portable exporter is a subsequent repository entry. Compiler ABI and complete originalNodeInfo/OE reports are collected for every artifact. Board smoke, accuracy, Runtime1/2 and C++1/2 are all `not-run`.
+导出器保留全部 `(1,68,18,1)` 分数，使用 3 个真实输入和随机输入与 PyTorch 原模型进行对照，容差为 `atol=1e-4`、`rtol=1e-3`。CPU SDK 的全输出对照中观测到的差异为零。
 
-The following sections preserve the historical X5 delivery; they do not describe the new S checkpoints.
+从指定源码的测试目录中用随机种子 42 在 1,000 张真实车牌图片中抽取 200 张不同图片用于 PTQ 校准，另留 800 张用于精度评估。将 BGR 图像线性缩放至 94×24，按 `(pixel-127.5)/128` 归一化后以 float32 NCHW 格式保存为 `.npy`。
+
+`converted_targets_20261104.json` 记录了源码、权重、ONNX、实际配置和配方的摘要，以及 CPU 对照结果和编译记录。原始 Workbench 导出程序和配置保存在转换记录中，仓库内的导出器用于复现。每个制品都有对应的编译器接口信息、NodeInfo 和 OE 报告。
+
+以下章节介绍历史 X5 模型 `lpr.bin` 的转换条件。
 
 <a id="source-model"></a>
 ## 历史 X5 源模型

@@ -6,7 +6,7 @@
 Option declarations, the model-free listing/dry-run modes and the feature
 summary/export helpers live in ``cli.py``.  This entry stays focused on the
 execution path: resolve the selection, load the runner, construct
-``DINOv2Task`` and call ``predict`` — once for the primary image and once more
+``DINOv2Embedder`` and call ``predict`` — once for the primary image and once more
 for the optional similarity image.
 """
 from __future__ import annotations
@@ -23,12 +23,12 @@ from samples.vision.dinov2.runtime.python.cli import (  # noqa: E402
     build_parser,  # re-exported here: the contract checker imports it from main
     cosine,
     read_bgr_image,
+    resolve_selection,
     run_dry_run,
     run_list_models,
     save_feature,
     summary,
 )
-from samples.vision.dinov2.runtime.python.cli import resolve_selection  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -43,6 +43,8 @@ def main(argv=None) -> int:
         selection = resolve_selection(args.target, asset_id=args.asset_id, variant=args.variant, model_path=args.model_path)
         if args.dry_run:
             return run_dry_run(selection)
+
+        # Keep board checks and the OpenCV model import out of host previews.
         from utils.py_utils.platforms import require_execution_target
 
         require_execution_target(selection.target)
@@ -56,6 +58,7 @@ def main(argv=None) -> int:
         feature_a = task.predict(image)
         report = summary(feature_a, args.output)
 
+        # Reuse the loaded model for comparison and export only the first feature.
         second_path = Path(args.second_img).expanduser()
         if second_path.is_file():
             feature_b = task.predict(read_bgr_image(second_path))

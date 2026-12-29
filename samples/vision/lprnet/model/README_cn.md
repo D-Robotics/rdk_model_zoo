@@ -45,9 +45,21 @@ python3 -m samples.vision.lprnet.model.download \
 <a id="local-paths"></a>
 ## 本地路径
 
-运行时默认路径为 `samples/vision/lprnet/model/lpr.bin`。外部路径必须同时给出精确 `--asset-id x5:lprnet:lpr.bin`，即使发布者校验值未知也保留制品身份。
+X5 默认使用 `samples/vision/lprnet/model/lpr.bin`。指定外部路径时，请同时提供匹配的资产 ID，例如 `--asset-id x5:lprnet:lpr.bin`。
 
 <a id="formats-checksums"></a>
 ## 格式与校验值
 
 `lpr.bin` 是 X5 `bin` 部署制品。active 清单 URL 为 `https://archive.d-robotics.cc/downloads/rdk_model_zoo/rdk_x5/LPRNet/lpr.bin`，清单中发布者字段记录为 `sha256: null (unknown)`。该发布文件的观测 SHA-256 为 `f480391507b6d15274bfff90900acc3271f4e46ac9afd4bf7d0fee4aa50f91bc`，用于识别该副本的精确字节，跨主机可据此确认持有同一份文件。
+
+## X5 Sirius FEATUREMAP 模型
+
+以下模型使用指定的 Sirius 训练权重，接收按 `(pixel-127.5)/128` 归一化的 BGR float32 NCHW 张量。用 `prepare_input.py` 将裁剪好的车牌图片转换成输入张量，并通过完整的资产 ID 选择模型。
+
+```bash
+python3 -m samples.vision.lprnet.model.download --target x5 --asset-id x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin
+python3 -m samples.vision.lprnet.model.prepare_input --image /path/to/plate.jpg --output /path/to/plate.dat
+python3 -m samples.vision.lprnet.runtime.python.main --target x5 --asset-id x5:lprnet:lprnet_sirius_68class_24x94_bgr_featuremap_defaultptq_o2_20261104_bayese.bin --test-bin /path/to/plate.dat
+```
+
+`lpr.bin` 的延迟数据仅适用于历史 X5 模型。
